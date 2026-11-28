@@ -54,6 +54,7 @@ internal sealed class LightweightBlitter
     private bool _beamStopped;
     private bool _dmaEnabled;
     private bool _busy;
+    private long _cpuBusyClearCycle = long.MinValue;
     private bool _zero;
     private bool _useA;
     private bool _useB;
@@ -160,8 +161,9 @@ internal sealed class LightweightBlitter
     internal bool Zero => _zero;
     internal bool Active => _active;
     internal bool EffectiveNasty => _effectiveNasty;
-    internal ushort StatusBits => (ushort)((_busy ? 0x4000 : 0) |
-        (_zero ? 0x2000 : 0));
+    internal ushort ReadStatusBits(long cycle)
+        => (ushort)(((_busy || cycle < _cpuBusyClearCycle) ? 0x4000 : 0) |
+            (_zero ? 0x2000 : 0));
 
     internal void Reset()
     {
@@ -169,6 +171,7 @@ internal sealed class LightweightBlitter
         _beamStopped = false;
         _dmaEnabled = false;
         _busy = false;
+        _cpuBusyClearCycle = long.MinValue;
         _zero = true;
         _useA = false;
         _useB = false;
@@ -1449,6 +1452,8 @@ internal sealed class LightweightBlitter
         }
 
         _busy = false;
+        // The CPU-visible DMACONR latch retains busy for the completion CCK.
+        _cpuBusyClearCycle = cycle + LightweightClock.CpuCyclesPerColorClock;
         _aliceInterruptPending = _alice;
 #if LIGHTWEIGHT_DIAGNOSTICS
         LastCompletionCycle = cycle;

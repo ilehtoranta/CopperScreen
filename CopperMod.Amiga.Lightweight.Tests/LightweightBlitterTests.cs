@@ -1145,6 +1145,27 @@ public sealed class LightweightBlitterTests
     }
 
     [Fact]
+    public void DmaconrRetainsBusyOnTheOcsFillCompletionCck()
+    {
+        using var machine = new LightweightA500Machine();
+        ConfigureArea(machine, 0x09F0, 0x0012);
+        WritePointer(machine, LightweightRegisters.Bltapth, SourceA + 4);
+        WritePointer(machine, LightweightRegisters.Bltdpth, DestinationD + 4);
+        EnableBlitter(machine, nasty: true);
+        var start = StartBlit(machine, 0x0043);
+
+        var completion = start + 22;
+        machine.AdvanceHardwareTo(completion);
+        Assert.Equal(completion, machine.BlitterLastCompletionCycle);
+        Assert.NotEqual(0, machine.Intreq & 0x0040);
+        Assert.Equal(0x4000, machine.GetCustomRegister(LightweightRegisters.Dmaconr) & 0x4000);
+
+        machine.AdvanceHardwareTo(completion + LightweightClock.CpuCyclesPerColorClock);
+        Assert.Equal(0, machine.GetCustomRegister(LightweightRegisters.Dmaconr) & 0x4000);
+        Assert.True(machine.BlitterActive);
+    }
+
+    [Fact]
     public void OcsLineReadsCFiveColorClocksAfterStartAndWritesDTwoLater()
     {
         using var machine = new LightweightA500Machine();

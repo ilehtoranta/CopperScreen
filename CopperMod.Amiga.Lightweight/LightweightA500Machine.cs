@@ -1458,7 +1458,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         if (offset == LightweightRegisters.Clxdat) return _sprites.PeekCollisionData;
         if (offset == LightweightRegisters.Serdatr) return _serial.ReadData(_registers.Intreq);
         return offset == LightweightRegisters.Dmaconr
-            ? (ushort)(_registers.Dmacon | _blitter.StatusBits)
+            ? (ushort)(_registers.Dmacon | _blitter.ReadStatusBits(Cycle))
             : _registers.Read(offset);
     }
 
@@ -1945,7 +1945,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                 LightweightRegisters.Vhposr => (ushort)(((ReadBeamVerticalPosition() & 0xFF) << 8) |
                     (_clock.SyncStopped ? 0 : (_clock.ColorClock + 4) % _clock.ColorClocksPerLine)),
                 LightweightRegisters.Dmaconr =>
-                    (ushort)(_registers.Dmacon | _blitter.StatusBits),
+                    (ushort)(_registers.Dmacon | _blitter.ReadStatusBits(Cycle)),
                 LightweightRegisters.Dskbytr => _diskSerial.ReadByteStatus(_registers, _diskDma.Active),
                 LightweightRegisters.Clxdat => _sprites.PeekCollisionData,
                 LightweightRegisters.Serdatr => _serial.ReadData(_registers.Intreq),
