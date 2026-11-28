@@ -139,6 +139,8 @@ internal sealed partial class LightweightVideo
         var spriteEnabled = IsSpriteOutputEnabled(line);
         // BRDSPRT bypasses both the display window and the first BPL1DAT gate.
         var borderSprites = enabled && (_ecsBplcon3 & 0x22) == 2;
+        if (x == 0 && (borderSprites || spriteEnabled && InEcsWindow(line, 0)))
+            machine.BeginAgaSpriteRasterLine(line);
         var borderBlank = enabled && (_ecsBplcon3 & 0x20) != 0;
         // Lisa's border blank signal leads the display-window comparators by one 35 ns sample.
         var blankStart = borderBlank ? (_horizontalWindowStop * 4 - 1) & 2047 : -1;
@@ -179,7 +181,7 @@ internal sealed partial class LightweightVideo
                 var sprite = machine.ComposeAgaSpritePixel(line, sampleX, placement, code);
                 if (sprite >= 0) color = _agaPalette[sprite];
             }
-            if (machine.IsRasterBlanked(line, lowX) || enabled && (_ecsBplcon3 & 1) != 0 && _externalBlank)
+            if (machine.IsRasterBlanked<AgaExecutionPath>(line, lowX) || enabled && (_ecsBplcon3 & 1) != 0 && _externalBlank)
                 color = unchecked((int)0xFF000000);
             if (sample % divisor == 0) _rendering[start + sample / divisor] = color;
         }

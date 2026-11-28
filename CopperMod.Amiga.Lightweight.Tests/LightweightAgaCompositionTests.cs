@@ -93,6 +93,73 @@ public sealed class LightweightAgaCompositionTests
     }
 
     [Theory]
+    [InlineData(0x0042, 0, 0, 0)]
+    [InlineData(0x0082, 1, 0, 0)]
+    [InlineData(0x0042, 2, 12, 60)]
+    [InlineData(0x0082, 2, 12, 44)]
+    [InlineData(0x00C2, 2, 12, 28)]
+    [InlineData(0x00C2, 12, 52, 60)]
+    public void LisaMatchesEarlySpritesInRightOverscanBeforeHorizontalBlank(
+        ushort mode, int position, int start, int stop)
+    {
+        using var m = Create([], control: 0x0001, fetch: 0);
+        Palette(m, 0, 0x001166);
+        Palette(m, 17, 0xFF0000);
+        Write(m, 0x106, mode);
+        Write(m, 0x140, (ushort)(position >> 1));
+        Write(m, 0x142, (ushort)(position & 1));
+        Write(m, 0x146, 0);
+        Write(m, 0x144, 0xFFFF);
+        m.ExecuteFrame();
+
+        var row = m.Framebuffer.Span.Slice(44 * 1816, 1816);
+        for (var sample = 0; sample < 60; sample++)
+            Assert.Equal(sample >= start && sample < stop ? 0xFF0000 : 0x001166, row[sample] & 0xFFFFFF);
+        Assert.Equal(0, row[60] & 0xFFFFFF);
+        Assert.Equal(0, row[367] & 0xFFFFFF);
+        Assert.Equal(0x001166, row[368] & 0xFFFFFF);
+    }
+
+    [Fact]
+    public void LisaKeepsShiftingAcrossTheAgnusRasterRollover()
+    {
+        using var m = Create([], control: 0x0001, fetch: 0);
+        Palette(m, 0, 0x001166);
+        Palette(m, 17, 0xFF0000);
+        Write(m, 0x106, 0x0082);
+        Write(m, 0x140, 224);
+        Write(m, 0x142, 0);
+        Write(m, 0x146, 0);
+        Write(m, 0x144, 0xFFFF);
+        m.ExecuteFrame();
+
+        var wrap = 45 * 1816;
+        var pixels = m.Framebuffer.Span;
+        Assert.Equal(0x001166, pixels[wrap - 21] & 0xFFFFFF);
+        foreach (var pixel in pixels.Slice(wrap - 20, 32))
+            Assert.Equal(0xFF0000, pixel & 0xFFFFFF);
+        Assert.Equal(0x001166, pixels[wrap + 12] & 0xFFFFFF);
+    }
+
+    [Fact]
+    public void LisaKeepsTheFirstVisiblePixelsOfAClippedSprite()
+    {
+        using var m = Create([], control: 0x1201, fetch: 0);
+        Palette(m, 17, 0xFF0000);
+        Write(m, 0x140, 62);
+        Write(m, 0x142, 1);
+        Write(m, 0x146, 0);
+        Write(m, 0x144, 0xFFFF);
+        m.ExecuteFrame();
+
+        var row = m.Framebuffer.Span.Slice(44 * 1816, 1816);
+        Assert.Equal(0, row[515] & 0xFFFFFF);
+        foreach (var pixel in row[516..568])
+            Assert.Equal(0xFF0000, pixel & 0xFFFFFF);
+        Assert.Equal(0, row[568] & 0xFFFFFF);
+    }
+
+    [Theory]
     [InlineData(0x00FF, 60)]
     [InlineData(0x11FF, 61)]
     [InlineData(0x22FF, 62)]

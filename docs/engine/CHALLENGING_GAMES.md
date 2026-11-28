@@ -1039,8 +1039,7 @@ covers reference x=186–569 and even y=38–348. The right border covers
 x=698–719 and even y=50–544. The left and right HUD samples match
 31,736 of 31,744 and 31,482 of 31,496 respectively. The mismatches are
 confined to one horizontal row on the left and the animated ammunition
-bar on the right. The far-right high-resolution sprite comparator and
-later rooms remain open.
+bar on the right. Later rooms remain open.
 [WinUAE far-right sprite changelog](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/od-win32/winuaechangelog.txt#L6056-L6062)
 
 | Capture | SHA-256 |
@@ -1055,6 +1054,60 @@ climb after entering that response. PAL and NTSC Sqrxz still reached the
 title screen at normal drive speed. The NTSC field-1,425 bitmap matched
 the retained replay byte for byte. The Release build passed with zero
 warnings and engine diagnostics passed 1,511 tests with seven optional skips.
+
+#### Lisa's far-right sprite output
+
+The [boot-block probe](../../scripts/generate-aga-sprite-wrap-probe.ps1)
+programs border sprites at lores positions 0–28, at 100, and at 440 and 448
+in all three sprite resolutions. It uses PAL A1200 Kickstart 39.106. Its
+`-Ntsc` variant switches BEAMCON0 to standard NTSC timing. Stock cycle-exact
+WinUAE 6.1 beta 23 uses extreme overscan and superhires output to expose
+the right border with hardware blanking enabled. Sprite positions 0 and
+1 precede the counter load. Position 2 displays at the far right. A late
+sprite can keep shifting across the Agnus line rollover.
+[WinUAE far-right border history](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/od-win32/winuaechangelog.txt#L6494-L6498)
+
+CopperScreen previously used the OCS horizontal blank interval for Lisa
+and discarded the remaining sprite samples at the rollover. The fixed
+Lisa raster now applies the measured blank interval and extends the
+already latched sprite data across the existing beam boundary. NTSC's
+227- and 228-CCK lines show 64 and 56 right-overscan samples respectively
+in the following raw row. Full Overscan assembles the two spans into
+one visible row. Cropped presentation keeps the standard display window.
+
+All 318,360 sampled RGB values match WinUAE in each of the PAL and NTSC
+probes. Reference coordinates are x=88–1603 and even y=76–494. Add 276
+to x and map y to `y / 2 + 5`. When x reaches the raw width of that line,
+subtract the line width and advance y by one. The raw width is 1,816
+samples in PAL and alternates between 1,816 and 1,824 in NTSC. The PAL
+baseline matched 300,720 samples, with its differences confined to
+the two horizontal blank edges.
+
+The probe bitmaps reproduced byte for byte on the `2a9c1b8` base with
+Copper68k 1.5.16. Banshee reached Get Ready at field 8,400 with both
+scoreboard panels, then the opening combat at field 10,500. The final
+bitmap reproduced byte for byte from the earlier candidate on `5b1aca1`.
+Sqrxz reached its title on PAL and NTSC CD32 at normal disc speed. The
+Release solution built cleanly, and engine diagnostics passed 1,587
+tests with seven optional skips.
+
+Alien Breed 3D reached the opening room and moved forward through field
+8,250 on the `5b1aca1` candidate. Its opening and movement checkpoints
+retain every RGB sample, Chip RAM byte and PCM sample from the earlier
+replay. On the `2a9c1b8` base, the same input route reaches a system
+request for volume `ab3d2`. The current loader route and later rooms
+remain open.
+
+| Capture | SHA-256 |
+| --- | --- |
+| PAL probe ADF | `584194B95B3C8FB0C07EDC913C5C8254E7A23EBA096E5EF86CCEE8680F49324D` |
+| NTSC probe ADF | `B6118443190CC0311333618661F64537E04454718115F621DD7A90B53FF748D1` |
+| CopperScreen PAL probe, field 400 | `2A2A82E366F1449818A4D31028CA20260AAF98EA8BA9C166CAE7A66EB3D27A7C` |
+| WinUAE PAL probe | `E192BCE35D2B4D0BF0677573558E259C92DADD86E54623FBBE513A9BE6C5CC5C` |
+| CopperScreen NTSC probe, field 400 | `CFD93E2054B2B9391B5476EF7F082E13C04E267F074C88FEA6D7775FEC2AE2BD` |
+| WinUAE NTSC probe | `AA702053A9ABC40A1AB0ABF20B61FD79C18EFC34F7DC7492636E078D76B860D5` |
+| Banshee Get Ready, field 8,400 | `1B193EEEAB38FF6E2C8D47A82A7AA693B55C48A7326CA7977C2A0980A43276ED` |
+| Banshee combat, field 10,500 | `3566C7CE4D1779EFD35C47E1015037F2452A03B5934C5E1FB0FBFB7ED93970F9` |
 
 ### Charlie J. Cool
 

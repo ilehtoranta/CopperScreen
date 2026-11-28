@@ -6,6 +6,7 @@ namespace CopperScreen;
 // One owner, one machine. Host commands run on CopperScreenRuntime's thread.
 internal sealed class CopperScreenLightweightSession : ICopperScreenSession
 {
+    private const int PalAgaRasterWidth = 1816, NtscAgaRasterWidth = 1824;
     private readonly LightweightA500Machine _machine;
     private readonly IReadOnlyList<LightweightFloppyDriveType> _driveTypes;
     private readonly bool _bundledMini;
@@ -284,17 +285,24 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             var variable = _machine.ProgrammableBeamEnabled;
             var productivity = variable && Width == 912 && Height is 1050 or 1052 && scale == 4;
             var pal = Height >= 626;
-            var x = variable ? 0 : 98 * scale;
+            var (_, blankEnd) = _machine.FixedHorizontalBlank ?? (0, 98);
+            var wrap = RightOverscanSamples;
+            var x = variable ? 0 : blankEnd * scale - wrap;
             var y = variable ? 0 : pal ? 52 : 42;
+            var standardStart = 129 * scale - wrap;
             return new(Width / scale - x / scale, Height / 2 - y / 2,
                 Math.Min(320, Width / scale), Math.Min(pal ? 256 : 200, Height / 2), scale, 2, pal, scale == 4)
             { // Standard 31 kHz Productivity samples are square before progressive row doubling.
               HorizontalPixelAspectOverride = productivity ? (IsInterlaced ? 1.0 : 2.0) : null,
               FullViewport = new(x, y, Width - x, Height - y),
               StandardViewport = variable ? new(0, 0, Width, Height) :
-                new(129 * scale, 88, Math.Min(320 * scale, Width - 129 * scale), Math.Min(pal ? 512 : 400, Height - 88)) };
+                new(standardStart, 88, Math.Min(320 * scale, Width - standardStart), Math.Min(pal ? 512 : 400, Height - 88)) };
         }
     }
+    private int RightOverscanSamples => Width is PalAgaRasterWidth or NtscAgaRasterWidth &&
+        _machine.FixedHorizontalBlank is { Start: > 0 } blank
+        ? blank.Start * 4 - (Width - PalAgaRasterWidth) / 2 : 0;
+
     public CopperScreenEmulatorFrameTiming LastFrameTiming => default; // No invented CPU/device timing split.
     public bool IsInterlaced { get; private set; }
     public int CompletedInterlaceField { get; private set; }
@@ -366,7 +374,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             CaptureFatalException(new NotSupportedException("Unsupported feature: " + feature));
             throw new NotSupportedException(StatusText);
         }
-        // Preserve all native pixels. Vertical duplication/weaving is host presentation only.
+        // Vertical weaving and the fixed raster's overscan layout are host presentation only.
         var interlaced = _machine.InterlaceEnabled;
         var pixels = _machine.Framebuffer.Span;
         if (_nativeWidth != _machine.FramebufferWidth || _nativeHeight != _machine.FramebufferHeight)
@@ -380,12 +388,23 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             Framebuffer = new int[Width * Height];
             _haveFrame = false;
         }
+        var rightOverscan = RightOverscanSamples;
+        var shortLinePadding = rightOverscan != 0 ? Width - PalAgaRasterWidth : 0;
         for (var y = 0; y < _machine.FramebufferHeight; y++)
         {
             var row = pixels.Slice(y * Width, Width);
-            row.CopyTo(Framebuffer.AsSpan((y * 2 + (interlaced ? field : 0)) * Width, Width));
+            var output = Framebuffer.AsSpan((y * 2 + (interlaced ? field : 0)) * Width, Width);
+            var padding = (y & 1) == 0 ? shortLinePadding : 0;
+            row[rightOverscan..^padding].CopyTo(output);
+            if (rightOverscan != 0)
+            {
+                // The early samples of the following Agnus line finish this Lisa line.
+                var next = (y + 1) % _machine.FramebufferHeight;
+                var tail = rightOverscan + padding;
+                pixels.Slice(next * Width, tail).CopyTo(output[^tail..]);
+            }
             if (!interlaced || !_haveFrame || !IsInterlaced)
-                row.CopyTo(Framebuffer.AsSpan((y * 2 + (interlaced ? 1 - field : 1)) * Width, Width));
+                output.CopyTo(Framebuffer.AsSpan((y * 2 + (interlaced ? 1 - field : 1)) * Width, Width));
         }
         IsInterlaced = interlaced;
         CompletedInterlaceField = field;

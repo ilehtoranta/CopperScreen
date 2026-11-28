@@ -131,12 +131,28 @@ internal sealed partial class LightweightSprites
         return -1;
     }
 
-    private void BeginAgaLine(int line, int x)
+    internal void BeginAgaRasterLine(int line, int previousLineSamples)
+        => BeginAgaLine(line, 0, previousLineSamples);
+
+    private void BeginAgaLine(int line, int x, int previousLineSamples = 0)
     {
         if (!_collisionPlanesEnabled && _collisionTailLine != line)
         { _dirtyMask &= 255; _collisionTailLine = -1; }
+        // Lisa continues shifting across the Agnus line rollover. On a
+        // standard raster these early samples are in the right overscan.
+        var carry = previousLineSamples != 0 && _outputLine == line - 1 &&
+            _lastOutputX == previousLineSamples - 1 ? _shiftingMask : (byte)0;
+        var active = (uint)carry;
+        while (active != 0)
+        {
+            var sprite = BitOperations.TrailingZeroCount(active);
+            active &= active - 1;
+            _agaChannels[sprite].Start -= previousLineSamples;
+        }
         _outputLine = line; _lastOutputX = x - 1;
-        _lineArmedMask = _upcomingMask = _shiftingMask = _latchedAttachedMask = 0;
+        _upcomingMask = 0;
+        _lineArmedMask = _shiftingMask = carry;
+        _latchedAttachedMask &= carry;
         UpdateAgaComparators(x, true);
     }
 
@@ -148,6 +164,8 @@ internal sealed partial class LightweightSprites
     // positions can latch the same sprite data, independently of Alice's DMA.
     private int NextAgaMatch(int start, int fromX)
     {
+        // The first two lores positions precede the horizontal counter load.
+        fromX = Math.Max(fromX, 12);
         if (start < fromX && _agaScanDouble) start += AgaSpriteSh10;
         return start >= fromX ? start : int.MaxValue;
     }

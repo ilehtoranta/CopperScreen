@@ -35,6 +35,40 @@ public sealed class Kickstart30AgaTests : IDisposable
         Assert.Equal(M68kCpuModel.M68EC020, session.Machine.CpuModel); Assert.Equal(1816, session.Width); Assert.Equal(626, session.Height);
         Assert.Null(session.FaultMessage); Assert.Equal(4, session.PresentationGeometry.HorizontalSamplesPerLowResPixel);
     }
+
+    [Theory]
+    [InlineData(false, 1816, 60, 308, 52, 1508, 574, 456, 512)]
+    [InlineData(true, 1824, 64, 312, 42, 1512, 484, 460, 400)]
+    public void FixedLisaRasterPresentsTheFollowingLinesEarlySamplesOnTheRight(
+        bool ntsc, int width, int tail, int x, int y, int visibleWidth, int visibleHeight,
+        int standardX, int standardHeight)
+    {
+        using var session = new CopperScreenLightweightSession(Draft().ToStartupOptions(_directory));
+        var machine = session.Machine;
+        var cycle = machine.Cpu.Cycles;
+        void Write(uint register, ushort value)
+            => machine.WriteWord(0xDFF000 + register, value, ref cycle, M68kBusAccessKind.CpuDataWrite);
+
+        if (ntsc) Write(0x1DC, 0);
+        Write(0x100, 1);
+        Write(0x106, 0x00C2);
+        Write(0x1A2, 0x0F00);
+        Write(0x140, 1);
+        Write(0x142, 0);
+        Write(0x146, 0);
+        Write(0x144, 0xFFFF);
+        machine.Cpu.Cycles = cycle;
+
+        session.RenderNextFrame(session.Framebuffer);
+        session.RenderNextFrame(session.Framebuffer);
+
+        Assert.Equal(new Avalonia.PixelRect(x, y, visibleWidth, visibleHeight), session.PresentationGeometry.FullViewport);
+        Assert.Equal(new Avalonia.PixelRect(standardX, 88, 1280, standardHeight), session.PresentationGeometry.StandardViewport);
+        var rawRightOverscan = machine.Framebuffer.Span.Slice(45 * width, tail);
+        var presented = session.Framebuffer.AsSpan(89 * width - tail, tail);
+        Assert.Equal(0xFF0000, rawRightOverscan[12] & 0xFFFFFF);
+        Assert.True(presented.SequenceEqual(rawRightOverscan));
+    }
     [Theory]
     [InlineData(40, 63)] [InlineData(37, 175)]
     public void A1200CanTryOtherRecognizedNativeRomVersions(ushort major, ushort revision)

@@ -1451,6 +1451,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     internal int ComposeAgaSpritePixel(int line, int x, int placement, int code)
         => _sprites.ComposeAgaPixel(line, x, placement, code);
 
+    internal void BeginAgaSpriteRasterLine(int line)
+        => _sprites.BeginAgaRasterLine(line, PreviousLineColorClocks * 8);
+
     internal void ConfigureAgaSprites(ushort bplcon0, ushort bplcon3, ushort bplcon4, ushort fmode)
         => _sprites.ConfigureAga(bplcon0, bplcon3, bplcon4, fmode);
 

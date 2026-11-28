@@ -97,7 +97,7 @@ internal sealed partial class LightweightVideo
         for (var i = 0; i < resolution * 2; i += hires || super ? 2 : 1)
         {
             var lowX = x + i / resolution;
-            if (machine.IsRasterBlanked(line, lowX) ||
+            if (machine.IsRasterBlanked<TPath>(line, lowX) ||
                 !InEcsWindow(line, lowX) && !(enabled && (_ecsBplcon3 & 2) != 0)) continue;
             var showSprite = IsSpriteOutputEnabled(line) || enabled && (_ecsBplcon3 & 2) != 0;
             if (hires || super)
@@ -122,7 +122,7 @@ internal sealed partial class LightweightVideo
         for (var i = 0; i < resolution * 2; i++)
         {
             var lowX = x + i / resolution;
-            var blank = machine.IsRasterBlanked(line, lowX) || enabled && (_ecsBplcon3 & 1) != 0 && _externalBlank;
+            var blank = machine.IsRasterBlanked<TPath>(line, lowX) || enabled && (_ecsBplcon3 & 1) != 0 && _externalBlank;
             var inside = InEcsWindow(line, lowX);
             var code = codes[i];
             var index = dual ? _dualPlayfieldPixels[code] & 15 : code;
@@ -165,7 +165,7 @@ internal sealed partial class LightweightVideo
                 ((_ecsBplcon2 & 0x400) != 0 ? (_ecsColors[colorRegister] & 0x8000) != 0 : colorRegister == 0) ||
                 (_ecsBplcon3 & 2) != 0 && _externalBlank))
                 color &= 0x00FFFFFF;
-            if (blank) color = enabled && (_ecsBplcon3 & 2) != 0 && _externalBlank && !machine.IsRasterBlanked(line, lowX)
+            if (blank) color = enabled && (_ecsBplcon3 & 2) != 0 && _externalBlank && !machine.IsRasterBlanked<TPath>(line, lowX)
                 ? 0 : unchecked((int)0xFF000000);
             var repeats = Math.Max(1, _outputScale / resolution);
             if (_outputScale >= resolution)
