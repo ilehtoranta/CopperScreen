@@ -30,6 +30,7 @@ internal sealed class LightweightCopper
     private enum WordPurpose : byte
     {
         First,
+        WrapDummy,
         Second,
         FrameRestart,
         JumpDiscard,
@@ -216,11 +217,18 @@ internal sealed class LightweightCopper
                 break;
             default:
                 if (phase == CopperInputPhase.Normal)
+                {
                     AdvanceControlInput(cycle, machine);
+                }
+                else if (phase == CopperInputPhase.WrapDummy && !HasPendingOutput &&
+                    _stage is ControlStage.ReadFirst or ControlStage.ReadSecond)
+                {
+                    // The counter's repeated low bit causes a bus read of address zero
+                    // without consuming either word of the pending instruction.
+                    TryAcceptWord(cycle, WordPurpose.WrapDummy, machine);
+                }
                 break;
         }
-        // The 227-CCK wrap dummy consumes no instruction address. Its
-        // undocumented data-bus value is deliberately not exposed in H2.
 
         // Input acceptance cannot write DMACON or BPLCON0; MOVE outputs above
         // have already updated both gates before this input phase.
@@ -312,7 +320,8 @@ internal sealed class LightweightCopper
         }
 
         _pendingPurpose = purpose;
-        _pendingAddress = purpose is WordPurpose.JumpDiscard or WordPurpose.JumpRestart
+        _pendingAddress = purpose == WordPurpose.WrapDummy ? 0 :
+            purpose is WordPurpose.JumpDiscard or WordPurpose.JumpRestart
             ? _jumpDummyAddress : _programCounter;
         _pendingOutputCycle = outputCycle;
         _pendingGeneration = _decodeGeneration;
@@ -335,7 +344,7 @@ internal sealed class LightweightCopper
         _pendingOutputCycle = long.MaxValue;
         LastOutputCycle = cycle;
         var value = machine.ReadChipWordBus(address);
-        if (generation != _decodeGeneration)
+        if (purpose == WordPurpose.WrapDummy || generation != _decodeGeneration)
         {
             return;
         }

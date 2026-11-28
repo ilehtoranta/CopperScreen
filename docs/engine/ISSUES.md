@@ -469,6 +469,19 @@ are implemented with bounded CopperStart full-ROM read/write/export/reopen
 coverage; see [HD support and qualification](HD_FLOPPY_2026-10-18.md). HD
 preserved/flux formats and physical-drive timing remain unqualified.
 
+The PAL OCS Amiga Master replay at field 19,512 combines a Copper68k
+`TST.W d16(An)` prefetch fix with the CIA and Copper timing corrections.
+The timed CIA interrupt reaches IPL on the following CCK. The adjacent
+chip-to-CIA bus phase lets the timer-stop write meet its E-clock edge.
+At line 255, CCK 225 in field 19,511, the Copper reserves a dummy read
+without advancing its list, leaving the CPU on the WinUAE bus phase.
+`COPJMP1` then matches at line 59, CCK 8 in field 19,512. The captured
+RGB bytes at that raster counter are identical. The full rerun through
+field 33,002 matches 18,895 of 30,490 jointly active fields. The next
+ready-word difference occurs at field 19,521. Qualification uses the
+local development Copper68k build and the replay harness's ADF phase.
+The shipped CPU package pin predates the chip-to-CIA timing query.
+
 ### LWA-DISK-010 — Recovery-window phase
 
 The implemented slow receiver consumes two/three nominal source cells sequentially

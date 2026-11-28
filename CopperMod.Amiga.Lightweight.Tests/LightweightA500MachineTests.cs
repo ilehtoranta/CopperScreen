@@ -790,9 +790,11 @@ public sealed class LightweightA500MachineTests
         Assert.Equal(LightweightCia.TimerAInterrupt, machine.CiaBPendingInterrupts);
         Assert.Equal(0, machine.InterruptPinLevel);
 
-        machine.AdvanceHardwareTo(78);
+        machine.AdvanceHardwareTo(71);
+        Assert.Equal(0, machine.InterruptPinLevel);
+        machine.AdvanceHardwareTo(72);
         Assert.Equal(6, machine.InterruptPinLevel);
-        Assert.Equal(78, machine.InterruptPinChangeCycle);
+        Assert.Equal(72, machine.InterruptPinChangeCycle);
     }
 
     [Fact]

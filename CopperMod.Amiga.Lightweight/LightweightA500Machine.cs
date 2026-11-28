@@ -71,6 +71,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private readonly M68kCoreFactory _cpuFactory = M68kCoreFactory.Default;
     private readonly LightweightAcceleratorBus? _acceleratorBus;
     private readonly IM68kCore _cpu;
+    private readonly Func<long, int, bool>? _isNextCpuBusTransferAt;
     private readonly IM68kBatchCore _batchCpu;
     private readonly LightweightCpuBoundary _cpuBoundary;
     private readonly bool _enableConservativeCpuLoopBatch;
@@ -210,6 +211,13 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _cpu = IsAga && _configuration.CpuModel == M68kCpuModel.M68EC020
             ? _cpuFactory.CreateA1200Ec020(cpuBus)
             : _cpuFactory.Create(_configuration.CpuModel, cpuBus, cpuOptions);
+        if (_cpu is IM68000PipelineStateTransfer)
+        {
+            // The published CPU pin predates this timing query. Bind the optional
+            // interface member once, before any CIA access.
+            _isNextCpuBusTransferAt = typeof(IM68000PipelineStateTransfer)
+                .GetMethod("IsNextBusTransferAt")?.CreateDelegate<Func<long, int, bool>>(_cpu);
+        }
         if (UsesAcceleratedCpuClock && !IsEcsAgnus && !IsAga)
             _timedCpuBatchBoundary = GetTimedCpuBatchBoundaryRequest(_cpu);
         _batchCpu = (IM68kBatchCore)_cpu;
@@ -1059,7 +1067,17 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         if (cia != CiaSelect.None)
         {
             var synchronousCpu = CpuModel is M68kCpuModel.M68000 or M68kCpuModel.M68010;
-            var ciaCycle = Math.Max(0, synchronousCpu ? start - CiaBusSyncPhase : start + 1);
+            var syncPhase = CiaBusSyncPhase;
+            // An adjacent Chip-bus transfer makes the CIA address visible one
+            // CCK before the CPU's next transfer timestamp. VPA must be eligible
+            // for that E-clock edge even while the previous bus cycle ends.
+            if (synchronousCpu &&
+                _isNextCpuBusTransferAt?.Invoke(requestedCycle, LightweightBusArbiter.SlotCycles) == true)
+            {
+                syncPhase += LightweightBusArbiter.SlotCycles;
+            }
+
+            var ciaCycle = Math.Max(0, synchronousCpu ? start - syncPhase : start + 1);
             var remainder = ciaCycle % LightweightCia.CpuCyclesPerTick;
             grantedCycle = remainder == 0
                 ? ciaCycle
@@ -2603,8 +2621,10 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _serial.Step(cycle, this);
             _nextSerialCycle = _serial.NextCycle;
         }
-        HandleCiaInterrupt(ciaA: true, _ciaA.AdvanceTo(cycle));
-        HandleCiaInterrupt(ciaA: false, _ciaB.AdvanceTo(cycle));
+        // The timer pipeline has already published ICR. The CPU sees the
+        // resulting external interrupt at the following color clock.
+        HandleCiaInterrupt(ciaA: true, _ciaA.AdvanceTo(cycle), LightweightClock.CpuCyclesPerColorClock);
+        HandleCiaInterrupt(ciaA: false, _ciaB.AdvanceTo(cycle), LightweightClock.CpuCyclesPerColorClock);
         _keyboard.HostDataChanged(_ciaA.SerialSpHigh, cycle);
         UpdateFloppyControlPins(cycle);
         if (cycle == _keyboard.NextCycle) _keyboard.Step(cycle, _ciaA, this);
@@ -2616,14 +2636,14 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         HandleCiaInterrupt(ciaA: true, _ciaA.SetSerialPins(dataHigh, clockHigh, cycle));
     }
 
-    private void HandleCiaInterrupt(bool ciaA, long interruptCycle)
+    private void HandleCiaInterrupt(bool ciaA, long interruptCycle, int cpuVisibilityDelay = 8)
     {
         if (interruptCycle == long.MaxValue)
             return;
         LatchHardwareInterrupt(
             ciaA ? (ushort)0x0008 : (ushort)0x2000,
             interruptCycle,
-            cpuVisibilityDelay: 8);
+            cpuVisibilityDelay);
     }
 
     private void RefreshCiaInterruptCycle()

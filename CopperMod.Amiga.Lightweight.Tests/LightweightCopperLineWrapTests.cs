@@ -5,6 +5,33 @@ namespace CopperMod.Amiga.Lightweight.Tests;
 
 public sealed class LightweightCopperLineWrapTests
 {
+    [Fact]
+    public void WrapDummyReservesTheBusWithoutAdvancingTheCopperList()
+    {
+        using var machine = new LightweightA500Machine();
+        const uint list = 0x2000;
+        ushort[] words = [0x00E1, 0xFFFE, 0x0180, 0x0678, 0xFFFF, 0xFFFE];
+        for (var i = 0; i < words.Length; i++) machine.WriteChipWordDma(list + (uint)i * 2, words[i]);
+        long cycle = machine.Cycle;
+        foreach (var (offset, value) in new (ushort, ushort)[]
+        {
+            (0x080, 0), (0x082, (ushort)list), (0x096, 0x8380)
+        })
+            machine.WriteWord(LightweightA500Machine.CustomBase + offset, value,
+                ref cycle, M68kBusAccessKind.CpuDataWrite);
+
+        const long wrapInput = 224 * LightweightClock.CpuCyclesPerColorClock;
+        const long wrapOutput = wrapInput + LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(wrapInput);
+        Assert.Equal(wrapOutput, machine.CopperPendingOutputCycle);
+        Assert.Equal(list + 4, machine.CopperProgramCounter);
+
+        machine.AdvanceHardwareTo(wrapOutput);
+        Assert.Equal(wrapOutput, machine.CopperLastOutputCycle);
+        machine.AdvanceHardwareTo(wrapOutput + LightweightClock.CpuCyclesPerLine);
+        Assert.Equal((ushort)0x0678, machine.GetCustomRegister(0x180));
+    }
+
     [Theory]
     [InlineData(0, 0xFFD9, true)]
     [InlineData(4, 0xFFD9, true)]
