@@ -1070,11 +1070,12 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         {
             var synchronousCpu = CpuModel is M68kCpuModel.M68000 or M68kCpuModel.M68010;
             var syncPhase = CiaBusSyncPhase;
-            // An adjacent Chip-bus transfer makes the CIA address visible one
-            // CCK before the CPU's next transfer timestamp. VPA must be eligible
-            // for that E-clock edge even while the previous bus cycle ends.
-            if (synchronousCpu &&
-                _isNextCpuBusTransferAt?.Invoke(requestedCycle, LightweightBusArbiter.SlotCycles) == true)
+            // The next bus address is visible one CCK before its transfer
+            // timestamp. The previous data is ready one CCK before a following
+            // Chip-bus transfer or two CCKs before one following uncontended RAM or ROM.
+            if (synchronousCpu && _isNextCpuBusTransferAt is { } isNextTransfer &&
+                (isNextTransfer(requestedCycle, LightweightBusArbiter.SlotCycles) ||
+                 isNextTransfer(requestedCycle, 2 * LightweightBusArbiter.SlotCycles)))
             {
                 syncPhase += LightweightBusArbiter.SlotCycles;
             }
@@ -1680,9 +1681,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         if (_clock.SyncStopped) _unsynchronizedField = true;
         else
         {
-            // Resume at H0. Round down to a real line boundary so the fixed
-            // PCM buffer cannot outlive its maximum PAL output interval.
-            var lineStart = cycle & ~1L;
+            // Align bounded PCM output to the resumed raster line.
+            var lineStart = _clock.LineStartCycle;
             _nextOutputCycle = lineStart + ((_nextOutputCycle - lineStart) /
                 LightweightClock.CpuCyclesPerLine) * LightweightClock.CpuCyclesPerLine;
             CompleteOutputIfDue(cycle);
@@ -1963,7 +1963,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                 LightweightRegisters.Vposr => (ushort)((IsEcsAgnus ? ((_registers.Read(LightweightRegisters.Beamcon0) & 0x20) != 0 ? (IsAga ? 0x2300 : 0x2000) : (IsAga ? 0x3300 : 0x3000)) : 0) | (_clock.IsLongField ? 0x8000 : 0) |
                     ((ReadBeamVerticalPosition() >> 8) & (IsEcsAgnus ? 7 : 1))),
                 LightweightRegisters.Vhposr => (ushort)(((ReadBeamVerticalPosition() & 0xFF) << 8) |
-                    (_clock.SyncStopped ? 0 : (_clock.ColorClock + 4) % _clock.ColorClocksPerLine)),
+                    (_clock.SyncStopped ? 0 : (_clock.ColorClock + LightweightClock.BeamReadbackLeadColorClocks) % _clock.ColorClocksPerLine)),
                 LightweightRegisters.Dmaconr =>
                     (ushort)(_registers.Dmacon | _blitter.ReadStatusBits(Cycle)),
                 LightweightRegisters.Dskbytr => _diskSerial.ReadByteStatus(_registers, _diskDma.Active),
@@ -2029,8 +2029,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     {
         // The free-running OCS readback advances V at reported H2. The
         // hardware timeline still retires the line at its internal boundary.
-        if (_clock.ColorClock + 2 < _clock.ColorClocksPerLine || IsEcsAgnus ||
-            (_registers.Read(LightweightRegisters.Bplcon0) & 2) != 0)
+        if (_clock.ColorClock + 2 < _clock.ColorClocksPerLine || IsEcsAgnus)
             return _clock.Line;
 
         var nextLine = _clock.Line + 1;

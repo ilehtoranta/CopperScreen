@@ -646,6 +646,30 @@ resume change gives the reference CIA phase and makes 3,800 exact.
 That replay instead differs at 1,693 and 11,709. All active ready-word
 samples agree in both captures. Both exit at field 32,190.
 
+The OCS external-sync trace places the hold at reported H0, before
+the next vertical strobe. The local clock change resumes from that
+point and retires the remaining four internal CCKs of the line.
+Repeating the whole line changed the E-clock phase relative to the
+beam. In the phase-matched replay, field 3,800 agrees pixel for pixel.
+Field 11,709 differs by four pixels on one line. At line 60, the
+`CLR.W` read of COPJMP1 and the next prefetch agree with WinUAE.
+A bitplane output claims the next free CPU slot in Lightweight.
+The write strobe takes three wait CCKs instead of one, and the
+Copper's COLOR02 write reaches the display one CCK late.
+
+The startup copy still misses an E-clock edge in Kickstart's interrupt
+handler. A diagnostic VPA change lets the CIA access after the ROM
+prefetch catch that edge and advances the end of the copy by 732 CPU
+clocks. Supplying the reference track in that diagnostic advances
+copy completion by another 20,072 clocks. The interrupt-vector write
+and the field 1,693 RGB hash are identical with and without the buffer
+substitution. The `$030000` entry fetch is already on a different
+raster line. From that fetch to the vector write, only six CPU clocks
+separate the two elapsed times. Across 1,052 matching stores in the
+traced tail of the depacker, Lightweight takes 894 additional CPU
+clocks. The full counts use the CPU development
+package built from `149c465` and the recorded ADF insertion cell.
+
 In the primary unpacker, `ADDX.L D2,D2` at `$C078D2` can leave only
 six or eight CPU clocks between the refill and the taken DBF target.
 The WinUAE trace has a minimum of ten clocks at that point. A trial

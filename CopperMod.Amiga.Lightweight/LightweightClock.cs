@@ -21,6 +21,8 @@ internal sealed class LightweightClock
 
     internal const int CpuCyclesPerColorClock = 2;
     internal const int CpuCyclesPerLine = 454;
+    internal const int BeamReadbackLeadColorClocks = 4;
+    private const int OcsSyncStopColorClock = CpuCyclesPerLine / CpuCyclesPerColorClock - BeamReadbackLeadColorClocks;
     internal const int PalShortFieldLines = 312;
     internal const int PalLongFieldLines = 313;
     internal const int PalLinesPerFrame = PalLongFieldLines;
@@ -127,11 +129,24 @@ internal sealed class LightweightClock
     internal void SetExternalSync(bool enabled, LightweightA500Machine machine)
     {
         _externalSync = enabled;
-        if (enabled || !SyncStopped) return;
-        // No line/field strobe was emitted while the HSYNC input was absent.
-        // Resume this same vertical count, at H0, on the canonical clock.
+        if (!SyncStopped)
+        {
+            // A write at or after the OCS hold point takes effect on the next line.
+            _horizontalLimit = enabled && _executionPath == 0 && ColorClock < OcsSyncStopColorClock
+                ? OcsSyncStopColorClock : ColorClocksPerLine;
+            return;
+        }
+        if (enabled) return;
+
         var heldCycles = Cycle - _cpuPhase - _syncStopCycle;
-        FrameStartCycle += heldCycles + CpuCyclesPerLine;
+        if (_executionPath == 0)
+        {
+            // Reported H0 precedes the vertical strobe. The owner still has
+            // the end of this line to retire after the horizontal counter resumes.
+            ColorClock = OcsSyncStopColorClock;
+            FrameStartCycle += heldCycles;
+        }
+        else FrameStartCycle += heldCycles + CpuCyclesPerLine;
         BeamCycleOffset = (BeamCycleOffset + heldCycles) % CpuCyclesPerLine;
         SyncStopped = false;
         _horizontalLimit = ColorClocksPerLine;
@@ -241,20 +256,20 @@ internal sealed class LightweightClock
         ColorClock++;
         if (ColorClock >= _horizontalLimit)
         {
-            PreviousLineColorClocks = ColorClocksPerLine;
-            ColorClock = 0;
-            if (_externalSync)
+            if (SyncStopped) ColorClock = 0;
+            else if (_externalSync && (TPath.EnhancedDisplay || ColorClock == OcsSyncStopColorClock))
             {
-                if (!SyncStopped)
-                {
-                    SyncStopped = true;
-                    _syncStopCycle = Cycle;
-                    _horizontalLimit = 1;
-                    machine.OnBeamSyncChanged(Cycle);
-                }
+                ColorClock = 0;
+                SyncStopped = true;
+                _syncStopCycle = Cycle;
+                _horizontalLimit = 1;
+                machine.OnBeamSyncChanged(Cycle);
             }
             else
             {
+                PreviousLineColorClocks = ColorClocksPerLine;
+                ColorClock = 0;
+                if (!TPath.EnhancedDisplay && _externalSync) _horizontalLimit = OcsSyncStopColorClock;
                 Line++;
                 machine.OnLineCompleted(Cycle);
                 if (Line >= LinesThisField)
