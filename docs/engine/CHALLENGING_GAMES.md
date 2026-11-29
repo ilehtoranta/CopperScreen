@@ -1096,9 +1096,25 @@ WinUAE 6.1 beta 24 also fetches `$FC0612` after the low-word write,
 before the two taken-branch refills. In a refresh-aligned sample
 of the same loop clearing Chip RAM in WinUAE, the next destination
 write falls one CCK later than the 1.5.17 result in CopperScreen
-and one CCK earlier than the 1.5.16 result. The ROM-to-RAM
-handoff at that refresh boundary remains open.
+and one CCK earlier than the 1.5.16 result.
 [WinUAE cycle-exact MOVE.L implementation](https://github.com/tonioni/WinUAE/blob/3d21f8548e44d2d0336f8dde2eb21cac2e097d1c/cpuemu_13.cpp#L19300-L19351)
+
+A local Copper68k trial makes the longword store retire at the
+final refill's transfer edge. The following branch can advance
+once that bus phase has completed. Standalone ROM loops match
+WinUAE across 430 samples writing Chip RAM or slow RAM, including
+refresh-delayed low words. Comparison aligns the refresh strobes
+and accounts for the one-CCK ROM trace timestamp offset measured
+without contention. The Chip RAM instruction-fetch control
+matches 182 samples and retains the earlier native trace.
+
+The trial completes the 7,500-field P.P. Hammer replay with all
+26 bitmaps matching 1.5.17. RoboCop 3 with the dongle fitted
+reaches the pursuit through field 16,800 and responds to the
+suspect and cockpit camera inputs. The unplugged control shows
+Access Denied at field 3,000. Both original titles run without
+an unsupported-feature report. Production integration awaits
+a published Copper68k package carrying the change.
 
 ### Four-plane chipset contention
 
