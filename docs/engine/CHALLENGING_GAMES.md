@@ -1375,6 +1375,18 @@ unsupported features. Capture field 42,775 through the extended boot
 probe. WinUAE level 3 gameplay remains to be compared.
 [Egyptian level 3 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v1.json)
 
+The retimed run after the CIA reload change again used two blockers,
+the shimmier and the four-brick bridge. In the stepped `edb8cf2` run,
+the bridge reached the exit at field 35,513 and the result at 38,031
+showed all 20 rescued.
+
+The unmodified `2fa175b` Release runner completed the same 796-input
+workload and reproduced the original result bitmap byte for byte at
+field 38,031. Its CPU, hardware and output fingerprints were
+`0xA641AEE07CA146E0`, `0xFD3153F73B353B72` and
+`0x027B73A2AC9CC001`. It reported no unsupported features.
+[Retimed Egyptian level 3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v2.json)
+
 ### Egyptian level 4 rescue
 
 The SPS 0625 replay continues on the same PAL A1200 configuration. The
