@@ -520,6 +520,43 @@ ready-word difference occurs at field 19,521. Qualification uses the
 local development Copper68k build and the replay harness's ADF phase.
 The shipped CPU package pin predates the chip-to-CIA timing query.
 
+At the next ready-word divergence, field 19,521, Lightweight clears
+`$03DB16` at line 254, CCK 194. The Copper requests its interrupt at
+line 255, CCK 23 and the handler sets the word again. WinUAE takes the
+interrupt while the CPU is still polling the blitter. The handler sets
+the word at line 256, CCK 206, before the clear at line 257, CCK 136.
+The original third fill is 1,258 CPU clocks early, including the time
+WinUAE spends handling that interrupt before the third fill starts.
+
+In the rotation loop, the cycle-exact 68000 dispatch in WinUAE refills
+before `CLR.L Dn` spends its two internal clocks. At line 106, this
+puts the subsequent `MOVEM.W` refill at CCK 101 after the bitplane
+transfer at CCK 100. With the internal clocks before refill,
+Lightweight could obtain CCK 99. The corrected phase aligns that
+sequence. The register `ADD.L` and `SUB.L` paths also need to preserve
+four internal clocks after a contended refill. The nearby absolute
+byte `ADD` and unsigned divide orderings have independent regressions.
+
+The combined instruction fixes agree on rotation bus transfers
+through CCK 193 of line 163. The first blit lead shrinks from 196 to 68 CPU
+clocks. The CPU still clears the ready word at line 255, CCK 12,
+22 CPU clocks before the Copper interrupt request. The next split is
+`MOVEM.W (d8,A1,D4.W),D0-D1` at `$031BC6`. The descriptor read
+completes at CCK 193 in both emulators. WinUAE spends two CPU clocks
+on the indexed address, requests the next word at CCK 196 and waits
+for bitplane DMA. Lightweight requests it at CCK 195. The indexed
+MOVEM regression delays the descriptor read so the address clocks
+must survive a wait before the successor refill.
+
+With the index clocks anchored after the descriptor read, the ready
+word is zero at field 19,521 in both emulators. The captures remain
+pixel-exact at field 19,512 and now agree continuously from field
+19,512 through field 19,535. The next ready-word difference occurs
+at field 19,535 and the next image difference at field 19,536.
+The full replay through field 33,002 matches 19,901 of 30,496 jointly
+active raster counters. The demo exits at field 32,189 in Lightweight
+and field 32,190 in WinUAE.
+
 ### LWA-DISK-010 — Recovery-window phase
 
 The implemented slow receiver consumes two/three nominal source cells sequentially
