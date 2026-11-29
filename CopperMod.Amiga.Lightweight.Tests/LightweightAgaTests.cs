@@ -198,7 +198,7 @@ public sealed class LightweightAgaTests
     [InlineData(1, 4)]
     [InlineData(2, 4)]
     [InlineData(3, 8)]
-    public void MisalignedBitplaneFetchAdvancesFromTheAlignedAddress(int mode, int stride)
+    public void WideBitplaneFetchKeepsTheWordOffsetForTheNextFetch(int mode, int stride)
     {
         using var m = Create();
         Configure(m, mode, 0);
@@ -210,10 +210,36 @@ public sealed class LightweightAgaTests
         m.AdvanceHardwareTo(first);
         Assert.Equal(bank + 2, m.BitplaneLastAddress);
         Assert.Equal(0xA002, m.GetBitplaneDataLatch(7));
-        Assert.Equal(bank + (uint)stride, m.GetLiveBitplanePointer(7));
+        var secondAddress = bank + (uint)stride + 2;
+        Assert.Equal(secondAddress, m.GetLiveBitplanePointer(7));
         m.AdvanceHardwareTo(first + stride * 8);
-        Assert.Equal(bank + (uint)stride, m.BitplaneLastAddress);
-        Assert.Equal(0xA000 + stride, m.GetBitplaneDataLatch(7));
+        Assert.Equal(secondAddress, m.BitplaneLastAddress);
+        Assert.Equal(0xA002 + stride, m.GetBitplaneDataLatch(7));
+    }
+
+    [Theory]
+    [InlineData(1, 2, 2, 8u)]
+    [InlineData(1, 0, -2, 6u)]
+    [InlineData(2, 2, 6, 12u)]
+    [InlineData(3, 6, 6, 20u)]
+    [InlineData(3, 2, -2, 8u)]
+    public void WideBitplaneTerminalModuloDoesNotCarryBetweenAddressLanes(
+        int mode, int wordOffset, int modulo, uint expectedOffset)
+    {
+        using var m = Create();
+        Configure(m, mode, 0);
+        const uint bank = 0x3C000;
+        var stop = mode == 3 ? 0x58 : 0x48;
+        Write(m, 0x094, (ushort)stop);
+        Write(m, 0x0FE, (ushort)(0xC000 + wordOffset));
+        Write(m, 0x10A, unchecked((ushort)modulo));
+
+        var terminalOutput = 44L * 454 + stop * 2 + 2;
+        m.AdvanceHardwareTo(terminalOutput);
+
+        Assert.Equal(terminalOutput, m.BitplaneLastOutputCycle);
+        Assert.Equal(7, m.BitplaneLastPlane);
+        Assert.Equal(bank + expectedOffset, m.GetLiveBitplanePointer(7));
     }
 
     [Fact]

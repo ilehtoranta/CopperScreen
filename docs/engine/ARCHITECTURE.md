@@ -107,8 +107,12 @@ A1200 CPU upgrades
 use the shared accelerator factory with this fitted AGA bus; the stock EC020
 factory is unchanged. See [CPU/memory upgrades](CPU_MEMORY_UPGRADES.md). Alice bitplane DMA
 retains its accepted address and FMODE until the output phase samples RAM,
-then transfers 16/32/64 bits to Lisa. FMODE does not cancel a separately pending
-BPLCON0 update. CPU/cache and motherboard timing remain bounded approximations.
+then transfers 16/32/64 bits to Lisa. Wide advances retain the low pointer
+bits that select words within the fetch. On a terminal bitplane fetch,
+the modulo updates the wide address and word offset without a carry between
+them. FMODE does not cancel a separately pending BPLCON0 update. CPU/cache
+and motherboard timing remain bounded approximations.
+[WinUAE wide pointer arithmetic](https://github.com/tonioni/WinUAE/commit/8a89d8158aaea510d582cc6db23a2b6bfe36cf7f)
 See [initial AGA implementation and native evidence](AGA_INITIAL_2026-10-01.md).
 Lisa's [HAM and dual-playfield compositor](AGA_HAM_DUAL_2026-10-01.md) uses the
 same accepted-data shifters. HAM8 replaces a component's high six bits and holds
@@ -122,12 +126,33 @@ position independently of the playfield resolution. Comparator-latched data,
 width and sample step produce 16/32/64-bit sprites at 140/70/35 ns; palette banks
 remain live controls. Attached pairs always select the odd bank. Alice captures
 sprite addresses and FMODE at the existing address-input phase, samples RAM at
-output, advances by the selected aligned stride and delivers the payload through
-the existing Lisa input deadline. CLXCON2 expands the raw collision lookup to
-eight planes; a CLXCON write resets the extension at that same input phase.
+output, advances by the selected stride with the word offset intact and
+delivers the payload through the existing Lisa input deadline. CLXCON2 expands
+the raw collision lookup to eight planes. A CLXCON write resets the extension
+at that same input phase.
 Border sprites respect ECSENA and border blanking. No additional device timeline
 or steady Release allocation is added. Active resolution/fetch transitions and
 physical sub-CCK phases remain unverified; the retained raster phase is +1 lores pixel.
+
+The [wide pointer probe](../../scripts/generate-aga-wide-pointer-probe.ps1)
+boots on a PAL A1200 and fills Chip RAM with distinct words. The tested
+parameters and exact RGB matches against cycle-exact WinUAE 6.1 beta 24 are
+listed below. The sample covers the first ten displayed lines of each probe.
+CopperScreen samples even columns from 516 at row 44. WinUAE samples
+columns from 58 and even rows from 34. Physical A1200 validation remains open.
+
+| Probe | `-Mode` | `-Offset` | `-Modulo` | Baseline `205031b` | Corrected |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Bitplane | 1 | 2 | 2 | 1,104/1,280 | 1,280/1,280 |
+| Bitplane | 2 | 2 | 6 | 904/1,280 | 1,280/1,280 |
+| Bitplane | 3 | 6 | 6 | 1,910/2,560 | 2,560/2,560 |
+| Sprite (`-Sprite`) | 3 | 6 | 0 | 788/1,280 | 1,280/1,280 |
+
+The normal Egyptian level 4 replay of All New World of Lemmings also
+completed on the corrected Release runner. All 36 captured bitmaps,
+including the 20-rescue result at field 54,814, matched the baseline.
+Engine diagnostics passed 1,614 tests with seven optional skips.
+[Egyptian level 4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v1.json)
 
 Lisa [palette readback and Alice scan doubling](AGA_READBACK_SCAN2_2026-10-02.md)
 share these owners and deadlines. RDRAM reads the BANK/LOCT-selected palette half

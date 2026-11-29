@@ -237,7 +237,8 @@ public sealed class LightweightAgaSpriteTests
 
     [Theory]
     [InlineData(1, 0u, 4u, 0x1234)] [InlineData(1, 2u, 4u, 0xABCD)]
-    [InlineData(2, 0u, 4u, 0x1234)] [InlineData(3, 4u, 8u, 0x5678)]
+    [InlineData(2, 0u, 4u, 0x1234)] [InlineData(2, 2u, 4u, 0xABCD)]
+    [InlineData(3, 4u, 8u, 0x5678)] [InlineData(3, 6u, 8u, 0xDCBA)]
     public void AcceptedWideControlRetainsModeAddressAndReadsRamAtOutput(int mode, uint offset, uint stride, ushort expected)
     {
         using var m = Create(); const uint address = 0x50000;
@@ -251,7 +252,8 @@ public sealed class LightweightAgaSpriteTests
         m.WriteCustomRegisterFromCopper(0x096, 0x20, input);
         m.AdvanceHardwareTo(input + 2);
         Assert.Equal(address + offset, m.SpriteDmaLastAddress);
-        Assert.Equal(address + stride, m.GetLiveSpritePointer(0)); Assert.Equal(expected, m.GetSpriteDmaPos(0));
+        Assert.Equal(address + offset + stride, m.GetLiveSpritePointer(0));
+        Assert.Equal(expected, m.GetSpriteDmaPos(0));
         Assert.True(m.IsHigherPriorityOutputOwned(input + 2));
         Assert.True(m.CanCopperOwnOutputSlot(input + 4));
     }

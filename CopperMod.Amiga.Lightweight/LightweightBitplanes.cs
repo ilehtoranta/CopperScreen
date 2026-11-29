@@ -532,8 +532,22 @@ internal sealed class LightweightBitplanes
         if (TPath.Aga) machine.OnBitplaneWideOutput(plane, wide, bits, cycle);
         else machine.OnBitplaneDataOutput(plane, value, cycle);
         var stride = (uint)(bits / 8);
-        var fetchBase = TPath.Aga ? address & ~(stride - 1) : address;
-        var pointer = MaskAddress(unchecked(fetchBase + stride + (uint)_pendingModulo));
+        var modulo = unchecked((uint)_pendingModulo);
+        uint nextAddress;
+        if (TPath.Aga && mode != 0)
+        {
+            // Alice adds the word offset and the wide address separately.
+            // The terminal modulo cannot carry out of the offset bits.
+            var offsetMask = stride - 1;
+            var wideAddress = unchecked((address & ~offsetMask) + stride + (modulo & ~offsetMask));
+            var wordOffset = unchecked(address + modulo) & offsetMask;
+            nextAddress = wideAddress | wordOffset;
+        }
+        else
+        {
+            nextAddress = unchecked(address + stride + modulo);
+        }
+        var pointer = MaskAddress(nextAddress);
         _pointers[plane] = pointer;
         machine.SetBitplanePointerFromDma(plane, pointer);
         LastOutputCycle = cycle;

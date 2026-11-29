@@ -303,8 +303,7 @@ internal sealed class LightweightSpriteDma
                 break;
         }
 
-        var bytes = (uint)(bits / 8);
-        var pointer = MaskAddress(mode == 0 ? address + 2 : (address & ~(bytes - 1)) + bytes);
+        var pointer = MaskAddress(address + (uint)(bits / 8));
         _pointers[channel] = pointer;
         machine.SetSpritePointerFromDma(channel, pointer);
         LastOutputCycle = cycle;
