@@ -1259,6 +1259,20 @@ unsupported feature. Run the input script through field 30,005 with
 the extended boot probe to capture the results.
 [Egyptian level 2 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v1.json)
 
+On `147a9da`, the retimed route built both bridges and opened the cell.
+Each completed bridge matched all 512 sampled RGB pixels from the
+corresponding WinUAE capture. The first attempt saved 10. Repeating Jump
+as the group crossed under the creature on the upper bridge saved all 20.
+
+The unmodified `147a9da` Release runner reproduced the same results
+bitmap at field 29,094, with the SHA-256 given above. The CPU, hardware
+and output fingerprints were `0xCA26CFC8BED214BA`,
+`0x7F6EC1466E7954BE` and `0x911AC1EAE807DBEF`. The runner reported no
+unsupported features. Use the same PAL A1200 configuration and run the
+697-input workload through field 29,094 with the extended boot probe.
+This replay predates the CIA timer reload change in `e2b8789`.
+[Retimed Egyptian level 2 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v2.json)
+
 WinUAE 6.1 beta 23 independently crossed the upper pool, collected eight
 bricks and built the horizontal bridge from the right bank. The completed
 bridge reproduced all 512 sampled RGB pixels at CopperScreen field
