@@ -109,6 +109,55 @@ public sealed class LightweightAgaReadbackScanTests
         Assert.Equal(0x60002u, m.GetLiveBitplanePointer(4));
     }
 
+    [Theory]
+    [InlineData(52, 73, 169, false)]
+    [InlineData(52, 75, 169, true)]
+    [InlineData(52, 77, 169, false)]
+    [InlineData(52, 83, 169, true)]
+    [InlineData(52, 85, 169, false)]
+    [InlineData(57, 217, 209, true)]
+    public void LateDmaEnableContinuesTheInterruptedFetchStop(
+        int disableLine, int disableClock, int enableClock, bool firstUnitIsTerminal)
+    {
+        using var m = Create();
+        Write(m, 0x08E, 0x2C81);
+        Write(m, 0x090, 0xF0C1);
+        Write(m, 0x092, 0x0030);
+        Write(m, 0x094, 0x00D8);
+        Write(m, 0x100, 0x4200);
+        Write(m, 0x096, 0x8300);
+
+        var disableCycle = disableLine * 454L + disableClock * 2;
+        m.AdvanceHardwareTo(disableCycle);
+        m.WriteCustomRegisterFromCopper(0x096, 0x0100, disableCycle);
+
+        const long restartLine = 58 * 454L;
+        m.AdvanceHardwareTo(restartLine + 160 * 2);
+        Write(m, 0x0E4, 3);
+        Write(m, 0x0E6, 0);
+        Write(m, 0x10A, 0xFFFC);
+        Write(m, 0x100, 0x7401);
+        var enableCycle = restartLine + enableClock * 2;
+        m.AdvanceHardwareTo(enableCycle);
+        m.WriteCustomRegisterFromCopper(0x096, 0x8100, enableCycle);
+
+        // BPL2 is slot three, seven CCKs after the Copper write.
+        var firstOutput = enableCycle + 14;
+        m.AdvanceHardwareTo(firstOutput - 2);
+        Assert.Equal(0x30000u, m.GetLiveBitplanePointer(1));
+        m.AdvanceHardwareTo(firstOutput);
+        Assert.Equal(firstOutput, m.BitplaneLastOutputCycle);
+        Assert.Equal(1, m.BitplaneLastPlane);
+        Assert.Equal(0x30000u, m.BitplaneLastAddress);
+        Assert.Equal(firstUnitIsTerminal ? 0x2FFFEu : 0x30002u, m.GetLiveBitplanePointer(1));
+        if (!firstUnitIsTerminal)
+        {
+            m.AdvanceHardwareTo(firstOutput + 16);
+            Assert.Equal(0x30002u, m.BitplaneLastAddress);
+            Assert.Equal(0x30000u, m.GetLiveBitplanePointer(1));
+        }
+    }
+
     [Fact]
     public void EnablingSpriteScanDoublingCannotCancelAnAcceptedDataAddress()
     {

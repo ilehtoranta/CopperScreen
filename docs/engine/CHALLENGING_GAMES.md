@@ -522,6 +522,72 @@ passed 1,469 tests with seven optional tests skipped.
 Uncovered source-only schedules, line-mode data writes, absolute Copper
 start timing and physical signal measurements remain open.
 
+### World openings
+
+The original SPS 0415 disk pair reaches Stage 1 of all six worlds in
+CopperScreen and cycle-exact WinUAE 6.1 beta 23. The replays use the
+PAL A1200 profile above with both disks inserted in release order.
+Each later-world replay answers the game's original code-wheel prompt,
+enters the game's published stage selector at the title, selects Normal
+difficulty and starts as Zool. Both engines show movement, active enemies
+and the HUD in the sampled gameplay. [Published stage codes](https://www.whdload.de/games/Zool2.html)
+
+| World | Stage selector | CopperScreen final field | Output fingerprint |
+| --- | --- | ---: | --- |
+| [Swan Lake](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-swan-lake-v1.json) | Default | 12,850 | `0xC5DE6296A9A90397` |
+| [Bulberry Hill](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v1.json) | `RONSON` | 9,400 | `0x6F95CFB46160F01B` |
+| [Tooting Common](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-tooting-common-v1.json) | `FUNKYTUT` | 9,800 | `0x5817978FD4854EBB` |
+| [Snaking Pass](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-snaking-pass-v1.json) | `HISSTERIA` | 9,800 | `0x163470576211A56D` |
+| [Mount Ices](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-mount-ices-v1.json) | `7SLURP` | 9,800 | `0x00043BC39E46B119` |
+| [Mental Blockage](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-mental-block-v1.json) | `PLUNGER` | 9,800 | `0x77C0032F29199A86` |
+
+Pass the workload to `--input-script` and set `--frames` to the table
+value. Use `--drives 2` with disk 1 in `--disk` and disk 2 in
+`--disk1`. The Release runner completed each workload without an
+unsupported feature. The replay checks cover the stage openings.
+The Swan Lake replay includes treasure collection, scrolling and a wall
+climb.
+
+### Restarting AGA bitplane DMA inside the fetch window
+
+At the stationary Bulberry Hill start, the preceding build shifted the
+parallax background 16 lores pixels to the left. The Copper clears
+bitplane DMA during the terminal fetch group on line `$39` and
+re-enables it after DDFSTRT on line `$3A`. WinUAE reads BPL2 at
+`$1553E8` in the resumed group and applies modulo `$FFFC`, so the
+next line starts at `$1553E6`. CopperScreen omitted the resumed
+group and started the next line one word ahead.
+
+Alice now latches the DDF window independently of the DMA gate.
+The gate settles two CCKs after DMACON is written. A rising gate
+inside the open window starts the sequencer on the following CCK.
+When the gate falls, the fetch counter can still reach its stop
+phase during the next two CCKs. A paired probe holds the enable
+write fixed and varies the accepted disable write. The retained
+phase determines whether the restart has one terminal group or
+a full group followed by a terminal group. Focused tests check
+the restart slot, BPL2 address and modulo in both cases.
+[WinUAE DDF and bitplane start logic](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/custom.cpp#L9383-L9501)
+
+At CopperScreen field 9,400 all 154,880 sampled playfield RGB values
+match the independent stationary WinUAE capture. The coordinate map
+takes stock x=58–697 and even y=62–544 to CopperScreen `2*x+400`
+and `y/2+27`. The HUD matches 8,722 of 8,960 samples at the two
+capture times. A steady-state dual-playfield probe also matches all
+8,896 samples across the 16 even-plane delays. Odd-plane reads that
+collide with refresh at the line wrap still differ in the isolated
+seven-plane late-enable case. The later stages and physical A1200
+timing remain unverified.
+
+The Banshee mission openings, Lemmings 3 Egyptian scroll, RoboCop 3
+gyropack and P.P. Hammer movement replays retained their final CPU,
+hardware and output fingerprints and all 587 paired bitmap captures.
+Sqrxz reached its v1.2 title by field 1,425 on PAL and NTSC CD32.
+The Release solution built with zero warnings. Engine diagnostics
+passed 1,603 tests with seven optional skips, and all 184 disk tests
+passed. One host ROM-guidance assertion and two desktop launch assertions
+failed identically on the preceding build.
+
 ## P.P. Hammer and His Pneumatic Weapon
 
 The original SPS 2809 disk passed the disk-operation screen, played the
