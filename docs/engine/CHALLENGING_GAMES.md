@@ -1073,6 +1073,33 @@ The CPU, hardware and output fingerprints are
 `0xBE7EE7F1FAC2048E`, `0x9616A680D4C3600A` and
 `0xAE01B76C728341FF`. The runner reported no unsupported feature.
 
+#### Kickstart timing with Copper68k 1.5.17
+
+Changing only the Copper68k package from 1.5.16 to 1.5.17 in a paired
+PAL A500 replay reproduces the difference from the earlier record.
+The 1.5.16 replay matches all 26 older captures and the final
+fingerprints. With 1.5.17, the only different capture is field 2,700,
+where the intro hammer impact is in a different animation phase. The
+gameplay captures from Trap Dance, including field 5,700 and the
+recovery from the trap, match the older replay.
+
+The first timing difference occurs in field 17, before the game
+starts. Kickstart 1.3 writes the slow RAM clear loop's longword as
+two words with `MOVE.L D2,(A0)+` at `$FC060E`. When refresh delays
+the second write, 1.5.17 fetches the fall-through word at `$FC0612`
+in the MOVE's refill phase. Version 1.5.16 defers that read to the
+following `DBF`. The taken branch takes 10 CPU clocks in this slot
+with 1.5.17 and 12 with 1.5.16.
+[Copper68k refill correction](https://github.com/ilehtoranta/CopperMod/commit/dcf353c266c07e1dc775c67f1d0a5ca3d9e7006d)
+
+WinUAE 6.1 beta 24 also fetches `$FC0612` after the low-word write,
+before the two taken-branch refills. In a refresh-aligned sample
+of the same loop clearing Chip RAM in WinUAE, the next destination
+write falls one CCK later than the 1.5.17 result in CopperScreen
+and one CCK earlier than the 1.5.16 result. The ROM-to-RAM
+handoff at that refresh boundary remains open.
+[WinUAE cycle-exact MOVE.L implementation](https://github.com/tonioni/WinUAE/blob/3d21f8548e44d2d0336f8dde2eb21cac2e097d1c/cpuemu_13.cpp#L19300-L19351)
+
 ### Four-plane chipset contention
 
 Another WinUAE changelog entry identifies bitplane DMA taking blitter slots
