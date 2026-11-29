@@ -308,7 +308,10 @@ internal sealed partial class LightweightVideo
                     UpdateEffectiveScrolls();
                     _effectivePlaneCount = GetDecodePlaneCount(_effectiveBplcon0);
                     machine.SetCollisionMode((_effectiveBplcon0 & 0x0400) != 0, _effectivePlaneCount != 0);
-                    _effectivePlaneMask = (1 << _effectivePlaneCount) - 1;
+                    // OCS stops reloading disabled planes. Bits already in the
+                    // shifters continue through the existing pixel lanes.
+                    if (_ecsDisplay || _effectivePlaneCount != 0)
+                        _effectivePlaneMask = (1 << _effectivePlaneCount) - 1;
                     _effectivePlanePairMask = _effectivePlaneMask | (_effectivePlaneMask << 6);
                     UpdateUnsupportedMode();
                     if (_aga) machine.ConfigureAgaSprites(_effectiveBplcon0, _ecsBplcon3, _agaBplcon4, _agaFmode);

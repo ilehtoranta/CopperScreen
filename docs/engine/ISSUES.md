@@ -583,6 +583,48 @@ fields through the capture at field 33,002. The three pixel differences
 are at fields 1,693, 3,800 and 4,249. Every jointly active ready-word
 sample matches, and both leave the demo at field 32,190.
 
+At field 4,249, the first differing bus request follows
+`ADD.W (d16,PC),Dn` at `$0321B8`. Both machines read its operand
+at line 170, CCK 9. Lightweight originally requested the following
+prefetch at CCK 12 and WinUAE requested it at CCK 11. The later grant
+adds another CCK before the Copper list switch. The 68000 now samples
+IPL before reading the operand and refills the queue as part of the
+instruction. The full CPU-only replay matches 30,495 of 30,497 jointly
+active fields at the original raster counters. Only fields 1,693 and
+3,800 differ. Every other capture row is identical to the field 19,535
+qualification.
+
+The field 3,800 trace reaches the first CIA-B access on line 4 at
+the same point relative to the raster. The strobe falls six CPU clocks
+before WinUAE in the running replay. Correcting the phase in a bounded
+diagnostic aligns the later Copper writes, including BPLCON0 at line 178,
+CCKs 65, 77 and 113. Thirty pixels still differ after the write that
+disables the bitplanes. The OCS decoder now lets already-loaded plane
+bits finish shifting. The new plane count still controls reloads.
+With both conditions the field is pixel-identical. A fixed CIA phase
+added from reset does not reproduce the bounded result.
+
+The field 1,693 mismatch develops during the transition from Kickstart
+to the demo. The last track DMA completes at raw line 168 in both
+traces. The same depacker color stream is already on a different beam
+phase before the guest installs the demo's first interrupt vector.
+The disk and depacker traces leave the intervening timing difference open.
+
+The full replay with the PC-relative ADD and OCS shifter fixes matches
+30,495 of 30,497 jointly active fields through field 33,002. Only
+fields 1,693 and 3,800 differ at the original raster counters. Every
+active ready-word sample agrees, and both leave the demo at field
+32,190. The fresh WinUAE capture reproduces the prior hashes and
+field telemetry byte for byte.
+
+In the primary unpacker, `ADDX.L D2,D2` at `$C078D2` can leave only
+six or eight CPU clocks between the refill and the taken DBF target.
+The WinUAE trace has a minimum of ten clocks at that point. A trial
+that preserves the four internal clocks in all three MC68000 dispatch
+paths passes the focused CPU tests. In the cold replay it delays entry
+from field 1,693 to field 1,694 and introduces scene-wide differences.
+The retained replay uses the field 4,249 and OCS shifter corrections.
+
 ### LWA-DISK-010 — Recovery-window phase
 
 The implemented slow receiver consumes two/three nominal source cells sequentially

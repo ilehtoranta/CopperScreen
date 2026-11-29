@@ -54,6 +54,25 @@ public sealed class LightweightVideoTests
     }
 
     [Fact]
+    public void DisablingOcsBitplanesLetsTheLoadedWordFinishShifting()
+    {
+        using var machine = CreateStoppedMachine();
+        ConfigureOnePlane(machine, diwStart: 0x2C81, firstWord: 0x8001);
+        var disableCycle = 44L * LightweightClock.CpuCyclesPerLine +
+            67L * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(disableCycle);
+        machine.WriteCustomRegisterFromCopper(LightweightRegisters.Bplcon0, 0, disableCycle);
+
+        machine.ExecuteFrame();
+        var frame = machine.Framebuffer.Span;
+
+        Assert.Equal(Red, Pixel(frame, 129, 44));
+        Assert.Equal(Black, Pixel(frame, 143, 44));
+        Assert.Equal(Red, Pixel(frame, 144, 44));
+        Assert.Equal(Black, Pixel(frame, 145, 44));
+    }
+
+    [Fact]
     public void DiwClipsAlreadyShiftingBitplaneDataWithoutMovingIt()
     {
         using var machine = CreateStoppedMachine();
