@@ -104,8 +104,79 @@ Both engines show the player, enemies, projectiles, and live scoreboard
 during each mission's opening combat. The native replay reports no
 unsupported features. Its final fingerprints are CPU
 `0xF62E87BF828CA1A1`, hardware `0x1DEDD78A815D1BBC`, and output
-`0x589893C4B4E7A07D`. Boss encounters, ordinary mission progression,
-and physical A1200 output remain unverified.
+`0x589893C4B4E7A07D`.
+
+### Mission 1 twin bombers, carrier deck and storm
+
+CopperScreen `1c47340` and cycle-exact WinUAE 6.1 beta 24 both destroyed the
+twin bombers and continued through the carrier deck to the submarine fight.
+Both used the original SPS 0633 disks and the PAL A1200 baseline. The runs
+used the game's published `FLEV17` unlimited-lives mode and played through
+Mission 1 from its opening. [Published code](https://computerandvideogaming.co.uk/wp-content/uploads/CU/CU88.pdf)
+
+The loss of the first bomber leaves the boss meter half full. Hits on the
+second bomber empty it, and the player-number panel returns after the
+explosion. After the twin bombers, the game scrolls from open water onto
+the carrier and draws the deck turrets, aircraft and projectiles.
+
+| Capture | CopperScreen field | WinUAE frame | RGB samples matched |
+| --- | ---: | ---: | ---: |
+| Half-full boss meter | 19,800 | 17,948 | 3,840 / 3,840 |
+| Second bomber, both wings and tail | 20,350 | 18,326 | 692 / 692 |
+| Second bomber, fuselage | 20,350 | 18,326 | 209 / 240 |
+| Player-number panel after the boss | 22,060 | 19,725 | 3,840 / 3,840 |
+| Carrier deck turret | 23,140 | 20,576 | 5,886 / 5,886 |
+| Full boss meter in the rain | 26,668 | 23,117 | 3,840 / 3,840 |
+| Submarine hull in the rain | 27,478 | 23,575 | 878 / 1,008 |
+
+The rows and columns use the mission-opening coordinate transform above.
+Both panel checks sample WinUAE x=56–183 and even y=262–320. For the bomber
+samples, add offsets of -11 and +28 to WinUAE x and y before applying the
+transform. The wing rectangles are x=396–430 and x=646–678, both at
+y=52–64. The tail is x=488–514, y=222–236, and the fuselage is x=528–537,
+y=156–202. All 31 fuselage differences are from an orange projectile over
+the CopperScreen fuselage at x=528–532, y=190–202 in the aligned view.
+The carrier turret samples WinUAE x=244–352 and even y=90–196, with
+offsets of +57 and +88.
+The submarine hull sample uses x=536–551 and even y=112–236, with offsets
+of +20 and -44. Each of the 130 differing sample pairs contains one of
+the rain overlay colors, which also appear over open water in the same
+captures. The independent runs captured different phases of the rain.
+
+To reproduce the twin-bomber route, run the following from the repository
+root in PowerShell and pass the generated file to the runner. The script
+keeps the existing inputs through field 9,370 and steers into the second
+bomber's lane at field 19,800.
+
+```powershell
+$opening = Get-Content -Raw CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-missions-v1.json | ConvertFrom-Json
+$route = @(
+    $opening | Where-Object frame -le 9370
+    for ($field = 9450; $field -lt 19800; $field += 18) {
+        @{ frame = $field; joystickPort1 = 16 }
+        @{ frame = $field + 15 }
+    }
+    @{ frame = 19800; joystickPort1 = 24 }
+    for ($field = 19900; $field -lt 22060; $field += 18) {
+        @{ frame = $field; joystickPort1 = 16 }
+        @{ frame = $field + 15 }
+    }
+)
+ConvertTo-Json -InputObject $route -Depth 4 | Set-Content -Encoding utf8 banshee-twin-bombers.json
+```
+
+Use `--input-script banshee-twin-bombers.json --frames 22060` and
+`--boot-probe <directory> --boot-probe-interval 600` with the four original
+disks. The unmodified Release runner completed all 22,060 fields with no
+unsupported feature reported. The end-of-replay bitmap shows the first
+helicopter wave with the player-number panel restored and matches the
+interactive capture byte for byte. Its SHA-256 is
+`271535F0E9CA80CBCF061AC784D80DAD6E5FF0966B3DE414B731DC1BC2DEBFE8`.
+The CPU, hardware and output fingerprints are `0xABDDE46C30AB15AC`,
+`0xAD007B2C77410BE0` and `0xC31D273C124CC208`, respectively.
+The carrier and storm samples are from continued interactive play.
+Full mission completion, boss encounters in later missions and physical
+A1200 output remain unverified.
 
 ## Zool 2
 
