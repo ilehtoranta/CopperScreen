@@ -217,6 +217,21 @@ byte for byte. Its SHA-256 is
 `623340A6A289B509C20D1FD0AA4D492EB1502261C9F8AD91D18E275DF8762379`.
 The CPU, hardware and output fingerprints are `0xB0AE0214A10C4399`,
 `0x9AEA7D93D60C2D34` and `0x73F8C9B40058B618`, respectively.
+
+The same 64,005-field Release replay on `6f60ced` retained the final
+BMP and the CPU and hardware fingerprints. It matched 18 of 19
+captured BMPs. At field 3,600, the display memory range
+`$0FB000–$100FFF` matches. The same story image uses different color
+values in 72 guest Copper moves at addresses `$0A15FE–$0A17DA`. The cumulative
+output fingerprint is `0x2E03D1B3B9E1FFE4`.
+
+In the first Styx City battle, all 22,944 sampled road, wall and
+tree pixels match CopperScreen field 66,575 and the four-drive
+WinUAE control. Use the mission-opening transform with +122
+added to WinUAE y. The road sample is x=200–275 and even y=116–190,
+the wall is x=198–273 and even y=240–314, and the tree grove is
+x=434–665 and even y=242–388.
+
 Boss fights in later missions and physical A1200 output remain
 unverified.
 
