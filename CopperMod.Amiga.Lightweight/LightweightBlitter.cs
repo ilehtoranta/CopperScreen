@@ -90,6 +90,7 @@ internal sealed class LightweightBlitter
     private long _cpuRequestCandidateCycle;
     private long _niceYieldCycle;
     private int _startupRemaining;
+    private bool _aliceAreaReloadDelayed;
     private int _phaseIndex;
     private int _phaseCount;
     private int _widthWords;
@@ -207,6 +208,7 @@ internal sealed class LightweightBlitter
         _cpuRequestCandidateCycle = long.MaxValue;
         _niceYieldCycle = long.MaxValue;
         _startupRemaining = 0;
+        _aliceAreaReloadDelayed = false;
         _phaseIndex = 0;
         _phaseCount = 0;
         _widthWords = 0;
@@ -392,17 +394,20 @@ internal sealed class LightweightBlitter
         Start(width, height, cycle, machine);
     }
 
-    private void ReloadLiveAreaSize(int width, int height)
+    private void ReloadLiveAreaSize(int width, int height, bool delayedAliceReload = false)
     {
         // A retained X-stage word still reaches the input shift latch.
         if (_alice)
-            _previousA = (_areaStages & AreaStageX) != 0 ? MaskAreaSourceA() : (ushort)0;
+            _previousA = !delayedAliceReload && (_areaStages & AreaStageX) != 0
+                ? MaskAreaSourceA()
+                : (ushort)0;
         _widthWords = width;
         _height = height;
         _rowY = 0;
         _wordX = 0;
         _areaCompletionCycle = long.MaxValue;
-        _startupRemaining = _alice ? 1 : 2;
+        _aliceAreaReloadDelayed = delayedAliceReload;
+        _startupRemaining = _alice && !delayedAliceReload ? 1 : 2;
     }
 
     internal void WriteAreaControl0(ushort control, bool lowOnly, long cycle)
@@ -615,7 +620,12 @@ internal sealed class LightweightBlitter
             if (_active && (_areaUsesLiveStages || _alice))
             {
                 if (!_areaUsesLiveStages) BeginLiveAreaStages(cycle);
-                ReloadLiveAreaSize(width, height);
+                // If the input clock stalls with a result still in X, that
+                // pulse reaches D after the new counters have been reset.
+                var delayedAliceReload = _alice && (_areaStages & AreaStageX) != 0 &&
+                    (_hasPendingOutput || !_dmaEnabled || !machine.CanBlitterAdvanceControl(cycle) ||
+                        ShouldYieldToCpu(cycle, machine, ownedBusThisCycle));
+                ReloadLiveAreaSize(width, height, delayedAliceReload);
             }
             else
                 Start(width, height, cycle, machine);
@@ -733,6 +743,7 @@ internal sealed class LightweightBlitter
         _active = true;
         _busy = true;
         _zero = true;
+        _aliceAreaReloadDelayed = false;
         _deferredStart = false;
         _copperAreaRestartCycle = long.MaxValue;
         _startCycle = cycle;
@@ -772,18 +783,19 @@ internal sealed class LightweightBlitter
         LightweightA500Machine machine,
         bool ownedBusThisCycle)
     {
+        // The live destination latch still clocks when startup input stalls.
+        if (_areaUsesLiveStages)
+        {
+            TryAcceptPhase(cycle, machine, ownedBusThisCycle);
+            return;
+        }
+
         // Startup requires an available control slot. Area startup also
         // defers when a waiting CPU has earned the next output.
         if (!machine.CanBlitterAdvanceControl(cycle) ||
             (!_lineMode && ShouldYieldToCpu(cycle, machine, ownedBusThisCycle)))
         {
             if (_delayedModuloWrites != 0) ApplyDelayedAreaModulos(cycle, stalled: true, machine);
-            return;
-        }
-
-        if (_areaUsesLiveStages)
-        {
-            TryAcceptPhase(cycle, machine, ownedBusThisCycle);
             return;
         }
 
@@ -1142,7 +1154,7 @@ internal sealed class LightweightBlitter
         var stages = _areaStages;
         var channel = GetLiveAreaChannel(stages);
         _pendingAreaModuloEnabled = channel == AreaChannel.D
-            ? _wordX == 0 && (!_alice || _rowY != 0)
+            ? _wordX == 0 && (!_alice || _rowY != 0 || _aliceAreaReloadDelayed)
             : _wordX == _widthWords - 1;
         if (channel == AreaChannel.D)
         {
@@ -1159,6 +1171,7 @@ internal sealed class LightweightBlitter
         }
 
         AdvanceLiveAreaStages(stages, injectStart);
+        if (injectStart) _aliceAreaReloadDelayed = false;
         if (_pendingAreaWord && _startupRemaining == 0 && IsFinalWord())
         {
             if (_alice && _useD)
@@ -1195,9 +1208,9 @@ internal sealed class LightweightBlitter
         _areaSkipB = skipB;
         _areaSkipY = skipY;
 
-        // Alice holds off the result strobe during restart. The earlier
-        // destination latch and accepted bus phases can still retire.
-        output &= !_alice || (_startupRemaining == 0 && !injectStart);
+        // The stalled X pulse can produce a result in the first startup
+        // phase. Only the new copy's pulses advance the reset counters.
+        output &= !_alice || (!injectStart && (_startupRemaining == 0 || _aliceAreaReloadDelayed));
         // A source pulse held by contention already feeds the restarted copy.
         var startA = injectStart && (!_alice || (stages & AreaStageA) == 0);
         var next = startA ||

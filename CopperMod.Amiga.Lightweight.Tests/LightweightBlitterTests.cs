@@ -865,6 +865,60 @@ public sealed class LightweightBlitterTests
     }
 
     [Theory]
+    [InlineData(0, 0, 0x404A)]
+    [InlineData(8, 0, 0x404A)]
+    [InlineData(8, 4, 0x0404)]
+    public void AliceCopperAreaRestartRetainsInFlightResultWhenCpuTakesFirstSlot(
+        int destinationModulo, int shift, ushort retainedResult)
+    {
+        using var machine = CreateAgaMachine();
+        const uint list = 0x70000;
+        const uint cpuData = 0x40000;
+        const ushort guard = 0xBEEF;
+        ushort[] instructions =
+        [
+            0x4029, 0xFFFE,
+            LightweightRegisters.Bltsize, 0x0050,
+            0x402D, 0xFFFE,
+            LightweightRegisters.Bltsize, 0x0042,
+            0x4601, 0xFFFE,
+            0xFFFF, 0xFFFE
+        ];
+        for (var i = 0; i < instructions.Length; i++)
+            machine.WriteChipWordDma(list + (uint)(2 * i), instructions[i]);
+        for (var i = 0; i < 32; i++)
+        {
+            machine.WriteChipWordDma(SourceA + (uint)(2 * i), (ushort)(0x4000 + 37 * i));
+            machine.WriteChipWordDma(DestinationD + (uint)(2 * i), guard);
+        }
+
+        ConfigureArea(machine, bltcon0: (ushort)(0x09F0 | (shift << 12)));
+        WriteRegister(machine, LightweightRegisters.Bltdmod, (ushort)destinationModulo);
+        WritePointer(machine, LightweightRegisters.Cop1lch, list);
+        WriteRegister(machine, LightweightRegisters.Copcon, 2);
+        WriteRegister(machine, LightweightRegisters.Copjmp1, 0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x82C0);
+
+        const long line = 64 * LightweightClock.CpuCyclesPerLine;
+        const int cck = LightweightClock.CpuCyclesPerColorClock;
+        var cpuCycle = line + 53 * cck;
+        machine.ReadWord(cpuData, ref cpuCycle, M68kBusAccessKind.CpuDataRead);
+        Assert.Equal(line + 57 * cck, cpuCycle);
+        machine.AdvanceHardwareTo(line + 60 * cck);
+        Assert.Equal(retainedResult, machine.ReadChipWordDma(DestinationD + (uint)(4 + destinationModulo)));
+        machine.AdvanceHardwareTo(65 * LightweightClock.CpuCyclesPerLine);
+
+        var expected = Enumerable.Repeat(guard, 32).ToArray();
+        expected[0] = (ushort)(0x4000 >> shift);
+        expected[1] = (ushort)(0x4025 >> shift);
+        expected[2 + destinationModulo / 2] = retainedResult;
+        expected[3 + destinationModulo] = shift == 0 ? (ushort)0x406F : (ushort)0xA406;
+        expected[4 + destinationModulo] = shift == 0 ? (ushort)0x4094 : (ushort)0xF409;
+        Assert.Equal(expected, Enumerable.Range(0, 32)
+            .Select(i => machine.ReadChipWordDma(DestinationD + (uint)(2 * i))));
+    }
+
+    [Theory]
     [InlineData(false, 0x55)]
     [InlineData(true, 0x53)]
     public void AreaStartupRespectsTheCpuGrantAfterCopperAndBitplaneContention(

@@ -826,6 +826,30 @@ probe's first blit has drained, consecutive CopperScreen reads of
 `VHPOSR` are seven CCKs apart. The sampled WinUAE read gaps are five
 or six CCKs.
 
+#### Restart with a stalled result stage
+
+The continuous `-CpuPressure` probe distinguishes a restart that coincides
+with the old result stage from one that can accept the next blitter input
+on the write clock. When the pending CPU read stalls the input, the old
+result stage survives the size reload. The first available slot selects
+the older destination result and clocks the retained stage without
+advancing the new row counter. The destination latch continues to clock
+while the blitter input stalls. Both old results receive the D modulo
+from the reset horizontal counter. The quiet and four-plane controls
+retain their earlier results.
+
+The focused engine tests exercise both zero and positive destination
+modulo and a four-bit A shift. The initial pressured case matches
+WinUAE 6.1 beta 24 in all ten A and D transfers, including their
+addresses, values and relative CCKs. The zero-modulo and shifted
+disk variants also match that case. Those comparisons use the local
+68EC020 prefetch trial to align the CPU data and fetch slots.
+Across 256 destination words in the pressure probe, Chip RAM differences
+drop from 24 to 9 with the same CPU trial. At a later restart, an A read
+retires in the first slot after BLTSIZE and the preceding D result still
+diverges. CPU grants and destination parity over the whole probe remain
+open.
+
 ### Live A source enable
 
 The `-LiveAEnable` probe changes BLTCON0.USEA in both directions
