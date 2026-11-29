@@ -1082,6 +1082,37 @@ for CopperScreen and
 for WinUAE. These checks cover the opening level of each of the three
 tribes and the previously recorded Shadow scrolling route.
 
+#### Egyptian level 1 rescue after the floppy timing change
+
+The original SPS 0625 level 1 route depended on when the first scout
+reached the skill target. After `6f60ced` changed floppy bit delivery,
+the old input replay missed the rescue. At field 11,000, the temple was
+fully lit on `6f60ced` and `10a7e05` while the older `1c47340` run was
+still fading in. At field 16,500, the two newer builds had identical
+bitmaps with the group still on the upper floor. The old replay's
+successful result remained reproducible on `1c47340`.
+
+The [retimed level 1 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level1-v1.json)
+starts from boot with the four original disks in release order. The
+scout cuts through the yellow floor and reaches the exit. The result
+shows all 20 saved at field 14,750 on `147a9da`. Use `--frames 14750`
+with `--boot-probe <directory> --boot-probe-interval 5500`.
+
+The unmodified Release runner completed the 26-input replay with no
+unsupported features. Its final BMP matches the interactive result
+byte for byte, with SHA-256
+`787E1107C6C641901416BA1380A30E7B79517F3886EEFEFF322845D9F24D7B1D`.
+The CPU, hardware and output fingerprints were `0x2A45D11AB27A56F1`,
+`0xFAD8D2AC0CB1669E` and `0xE3DCA3BC4211B04F`, respectively. The Release
+solution built successfully, and the engine diagnostic suite passed
+1,622 tests with seven optional skips.
+
+At field 12,583, 87,860 of 87,898 sampled pixels match the independent
+WinUAE temple capture. The sample covers x=58–697 and even y=86–404,
+excluding lemming rows 196–236 and cursor rectangles x=358–396 and
+678–697 at y=276–310. All 38 differences fall within the statue's face
+at x=336–351 and y=164–170.
+
 ### Egyptian level 2 and scrolling
 
 A replay on CopperScreen `2b47027` used the spade twice on the opening
