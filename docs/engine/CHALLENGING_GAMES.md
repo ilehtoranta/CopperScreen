@@ -68,12 +68,44 @@ The corresponding releases were at 8,565, 8,700, 8,850, 8,985, 9,185 and
 Opening mission captures show horizontal and vertical player movement, enemy
 aircraft, bullets, explosions, scrolling water and updates to the restored
 scoreboard. WinUAE also reached the opening mission with the same disk set.
-This verifies the opening mission and exact scoreboard output at the measured
-checkpoint. Later levels and physical Lisa timing remain open.
+This verifies opening combat and exact scoreboard output at the measured
+checkpoint.
 
 The Release solution build passed with zero warnings. The engine diagnostics
 passed 1,417 tests and skipped seven optional native cases. An isolated build
 of the sprite correction passed all 88 AGA sprite tests.
+
+### All four mission openings
+
+The [19,700-field input replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-missions-v1.json)
+enters combat in all four missions on the PAL A1200 with the original SPS
+0633 disks and the engine from `75306dc`. It types the game's published
+`FLEV17` code at the title, then presses F2, F3 and F4 during gameplay
+to start the later missions. Pass the replay to `--input-script` with
+`--frames 19700`, `--drives 4`, the four disks in release order, and
+`--boot-probe <directory> --boot-probe-interval 50`. The independent
+cycle-exact WinUAE 6.1 beta 23 replay used the same guest controls and
+inserted disks 3 and 4 in DF0 when prompted.
+[Published AGA level selector](https://computerandvideogaming.co.uk/wp-content/uploads/CU/CU88.pdf)
+
+Each mission's “Get Ready” frame matches all 32,768 scoreboard samples
+and all 131,584 playfield samples in WinUAE. The comparison uses
+WinUAE x=56–697 and even y=34–544, with the scoreboard at x=56–183.
+CopperScreen coordinates are `2 * x + 400` and `y / 2 + 27`.
+
+| Mission | CopperScreen Get Ready field | CopperScreen combat field | WinUAE Get Ready capture |
+| --- | ---: | ---: | --- |
+| 1 | 8,850 | 9,450 | `Banshee_Disk1_018.png` |
+| 2 | 11,850 | 13,950 | `Banshee_Disk3_011.png` |
+| 3 | 15,750 | 16,750 | `Banshee_Disk4_007.png` |
+| 4 | 19,050 | 19,700 | `Banshee_Disk4_020.png` |
+
+Both engines show the player, enemies, projectiles, and live scoreboard
+during each mission's opening combat. The native replay reports no
+unsupported features. Its final fingerprints are CPU
+`0xF62E87BF828CA1A1`, hardware `0x1DEDD78A815D1BBC`, and output
+`0x589893C4B4E7A07D`. Boss encounters, ordinary mission progression,
+and physical A1200 output remain unverified.
 
 ## Zool 2
 
