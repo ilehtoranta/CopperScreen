@@ -1241,8 +1241,9 @@ public sealed class LightweightBlitterTests
     }
 
     [Fact]
-    public void LineTextureUsesTheConfiguredStartPhase()
+    public void LineTextureStartsAtBShiftAndWrapsThroughLowerBits()
     {
+        const int rowStride = 0x20;
         for (var shift = 0; shift < 16; shift++)
         {
             using var machine = new LightweightA500Machine();
@@ -1250,16 +1251,20 @@ public sealed class LightweightBlitterTests
             ConfigureLine(
                 machine,
                 baseAddress,
-                rowStride: 0x20,
-                bltcon1: (ushort)(0x0001 | (shift << 12)),
-                texture: 0x8000);
+                rowStride,
+                bltcon1: (ushort)(0x0041 | (shift << 12)),
+                texture: 0x8000,
+                initialAccumulator: -2);
             EnableBlitter(machine, nasty: true);
-            _ = StartBlit(machine, 0x0042);
+            _ = StartBlit(machine, 0x0402);
             AdvanceUntilBlitterIdle(machine);
 
-            Assert.Equal(
-                shift == 0,
-                IsLinePixelSet(machine, baseAddress, 0x20, 0, 0));
+            for (var row = 0; row < 16; row++)
+            {
+                Assert.Equal(
+                    row == ((shift + 1) & 15),
+                    IsLinePixelSet(machine, baseAddress, rowStride, 0, row));
+            }
         }
     }
 

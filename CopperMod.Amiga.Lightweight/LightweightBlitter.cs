@@ -1506,9 +1506,7 @@ internal sealed class LightweightBlitter
     private ushort ComputeLineOutput()
     {
         var lineMask = RotateRight(_dataA, _lineBit);
-        var textureBit = _useB
-            ? (_dataB & (1 << ((_shiftB - _lineIndex) & 0x0F))) != 0
-            : (_dataB & (0x8000 >> ((_shiftB + _lineIndex) & 0x0F))) != 0;
+        var textureBit = (_dataB & (1 << ((_shiftB - _lineIndex) & 0x0F))) != 0;
         var texture = textureBit ? (ushort)0xFFFF : (ushort)0;
         return ApplyMinterm(_minterm, lineMask, texture, _dataC);
     }
