@@ -1428,6 +1428,13 @@ The CPU, hardware and output fingerprints were `0x654AA9C142A04C3D`,
 `0x5C170F10A61A89BE` and `0x5867E3DFDC18BF35`. The final field had
 nonzero audio and the runner reported no unsupported features.
 
+Stock WinUAE 6.1 beta 24 booted the same SPS 0625 release on PAL A1200
+and saved all 20 in normal mode after the Egyptian volume was mounted
+in DF0. The results screen matches CopperScreen field 14,848 at all
+163,840 sampled RGB pixels across WinUAE columns 58–697 and even rows
+34–544. The WinUAE screenshot SHA-256 is
+`9B94CB3CA733CD6B8841C315803FFEDE47321054F914C8FF85998DDAF14E4F5C`.
+
 ### Egyptian level 2 and scrolling
 
 A replay on CopperScreen `2b47027` used the spade twice on the opening
@@ -1665,6 +1672,28 @@ field 38,031. Its CPU, hardware and output fingerprints were
 `0xA641AEE07CA146E0`, `0xFD3153F73B353B72` and
 `0x027B73A2AC9CC001`. It reported no unsupported features.
 [Retimed Egyptian level 3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v2.json)
+
+The [level 3 v3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v3.json)
+continues from the current level 2 rescue with 21 lemmings. Run the
+849 inputs through field 40,518 with
+`--boot-probe <directory> --boot-probe-interval 5500`. After the
+recorded level restart, the playfield at fields 35,523, 37,053 and
+38,000 matches all 102,400 sampled pixels at historical fields
+33,036, 34,566 and 35,513. The completed bridge matches all 256
+samples across columns 426–489 and even rows 198–204. The HUD
+animation differs at the latter two checkpoints.
+
+The unmodified `0ed4c47` Release runner with Copper68k 1.5.18 saved
+all 21 and matched the stepped run's bitmap and Chip RAM at all nine
+checkpoints. The level 3 results bitmap SHA-256 is
+`9985A9175D128EACA3E09C284691ABE1BB57DEEBDA7F353E5B1BF69ABFE6F88B`.
+The CPU, hardware and output fingerprints were
+`0xF9BDF58D66E9B42E`, `0x2D6C9F34ECB0643E` and
+`0x8BA31FD0227B0293`. The final field had nonzero audio and the
+runner reported no unsupported features. The stepped continuation
+entered Egyptian level 4 at field 42,650. The Release solution built
+successfully, and separate engine diagnostics passed 1,655 tests
+with seven optional skips.
 
 ### Egyptian level 4 rescue
 
