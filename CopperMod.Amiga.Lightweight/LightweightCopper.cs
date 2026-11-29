@@ -221,11 +221,16 @@ internal sealed class LightweightCopper
                     AdvanceControlInput(cycle, machine);
                 }
                 else if (phase == CopperInputPhase.WrapDummy && !HasPendingOutput &&
-                    _stage is ControlStage.ReadFirst or ControlStage.ReadSecond)
+                    _stage is ControlStage.ReadFirst or ControlStage.ReadSecond or ControlStage.JumpDiscard)
                 {
                     // The counter's repeated low bit causes a bus read of address zero
                     // without consuming either word of the pending instruction.
                     TryAcceptWord(cycle, WordPurpose.WrapDummy, machine);
+                    if (_stage == ControlStage.JumpDiscard)
+                    {
+                        // The wrap dummy occupies the first post-strobe phase.
+                        _stage = ControlStage.JumpRestart;
+                    }
                 }
                 break;
         }
