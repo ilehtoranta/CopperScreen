@@ -280,6 +280,15 @@ is `B484834FB6F33E6CB64ED8C303D57CF2064287591C49AC8A23DC86F61F85AEDB`.
 The CPU, hardware and output fingerprints were `0x71FCEB556034DF24`,
 `0x98AEB361DA4174B8` and `0x4120F60E0BDFBF3A`, respectively.
 
+The unmodified `2fa175b` Release runner completed the same 120,914-field
+workload after the CIA reload and OCS timing changes. The Mission 3
+briefing matches the earlier result bitmap at field 120,914. The
+captures at fields 36,000, 72,000 and 108,000 also match byte for
+byte. The
+CPU, hardware and output fingerprints were `0x9B71C41DD7F432D8`,
+`0x40464BE14A093EEC` and `0x74DEDCD59B29E46D`, respectively.
+The runner reported no unsupported features.
+
 Mission 3 and Mission 4 boss fights and physical A1200 output remain
 unverified.
 
