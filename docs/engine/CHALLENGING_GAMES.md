@@ -815,7 +815,30 @@ the field 19,474 framebuffer and Chip RAM byte for byte. The framebuffer
 SHA-256 is `217334EC8B5364207DEF2850A6C28B5387432AA5E339792B74B60578920DA483`.
 The same-value write correction reproduced that capture, Chip RAM, audio
 and all three final fingerprints in a second boot replay.
-Independent comparison of the second level remains open.
+
+An independent WinUAE 6.1 beta 23 replay loaded the original Egyptian
+volume in DF0. After selecting a Lemming carrying a spade with the Use
+skill, it opened the gold platform above the exit and saved all 20
+Lemmings. The results screen offered Play Next Level. The second level
+loaded, scrolled to the right edge and returned to the opening position.
+
+The level 2 captures align with the retained CopperScreen replays using
+`nativeX = 2 * x + 400` and `nativeY = y / 2 + 27`. The playfield comparison
+uses WinUAE x=58–697 and even rows 86–404. The wall band uses rows 300–320
+and the skill bar uses rows 410–484. The captures were taken at different
+points in the character movement and timer animation.
+
+| View | CopperScreen field | Playfield RGB matches | Wall band RGB matches | Skill bar RGB matches | WinUAE capture SHA-256 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Opening | 18,184 | 99,010 / 102,400 | 7,024 / 7,040 | 23,864 / 24,320 | `EE72F446D1A2B39C63B2C384A0531E45E43FD736C9CD925674C5D0CFF0443131` |
+| Right edge | 18,614 | 100,678 / 102,400 | 7,040 / 7,040 | 23,134 / 24,320 | `9545E0D69534057D1358864786200E2294D47A0C35A3EAD3B3C7160ECFE40870` |
+| Returned left | 19,474 | 101,100 / 102,400 | 7,040 / 7,040 | 23,010 / 24,320 | `05C3B2B47A41ADF11CE962D341A6CF00F177796364FEC4350D0CAA942765A705` |
+
+On CopperScreen `11b66e0`, the earlier input sequence still reaches
+Egyptian level 1, with no unsupported feature reported through field
+19,474. In that run the recorded tool clicks leave the first level
+uncompleted. Level 2 against that build needs a replay with adjusted
+input timing or saved progression.
 
 ## RoboCop 3
 
