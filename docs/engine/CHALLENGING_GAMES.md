@@ -1387,6 +1387,39 @@ The CPU, hardware and output fingerprints are `0x68043CE16DF16B34`,
 `0x8ADD673D9033B53E` and `0x405D2BD5E3BAFE55`, respectively. Independent WinUAE
 gameplay at this level remains unverified.
 
+### Egyptian level 7 rescue
+
+The original SPS 0625 disks save all 21 lemmings in normal mode on the
+same PAL A1200. The scout cuts through the first wall, jumps the pit,
+and collects the two sucker pickups. The second pickup gives him
+enough charges to reach the upper ledge and collect the shimmier.
+He crosses the ceiling to the two brick boxes and builds a bridge
+to the exit stairs. He then retrieves the spade and cuts the pit's
+left lip from below so the waiting group can climb out.
+
+| CopperScreen field | Observed checkpoint |
+| ---: | --- |
+| 106,598 | The scout has climbed the wall and collected the shimmier. |
+| 109,293 | The scout is traveling left beneath the ceiling. |
+| 109,617 | The scout has collected both brick boxes. |
+| 110,174 | The brick bridge connects to the yellow exit stairs. |
+| 110,739 | The scout has jumped back over the pit and recovered the spade. |
+| 111,538 | The scout and the first followers climb out of the pit. |
+| 112,543 | The result shows all 21 saved. |
+
+Use the [Egyptian level 7 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level7-v1.json)
+with the four original disks, `--frames 112543`, `--boot-probe <directory>`
+and `--boot-probe-interval 5500`. This replay uses 1,972 inputs and
+includes practice restarts. The unmodified Release runner from
+`1c47340` completed all 112,543 fields with no unsupported feature and
+reproduced the interactive result byte for byte. Its BMP SHA-256 is
+`DD49E4DE9A8F81E2D59910A1D02F8426B098DCD433C4EB62A279B4E7801C07CF`.
+The CPU, hardware and output fingerprints were `0x16DDC21D5600FDE1`,
+`0x25FCAE8A342C5672` and `0x48CA72024ACC2009`, respectively.
+
+After the floppy timing change, the same inputs miss the first stage's
+rescue. The independent WinUAE level 7 comparison remains open.
+
 ## RoboCop 3
 
 The initial 2,100-field CopperScreen replay of SPS 0805 reached the expected
