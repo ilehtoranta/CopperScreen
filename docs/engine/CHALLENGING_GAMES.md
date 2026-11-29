@@ -491,6 +491,45 @@ from the verified 14,000-field Lemmings 3 Shadow replay and all 40
 captures and final fingerprints from the preceding 11,600-field
 RoboCop 3 driving replay with the dongle enabled.
 
+### Active area direction changes
+
+The direction bit in BLTCON1 changes live area pointer stepping and the
+sign of the row modulo. CopperScreen previously kept the starting direction
+for the entire blit. The accepted transfer now retires with its old
+direction, and the new direction is visible when the following transfer
+is accepted. The change preserves the existing result and destination
+pipeline. [WinUAE direction and modulo update](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/blitter.cpp#L1409-L1452)
+
+Generate the diagnostic disk with
+`scripts/generate-blitter-area-probe.ps1 -Path <adf> -LiveDirection`.
+Use `-Ocs` for the PAL A500 variant. Both versions copy three rows of
+four words with nonzero source and destination modulos. The matrix has
+two steady controls and three Copper write positions in each direction.
+On both OCS and Alice the earlier engine matched 114 of 192 sampled
+DMA transfers in cycle-exact WinUAE 6.1 beta 24. The corrected engine
+matches all 192 addresses, values and relative slots on each chipset.
+The steady controls establish the three-CCK offset between trace clocks.
+Regression tests also check the ordered destination writes when changing
+from ascending to descending and from descending to ascending.
+
+A separate guest polls BLTBUSY and writes BLTCON1 from the CPU. For
+Alice, the earlier build matches 72 of 96 destination and guard words
+sampled at `$160C0–$1617E`. The corrected build matches all 96. Both
+builds match all 96 words in the OCS CPU-written control.
+
+P.P. Hammer SPS 2809 reached Trap Dance Part Two at field 7,500 with both
+Release builds. The 16 sampled bitmaps and the final CPU, hardware and
+output fingerprints match. The diagnostic suite passed 1,621 tests and
+skipped seven optional tests.
+
+For the ZooL 2 SPS 0415 retention replays the original wheel showed 17
+for the white helmet and yellow pack in window 25. Both Release builds
+used that response with the published movement inputs. The Swan Lake
+wall climb matched all 23 sampled bitmaps through field 12,850. The
+Bulberry Hill replay matched all 17 through field 9,400. Both pairs
+matched their final CPU, hardware and output fingerprints. The three
+gameplay replays completed without unsupported features.
+
 ### Register writes in the original game
 
 A separate diagnostic build traced writes to `$DFF040` through `$DFF074`

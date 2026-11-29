@@ -43,6 +43,61 @@ public sealed class LightweightBlitterTests
     });
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ActiveAreaDirectionChangesAfterTheAcceptedTransfer(bool aga, bool descending)
+    {
+        using var machine = aga ? CreateAgaMachine() : new LightweightA500Machine();
+        const uint list = 0x2000;
+        const uint source = SourceA + 0x30;
+        const uint destination = DestinationD + 0x30;
+        const int line = 64;
+        const int cck = LightweightClock.CpuCyclesPerColorClock;
+        const long lineStart = line * LightweightClock.CpuCyclesPerLine;
+        const int initialValue = 0x4318;
+        var sign = descending ? -1 : 1;
+        for (var word = -16; word <= 16; word++)
+            machine.WriteChipWordDma((uint)((int)source + 2 * word), (ushort)(initialValue + 0x21 * word));
+
+        ConfigureArea(machine, bltcon0: 0x09F0, bltcon1: (ushort)(descending ? 2 : 0));
+        WritePointer(machine, LightweightRegisters.Bltapth, source);
+        WritePointer(machine, LightweightRegisters.Bltdpth, destination);
+        WriteRegister(machine, LightweightRegisters.Bltamod, 2);
+        WriteRegister(machine, LightweightRegisters.Bltdmod, 4);
+        ushort[] copper =
+        [
+            0x4035, 0xFFFE, LightweightRegisters.Bltsize, 0x00C4,
+            0x4041, 0xFFFE, LightweightRegisters.Bltcon1, (ushort)(descending ? 0 : 2),
+            0xFFFF, 0xFFFE
+        ];
+        for (var i = 0; i < copper.Length; i++)
+            WriteWord(machine, list + (uint)(2 * i), copper[i]);
+        WritePointer(machine, LightweightRegisters.Cop1lch, list);
+        WriteRegister(machine, LightweightRegisters.Copcon, 0x8002);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x82C0);
+        WriteRegister(machine, LightweightRegisters.Copjmp1, 0);
+
+        // Reference clocks are normalized to the first A transfer on this line.
+        int[] clocks = [0x40, 0x44, 0x48, 0x4A, 0x4C, 0x4E, 0x50, 0x52, 0x54, 0x56, 0x58, 0x5A];
+        int[] destinationOffsets = [0, 2, 4, 2, -4, -6, -8, -10, -16, -18, -20, -22];
+        int[] sourceWordOffsets = [0, 1, 2, 3, 1, 0, -1, -2, -4, -5, -6, -7];
+        machine.AdvanceHardwareTo(lineStart + 0x3F * cck);
+        for (var i = 0; i < clocks.Length; i++)
+        {
+            var outputCycle = lineStart + clocks[i] * cck;
+            machine.AdvanceHardwareTo(outputCycle - cck);
+            var address = (uint)((int)destination + sign * destinationOffsets[i]);
+            Assert.Equal(address, machine.GetBlitterPointer(LightweightRegisters.Bltdpth));
+            machine.AdvanceHardwareTo(outputCycle);
+            Assert.Equal(outputCycle, machine.BlitterLastOutputCycle);
+            Assert.Equal((ushort)(initialValue + sign * 0x21 * sourceWordOffsets[i]), ReadWord(machine, address));
+        }
+        Assert.False(machine.BlitterActive);
+    }
+
+    [Theory]
     [InlineData(LightweightRegisters.Bltamod, LightweightRegisters.Bltapth, SourceA)]
     [InlineData(LightweightRegisters.Bltbmod, LightweightRegisters.Bltbpth, SourceB)]
     [InlineData(LightweightRegisters.Bltcmod, LightweightRegisters.Bltcpth, SourceC)]

@@ -14,6 +14,7 @@ param(
     [ValidateSet('Full', 'Alternate')][string]$LiveMinterm,
     [switch]$LiveData,
     [switch]$LiveShift,
+    [switch]$LiveDirection,
     [switch]$LiveAEnable,
     [ValidateSet('B', 'BWithC', 'BWithoutA', 'BWithFill', 'C', 'D')][string]$LiveChannels,
     [switch]$Ocs
@@ -40,6 +41,10 @@ if ($LiveAEnable -and ($Overlap -or $LiveModulo -or $LiveMinterm -or $LiveData -
 }
 if ($LiveChannels -and ($Overlap -or $LiveModulo -or $LiveMinterm -or $LiveData -or $LiveShift -or $LiveAEnable)) {
     throw 'Choose the live channel probe separately from other probe variants.'
+}
+
+if ($LiveDirection -and ($Overlap -or $LiveModulo -or $LiveMinterm -or $LiveData -or $LiveShift -or $LiveAEnable -or $LiveChannels -or $Fill)) {
+    throw 'Choose the live direction probe separately from other probe variants and fill.'
 }
 
 $asm = [Collections.Generic.List[uint16]]::new()
@@ -82,7 +87,40 @@ WriteCopperWord 0x0046 0xFFFF
 foreach ($register in 0x0060, 0x0062, 0x0064, 0x0066) { WriteCopperWord $register 0 }
 foreach ($register in 0x0048, 0x004C, 0x0050, 0x0054) { WriteCopperWord $register 1 }
 
-if ($LiveChannels) {
+if ($LiveDirection) {
+    # Keep area mode and the A+D copy selected throughout each probe.
+    Word 0x227C; Word 1; Word 0x6000 # MOVEA.L #$16000,A1
+    Word 0x323C; Word 0xA55A        # MOVE.W #$A55A,D1
+    Word 0x303C; Word 0x0BFF        # MOVE.W #3071,D0
+    Word 0x32C1                    # MOVE.W D1,(A1)+
+    Word 0x51C8; Word 0xFFFC       # DBF D0 to MOVE.W
+
+    for ($i = 0; $i -lt 48; $i++) {
+        WriteWord (0x4000 + $i * 0x21) (0x24000 + 2 * $i)
+    }
+
+    for ($test = 0; $test -lt 8; $test++) {
+        $line = (64 + 6 * $test) -shl 8
+        $target = 0x16100 + 0x200 * $test
+        $descending = $test -eq 1 -or $test -ge 5
+        $before = if ($descending) { 2 } else { 0 }
+        WriteCopperWord ($line + 1) 0xFFFE
+        WriteCopperWord 0x0040 0x09F0
+        WriteCopperWord 0x0042 $before
+        WriteCopperWord 0x0064 2
+        WriteCopperWord 0x0066 4
+        Pointer 0x0050 0x24030
+        Pointer 0x0054 $target
+        WriteCopperWord 0x009C 0x0040
+        WriteCopperWord ($line + 0x35) 0xFFFE
+        WriteCopperWord 0x0058 0x00C4
+        if ($test -ge 2) {
+            $change = 0x41 + 4 * (($test - 2) % 3)
+            WriteCopperWord ($line + $change) 0xFFFE
+            WriteCopperWord 0x0042 ($before -bxor 2)
+        }
+    }
+} elseif ($LiveChannels) {
     $source = 0x24000
     foreach ($register in 0x004C, 0x0050) { WriteCopperWord $register 2 }
     $patterns = @(0xA105, 0x0248, 0x5A00, 0x1030, 0x8000, 0x0001, 0x44C0, 0x0091,

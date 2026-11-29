@@ -71,6 +71,8 @@ internal sealed class LightweightBlitter
     private bool _lineAul;
     private bool _lineSign;
     private bool _descending;
+    private bool _pendingDescending;
+    private long _directionVisibilityCycle;
     private bool _fillEnabled;
     private bool _fillExclusive;
     private bool _fillCarryInitial;
@@ -187,6 +189,8 @@ internal sealed class LightweightBlitter
         _lineAul = false;
         _lineSign = false;
         _descending = false;
+        _pendingDescending = false;
+        _directionVisibilityCycle = long.MaxValue;
         _fillEnabled = false;
         _fillExclusive = false;
         _fillCarryInitial = false;
@@ -427,13 +431,21 @@ internal sealed class LightweightBlitter
         }
     }
 
-    internal void WriteAreaControl1(ushort control)
+    internal void WriteAreaControl1(ushort control, long cycle)
     {
         if (_active && !_lineMode)
         {
             _shiftB = control >> 12;
             _fillCarryInitial = (control & Bltcon1FillCarryIn) != 0;
             _fillCarry = _fillCarryInitial;
+            var descending = (control & Bltcon1Descending) != 0;
+            if (descending != _pendingDescending)
+            {
+                _pendingDescending = descending;
+                _directionVisibilityCycle = descending == _descending
+                    ? long.MaxValue : NextCckAfter(cycle);
+                Publish(_directionVisibilityCycle);
+            }
         }
     }
 
@@ -580,6 +592,13 @@ internal sealed class LightweightBlitter
             CompleteOutput(cycle, machine);
         }
 
+        // The accepted transfer retires before the next direction is visible.
+        if (_directionVisibilityCycle == cycle)
+        {
+            _descending = _pendingDescending;
+            _directionVisibilityCycle = long.MaxValue;
+        }
+
         if (_copperAreaRestartCycle == cycle)
         {
             _copperAreaRestartCycle = long.MaxValue;
@@ -635,6 +654,8 @@ internal sealed class LightweightBlitter
         _useD = (bltcon0 & 0x0100) != 0;
         _areaRequestedChannels = (byte)((bltcon0 >> 8) & 15);
         _descending = !_lineMode && (bltcon1 & Bltcon1Descending) != 0;
+        _pendingDescending = _descending;
+        _directionVisibilityCycle = long.MaxValue;
         _fillEnabled = !_lineMode && _descending &&
             (bltcon1 & (Bltcon1InclusiveFill | Bltcon1ExclusiveFill)) != 0;
         _fillExclusive = !_lineMode &&
@@ -1632,6 +1653,10 @@ internal sealed class LightweightBlitter
         if (_copperAreaRestartCycle != long.MaxValue)
         {
             Publish(_copperAreaRestartCycle);
+        }
+        if (_directionVisibilityCycle != long.MaxValue)
+        {
+            Publish(_directionVisibilityCycle);
         }
         if (_dmaEnableVisibilityCycle != long.MaxValue)
         {

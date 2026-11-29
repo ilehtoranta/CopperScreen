@@ -2273,7 +2273,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         }
         else if (offset == LightweightRegisters.Bltcon1)
         {
-            _blitter.WriteAreaControl1(value);
+            _blitter.WriteAreaControl1(value, cycle);
         }
         if (offset is LightweightRegisters.Diwstrt or LightweightRegisters.Diwstop) DiwHighValid = false;
         if (offset == LightweightRegisters.Diwhigh)
