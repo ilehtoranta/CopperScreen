@@ -763,6 +763,26 @@ unsupported feature. The replay checks cover the stage openings.
 The Swan Lake replay includes treasure collection, scrolling and a wall
 climb.
 
+### Retimed world openings
+
+At field 2,000, the `147a9da` replay shows the helmet and backpack
+for window 25. The CIA reload build 2b8789 shows the book pose
+for the same window. The prompt on 2fa175b has the same bitmap. The earlier Swan Lake and Mental Blockage input files
+stop at the code wheel on `2fa175b`. The retimed inputs answer the
+observed challenge with the original wheel and use the game's menus
+on the same SPS 0415 disks and PAL A1200 configuration.
+
+Both unmodified `2fa175b` Release replays reproduced the stepped
+gameplay bitmaps byte for byte and reported no unsupported features.
+Swan Lake shows treasure collection, scrolling and a wall grab.
+Mental Blockage shows treasure collection and a wall climb beside
+the opening sculpture, with the HUD remaining visible.
+
+| World | Final field | CPU | Hardware | Output |
+| --- | ---: | --- | --- | --- |
+| [Swan Lake](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-swan-lake-v2.json) | 11,772 | `0xD7C038DB2C49DE29` | `0x816784BBB3A3FFB5` | `0x1E32E52345973485` |
+| [Mental Blockage](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-mental-block-v2.json) | 9,800 | `0x8934C4D7521BE35C` | `0x8B0B5E9320F1EF65` | `0x2DFD7A9367FE08B4` |
+
 ### Restarting AGA bitplane DMA inside the fetch window
 
 At the stationary Bulberry Hill start, the preceding build shifted the
