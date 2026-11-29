@@ -918,6 +918,61 @@ public sealed class LightweightBlitterTests
             .Select(i => machine.ReadChipWordDma(DestinationD + (uint)(2 * i))));
     }
 
+    [Fact]
+    public void AliceCopperAreaRestartKeepsDestinationWhenSourceIsAcceptedOnWriteClock()
+    {
+        using var machine = CreateAgaMachine();
+        const uint list = 0x70000;
+        const uint cpuData = 0x40000;
+        const ushort guard = 0xBEEF;
+        ushort[] instructions =
+        [
+            0x5229, 0xFFFE,
+            LightweightRegisters.Bltsize, 0x0050,
+            0x5241, 0xFFFE,
+            LightweightRegisters.Bltsize, 0x0042,
+            0x5801, 0xFFFE,
+            0xFFFF, 0xFFFE
+        ];
+        for (var i = 0; i < instructions.Length; i++)
+            machine.WriteChipWordDma(list + (uint)(2 * i), instructions[i]);
+        for (var i = 0; i < 32; i++)
+        {
+            machine.WriteChipWordDma(SourceA + (uint)(2 * i), (ushort)(0x4000 + 37 * i));
+            machine.WriteChipWordDma(DestinationD + (uint)(2 * i), guard);
+        }
+
+        ConfigureArea(machine, bltcon0: 0x09F0);
+        WriteRegister(machine, LightweightRegisters.Bltdmod, 8);
+        WritePointer(machine, LightweightRegisters.Cop1lch, list);
+        WriteRegister(machine, LightweightRegisters.Copcon, 2);
+        WriteRegister(machine, LightweightRegisters.Copjmp1, 0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x82C0);
+
+        const long line = 82 * LightweightClock.CpuCyclesPerLine;
+        const int cck = LightweightClock.CpuCyclesPerColorClock;
+        (int Request, int Output)[] cpuReads =
+        [
+            (44, 44), (46, 46), (49, 50), (52, 55), (57, 60),
+            (62, 66), (69, 72), (74, 75), (77, 78)
+        ];
+        foreach (var (request, output) in cpuReads)
+        {
+            var cycle = line + request * cck;
+            machine.ReadWord(cpuData, ref cycle, M68kBusAccessKind.CpuDataRead);
+            Assert.Equal(line + (output + 1) * cck, cycle);
+        }
+        machine.AdvanceHardwareTo(83 * LightweightClock.CpuCyclesPerLine);
+
+        var expected = Enumerable.Repeat(guard, 32).ToArray();
+        for (var i = 0; i <= 6; i++) expected[i] = (ushort)(0x4000 + 37 * i);
+        expected[11] = 0x4103;
+        expected[16] = 0x4128;
+        expected[17] = 0x414D;
+        Assert.Equal(expected, Enumerable.Range(0, 32)
+            .Select(i => machine.ReadChipWordDma(DestinationD + (uint)(2 * i))));
+    }
+
     [Theory]
     [InlineData(false, 0x55)]
     [InlineData(true, 0x53)]

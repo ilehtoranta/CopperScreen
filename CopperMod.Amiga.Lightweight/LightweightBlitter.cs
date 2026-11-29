@@ -620,12 +620,23 @@ internal sealed class LightweightBlitter
             if (_active && (_areaUsesLiveStages || _alice))
             {
                 if (!_areaUsesLiveStages) BeginLiveAreaStages(cycle);
-                // If the input clock stalls with a result still in X, that
-                // pulse reaches D after the new counters have been reset.
-                var delayedAliceReload = _alice && (_areaStages & AreaStageX) != 0 &&
-                    (_hasPendingOutput || !_dmaEnabled || !machine.CanBlitterAdvanceControl(cycle) ||
-                        ShouldYieldToCpu(cycle, machine, ownedBusThisCycle));
-                ReloadLiveAreaSize(width, height, delayedAliceReload);
+                if (_alice && _startupRemaining == 0 && _areaStages == AreaStageA &&
+                    _areaDestinationArmed && !_hasPendingOutput && _dmaEnabled &&
+                    machine.CanBlitterAdvanceControl(cycle) &&
+                    !ShouldYieldToCpu(cycle, machine, ownedBusThisCycle))
+                {
+                    TryAcceptLiveAreaPhase(cycle, machine, ownedBusThisCycle);
+                    ReloadLiveAreaSize(width, height, delayedAliceReload: true);
+                }
+                else
+                {
+                    // If the input clock stalls with a result still in X, that
+                    // pulse reaches D after the new counters have been reset.
+                    var delayedAliceReload = _alice && (_areaStages & AreaStageX) != 0 &&
+                        (_hasPendingOutput || !_dmaEnabled || !machine.CanBlitterAdvanceControl(cycle) ||
+                            ShouldYieldToCpu(cycle, machine, ownedBusThisCycle));
+                    ReloadLiveAreaSize(width, height, delayedAliceReload);
+                }
             }
             else
                 Start(width, height, cycle, machine);

@@ -845,9 +845,21 @@ addresses, values and relative CCKs. The zero-modulo and shifted
 disk variants also match that case. Those comparisons use the local
 68EC020 prefetch trial to align the CPU data and fetch slots.
 Across 256 destination words in the pressure probe, Chip RAM differences
-drop from 24 to 9 with the same CPU trial. At a later restart, an A read
-retires in the first slot after BLTSIZE and the preceding D result still
-diverges. CPU grants and destination parity over the whole probe remain
+drop from 24 to 9 with the same CPU trial.
+
+On line 82 a source read can be accepted on the BLTSIZE write clock.
+When the old destination is already armed, that source input advances
+the old shifter before the new startup begins. The two old results
+then drain with the reset counter's modulo. Clearing the destination
+latch on the write clock lost the first old result and counted the
+second toward the restarted copy.
+
+With both changes, all 180 captured A and D transfers across the eight
+pressure cases match WinUAE in channel, address, value and relative
+CCK. A second regression test supplies the measured CPU grant pattern
+and checks the retained destination words. The same CPU trial leaves
+four of 256 destination words different in the full Chip RAM snapshot.
+CPU grant parity across fields and the remaining word differences are
 open.
 
 ### Live A source enable
