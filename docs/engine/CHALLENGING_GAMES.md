@@ -997,9 +997,23 @@ unsupported feature. Run the input script through field 30,005 with
 the extended boot probe to capture the results.
 [Egyptian level 2 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v1.json)
 
-WinUAE 6.1 beta 23 independently crossed the upper pool and collected its
-bricks. The completed bridge and level 2 result still need a matched
-WinUAE replay. The level 2 rescue required no emulator code changes.
+WinUAE 6.1 beta 23 independently crossed the upper pool, collected eight
+bricks and built the horizontal bridge from the right bank. The completed
+bridge reproduced all 512 sampled RGB pixels at CopperScreen field
+19,217. The comparison uses WinUAE columns 298–425 and even rows 202–208
+with the same alignment as the preceding scrolling checks. All 512 of
+those pixels changed between the WinUAE captures before and after building.
+The wall below the pool matched all 24,320 samples across WinUAE columns 58–697 and even rows 330–404.
+The full gameplay view matched 100,988 of 102,400 samples. The cursor and
+characters occupied different positions, and the timer was at a different
+point in its animation.
+
+The completed WinUAE bridge capture has SHA-256
+`7AC2AB08F1361C8B7ADE12849A3C10D593119203D554A519C24BEB4371D5792F`.
+The corresponding CopperScreen bitmap has SHA-256
+`CA374C4EA1768FD70EA71F340A186664E87AB227BA5F8728C22105D96D4FF24C`.
+The lower bridge and result screen still need a matched WinUAE replay.
+The level 2 rescue required no emulator code changes.
 
 ## RoboCop 3
 
