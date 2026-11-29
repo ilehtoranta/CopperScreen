@@ -1281,6 +1281,19 @@ unsupported features. Use the same PAL A1200 configuration and run the
 This replay predates the CIA timer reload change in `e2b8789`.
 [Retimed Egyptian level 2 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v2.json)
 
+On `edb8cf2` after the CIA reload change, the retimed scout built
+both bridges and opened the cell. Each bridge again matched all 512
+sampled WinUAE surface pixels. The adjacent sampled walls matched all
+24,320 pixels below the upper pool and all 8,128 pixels
+above the lower pool.
+
+The unmodified `2fa175b` Release runner saved all 20 with the 688-input
+workload at field 29,223 and reproduced the same results bitmap. The CPU,
+hardware and output fingerprints were `0x3BC9BE782DA2446C`,
+`0x3003CE8C61070A12` and `0xE0C7FD2CD747496C`. The runner reported no
+unsupported features.
+[Post-CIA Egyptian level 2 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v3.json)
+
 WinUAE 6.1 beta 23 independently crossed the upper pool, collected eight
 bricks and built the horizontal bridge from the right bank. The completed
 bridge reproduced all 512 sampled RGB pixels at CopperScreen field
