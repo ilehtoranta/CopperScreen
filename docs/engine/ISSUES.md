@@ -694,6 +694,30 @@ Recording and rebuilt live music/sound effects were accepted. Sub-CCK synchroniz
 transient INTREQR and IPL around acknowledgement remain unverified. Retain the
 held-source regressions; use physical phase evidence to refine propagation.
 
+### LWA-CIA-004 — E-clock timer startup and request publication
+
+A PAL A500 probe measures the interval from the control-register start strobe
+to ICR publication on both timers of both CIAs. WinUAE 6.1 beta 23 reports
+five, eight and twelve E-clocks for force-load starts with latches 1, 4 and 8.
+A start with latch 4 and no force-load takes seven E-clocks. One-shot and
+continuous force-load starts with latch 4 agree. The trace records ICR
+publication before Paula exposes the external interrupt request.
+[Timer start probe](../../scripts/generate-cia-timer-start-probe.ps1)
+
+The counter now fills the E-clock pipeline when a control write starts a
+stopped timer. A simultaneous force-load postpones the first decrement by
+another E-clock. Timer underflows publish ICR on the following E-clock.
+Paula latches the timed CIA request on the following CCK and retains it
+when the guest reads ICR in the intervening phase. Timer counting still
+advances arithmetically between observable boundaries.
+
+The high-byte auto-start probe also takes eight E-clocks with latch 4 in
+WinUAE. Applying the same cold-start delay to that path on CopperScreen
+reproduces a Kickstart disk startup failure in RoboCop 3. Native traces
+first diverge in a CIA-A timer high-byte read at field 109. High-byte
+auto-start, live force-load, external timer input and their physical
+propagation still need phase-level qualification.
+
 ### LWA-INPUT-001 — Keyboard startup and recovery
 
 Digital cold synchronization, FD/held-key/FE startup, F9 retransmission, physical

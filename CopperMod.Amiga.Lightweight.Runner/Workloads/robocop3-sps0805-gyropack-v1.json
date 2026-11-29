@@ -1,0 +1,112 @@
+[
+  {
+    "keyCode": 336,
+    "frame": 3900
+  },
+  {
+    "keyCode": 464,
+    "frame": 3920
+  },
+  {
+    "keyCode": 337,
+    "frame": 4400
+  },
+  {
+    "keyCode": 465,
+    "frame": 4420
+  },
+  {
+    "keyCode": 336,
+    "frame": 5100
+  },
+  {
+    "keyCode": 464,
+    "frame": 5120
+  },
+  {
+    "frame": 5650,
+    "joystickPort1": 16
+  },
+  {
+    "frame": 5660
+  },
+  {
+    "keyCode": 336,
+    "frame": 6100
+  },
+  {
+    "keyCode": 464,
+    "frame": 6110
+  },
+  {
+    "frame": 6750,
+    "joystickPort1": 16
+  },
+  {
+    "frame": 6760
+  },
+  {
+    "frame": 6950,
+    "keyCode": 339
+  },
+  {
+    "frame": 6970,
+    "keyCode": 467
+  },
+  {
+    "frame": 7100,
+    "keyCode": 325
+  },
+  {
+    "frame": 7250,
+    "keyCode": 453
+  },
+  {
+    "frame": 7850,
+    "keyCode": 325
+  },
+  {
+    "frame": 7870,
+    "keyCode": 453
+  },
+  {
+    "keyCode": 337,
+    "frame": 10520
+  },
+  {
+    "keyCode": 465,
+    "frame": 10534
+  },
+  {
+    "keyCode": 336,
+    "frame": 10710
+  },
+  {
+    "keyCode": 464,
+    "frame": 10724
+  },
+  {
+    "keyCode": 334,
+    "frame": 10820
+  },
+  {
+    "keyCode": 462,
+    "frame": 10920
+  },
+  {
+    "keyCode": 332,
+    "frame": 11020
+  },
+  {
+    "keyCode": 460,
+    "frame": 11105
+  },
+  {
+    "keyCode": 320,
+    "frame": 11120
+  },
+  {
+    "keyCode": 448,
+    "frame": 11185
+  }
+]

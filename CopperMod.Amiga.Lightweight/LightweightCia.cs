@@ -202,15 +202,16 @@ internal sealed class LightweightCia
         if ((_interruptMask & TimerAInterrupt) != 0 &&
             (_pendingInterrupts & TimerAInterrupt) == 0)
         {
-            cycle = Math.Min(cycle, _timerA.GetNextUnderflowCycle());
+            cycle = Math.Min(cycle, _timerA.GetNextCpuInterruptCycle());
         }
 
         if ((_interruptMask & TimerBInterrupt) != 0 &&
             (_pendingInterrupts & TimerBInterrupt) == 0)
         {
             var timerB = _timerB.CountsTimerAUnderflows
-                ? (!_timerB.CntGated || CntHigh ? _timerA.GetUnderflowCycleAfterEvents(_timerB.Counter) : long.MaxValue)
-                : _timerB.GetNextUnderflowCycle();
+                ? Math.Min(_timerB.PendingTimerInterruptCycle,
+                    !_timerB.CntGated || CntHigh ? _timerA.GetUnderflowCycleAfterEvents(_timerB.Counter) : long.MaxValue)
+                : _timerB.GetNextCpuInterruptCycle();
             cycle = Math.Min(cycle, timerB);
         }
 
@@ -380,6 +381,7 @@ internal sealed class LightweightCia
     {
         private readonly bool _isTimerB;
         private long _nextTickCycle;
+        private long _pendingTimerInterruptCycle = long.MaxValue;
         private long _pulseEnd = long.MinValue;
         private long _advancedCycle;
         private bool _toggleHigh;
@@ -390,6 +392,7 @@ internal sealed class LightweightCia
         }
 
         internal ushort Latch { get; private set; }
+        internal long PendingTimerInterruptCycle => _pendingTimerInterruptCycle;
         internal int Counter { get; private set; }
         internal byte Control { get; private set; }
         internal bool CountsTimerAUnderflows => _isTimerB && (Control & 0x40) != 0;
@@ -413,6 +416,7 @@ internal sealed class LightweightCia
             Counter = 0;
             Control = 0;
             _nextTickCycle = 0;
+            _pendingTimerInterruptCycle = long.MaxValue;
             _pulseEnd = long.MinValue;
             _advancedCycle = 0;
             _toggleHigh = false;
@@ -444,18 +448,27 @@ internal sealed class LightweightCia
         {
             var wasRunning = Running;
             var wasCpu = CountsCpu;
-            if ((value & 0x10) != 0)
+            var forceLoad = (value & 0x10) != 0;
+            if (forceLoad)
                 Load(cycle);
 
             Control = (byte)(value & 0xEF);
             if (!wasRunning && Running)
-            {
-                _toggleHigh = true;
-                if (Counter <= 0)
-                    Counter = LatchTicks;
-                _nextTickCycle = NextTickAfter(cycle);
-            }
+                Start(cycle, forceLoad);
             else if (Running && !wasCpu && CountsCpu) _nextTickCycle = NextTickAfter(cycle);
+        }
+
+        private void Start(long cycle, bool forceLoad)
+        {
+            _toggleHigh = true;
+            if (Counter <= 0)
+                Counter = LatchTicks;
+
+            // A cold start fills the E-clock input pipeline. A load at
+            // startup discards one additional input before the counter ticks.
+            _nextTickCycle = CountsCpu
+                ? cycle + (forceLoad ? 4 : 3) * CpuCyclesPerTick
+                : NextTickAfter(cycle);
         }
 
         internal long GetNextUnderflowCycle()
@@ -463,6 +476,14 @@ internal sealed class LightweightCia
             if (!Running || !CountsCpu || Counter <= 0)
                 return long.MaxValue;
             return _nextTickCycle + ((Counter - 1L) * CpuCyclesPerTick);
+        }
+
+        internal long GetNextCpuInterruptCycle()
+        {
+            var underflow = GetNextUnderflowCycle();
+            return underflow == long.MaxValue
+                ? _pendingTimerInterruptCycle
+                : Math.Min(_pendingTimerInterruptCycle, underflow + CpuCyclesPerTick);
         }
 
         internal long GetUnderflowCycleAfterEvents(int eventCount)
@@ -484,18 +505,30 @@ internal sealed class LightweightCia
             CiaTimer? timerBUnderflowCounter)
         {
             _advancedCycle = targetCycle;
-            if (!Running || !CountsCpu || targetCycle < _nextTickCycle)
-                return long.MaxValue;
-
             var interruptCycle = long.MaxValue;
+            if (_pendingTimerInterruptCycle <= targetCycle)
+            {
+                interruptCycle = cia.SetPending(interruptBit, _pendingTimerInterruptCycle);
+                _pendingTimerInterruptCycle = long.MaxValue;
+            }
+            if (!Running || !CountsCpu || targetCycle < _nextTickCycle)
+                return interruptCycle;
+
             var underflowCycle = GetNextUnderflowCycle();
             if (underflowCycle <= targetCycle)
             {
-                interruptCycle = cia.SetPending(interruptBit, underflowCycle);
                 var intervalCycles = (long)LatchTicks * CpuCyclesPerTick;
                 var underflows = OneShot
                     ? 1L
                     : 1L + ((targetCycle - underflowCycle) / intervalCycles);
+                // A counter reload and its ICR publication are distinct E-clock
+                // phases. Keep any last underflow whose flag has yet to arrive.
+                var firstPublication = underflowCycle + CpuCyclesPerTick;
+                var lastUnderflowCycle = underflowCycle + ((underflows - 1L) * intervalCycles);
+                if (firstPublication <= targetCycle)
+                    interruptCycle = Math.Min(interruptCycle, cia.SetPending(interruptBit, firstPublication));
+                if (lastUnderflowCycle + CpuCyclesPerTick > targetCycle)
+                    _pendingTimerInterruptCycle = lastUnderflowCycle + CpuCyclesPerTick;
                 if (timerBUnderflowCounter != null)
                 {
                     interruptCycle = Math.Min(
@@ -508,7 +541,6 @@ internal sealed class LightweightCia
                 }
 
                 Counter = LatchTicks;
-                var lastUnderflowCycle = underflowCycle + ((underflows - 1L) * intervalCycles);
                 UnderflowOutputs(lastUnderflowCycle, underflows);
                 _nextTickCycle = lastUnderflowCycle + CpuCyclesPerTick;
                 if (OneShot)

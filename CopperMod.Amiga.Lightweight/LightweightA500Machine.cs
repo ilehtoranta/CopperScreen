@@ -89,6 +89,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private long _nextDeviceCycle = long.MaxValue;
     private long _nextVerticalBlankLatchCycle = long.MaxValue;
     private long _nextCiaInterruptCycle = long.MaxValue;
+    private long _ciaATimedRequestCycle = long.MaxValue;
+    private long _ciaBTimedRequestCycle = long.MaxValue;
     private long _nextInterruptPinEvaluationCycle = long.MaxValue;
     private readonly long[] _interruptRequestVisibilityCycles = new long[15];
     private long _interruptEnableVisibilityCycle = long.MaxValue;
@@ -462,7 +464,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _nextDeviceCycle = long.MaxValue;
         _nextStorageCycle = long.MaxValue;
         _nextVerticalBlankLatchCycle = long.MaxValue;
-        _nextCiaInterruptCycle = long.MaxValue;
+        _nextCiaInterruptCycle = _ciaATimedRequestCycle = _ciaBTimedRequestCycle = long.MaxValue;
         _nextInterruptPinEvaluationCycle = long.MaxValue;
         Array.Fill(_interruptRequestVisibilityCycles, long.MaxValue);
         _interruptEnableVisibilityCycle = long.MaxValue;
@@ -1008,7 +1010,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _nextVerticalBlankLatchCycle = long.MaxValue;
         InvalidateCpuMemoryMap();
         _nextDeviceCycle = long.MaxValue;
-        _nextCiaInterruptCycle = long.MaxValue;
+        _nextCiaInterruptCycle = _ciaATimedRequestCycle = _ciaBTimedRequestCycle = long.MaxValue;
         _nextInterruptPinEvaluationCycle = long.MaxValue;
         Array.Fill(_interruptRequestVisibilityCycles, long.MaxValue);
         _interruptEnableVisibilityCycle = long.MaxValue;
@@ -2621,14 +2623,33 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _serial.Step(cycle, this);
             _nextSerialCycle = _serial.NextCycle;
         }
-        // The timer pipeline has already published ICR. The CPU sees the
-        // resulting external interrupt at the following color clock.
-        HandleCiaInterrupt(ciaA: true, _ciaA.AdvanceTo(cycle), LightweightClock.CpuCyclesPerColorClock);
-        HandleCiaInterrupt(ciaA: false, _ciaB.AdvanceTo(cycle), LightweightClock.CpuCyclesPerColorClock);
+        AdvanceTimedCia(_ciaA, 0x0008, cycle, ref _ciaATimedRequestCycle);
+        AdvanceTimedCia(_ciaB, 0x2000, cycle, ref _ciaBTimedRequestCycle);
         _keyboard.HostDataChanged(_ciaA.SerialSpHigh, cycle);
         UpdateFloppyControlPins(cycle);
         if (cycle == _keyboard.NextCycle) _keyboard.Step(cycle, _ciaA, this);
         RefreshCiaInterruptCycle();
+    }
+
+    private void AdvanceTimedCia(LightweightCia cia, ushort request, long cycle, ref long requestCycle)
+    {
+        if (requestCycle <= cycle)
+        {
+            LatchHardwareInterrupt(request, requestCycle, cpuVisibilityDelay: 0);
+            requestCycle = long.MaxValue;
+        }
+
+        var interruptCycle = cia.AdvanceTo(cycle);
+        if (interruptCycle != long.MaxValue)
+        {
+            // The asynchronous CIA /IRQ reaches Paula on the next CCK.
+            requestCycle = Math.Min(requestCycle, interruptCycle + LightweightClock.CpuCyclesPerColorClock);
+            if (requestCycle <= cycle)
+            {
+                LatchHardwareInterrupt(request, cycle, cpuVisibilityDelay: 0);
+                requestCycle = long.MaxValue;
+            }
+        }
     }
 
     internal void SetKeyboardPins(bool dataHigh, bool clockHigh, long cycle)
@@ -2636,14 +2657,14 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         HandleCiaInterrupt(ciaA: true, _ciaA.SetSerialPins(dataHigh, clockHigh, cycle));
     }
 
-    private void HandleCiaInterrupt(bool ciaA, long interruptCycle, int cpuVisibilityDelay = 8)
+    private void HandleCiaInterrupt(bool ciaA, long interruptCycle)
     {
         if (interruptCycle == long.MaxValue)
             return;
         LatchHardwareInterrupt(
             ciaA ? (ushort)0x0008 : (ushort)0x2000,
             interruptCycle,
-            cpuVisibilityDelay);
+            cpuVisibilityDelay: 8);
     }
 
     private void RefreshCiaInterruptCycle()
@@ -2651,6 +2672,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _nextCiaInterruptCycle = Math.Min(
             _ciaA.GetNextActiveInterruptCycle(),
             _ciaB.GetNextActiveInterruptCycle());
+        _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle,
+            Math.Min(_ciaATimedRequestCycle, _ciaBTimedRequestCycle));
         if (_akiko is null)
             _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle,
                 _ciaA.GetNextTodInterruptCycle(_clock.NextFrameCycle, 0));

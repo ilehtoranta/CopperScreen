@@ -896,13 +896,32 @@ cases. Physical dongle signal timing and later missions remain unverified.
 
 The original three-disk release selected F4 at the Arcade Action headlines
 and entered the gyropack trial by field 10,500 on CopperScreen. The HUD showed
-the objective, altitude, thrust, heading and cannon ammunition. A second
-replay switched to the external camera and exercised the pitch and bank
-controls. It completed 11,525 fields with CPU fingerprint
-`0x30E5AB522869C032`, hardware `0x38467D30EA168A75` and output
-`0x1B0E7D2987B48C9F`. WinUAE reached the same headline and the disk C cutscene.
-The independent flight comparison remains open.
+the altitude, thrust, heading and cannon ammunition. F2 switched to the
+external camera by field 10,625. The recorded cursor-key inputs then
+exercised pitch and bank. The Release replay mounts the original disks in
+DF0–DF2 with Kickstart 1.3, PAL A500 settings and `--robocop3-dongle`. It
+runs for 11,525 fields with a boot-probe interval of 125.
+[Gyropack input script](../../CopperMod.Amiga.Lightweight.Runner/Workloads/robocop3-sps0805-gyropack-v1.json)
 [RoboCop 3 manual](https://www.gamesdatabase.org/Media/SYSTEM/Commodore_Amiga/Manual/formated/Robocop_3_-_1992_-_Ocean_Software_Ltd..htm)
+
+WinUAE 6.1 beta 23 also entered the flight trial at normal speed after
+loading the original disk C. The lower HUD matches all 13,440 sampled
+RGB values across WinUAE columns 60–699 and even rows 444–484. The score
+and efficiency line matches all 4,941 samples across columns 72–620 and
+even rows 142–158. The mapping to CopperScreen is
+`nativeX = x + 198` and `nativeY = (y + 54) / 2`. The 3D scene and
+objective text were captured at different times.
+
+Commit `2a9c1b8` exposed a CIA timer phase error during Kickstart disk
+startup. Its CIA timing change reproduced Guru `0000000B.00C01570`
+before the first guest input. The timer start and interrupt publication
+correction restores the flight replay. The unplugged control still shows
+Access Denied at field 2,500.
+[CIA timing evidence](ISSUES.md#lwa-cia-004--e-clock-timer-startup-and-request-publication)
+
+The Release replay completed 11,525 fields with CPU fingerprint
+`0xF8A298BB399D8448`, hardware `0x9AE3C0F9EA81CDCC` and output
+`0x92C1DCD5B222DA8B`. It reported no unsupported features.
 
 ## Secondary compatibility checks
 

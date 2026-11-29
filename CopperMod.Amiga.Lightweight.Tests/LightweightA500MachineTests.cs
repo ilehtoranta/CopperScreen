@@ -724,17 +724,19 @@ public sealed class LightweightA500MachineTests
         machine.WriteByte(0x00BFD500, 0, ref cycle, M68kBusAccessKind.CpuDataWrite);
         machine.WriteByte(0x00BFDD00, 0x81, ref cycle, M68kBusAccessKind.CpuDataWrite);
         machine.WriteByte(0x00BFDE00, 0x11, ref cycle, M68kBusAccessKind.CpuDataWrite);
-        Assert.Equal(60, machine.NextCiaInterruptCycle);
+        Assert.Equal(106, machine.NextCiaInterruptCycle);
 
-        cycle = 59;
+        cycle = 99;
         var value = wordAccess
             ? machine.ReadWord(0x00BFDD00, ref cycle, M68kBusAccessKind.CpuDataRead)
             : machine.ReadByte(0x00BFDD00, ref cycle, M68kBusAccessKind.CpuDataRead);
 
         Assert.Equal(wordAccess ? 0x81FF : 0x81, value);
-        Assert.Equal(66, cycle);
+        Assert.Equal(106, cycle);
         Assert.Equal(cycle, machine.Cycle);
         Assert.Equal(0, machine.CiaBPendingInterrupts);
+        Assert.Equal(0, machine.Intreq & 0x2000);
+        machine.AdvanceHardwareTo(108);
         Assert.Equal(0x2000, machine.Intreq & 0x2000);
     }
 
@@ -765,8 +767,11 @@ public sealed class LightweightA500MachineTests
         Assert.Equal(6, cycle);
     }
 
-    [Fact]
-    public void CiaBTimerAUnderflowLatchesExternalInterruptAtItsExactCycle()
+    [Theory]
+    [InlineData(0x01, 60)]
+    [InlineData(0x11, 70)]
+    [InlineData(0x19, 70)]
+    public void CiaBTimerAPublishesIcrBeforePaulaLatchesItsRequest(byte control, int publicationDelay)
     {
         using var machine = new LightweightA500Machine();
         long cycle = 0;
@@ -778,23 +783,26 @@ public sealed class LightweightA500MachineTests
         machine.WriteByte(0x00BFD400, 0x03, ref cycle, M68kBusAccessKind.CpuDataWrite);
         machine.WriteByte(0x00BFD500, 0x00, ref cycle, M68kBusAccessKind.CpuDataWrite);
         machine.WriteByte(0x00BFDD00, 0x81, ref cycle, M68kBusAccessKind.CpuDataWrite);
-        machine.WriteByte(0x00BFDE00, 0x11, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        machine.WriteByte(0x00BFDE00, control, ref cycle, M68kBusAccessKind.CpuDataWrite);
 
         Assert.Equal(46, cycle);
-        Assert.Equal(70, machine.NextCiaInterruptCycle);
-        machine.AdvanceHardwareTo(69);
+        var publication = cycle + publicationDelay;
+        Assert.Equal(publication, machine.NextCiaInterruptCycle);
+        machine.AdvanceHardwareTo(publication - 1);
+        Assert.Equal(0, machine.CiaBPendingInterrupts);
         Assert.Equal(0, machine.Intreq & 0x2000);
 
-        machine.AdvanceHardwareTo(70);
-        Assert.Equal(0x2000, machine.Intreq & 0x2000);
+        machine.AdvanceHardwareTo(publication);
+        Assert.Equal(0, machine.Intreq & 0x2000);
         Assert.Equal(LightweightCia.TimerAInterrupt, machine.CiaBPendingInterrupts);
         Assert.Equal(0, machine.InterruptPinLevel);
 
-        machine.AdvanceHardwareTo(71);
+        machine.AdvanceHardwareTo(publication + 1);
         Assert.Equal(0, machine.InterruptPinLevel);
-        machine.AdvanceHardwareTo(72);
+        machine.AdvanceHardwareTo(publication + 2);
+        Assert.Equal(0x2000, machine.Intreq & 0x2000);
         Assert.Equal(6, machine.InterruptPinLevel);
-        Assert.Equal(72, machine.InterruptPinChangeCycle);
+        Assert.Equal(publication + 2, machine.InterruptPinChangeCycle);
     }
 
     [Fact]
@@ -810,14 +818,14 @@ public sealed class LightweightA500MachineTests
         cia.WriteRegister(0x0E, 0x11, 0, out _);
         cia.WriteRegister(0x0F, 0x51, 0, out _);
 
-        Assert.Equal(20, cia.GetNextActiveInterruptCycle());
-        Assert.Equal(long.MaxValue, cia.AdvanceTo(19));
-        Assert.Equal(20, cia.AdvanceTo(20));
+        Assert.Equal(50, cia.GetNextActiveInterruptCycle());
+        Assert.Equal(long.MaxValue, cia.AdvanceTo(49));
+        Assert.Equal(50, cia.AdvanceTo(50));
         Assert.Equal(
             LightweightCia.TimerBInterrupt,
             cia.PendingInterrupts & LightweightCia.TimerBInterrupt);
 
-        var icr = cia.ReadRegister(0x0D, 0xFF, 20, out _);
+        var icr = cia.ReadRegister(0x0D, 0xFF, 50, out _);
         Assert.Equal(0x83, icr);
         Assert.Equal(0, cia.PendingInterrupts);
     }
@@ -835,10 +843,10 @@ public sealed class LightweightA500MachineTests
         cia.WriteRegister(0x0E, 0x11, 0, out _);
         cia.WriteRegister(0x0F, 0x51, 0, out _);
 
-        cia.WriteRegister(0x0F, 0x01, 20, out _);
+        cia.WriteRegister(0x0F, 0x01, 50, out _);
 
         Assert.Equal(3, cia.TimerBCounter);
-        Assert.Equal(50, cia.GetNextActiveInterruptCycle());
+        Assert.Equal(90, cia.GetNextActiveInterruptCycle());
     }
 
     [Fact]
@@ -851,8 +859,8 @@ public sealed class LightweightA500MachineTests
         cia.WriteRegister(0x0D, 0x81, 0, out _);
         cia.WriteRegister(0x0E, 0x19, 0, out _);
 
-        Assert.Equal(20, cia.GetNextActiveInterruptCycle());
-        Assert.Equal(20, cia.AdvanceTo(100));
+        Assert.Equal(60, cia.GetNextActiveInterruptCycle());
+        Assert.Equal(60, cia.AdvanceTo(100));
         Assert.Equal(0, cia.ReadRegister(0x0E, 0xFF, 100, out _) & 1);
         Assert.Equal(long.MaxValue, cia.GetNextActiveInterruptCycle());
     }

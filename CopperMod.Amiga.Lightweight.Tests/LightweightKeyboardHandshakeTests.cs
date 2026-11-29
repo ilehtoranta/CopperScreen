@@ -5,8 +5,8 @@ namespace CopperMod.Amiga.Lightweight.Tests;
 public sealed class LightweightKeyboardHandshakeTests
 {
     [Theory]
-    [InlineData(199, false)]
-    [InlineData(200, true)]
+    [InlineData(229, false)]
+    [InlineData(230, true)]
     public void DirectionWriteCannotEraseAnOutputClockAlreadyReached(long writeCycle, bool reached)
     {
         var cia = new LightweightCia();
@@ -29,11 +29,11 @@ public sealed class LightweightKeyboardHandshakeTests
         cia.WriteRegister(4, 20, 0, out _);
         cia.WriteRegister(5, 0, 0, out _);
         cia.WriteRegister(14, 0x51, 0, out _);
-        cia.WriteRegister(12, 1, 200, out _);
-        Assert.Equal(400, cia.GetNextActiveInterruptCycle());
-        cia.AdvanceTo(399);
+        cia.WriteRegister(12, 1, 230, out _);
+        Assert.Equal(430, cia.GetNextActiveInterruptCycle());
+        cia.AdvanceTo(429);
         Assert.True(cia.SerialCntHigh);
-        cia.AdvanceTo(400);
+        cia.AdvanceTo(430);
         Assert.False(cia.SerialCntHigh);
     }
 
