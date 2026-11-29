@@ -1434,6 +1434,21 @@ unsupported feature. The replay includes practice restarts and ends at
 the level 4 results. An independent WinUAE level 4 rescue remains open.
 [Egyptian level 4 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v1.json)
 
+The retimed replay after the CIA reload and OCS timing changes used
+the same two-scout route. The first scout picked up the suckers at
+field 50,622 and climbed the wall at field 50,772. He built the exit
+staircase with eight bricks. The exit opened by field 52,227, and
+repeated jumps over the yellow post brought the group to the exit.
+
+The unmodified Release runner from `2fa175b` replayed all 1,599 inputs
+and saved all 20 lemmings at field 54,576. The results bitmap matches
+the historical field 54,814 bitmap byte for byte. The CPU, hardware
+and output fingerprints are `0xA41A813C3528E6F7`, `0x2A6D9B48090C48BE`
+and `0x6E3575867E2C031A`. The runner reported no unsupported features.
+Use `--frames 54576` and `--boot-probe` to capture the result. The
+stepped continuation entered Egyptian level 5 at field 57,456.
+[Retimed Egyptian level 4 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v2.json)
+
 ### Egyptian level 5 rescue
 
 The original SPS 0625 disks save all 20 lemmings in normal mode on the same
