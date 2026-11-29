@@ -649,6 +649,28 @@ final field 7,500 fingerprints were CPU
 `0x0EDAD125AA9D132E`. It reported no unsupported feature. Other rooms
 and physical A500 timing remain unverified.
 
+### Trap Dance (Part Two)
+
+The original SPS 2809 disk reaches level 62 in CopperScreen
+`0b254e4` and cycle-exact WinUAE 6.1 beta 23. The replays enter
+`HAMMER` and the published password `IERBDSGD` at the game's prompts.
+[Published level codes](https://manuals.plus/m/20b7a97d11212a193646ac40a312191e3e24a6a49630ad30e22bf2e0d259aa58.pdf)
+
+At CopperScreen field 5,700, all 86,664 sampled RGB values in the
+opening playfield match the independent WinUAE capture with the
+same camera position. The same coordinate map used for level 2
+matches 13,608 of 13,816 HUD samples. The differences are confined
+to the countdown, which reads 796 and 798 at the two captures.
+Both engines show movement and camera scrolling. The CopperScreen
+replay also reaches the trap, loses a life and resumes gameplay.
+
+Use the [level 62 input script](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-v1.json)
+with the PAL A500 configuration and `--frames 7500`. The final
+fingerprints are CPU `0x6B2088970BB725B0`, hardware
+`0xB705B1EB9798011A` and output `0xD3678C8B33ADA01C`.
+The runner reports no unsupported feature. Completion of the
+room and the intermediate levels remain unverified.
+
 ### Four-plane chipset contention
 
 Another WinUAE changelog entry identifies bitplane DMA taking blitter slots
