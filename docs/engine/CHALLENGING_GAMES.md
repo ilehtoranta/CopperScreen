@@ -834,11 +834,28 @@ points in the character movement and timer animation.
 | Right edge | 18,614 | 100,678 / 102,400 | 7,040 / 7,040 | 23,134 / 24,320 | `9545E0D69534057D1358864786200E2294D47A0C35A3EAD3B3C7160ECFE40870` |
 | Returned left | 19,474 | 101,100 / 102,400 | 7,040 / 7,040 | 23,010 / 24,320 | `05C3B2B47A41ADF11CE962D341A6CF00F177796364FEC4350D0CAA942765A705` |
 
-On CopperScreen `11b66e0`, the earlier input sequence still reaches
-Egyptian level 1, with no unsupported feature reported through field
-19,474. In that run the recorded tool clicks leave the first level
-uncompleted. Level 2 against that build needs a replay with adjusted
-input timing or saved progression.
+On CopperScreen `11b66e0`, the retimed replay opens the upper platform with
+one spade carrier and saves all 20 Lemmings. The results screen at field
+15,200 matches all 163,840 RGB samples across WinUAE columns 58–697 and
+even rows 34–544, using the same alignment as the gameplay comparison.
+The input schedule boots from the original SPS 0625 disks and selects Play
+Next Level in the game. It uses PAL A1200, Kickstart 39.106, 2 MiB Chip RAM,
+no Slow RAM, and DF0–DF3 in disk order. Capture every 400 fields through
+field 19,200 with the Release runner's extended boot probe and this input
+script. [Egyptian scroll replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-scroll-v1.json)
+
+| View | CopperScreen field | Playfield RGB matches | Wall band RGB matches | Skill bar RGB matches |
+| --- | ---: | ---: | ---: | ---: |
+| Opening | 18,000 | 98,764 / 102,400 | 7,024 / 7,040 | 23,876 / 24,320 |
+| Right edge | 18,400 | 100,466 / 102,400 | 7,040 / 7,040 | 23,804 / 24,320 |
+| Returned left | 19,200 | 100,964 / 102,400 | 7,040 / 7,040 | 22,950 / 24,320 |
+
+The WinUAE captures are the same three views in the preceding comparison.
+
+The Release boot replay reproduced the result and all three scroll captures
+byte for byte from the interactive run. It completed 19,200 fields with
+CPU fingerprint `0x36DF525AA453F411`, hardware `0xE41EE2CD019C1402`
+and output `0x685BDAF306B0B8EF`. It reported no unsupported features.
 
 ## RoboCop 3
 
