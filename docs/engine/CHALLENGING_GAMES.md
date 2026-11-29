@@ -1555,6 +1555,28 @@ fingerprints are `0x17CBE0F25A39A641`, `0xBD4A029289E0FCC1` and
 `0x779A90B19138A602`, respectively. The replay covers the pursuit
 opening and camera controls.
 
+### Retention after CIA and OCS timing changes
+
+The unmodified Release runner at `2fa175b` completed the same 16,800-field
+Movie Adventure workload on the original SPS 0805 disks. With the dongle
+fitted, it passed protection, showed the suspect van under F8 at field
+16,000 and returned to the cockpit under F1 at field 16,500. The
+unplugged control showed Access Denied at field 3,000.
+
+Of the 35 paired captures against `6f60ced`, 31 BMPs match byte for byte,
+including the Delta City introduction at field 4,500 and the suspect van
+at field 16,000. The turret and pursuit captures at fields 12,500,
+15,500, 16,500 and 16,800 differ in 2,804, 1,112, 10,760 and 4,078 RGB
+pixels respectively, out of 284,204 pixels per capture. The unplugged
+comparison differs by 28 RGB pixels on the last two rendered text rows.
+Later objectives and physical dongle timing remain unverified.
+
+The replay completed without an unsupported feature report. Its CPU,
+hardware and output fingerprints were `0x3E2A6239F5C364CD`,
+`0x7690763AA7709B18` and `0xFAD351F2048581C1`. The Release solution
+built with the retained local FileSystem Service feed. The separate
+engine diagnostics passed 1,629 tests with seven optional skips.
+
 ## Secondary compatibility checks
 
 ### Sly Spy: Secret Agent
