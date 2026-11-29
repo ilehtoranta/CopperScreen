@@ -20,12 +20,12 @@ public sealed class LightweightMultipleDriveTests
             Array.Fill(image, (byte)(0x31 + i * 0x23));
             m.MountAdf(i, image);
         }
-        Pins(m, (byte)(0x7F & ~(8 << selected)));
         Custom(m, 0x09E, 0x8100); // FAST; no WORDSYNC, capture from physical bit zero.
         Custom(m, 0x096, 0x8210);
         Custom(m, 0x022, 0x1000);
-        Custom(m, 0x024, 0x8220); // One complete encoded sector, 1088 bytes.
-        Custom(m, 0x024, 0x8220);
+        Custom(m, 0x024, 0x8221); // A complete encoded sector plus the terminal word.
+        Custom(m, 0x024, 0x8221);
+        Pins(m, (byte)(0x7F & ~(8 << selected)));
         for (var i = 0; i < 4; i++)
             Assert.Equal(i == selected, m.GetDriveState(i).ActiveDma);
         m.AdvanceHardwareTo(m.DiskSerialNextCycle + 150_000);

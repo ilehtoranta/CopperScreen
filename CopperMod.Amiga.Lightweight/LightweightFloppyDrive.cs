@@ -192,7 +192,7 @@ internal sealed class LightweightFloppyDrive
             else _idBit = (_idBit + 1) & 31;
             if (motor != MotorOn)
             {
-                if (!motor && NextBitCycle != long.MaxValue && cycle >= ReadyCycle)
+                if (!motor && NextBitCycle != long.MaxValue)
                     _parkedRevolutionCcks = ElapsedRevolutionCcks(cycle);
                 MotorOn = motor;
                 ReadyCycle = motor ? cycle + MotorSpinUpCycles : long.MaxValue;
@@ -236,10 +236,10 @@ internal sealed class LightweightFloppyDrive
         }
         if (NextBitCycle != long.MaxValue && !mediaChanged) return false;
 
-        // Stop holds the disk's angular position. Resume after spin-up, retaining
-        // the part of the current cell that elapsed before the motor stopped.
+        // Motor activation resumes the nominal bit stream from the parked
+        // cell. The READY pin follows its own startup deadline.
         var elapsed = Math.Min(_parkedRevolutionCcks, TrackRevolutionCcks - 1);
-        var resumeCycle = (Math.Max(cycle, ReadyCycle) + 1) & ~1L;
+        var resumeCycle = (cycle + 1) & ~1L;
         _revolutionStartCycle = resumeCycle - 2L * elapsed;
         ScheduleAtRevolutionPhase(elapsed);
         return true;
@@ -297,12 +297,7 @@ internal sealed class LightweightFloppyDrive
         _bitWholeCcks = LightweightPaulaAudio.PalCpuFrequency / _bitRateDenominator;
         _bitRemainder = LightweightPaulaAudio.PalCpuFrequency % _bitRateDenominator;
         if (preservePhase && MotorOn && NextBitCycle != long.MaxValue)
-        {
-            var elapsed = cycle < ReadyCycle
-                ? Math.Min(_parkedRevolutionCcks, TrackRevolutionCcks - 1)
-                : ElapsedRevolutionCcks(cycle);
-            ScheduleAtRevolutionPhase(elapsed);
-        }
+            ScheduleAtRevolutionPhase(ElapsedRevolutionCcks(cycle));
     }
 
     private void ScheduleAtRevolutionPhase(int elapsed)

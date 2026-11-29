@@ -53,13 +53,42 @@ public sealed class LightweightFloppyDriveTests
     }
 
     [Fact]
-    public void MotorRestartPreservesTheParkedCellAndTheTimeRemainingInIt()
+    public void DiskDmaReceivesDataWhileDriveReadyIsInactive()
+    {
+        using var machine = new LightweightA500Machine();
+        machine.MountAdf(new byte[LightweightFloppyDrive.StandardAdfBytes]);
+        long cycle = 0;
+        Write(machine, 0xBFD300, 0xFF, ref cycle);
+        Write(machine, 0xBFD100, 0x7F, ref cycle);
+        Write(machine, 0xBFD100, 0x77, ref cycle);
+        machine.WriteWord(0xDFF09E, 0x8500, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        machine.WriteWord(0xDFF07E, 0x4489, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        machine.WriteWord(0xDFF096, 0x8210, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        machine.WriteLong(0xDFF020, 0x60000, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        machine.WriteWord(0xDFF024, 0x8004, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        machine.WriteWord(0xDFF024, 0x8004, ref cycle, M68kBusAccessKind.CpuDataWrite);
+
+        cycle += 20_000;
+        machine.AdvanceHardwareTo(cycle);
+
+        Assert.NotEqual(0, Read(machine, 0xBFE001, ref cycle) & 0x20);
+        Assert.Equal(2, machine.Intreq & 2);
+        Assert.False(machine.DiskDmaActive);
+        Assert.NotEqual(0, machine.ReadChipWordDma(0x60000));
+    }
+
+    [Theory]
+    [InlineData(631, false)]
+    [InlineData(260_000, true)]
+    public void MotorRestartPreservesTheParkedCellAndTheTimeRemainingInIt(int cells, bool ready)
     {
         var drive = MountedDrive();
         drive.WriteControlPins(0x77, 0);
         Assert.True(drive.UpdateRotation(0, mediaChanged: true));
-        for (var i = 0; i < 631; i++) drive.AdvanceRotation();
+        for (var i = 0; i < cells; i++) drive.AdvanceRotation();
         var stop = drive.NextBitCycle - 6;
+        Assert.Equal(ready, stop >= drive.ReadyCycle);
+        var parkedBit = drive.BitPosition;
         drive.WriteControlPins(0xFF, stop - 2);
         drive.WriteControlPins(0xF7, stop);
         Assert.False(drive.UpdateRotation(stop, mediaChanged: false));
@@ -69,8 +98,12 @@ public sealed class LightweightFloppyDriveTests
         drive.WriteControlPins(0x7F, restart - 2);
         drive.WriteControlPins(0x77, restart);
         Assert.True(drive.UpdateRotation(restart, mediaChanged: false));
+        Assert.Equal(parkedBit, drive.BitPosition);
+        Assert.Equal(((restart + 1) & ~1L) + 6, drive.NextBitCycle);
 
-        var interrupted = drive.ReadyCycle - 50;
+        for (var i = 0; i < 5; i++) drive.AdvanceRotation();
+        var interrupted = drive.NextBitCycle - 6;
+        Assert.True(interrupted < drive.ReadyCycle);
         drive.WriteControlPins(0xFF, interrupted - 2);
         drive.WriteControlPins(0xF7, interrupted);
         Assert.False(drive.UpdateRotation(interrupted, mediaChanged: false));
@@ -79,8 +112,8 @@ public sealed class LightweightFloppyDriveTests
         drive.WriteControlPins(0x7F, restart - 2);
         drive.WriteControlPins(0x77, restart);
         Assert.True(drive.UpdateRotation(restart, mediaChanged: false));
-        Assert.Equal(631, drive.BitPosition);
-        Assert.Equal(((drive.ReadyCycle + 1) & ~1L) + 6, drive.NextBitCycle);
+        Assert.Equal(parkedBit + 5, drive.BitPosition);
+        Assert.Equal(((restart + 1) & ~1L) + 6, drive.NextBitCycle);
     }
 
     [Fact]

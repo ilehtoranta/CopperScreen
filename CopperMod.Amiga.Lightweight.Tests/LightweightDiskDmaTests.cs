@@ -251,9 +251,11 @@ public sealed class LightweightDiskDmaTests
     }
 
     [Theory]
-    [InlineData(32, 32)]
-    [InlineData(6334, 6333)]
-    public void ActualAdfSerialInputTransfersFollowingWordAndCompletesWithoutAllocation(int words, int storedWords)
+    [InlineData(32, 31, 0)]
+    [InlineData(32, 32, 250)] // Final serial word arrives while the preceding transfer is still pending.
+    [InlineData(6334, 6333, 0)]
+    public void ActualAdfSerialInputTransfersFollowingWordAndCompletesWithoutAllocation(
+        int words, int storedWords, int motorStartDelay)
     {
         using var m = Armed(words, sync: true);
         var image = new byte[LightweightFloppyDrive.StandardAdfBytes];
@@ -262,6 +264,7 @@ public sealed class LightweightDiskDmaTests
         expectedDrive.Mount(image);
         m.MountAdf(image);
         Write(m, 0x09E, 0x8100);
+        m.AdvanceHardwareTo(m.Cycle + motorStartDelay);
         var cycle = m.Cycle;
         m.WriteByte(0xBFD100, 0x77, ref cycle, M68kBusAccessKind.CpuDataWrite);
         m.WriteByte(0xBFD300, 0xFF, ref cycle, M68kBusAccessKind.CpuDataWrite);

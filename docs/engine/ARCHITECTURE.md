@@ -430,6 +430,8 @@ maxima remain cylinder 79 for standard sector/empty drives and 83 for preserved 
 are model limits, not universal physical-drive measurements. See the
 [Desert Strike end-stop comparison](DESERT_STRIKE_END_STOP_2026-09-24.md).
 
+Motor activation resumes nominal spindle motion from the parked phase. The
+selected drive can deliver bits and index pulses before its CIAA READY deadline.
 Unselected running drives keep rotating. Selection/head changes preserve phase;
 mounting/ejecting one drive does not reset another. Reset stops all motors and
 receiver/DMA state while retaining mounted media and cylinders. One shared Paula

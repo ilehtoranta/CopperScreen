@@ -70,11 +70,10 @@ public sealed class LightweightDiskSerialTests
         var serial = new LightweightDiskSerial();
         serial.OnDriveChanged(drive, 0);
         machine.WriteCustomRegisterFromCopper(0x09E, 0x8100, 0);
-        var origin = (drive.ReadyCycle + 1) & ~1L;
         for (long bit = 1; bit <= 5L * LightweightDiskSerial.TrackBits; bit++)
         {
             var denominator = 10L * LightweightDiskSerial.TrackBits;
-            var expected = origin + 2 * ((bit * LightweightPaulaAudio.PalCpuFrequency + denominator - 1) / denominator);
+            var expected = 2 * ((bit * LightweightPaulaAudio.PalCpuFrequency + denominator - 1) / denominator);
             Assert.Equal(expected, drive.NextBitCycle);
             serial.Step(expected, drive, machine);
         }
@@ -305,15 +304,13 @@ public sealed class LightweightDiskSerialTests
     public void ReceiverCrossesFieldBoundaryWithoutDiscardingPartialByte()
     {
         using var machine = RunningMachine();
-        var first = machine.DiskSerialNextCycle;
-        // First arrival is in field 24; extend past field 25 without reset.
-        var target = ((first / LightweightClock.CpuCyclesPerFrame) + 1) * LightweightClock.CpuCyclesPerFrame;
+        var target = LightweightClock.CpuCyclesPerFrame;
         machine.AdvanceHardwareTo(target - 2);
         var bit = machine.DiskBitPosition;
         var next = machine.DiskSerialNextCycle;
         machine.AdvanceHardwareTo(next);
         Assert.Equal(bit + 1, machine.DiskBitPosition);
-        Assert.True(machine.CompletedFrames >= 25);
+        Assert.Equal(1L, machine.CompletedFrames);
     }
 
     [Fact]

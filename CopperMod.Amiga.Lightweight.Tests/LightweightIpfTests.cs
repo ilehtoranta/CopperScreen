@@ -77,13 +77,12 @@ public sealed class LightweightIpfTests
         Assert.Equal(709379, times[^1]);
         for (var i = 1; i < times.Length; i++) Assert.True(times[i] > times[i - 1]);
         var drive = new LightweightFloppyDrive(); drive.MountIpf(prepared); Start(drive);
-        var origin = (drive.ReadyCycle + 1) & ~1L;
         for (var bit = 0; bit < bits; bit++)
         {
-            Assert.Equal(origin + 2L * times[bit + 1], drive.NextBitCycle);
+            Assert.Equal(2L * times[bit + 1], drive.NextBitCycle);
             drive.AdvanceRotation();
         }
-        Assert.Equal(origin + 2L * (709379 + times[1]), drive.NextBitCycle);
+        Assert.Equal(2L * (709379 + times[1]), drive.NextBitCycle);
     }
 
     [Fact]
@@ -112,7 +111,6 @@ public sealed class LightweightIpfTests
         var drive = new LightweightFloppyDrive(); drive.MountIpf(image);
         Assert.Equal(bits, drive.TrackBitLength);
         Start(drive);
-        var origin = (drive.ReadyCycle + 1) & ~1L;
         var captured = new int[bits];
         for (var i = 0; i < bits; i++)
         {
@@ -121,7 +119,7 @@ public sealed class LightweightIpfTests
         }
         for (var i = 0; i < 16; i++) Assert.Equal((data[i / 8] >> (7 - i % 8)) & 1, captured[(bits - 7 + i) % bits]);
         Assert.Equal(1u, drive.Revolution);
-        Assert.Equal(origin + 2L * 709379 + 2 * ((709379L + bits - 1) / bits), drive.NextBitCycle);
+        Assert.Equal(2L * 709379 + 2 * ((709379L + bits - 1) / bits), drive.NextBitCycle);
     }
 
     [Fact]
@@ -169,14 +167,14 @@ public sealed class LightweightIpfTests
     {
         var drive = new LightweightFloppyDrive();
         drive.MountIpf(IpfFixture.Create(new IpfFixture.Track(100000, new byte[12500]), new(110000, new byte[13750], Head: 1)));
-        Start(drive); var origin = (drive.ReadyCycle + 1) & ~1L;
+        Start(drive);
         for (var i = 0; i < 25000; i++) drive.AdvanceRotation();
         var cycle = drive.NextBitCycle - 2;
         drive.WriteControlPins(0x73, cycle);
         Assert.InRange(drive.BitPosition, 27500, 27501);
         Assert.True(drive.NextBitCycle > cycle);
         while (drive.BitPosition != 109999) drive.AdvanceRotation();
-        Assert.Equal(origin + 2L * 709379, drive.NextBitCycle);
+        Assert.Equal(2L * 709379, drive.NextBitCycle);
         drive.ResetControl(); Assert.Equal(0, drive.Head); Assert.Equal(100000, drive.TrackBitLength);
     }
 

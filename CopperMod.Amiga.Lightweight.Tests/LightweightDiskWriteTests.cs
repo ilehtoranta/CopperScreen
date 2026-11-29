@@ -180,7 +180,7 @@ public sealed class LightweightDiskWriteTests
         var cycle = m.Cycle;
         m.WriteByte(0xBFD100, (byte)(0x7F & ~(8 << drive)), ref cycle, M68kBusAccessKind.CpuDataWrite);
         m.WriteByte(0xBFD300, 0xFF, ref cycle, M68kBusAccessKind.CpuDataWrite);
-        m.AdvanceHardwareTo(m.GetDiskNextCycle(drive));
+        m.AdvanceHardwareTo(m.Cycle + LightweightFloppyDrive.MotorSpinUpCycles);
     }
 
     private static void Start(LightweightA500Machine m, int words)
