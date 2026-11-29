@@ -778,9 +778,20 @@ Swan Lake shows treasure collection, scrolling and a wall grab.
 Mental Blockage shows treasure collection and a wall climb beside
 the opening sculpture, with the HUD remaining visible.
 
+Bulberry Hill, Tooting Common, Snaking Pass and Mount Ices also
+reached Stage 1 gameplay on `2fa175b`. Those replays update the
+wheel response and retain the previous stage selectors and game
+controls. The final captures show distinct playfields and the
+HUD for all four worlds. Each runner completed its requested
+fields without reporting an unsupported feature.
+
 | World | Final field | CPU | Hardware | Output |
 | --- | ---: | --- | --- | --- |
 | [Swan Lake](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-swan-lake-v2.json) | 11,772 | `0xD7C038DB2C49DE29` | `0x816784BBB3A3FFB5` | `0x1E32E52345973485` |
+| [Bulberry Hill](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v2.json) | 9,400 | `0x9552A27606F2A87A` | `0x86A08409768BB52D` | `0xA21B838C018D5A33` |
+| [Tooting Common](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-tooting-common-v2.json) | 9,800 | `0x98C01F907E997E69` | `0x8471D4B7DA4AFBA5` | `0xDD108B91B905CB94` |
+| [Snaking Pass](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-snaking-pass-v2.json) | 9,800 | `0x3E0C6FC9316962F1` | `0x419968AB393B785F` | `0xD6046F5E824CB23B` |
+| [Mount Ices](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-mount-ices-v2.json) | 9,800 | `0xEF7DAC35C240D789` | `0x498330F76AD9C881` | `0xCB51F713C663DE9C` |
 | [Mental Blockage](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-mental-block-v2.json) | 9,800 | `0x8934C4D7521BE35C` | `0x8B0B5E9320F1EF65` | `0x2DFD7A9367FE08B4` |
 
 ### Restarting AGA bitplane DMA inside the fetch window
