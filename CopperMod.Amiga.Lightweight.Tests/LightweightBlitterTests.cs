@@ -1436,8 +1436,51 @@ public sealed class LightweightBlitterTests
         Assert.Equal(
             machine.GetBlitterPointer(LightweightRegisters.Bltcpth),
             machine.GetBlitterPointer(LightweightRegisters.Bltdpth));
-        Assert.Equal(baseAddress + rowStride,
+        Assert.Equal(baseAddress + 2 * rowStride,
             machine.GetBlitterPointer(LightweightRegisters.Bltcpth));
+    }
+
+    [Fact]
+    public void OcsLineCanContinueAtTheNextPixelWithoutReloadingPointersOrAShift()
+    {
+        using var machine = new LightweightA500Machine();
+        var address = DestinationD + 0x3400;
+        ConfigureLine(machine, address, rowStride: 0x20, bltcon1: 0x0051,
+            initialAccumulator: -2);
+        WriteRegister(machine, LightweightRegisters.Bltcon0, 0xFBCA);
+        EnableBlitter(machine, nasty: true);
+
+        _ = StartBlit(machine, 0x0042);
+        AdvanceUntilBlitterIdle(machine);
+        _ = StartBlit(machine, 0x0042);
+        AdvanceUntilBlitterIdle(machine);
+        WriteRegister(machine, LightweightRegisters.Bltcon1, 0x0041);
+        _ = StartBlit(machine, 0x0042);
+        AdvanceUntilBlitterIdle(machine);
+        _ = StartBlit(machine, 0x0042);
+        AdvanceUntilBlitterIdle(machine);
+
+        Assert.Equal((ushort)0x0001, ReadWord(machine, address));
+        Assert.Equal((ushort)0xC000, ReadWord(machine, address + 2));
+        Assert.Equal((ushort)0x4000, ReadWord(machine, address + 0x22));
+    }
+
+    [Fact]
+    public void OcsLineCanContinueTheTextureWithoutReloadingBShift()
+    {
+        using var machine = new LightweightA500Machine();
+        var address = DestinationD + 0x3400;
+        ConfigureLine(machine, address, rowStride: 0x20, bltcon1: 0x0041,
+            texture: 0x8000, initialAccumulator: -2);
+        EnableBlitter(machine, nasty: true);
+
+        _ = StartBlit(machine, 0x0042);
+        AdvanceUntilBlitterIdle(machine);
+        _ = StartBlit(machine, 0x0042);
+        AdvanceUntilBlitterIdle(machine);
+
+        Assert.Equal((ushort)0x0000, ReadWord(machine, address));
+        Assert.Equal((ushort)0x8000, ReadWord(machine, address + 0x20));
     }
 
     [Fact]

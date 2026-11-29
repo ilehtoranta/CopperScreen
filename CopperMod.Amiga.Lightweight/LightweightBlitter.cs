@@ -1265,23 +1265,25 @@ internal sealed class LightweightBlitter
     {
         _lineIndex++;
         _rowY = _lineIndex;
+        StepLineAddress();
+        PublishLineRegisters(machine);
         if (_lineIndex >= _lineLength)
         {
-            // The final pixel still advances the error accumulator. Its sign
-            // seeds the next line if software reuses BLTCON1.
-            StepLineError();
+            // Retain the advanced shift phases for the next blit.
+            var bltcon0 = machine.GetCustomRegister(LightweightRegisters.Bltcon0);
+            bltcon0 = (ushort)((bltcon0 & 0x0FFF) | (_lineBit << 12));
+            machine.SetBlitterDataFromDma(LightweightRegisters.Bltcon0, bltcon0);
             var bltcon1 = machine.GetCustomRegister(LightweightRegisters.Bltcon1);
-            bltcon1 = (ushort)((bltcon1 & ~Bltcon1LineSign) |
+            var nextShiftB = (_shiftB - _lineIndex) & 0x0F;
+            bltcon1 = (ushort)((bltcon1 & (0x0FFF & ~Bltcon1LineSign)) |
+                (nextShiftB << 12) |
                 (_lineSign ? Bltcon1LineSign : 0));
             machine.SetBlitterDataFromDma(LightweightRegisters.Bltcon1, bltcon1);
-            PublishLineRegisters(machine);
             PublishMainCompletion(cycle, machine);
             FinishTermination(cycle, machine);
             return;
         }
 
-        StepLineAddress();
-        PublishLineRegisters(machine);
         _phaseIndex = 0;
         PrepareLinePixel();
     }
