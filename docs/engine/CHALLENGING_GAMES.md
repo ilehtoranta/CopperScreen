@@ -1012,8 +1012,24 @@ The completed WinUAE bridge capture has SHA-256
 `7AC2AB08F1361C8B7ADE12849A3C10D593119203D554A519C24BEB4371D5792F`.
 The corresponding CopperScreen bitmap has SHA-256
 `CA374C4EA1768FD70EA71F340A186664E87AB227BA5F8728C22105D96D4FF24C`.
-The lower bridge and result screen still need a matched WinUAE replay.
-The level 2 rescue required no emulator code changes.
+The WinUAE learner replay repeated the approach to the second pool and
+accepted the horizontal build command on the left bank. The finished
+lower bridge matched all 512 sampled RGB pixels in the CopperScreen
+diagnostic capture at field 21,844. The comparison uses reference
+columns 378–505 and even rows 310–316. All 512 pixels changed after
+construction. The full gameplay view matched 101,084 of 102,400 samples,
+including all 8,128 samples in the wall above the pool at columns
+190–697 and even rows 166–196. The WinUAE and CopperScreen bridge
+captures have SHA-256 `9D548CAF38FD809254E3081BF1094DA95B4D375434D85C9E70C66D90EA050A74`
+and `FF3C14E2697BA11324CD0B821963004643264680DC0673E2E5303E82B8966DCF`,
+respectively.
+
+The WinUAE learner replay also opened the prison and freed the occupant.
+The aperture matched 889 of 945 samples at CopperScreen field 22,847
+across reference columns 90–152 and even rows 280–308. The 56 differences
+are all on the CopperScreen cursor at x=138, y=296. The lower bridge
+still matched all 512 samples after the excavation. The normal-mode
+result screen still needs a matched WinUAE replay.
 
 ## RoboCop 3
 
