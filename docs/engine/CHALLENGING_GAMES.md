@@ -977,6 +977,30 @@ byte for byte from the interactive run. It completed 19,200 fields with
 CPU fingerprint `0x36DF525AA453F411`, hardware `0xE41EE2CD019C1402`
 and output `0x685BDAF306B0B8EF`. It reported no unsupported features.
 
+### Egyptian level 2 rescue
+
+A separate boot of the original SPS 0625 disks solved Egyptian level 2 on
+PAL A1200 with Kickstart 39.106, 2 MiB Chip RAM, no Slow RAM and DF0–DF3 in
+release order. The scout used both swimmer tools, built both eight-brick
+bridges, jumped past the creature over the upper pool and opened the
+prison cell with the spade. After releasing the blocker, all 20 Lemmings
+reached the exit. The results screen at field 30,005 offered Play Next
+Level. The same interactive run selected it and loaded Egyptian level 3
+by field 32,995.
+
+The Release runner from `10aa099` reproduced the field 30,005 result
+bitmap byte for byte. Its SHA-256 is
+`D6B63E2AE93BCD1F21CF909440CAC31C496EE63C60DBAA539ED24BC2FAF6D6C0`.
+The CPU, hardware and output fingerprints are `0x0354C0399C833840`,
+`0xE212C401B5ACF6EA` and `0x9C8289B68E67D674`. The runner reported no
+unsupported feature. Run the input script through field 30,005 with
+the extended boot probe to capture the results.
+[Egyptian level 2 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v1.json)
+
+WinUAE 6.1 beta 23 independently crossed the upper pool and collected its
+bricks. The completed bridge and level 2 result still need a matched
+WinUAE replay. The level 2 rescue required no emulator code changes.
+
 ## RoboCop 3
 
 The initial 2,100-field CopperScreen replay of SPS 0805 reached the expected
