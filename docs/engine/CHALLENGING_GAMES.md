@@ -1588,6 +1588,46 @@ before construction and `682676086FFC71C5305651464001C8B13C2163106207190E80AC053
 after construction. The CopperScreen BMP SHA-256 is
 `E25380B61D037F7E5F28D4269BFD8188B5B865E5D888A5A2DBF1B03CF8E2C97C`.
 
+#### Egyptian level 2 rescue after the EC020 timing update
+
+Cold-boot probes without gameplay input reproduce the older CPU and
+Chip RAM state through field 120 on `93aaf9f` with Copper68k 1.5.16.
+The first different sample on `c6bb6c0` with 1.5.17 is field 75.
+The floppy state still matches at field 100 and differs at field 105.
+Using the old EC020 address-wrap behavior on `c6bb6c0` produces the
+same new boot samples.
+
+In a bounded scalar trace, the first change after field 70 is
+`SUB.L D0,($1C,A0)` at Kickstart PC `$F81CD6`. It starts at board
+cycle 9,969,420 on both builds. The previous timing completes it
+at 9,969,437 and the updated timing completes it at 9,969,432.
+Copper68k's displacement arithmetic correction accounts for the
+operand read and posted write in this instruction.
+[MC68020/MC68EC020 User's Manual, §§8.2.1 and 8.2.8](https://www.nxp.com/docs/en/data-sheet/MC68020UM.pdf)
+
+The [retimed level 2 v4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v4.json)
+uses the same PAL A1200 and four original SPS 0625 disks. It keeps the
+recorded level restarts and confirms the horizontal build direction
+once the scout reaches the edge. Run the 745 inputs through field
+33,086 with `--boot-probe <directory> --boot-probe-interval 5500`.
+
+In the stepped run, the bridge surfaces at fields 22,907 and 25,967
+match all 512 samples each from the WinUAE beta 23 upper bridge and
+beta 24 lower bridge. The corresponding wall regions match all 24,320
+and 8,128 samples. The full playfields match 101,030 and 101,970 of
+102,400 samples, respectively.
+
+The unmodified `0ed4c47` Release runner with Copper68k 1.5.18
+saved all 21 and reproduced the stepped result at field 33,086.
+The bitmap and Chip RAM match at all eight saved checkpoints.
+The results bitmap SHA-256 is
+`38FEA5EFC20009DADA87CB816CDDB96EAECFDEDD2AA2F01426DC1E03D3DB8BFB`.
+The CPU, hardware and output fingerprints are `0xA56360CFB12197CA`,
+`0xF00E6040980C1F1E` and `0xAEC65B3B68DD2120`. The final field
+has nonzero audio and the runner reports no unsupported features.
+The Release solution built successfully, and the separate engine
+diagnostic suite passed 1,655 tests with seven optional tests skipped.
+
 ### Egyptian level 3 rescue
 
 The original SPS 0625 disks continue from the Egyptian level 2 result
