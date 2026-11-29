@@ -1589,6 +1589,21 @@ The CPU, hardware and output fingerprints were `0x16DDC21D5600FDE1`,
 After the floppy timing change, the same inputs miss the first stage's
 rescue. The independent WinUAE level 7 comparison remains open.
 
+The [retimed level 7 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level7-v2.json)
+follows the 20-survivor level 6 route with the same original disks and PAL
+A1200. The scout opens the first wall, crosses the ceiling, builds the
+bridge and frees the group from the pit. The results screen reports all
+20 lemmings accounted for. The stepped continuation opens level 8.
+
+Use the 2,238-input script from boot with `--frames 108929`,
+`--boot-probe <directory>`, and `--boot-probe-interval 18000`. The unmodified
+Release runner from `2fa175b` reproduces the results bitmap byte for byte,
+with SHA-256
+`2F5E1E095CCBDAA54DB84F2DA136975179310A6DC1A80C42D4356B5431547E70`.
+The CPU, hardware and output fingerprints are `0x711BE9CFBC850C6D`,
+`0x9B0B377224E550DA` and `0x2F75CD9BED38D393`. The final field had
+nonzero audio and reported no unsupported feature.
+
 ### Egyptian level 8 completion
 
 On the same PAL A1200 and original SPS 0625 disks, the scout leaves
