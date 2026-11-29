@@ -38,9 +38,9 @@
       },
       "Copper68k": {
         "type": "Direct",
-        "requested": "[1.5.17, 1.5.17]",
-        "resolved": "1.5.17",
-        "contentHash": "tp2Uq8IPtDqpcSd7gjxrQ0zRoTt0eaR/Lrp7dr8AziLVpKcDfF1Z6XEHXk+M6Iw/eVV0dpOLIREEpSTLUJTlVA==",
+        "requested": "[1.5.18, 1.5.18]",
+        "resolved": "1.5.18",
+        "contentHash": "+cZxvvXY2NfwcixcA10iwzWIznQ0A+IjGucCBJssLUgzLUAB2PRV9MW1+59QeLdWPRQZVkhmFL0KZSkue6N89w==",
         "dependencies": {
           "CopperFloat": "[1.0.0]"
         }
@@ -63,11 +63,11 @@
       },
       "CopperStart.FileSystem.Service": {
         "type": "Direct",
-        "requested": "[0.5.0-dev.13, 0.5.0-dev.13]",
-        "resolved": "0.5.0-dev.13",
-        "contentHash": "1FscaAshzIGf6asNTFzAQne+/9b2eaw0vZEQEm63Ib7P0o4tXcmXzHxHvkRs3QRO1LOqcEc6udOAirBHdISjLw==",
+        "requested": "[0.5.0-dev.14, 0.5.0-dev.14]",
+        "resolved": "0.5.0-dev.14",
+        "contentHash": "YsTchemMngS6YnEmIm4FZZg0jLi7g/ygdlyCUsPV08o72QXX5ZEkwia9n4KneOtm57wcM67vR1yiIc8yzXVYbw==",
         "dependencies": {
-          "Copper68k": "[1.5.17]"
+          "Copper68k": "[1.5.18]"
         }
       },
       "HotPathGuard.Abstractions": {
@@ -300,15 +300,15 @@
       "copperdisk.filesystem": {
         "type": "Project",
         "dependencies": {
-          "Copper68k": "[1.5.17, 1.5.17]",
+          "Copper68k": "[1.5.18, 1.5.18]",
           "CopperDisk": "[3.0.1, )",
-          "CopperStart.FileSystem.Service": "[0.5.0-dev.13, 0.5.0-dev.13]"
+          "CopperStart.FileSystem.Service": "[0.5.0-dev.14, 0.5.0-dev.14]"
         }
       },
       "coppermod.amiga.lightweight": {
         "type": "Project",
         "dependencies": {
-          "Copper68k": "[1.5.17, 1.5.17]",
+          "Copper68k": "[1.5.18, 1.5.18]",
           "CopperDisk": "[3.0.1, )",
           "NLayer": "[3.0.1, 3.0.1]"
         }
