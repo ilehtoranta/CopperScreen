@@ -44,6 +44,7 @@ internal sealed class CopperScreenSettingsDraft
 	public int RtgVramMb { get; set; }
 
 	public bool RtcEnabled { get; set; }
+	public CopperScreenStartupDiagnostics StartupDiagnostics { get; set; } = CopperScreenStartupDiagnostics.Default;
 
 	public int FloppyDriveCount { get; set; } = 1;
     public LightweightFloppyDriveType[] FloppyDriveTypes { get; } = new LightweightFloppyDriveType[4];
@@ -107,6 +108,7 @@ internal sealed class CopperScreenSettingsDraft
 			RealFastBase = FormatAddress(profile.RealFastRamBase),
 			RtgVramMb = checked((int)(profile.RtgVramSize / (1024 * 1024))),
 			RtcEnabled = profile.RtcEnabled,
+			StartupDiagnostics = profile.StartupDiagnostics,
 			FloppyDriveCount = profile.FloppyDriveCount,
 			CpuBackend = profile.CpuBackend,
 			KickstartSource = profile.KickstartSource,
@@ -154,7 +156,8 @@ internal sealed class CopperScreenSettingsDraft
 			KickstartSource != active.KickstartSource || !string.Equals(KickstartRomPath, active.KickstartRomPath, StringComparison.Ordinal) ||
 			CpuBackend != active.CpuBackend || ChipRamKb != active.ChipRamKb || PseudoFastRamKb != active.PseudoFastRamKb ||
 			PseudoFastBase != active.PseudoFastBase || RealFastRamKb != active.RealFastRamKb || RealFastBase != active.RealFastBase ||
-			RtgVramMb != active.RtgVramMb || RtcEnabled != active.RtcEnabled || FloppyDriveCount != active.FloppyDriveCount || !FloppyDriveTypes.SequenceEqual(active.FloppyDriveTypes) ||
+			RtgVramMb != active.RtgVramMb || RtcEnabled != active.RtcEnabled || StartupDiagnostics.Effective != active.StartupDiagnostics.Effective ||
+			FloppyDriveCount != active.FloppyDriveCount || !FloppyDriveTypes.SequenceEqual(active.FloppyDriveTypes) ||
             FloppyDriveAudio != active.FloppyDriveAudio || !HardDrives.SequenceEqual(active.HardDrives) || !HostDirectories.SequenceEqual(active.HostDirectories);
 
 	public CopperScreenStartupOptions ToStartupOptions(string baseDirectory)
@@ -181,6 +184,7 @@ internal sealed class CopperScreenSettingsDraft
         if (RomVersion != active.RomVersion || KickstartSource != active.KickstartSource || KickstartRomPath != active.KickstartRomPath) changes.Add("ROM");
         if (RtgVramMb != active.RtgVramMb) changes.Add("RTG");
         if (RtcEnabled != active.RtcEnabled) changes.Add("RTC");
+        if (StartupDiagnostics.Effective != active.StartupDiagnostics.Effective) changes.Add("startup diagnostics");
         if (FloppyDriveCount != active.FloppyDriveCount || !FloppyDriveTypes.SequenceEqual(active.FloppyDriveTypes)) changes.Add("floppy hardware");
         if (FloppyDriveAudio != active.FloppyDriveAudio) changes.Add("floppy sounds");
         if (!HardDrives.SequenceEqual(active.HardDrives)) changes.Add("hard disks");
@@ -216,7 +220,8 @@ internal sealed class CopperScreenSettingsDraft
 			KickstartRomPath,
 			rtgVramSize: checked((long)RtgVramMb * 1024 * 1024),
 			chipset: Chipset,
-            kickstartVersion: RomVersion, hostDirectories: HostDirectories.ToArray(), floppyDriveTypes: FloppyDriveTypes);
+            kickstartVersion: RomVersion, hostDirectories: HostDirectories.ToArray(), floppyDriveTypes: FloppyDriveTypes,
+            startupDiagnostics: StartupDiagnostics);
 	}
 
 	public IReadOnlyList<CopperScreenMediaDriveSettings> CreateMediaDrives()
@@ -312,6 +317,7 @@ internal static partial class CopperScreenProfileStore
 					RealFastBase = draft.RealFastRamKb == 0 ? null : draft.RealFastBase,
 					RtgVramMb = draft.RtgVramMb == 0 ? null : draft.RtgVramMb,
 					RtcEnabled = draft.RtcEnabled,
+					StartupDiagnostics = draft.StartupDiagnostics == CopperScreenStartupDiagnostics.Default ? null : draft.StartupDiagnostics,
 					FloppyDriveCount = draft.FloppyDriveCount,
                     FloppyDriveTypes = draft.FloppyDriveTypes.Select(type => type == LightweightFloppyDriveType.HighDensity ? "HD" : "DD").ToArray()
 				},
@@ -455,6 +461,7 @@ internal static partial class CopperScreenProfileStore
 		public int? RtgVramMb { get; set; }
 
 		public bool? RtcEnabled { get; set; }
+		public CopperScreenStartupDiagnostics? StartupDiagnostics { get; set; }
 
 		public int FloppyDriveCount { get; set; }
         public string[]? FloppyDriveTypes { get; set; }

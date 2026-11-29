@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO.Compression;
 using System.Reflection;
 using CopperMod.Amiga.Lightweight;
@@ -30,6 +31,10 @@ if (args.Contains("--help"))
           Optional accelerated CPU clock and zero-wait Fast RAM and ROM with the original motherboard clock.
         --boot-probe <directory> --boot-probe-extended --boot-probe-storage
           Optional diagnostic backing-file snapshots before disposal; observing storage does not flush it.
+        --startup-diagnostic --rom <ROM>
+          Optionally set --startup-ram <default|zero|ff|aa55|uint32 seed> for Chip, Slow and Fast RAM.
+          --startup-delay-cycles <count> delays the first CPU instruction within the first motherboard field.
+          --startup-input-delay-fields <count> shifts all --input-script entries to later fields.
         See docs/COPPERSTART_APP.md for the qualified CopperStart ROM and machine settings.
         """);
     return;
@@ -92,6 +97,11 @@ var probeContinueUnsupported = false;
 var bootProbeInterval = 60;
 var bootProbeExtended = false;
 var bootProbeStorage = false;
+var startupDiagnostic = false;
+string? startupRam = null;
+uint startupRamSeed = 0;
+int? startupDelayCycles = null;
+int? startupInputDelayFields = null;
 var syntheticRom = false;
 try
 {
@@ -276,6 +286,26 @@ for (var i = 0; i < args.Length; i++)
     }
     else if (args[i] == "--boot-probe-extended") bootProbeExtended = true;
     else if (args[i] == "--boot-probe-storage") bootProbeStorage = true;
+    else if (args[i] == "--startup-diagnostic") startupDiagnostic = true;
+    else if (args[i] == "--startup-ram")
+    {
+        if (++i >= args.Length) throw new ArgumentException("--startup-ram requires default, zero, ff, aa55 or a decimal uint32 seed.");
+        startupRam = args[i].ToLowerInvariant();
+        if (startupRam is not ("default" or "zero" or "ff" or "aa55"))
+        {
+            if (!uint.TryParse(startupRam, NumberStyles.None, CultureInfo.InvariantCulture, out startupRamSeed))
+                throw new ArgumentException("--startup-ram requires default, zero, ff, aa55 or a decimal uint32 seed.");
+            startupRam = "seeded";
+        }
+    }
+    else if (args[i] is "--startup-delay-cycles" or "--startup-input-delay-fields")
+    {
+        var option = args[i];
+        if (++i >= args.Length || !int.TryParse(args[i], NumberStyles.None, CultureInfo.InvariantCulture, out var delay))
+            throw new ArgumentException(option + " requires a nonnegative integer.");
+        if (option == "--startup-delay-cycles") startupDelayCycles = delay;
+        else startupInputDelayFields = delay;
+    }
     else if (args[i] == "--input-script" && i + 1 < args.Length) inputScriptPath = args[++i];
     else if (args[i] == "--probe-continue-unsupported") probeContinueUnsupported = true;
 }
@@ -283,6 +313,19 @@ for (var i = 0; i < args.Length; i++)
 syntheticRom = syntheticRomLoop || syntheticRomStop || syntheticCiaTimer || syntheticCopper || syntheticBitplanes ||
     syntheticDisplayDma || syntheticBlitter || syntheticBlitterFill || syntheticBlitterLine || syntheticSprites ||
     syntheticSpriteDma || syntheticPaulaManual || syntheticPaulaDma;
+if (!startupDiagnostic && (startupRam is not null || startupDelayCycles.HasValue || startupInputDelayFields.HasValue))
+    throw new ArgumentException("Startup RAM and delay options require --startup-diagnostic.");
+if (startupDiagnostic)
+{
+#if LIGHTWEIGHT_STARTUP_DIAGNOSTIC
+    if (romPath is null || syntheticRom)
+        throw new ArgumentException("--startup-diagnostic requires a boot ROM and no synthetic workload.");
+    if (startupInputDelayFields.HasValue && inputScriptPath is null)
+        throw new ArgumentException("--startup-input-delay-fields requires --input-script.");
+#else
+    throw new ArgumentException("--startup-diagnostic requires the current engine source build.");
+#endif
+}
 if (cd32)
 {
 #if LIGHTWEIGHT_CD32
@@ -522,9 +565,38 @@ var todStartCycle = machine.Cycle;
 var todStartFrame = machine.CompletedFrames;
 var bootProbe = bootProbeDirectory is null ? null : new NativeBootProbe(
     bootProbeDirectory, probeContinueUnsupported, bootProbeInterval, bootProbeExtended, bootProbeStorage ? hardfiles : null);
-var inputScript = inputScriptPath is null ? null : new NativeInputScript(inputScriptPath,
-    path => ReadImage(path, ".adf", ".adz", ".dms", ".ipf", ".scp"), driveCount, cd32);
-if (bootProbe is null && inputScript?.ChangesMediaBetween(warmup, checked(warmup + frames)) == true)
+NativeInputScript? inputScript;
+try
+{
+    inputScript = inputScriptPath is null ? null : new NativeInputScript(inputScriptPath,
+        path => ReadImage(path, ".adf", ".adz", ".dms", ".ipf", ".scp"), driveCount, cd32,
+        startupInputDelayFields.GetValueOrDefault());
+#if LIGHTWEIGHT_STARTUP_DIAGNOSTIC
+    if (startupDiagnostic)
+    {
+        var ramPattern = startupRam switch
+        {
+            "zero" => StartupRamPattern.Zero,
+            "ff" => StartupRamPattern.Ones,
+            "aa55" => StartupRamPattern.Checkerboard,
+            "seeded" => StartupRamPattern.Seeded,
+            _ => StartupRamPattern.Default
+        };
+        machine.PrepareStartupDiagnostic(ramPattern, startupRamSeed, startupDelayCycles.GetValueOrDefault());
+        var ramSetting = ramPattern == StartupRamPattern.Seeded
+            ? startupRamSeed.ToString(CultureInfo.InvariantCulture)
+            : startupRam ?? "default";
+        Console.WriteLine(FormattableString.Invariant($"STARTUP_DIAGNOSTIC v1 ram={ramSetting} delayCycles={startupDelayCycles.GetValueOrDefault()} inputDelayFields={startupInputDelayFields.GetValueOrDefault()} (diagnostic run only)"));
+    }
+#endif
+}
+catch (ArgumentException ex) when (startupDiagnostic)
+{
+    Console.Error.WriteLine("Configuration error: " + ex.Message);
+    Environment.ExitCode = 2;
+    return;
+}
+if (!startupDiagnostic && bootProbe is null && inputScript?.ChangesMediaBetween(warmup, checked(warmup + frames)) == true)
     throw new ArgumentException("Scripted media changes must precede measurement or use --boot-probe.");
 for (var frame = 0; frame < warmup; frame++)
 {
@@ -632,6 +704,7 @@ if (inputReplay)
 }
 if (wideOutput) workload += "-wide";
 if (hires) workload += "-hires";
+if (startupDiagnostic) workload += "-startup-diagnostic";
 var timingPolicy = cd32 ? "cd32-initial-v1" : machine.IsAga ? cpuModel == M68kCpuModel.M68EC020 ? "a1200-initial-v1" : "a1200-accelerator-v1" : "ocs-accelerator-v1";
 Console.WriteLine($"engine={(cd32 ? "lightweight-cd32" : "lightweight-a500")} workload={workload}{(cpuModel == M68kCpuModel.M68000 ? string.Empty : $" cpuModel={cpuModel} timingPolicy={timingPolicy}")} executionMode={cpuExecutionMode} cpuMode={(scalarCpu ? "scalar" : "conservative-batch")} warmup={warmup} frames={frames} completed={machine.CompletedFrames} fps={frames / stopwatch.Elapsed.TotalSeconds:F2} cycle={machine.Cycle} cpu=0x{cpuChecksum:X16} hardware=0x{hardwareChecksum:X16} output=0x{checksum:X16} pixels={machine.Framebuffer.Length} audioSamples={machine.AudioSamples.Length} pcm={(producesPcm ? "real" : "placeholder")} allocated={allocatedBytes} adf={machine.IsAdfMounted} unsupported={unsupported}");
 if (unsupported != "none")

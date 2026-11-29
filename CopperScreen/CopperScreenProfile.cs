@@ -58,7 +58,8 @@ internal sealed class CopperScreenProfile
 		bool autoStartWorkbenchStartupSequence,
         string? configPath,
         IReadOnlyList<CopperMod.Amiga.Lightweight.LightweightHostDirectoryConfiguration>? hostDirectories = null,
-        IReadOnlyList<LightweightFloppyDriveType>? floppyDriveTypes = null)
+        IReadOnlyList<LightweightFloppyDriveType>? floppyDriveTypes = null,
+        CopperScreenStartupDiagnostics? startupDiagnostics = null)
 	{
 		Id = id;
 		DisplayName = displayName switch
@@ -76,6 +77,7 @@ internal sealed class CopperScreenProfile
 		RealFastRamBase = realFastRamBase;
 		RtgVramSize = rtgVramSize;
 		RtcEnabled = rtcEnabled;
+		StartupDiagnostics = (startupDiagnostics ?? CopperScreenStartupDiagnostics.Default).Validate();
 		FloppyDriveCount = floppyDriveCount;
         if (floppyDriveTypes is { Count: > 4 } || floppyDriveTypes?.Any(type => !Enum.IsDefined(type)) == true)
             throw new InvalidOperationException("machine.floppyDriveTypes must contain up to four DD or HD drive types.");
@@ -127,6 +129,8 @@ internal sealed class CopperScreenProfile
 	public long RtgVramSize { get; }
 
 	public bool RtcEnabled { get; }
+
+	public CopperScreenStartupDiagnostics StartupDiagnostics { get; }
 
 	public int FloppyDriveCount { get; }
     public IReadOnlyList<LightweightFloppyDriveType> FloppyDriveTypes { get; }
@@ -326,7 +330,8 @@ internal sealed class CopperScreenProfile
 			input,
 			presentationOptions,
 			autoStartWorkbenchStartupSequence,
-            Path.GetFullPath(path), config.HostDirectories, machine.FloppyDriveTypes?.Select(ParseFloppyDriveType).ToArray());
+            Path.GetFullPath(path), config.HostDirectories, machine.FloppyDriveTypes?.Select(ParseFloppyDriveType).ToArray(),
+            machine.StartupDiagnostics);
 	}
 
 	internal static CopperScreenProfile Create(
@@ -354,7 +359,8 @@ internal sealed class CopperScreenProfile
 		AmigaChipset? chipset = null,
         KickstartVersion kickstartVersion = KickstartVersion.Kickstart13,
         IReadOnlyList<CopperMod.Amiga.Lightweight.LightweightHostDirectoryConfiguration>? hostDirectories = null,
-        IReadOnlyList<LightweightFloppyDriveType>? floppyDriveTypes = null)
+        IReadOnlyList<LightweightFloppyDriveType>? floppyDriveTypes = null,
+        CopperScreenStartupDiagnostics? startupDiagnostics = null)
 	{
 		if (floppyDriveCount is < 1 or > 4)
 		{
@@ -385,7 +391,7 @@ internal sealed class CopperScreenProfile
 			input,
 			presentationOptions ?? CopperScreenPresentationOptions.Default,
 			autoStartWorkbenchStartupSequence,
-            configPath, hostDirectories, floppyDriveTypes);
+            configPath, hostDirectories, floppyDriveTypes, startupDiagnostics);
 	}
 
 	private static string? ResolveProfilePath(string specifier, string baseDirectory, string? userDataDirectory)
@@ -983,6 +989,7 @@ internal sealed class CopperScreenProfile
 		public int RtgVramMb { get; set; }
 
 		public bool? RtcEnabled { get; set; }
+		public CopperScreenStartupDiagnostics? StartupDiagnostics { get; set; }
 
 		public int? FloppyDriveCount { get; set; }
         public string[]? FloppyDriveTypes { get; set; }

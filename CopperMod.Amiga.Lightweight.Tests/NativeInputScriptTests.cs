@@ -65,8 +65,10 @@ public sealed class NativeInputScriptTests
         finally { File.Delete(path); }
     }
 
-    [Fact]
-    public void MediaIsReadBeforeExecutionAndAppliedAtItsScriptedFrame()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    public void MediaIsReadBeforeExecutionAndAppliedAtItsScriptedFrame(int delayFields)
     {
         var path = Path.GetTempFileName();
         try
@@ -80,22 +82,22 @@ public sealed class NativeInputScriptTests
                 reads++;
                 Assert.Equal(Path.Combine(Path.GetDirectoryName(path)!, "second.adf"), mediaPath);
                 return new byte[80 * 2 * 11 * 512];
-            });
+            }, delayFields: delayFields);
             Assert.Equal(1, reads);
             using var machine = new LightweightA500Machine();
-            script.Apply(machine, 0);
+            script.Apply(machine, 1 + delayFields);
             Assert.False(machine.IsAdfMounted);
-            script.Apply(machine, 2);
+            script.Apply(machine, 2 + delayFields);
             Assert.True(machine.IsAdfMounted);
-            script.Apply(machine, 3);
+            script.Apply(machine, 3 + delayFields);
             Assert.True(machine.IsAdfMounted);
-            script.Apply(machine, 4);
+            script.Apply(machine, 4 + delayFields);
             Assert.False(machine.IsAdfMounted);
             Assert.Equal(1, reads);
-            Assert.False(script.ChangesMediaBetween(0, 2));
-            Assert.True(script.ChangesMediaBetween(2, 3));
-            Assert.True(script.ChangesMediaBetween(4, 5));
-            Assert.False(script.ChangesMediaBetween(5, 10));
+            Assert.False(script.ChangesMediaBetween(0, 2 + delayFields));
+            Assert.True(script.ChangesMediaBetween(2 + delayFields, 3 + delayFields));
+            Assert.True(script.ChangesMediaBetween(4 + delayFields, 5 + delayFields));
+            Assert.False(script.ChangesMediaBetween(5 + delayFields, 10 + delayFields));
         }
         finally { File.Delete(path); }
     }

@@ -13,20 +13,30 @@ internal sealed class NativeInputScript
     private readonly string?[] _cdPaths;
     private int _next;
 
-    internal NativeInputScript(string path, Func<string, byte[]> readAdf, int driveCount = 1, bool cd32 = false)
+    internal NativeInputScript(string path, Func<string, byte[]> readAdf, int driveCount = 1, bool cd32 = false,
+        int delayFields = 0)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(delayFields);
         _entries = JsonSerializer.Deserialize<Entry[]>(File.ReadAllText(path),
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ??
             throw new ArgumentException("Input script must be an array.");
         _media = new LightweightFloppyImage?[_entries.Length];
         _cdPaths = cd32 ? new string?[_entries.Length] : [];
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var previousFrame = -1;
         for (var i = 0; i < _entries.Length; i++)
         {
             if (_entries[i] is null || _entries[i].Frame < 0 ||
-                (i > 0 && _entries[i].Frame < _entries[i - 1].Frame))
+                _entries[i].Frame < previousFrame)
                 throw new ArgumentException("Input script frames must be nonnegative and ordered.");
             var entry = _entries[i];
+            previousFrame = entry.Frame;
+            if (delayFields != 0)
+            {
+                if (entry.Frame > int.MaxValue - delayFields)
+                    throw new ArgumentException("The input script plus its startup delay exceeds the supported field range.");
+                _entries[i] = entry with { Frame = entry.Frame + delayFields };
+            }
             if ((entry.Drive != 0 || entry.EjectAdf || entry.DiskPath is not null || entry.AdfPath is not null) &&
                 (uint)entry.Drive >= (uint)driveCount)
                 throw new ArgumentException("Input script refers to a disconnected floppy drive.");

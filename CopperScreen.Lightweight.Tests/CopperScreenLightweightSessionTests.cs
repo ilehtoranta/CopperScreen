@@ -27,6 +27,39 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
             AppContext.BaseDirectory);
 
     [Fact]
+    public void StartupDiagnosticsSurviveProfileSaveAndApplyOnStartAndReset()
+    {
+        var initial = CopperScreenSettingsDraft.FromStartupOptions(Options());
+        using var control = new CopperScreenLightweightSession(initial.ToStartupOptions(_directory));
+        Assert.Equal(0, control.Machine.Cycle);
+        Assert.Equal(0u, BinaryPrimitives.ReadUInt32BigEndian(control.Machine.ChipRam.Span[0x2000..]));
+
+        var draft = initial.Clone();
+        draft.Id = "startup-diagnostics-test";
+        draft.StartupDiagnostics = draft.StartupDiagnostics with { Enabled = true, CpuDelayCycles = 913 };
+        Assert.True(draft.NeedsRestartComparedWith(initial));
+        Assert.Contains("startup diagnostics", draft.RestartChangeSummary(initial));
+        var path = CopperScreenProfileStore.Save(draft, _directory, _directory);
+        Assert.True(CopperScreenProfile.TryLoad(path, _directory, out var profile, out var error), error);
+        Assert.Equal(draft.StartupDiagnostics, profile.StartupDiagnostics);
+
+        var reloaded = CopperScreenSettingsDraft.FromProfile(profile);
+        control.TogglePaused();
+        using var session = new CopperScreenLightweightSession(reloaded.ToStartupOptions(_directory), control);
+        Assert.Equal(913, session.Machine.Cycle);
+        Assert.Equal(0x3805EA2Cu, BinaryPrimitives.ReadUInt32BigEndian(session.Machine.ChipRam.Span));
+        Assert.Equal(0xFC0100u, session.Machine.Cpu.ProgramCounter);
+        session.RenderNextFrame(session.Framebuffer);
+        Assert.True(session.Machine.Cycle > 913);
+        session.Reset();
+        Assert.Equal(913, session.Machine.Cycle);
+        Assert.Equal(0x3805EA2Cu, BinaryPrimitives.ReadUInt32BigEndian(session.Machine.ChipRam.Span));
+
+        reloaded.StartupDiagnostics = reloaded.StartupDiagnostics with { Enabled = false };
+        Assert.False(reloaded.NeedsRestartComparedWith(initial));
+    }
+
+    [Fact]
     public void ProgrammableRasterWithPalDimensionsRemainsUncropped()
     {
         var draft = CopperScreenSettingsDraft.FromStartupOptions(Options());

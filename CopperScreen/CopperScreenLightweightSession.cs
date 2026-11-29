@@ -13,6 +13,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
     private readonly bool _copperStart;
     private readonly CopperOsWorkspace? _workspace;
     private readonly string? _cd32NvramPath;
+    private readonly CopperScreenStartupDiagnostics _startupDiagnostics = CopperScreenStartupDiagnostics.Default;
     private int _checkpointFields;
     private bool _disposed;
     private bool _workspaceSaveFailed, _discardWorkspaceChanges;
@@ -56,6 +57,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
     public CopperScreenLightweightSession(CopperScreenStartupOptions options, CopperScreenLightweightSession? previous = null)
     {
         Validate(options);
+        _startupDiagnostics = options.Profile.StartupDiagnostics;
         _driveTypes = options.Profile.FloppyDriveTypes;
         _copperStart = options.Profile.KickstartSource == CopperScreenKickstartSource.CopperStart;
         _bundledMini = options.Profile.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot;
@@ -126,6 +128,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
                 _machine.SetDriveWriteProtected(i, (_machine.IsDriveMounted(i) && !_machine.CanWriteDrive(i)) || (options.DriveWriteProtected[i] ?? true));
                 _diskPaths[i] = path;
             }
+            ApplyStartupDiagnostics();
             ResetHostState();
         }
         catch { _workspace?.Dispose(); _machine.Dispose(); throw; }
@@ -551,8 +554,16 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         for (var i = 0; i < _machine.FloppyDriveCount; i++)
             if (_pendingAdf[i] is { } adf) adf.Mount(_machine, i);
         _machine.Reset();
+        ApplyStartupDiagnostics();
         ResetHostState();
     }
+
+    private void ApplyStartupDiagnostics()
+    {
+        if (_startupDiagnostics.Enabled)
+            _machine.PrepareStartupDiagnostic(_startupDiagnostics.RamPattern, _startupDiagnostics.RamSeed, _startupDiagnostics.CpuDelayCycles);
+    }
+
     private void ResetHostState()
     {
         Array.Clear(_pendingAdf);
@@ -572,6 +583,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             : _copperStart ? CopperScreenCopperStartRom.DescriptionFor(_machine.IsAga)
             : _machine.IsAga ? "Amiga 1200 (experimental) — native Kickstart 3.0, initial AGA display"
             : "Amiga 500 — native Kickstart, ADF / read-only IPF / CopperHDF";
+        if (_startupDiagnostics.Enabled) StatusText += " · Startup diagnostics";
     }
     private void ApplyInput(short dx = 0, short dy = 0)
         => _machine.SubmitInput(new((byte)(_joystick0 | (_inputOptions.IsMousePort(0) ? 0 : 128)),

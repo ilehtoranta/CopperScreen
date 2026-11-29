@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
-    <DefineConstants Condition="'$(LightweightReferencePath)' == ''">$(DefineConstants);LIGHTWEIGHT_CD32</DefineConstants>
+    <DefineConstants Condition="'$(LightweightReferencePath)' == ''">$(DefineConstants);LIGHTWEIGHT_CD32;LIGHTWEIGHT_STARTUP_DIAGNOSTIC</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(LightweightReferencePath)' == ''">
     <ProjectReference Include="..\CopperMod.Amiga.Lightweight\CopperMod.Amiga.Lightweight.csproj" />

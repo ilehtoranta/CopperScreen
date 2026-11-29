@@ -11,6 +11,47 @@ public sealed partial class LaunchWorkflowTests
     private static T SettingsField<T>(MainWindow window, string name) =>
         (T)typeof(MainWindow).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
 
+    [Fact]
+    public Task StartupDiagnosticsAreOptInAndSavedFromMemorySettings() => UiAsync(async () =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root)); window.Show();
+        try
+        {
+            Click(Button(window, "Configure Amiga…"));
+            SettingsCall(window, "SelectSettingsPage", 2);
+            var enabled = SettingsField<CheckBox>(window, "_startupDiagnosticsEnabledBox");
+            var pattern = SettingsField<ComboBox>(window, "_startupRamPatternBox");
+            var seed = SettingsField<TextBox>(window, "_startupRamSeedBox");
+            var delay = SettingsField<TextBox>(window, "_startupCpuDelayBox");
+            Assert.True(enabled.IsEffectivelyVisible);
+            Assert.False(enabled.IsChecked == true);
+            Assert.False(pattern.IsEnabled);
+            Assert.False(seed.IsEnabled);
+            Assert.False(delay.IsEnabled);
+
+            enabled.IsChecked = true;
+            Assert.Equal("Seeded pattern", pattern.SelectedItem);
+            seed.Text = "12345";
+            delay.Text = "913";
+            await Task.Delay(25);
+            pattern.SelectedItem = "Alternating AA / 55";
+            Assert.False(seed.IsEnabled);
+            pattern.SelectedItem = "Seeded pattern";
+            Assert.True(seed.IsEnabled);
+
+            var saved = new CopperScreenRecentSession(_root).LoadMachine(AppContext.BaseDirectory)!;
+            Assert.True(saved.StartupDiagnostics.Enabled);
+            Assert.Equal(12345u, saved.StartupDiagnostics.RamSeed);
+            Assert.Equal(913, saved.StartupDiagnostics.CpuDelayCycles);
+            enabled.IsChecked = false;
+            var disabled = new CopperScreenRecentSession(_root).LoadMachine(AppContext.BaseDirectory)!;
+            Assert.False(disabled.StartupDiagnostics.Enabled);
+            Assert.Equal(12345u, disabled.StartupDiagnostics.RamSeed);
+            Assert.Equal(913, disabled.StartupDiagnostics.CpuDelayCycles);
+        }
+        finally { window.Close(); }
+    });
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

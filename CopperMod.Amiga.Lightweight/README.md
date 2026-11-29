@@ -21,6 +21,34 @@ share a bounded synthetic drive model. They are read-only opt-in devices; the
 unconfigured empty IDE bus and synchronous CopperHDF remain the defaults.
 ROMs and game media are not distributed with this package.
 
+### Headless startup diagnostics
+
+Use `--startup-diagnostic` with a boot ROM in a source-built runner. Keep the
+machine, ROM, media and capture length fixed, then change one startup setting
+per replay. This example captures a PAL A1200 boot with RAM seed 42.
+
+```powershell
+dotnet run --project CopperMod.Amiga.Lightweight.Runner -c Release -- --rom kick31.rom --disk game.adf --agnus alice --denise lisa --cpu 68ec020 --chip-ram-kib 2048 --slow-ram-kib 0 --frames 600 --boot-probe artifacts/startup-seed-42 --startup-diagnostic --startup-ram 42
+```
+
+- `--startup-ram` accepts `default` (the normal RAM contents), `zero`, `ff`,
+  `aa55` (alternating bytes), or a decimal seed from 0 through 4294967295.
+  The fixed `v1` generator fills Chip, Slow and Fast RAM in that order, skipping
+  absent banks. The fill runs once before the first guest instruction.
+- `--startup-delay-cycles` defaults to 0. A positive value, such as 913, advances
+  the chipset by that many motherboard cycles before releasing the CPU to its
+  first ROM instruction. The delay must end within the first field.
+- `--startup-input-delay-fields` defaults to 0 and requires `--input-script`.
+  It shifts the whole script, including input releases and scripted media
+  changes. Use it to vary a Workbench launch. Allow enough fields for the shifted
+  events and for the game to start.
+
+With no overrides, `--startup-diagnostic` runs a control replay. The runner
+prints the protocol and settings with `STARTUP_DIAGNOSTIC`. Use a separate
+`--boot-probe` directory per run to compare PC, RAM and display checkpoints.
+These are diagnostic runs for finding startup dependencies. Hardware timing
+and throughput qualification use their own validation protocols.
+
 The [experimental CD32 runner](../docs/engine/CD32.md) fits a stock PAL or NTSC
 console with Akiko, CD32 pads, EEPROM and selected disc image formats. Native
 parity qualification is open.
