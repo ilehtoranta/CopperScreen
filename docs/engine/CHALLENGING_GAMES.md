@@ -106,6 +106,14 @@ unsupported features. Its final fingerprints are CPU
 `0xF62E87BF828CA1A1`, hardware `0x1DEDD78A815D1BBC`, and output
 `0x589893C4B4E7A07D`.
 
+The same inputs on the unmodified Release runner from `e2b8789` retain
+the four Get Ready BMPs at fields 8,850, 11,850, 15,750 and 19,050, and
+the combat BMPs at 9,450, 13,950 and 19,700. This replay used a capture
+interval of 150 fields and completed all 19,700 fields after the CIA
+timer reload change. The CPU, hardware and output fingerprints were
+`0xC7E2550554BAE4A1`, `0xBC7EEFA92F502725` and `0xC737AB9518D5E14D`,
+respectively. The runner reported no unsupported feature.
+
 ### Mission 1 twin bombers, carrier deck and storm
 
 CopperScreen `1c47340` and cycle-exact WinUAE 6.1 beta 24 both destroyed the
@@ -1152,6 +1160,22 @@ WinUAE temple capture. The sample covers x=58–697 and even y=86–404,
 excluding lemming rows 196–236 and cursor rectangles x=358–396 and
 678–697 at y=276–310. All 38 differences fall within the statue's face
 at x=336–351 and y=164–170.
+
+#### Egyptian level 1 rescue after the CIA timer reload change
+
+The v1 replay on `e2b8789` reaches the temple and leaves the scout on
+the upper floor at field 14,750. The
+[v2 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level1-v2.json)
+retimes the scout's selection and downward cut. Use the same four disks,
+`--frames 14848`, `--boot-probe <directory>` and
+`--boot-probe-interval 5500`.
+
+The unmodified `edb8cf2` Release runner completed all 26 inputs and
+saved all 20 lemmings. Its result BMP at field 14,848 has the same
+SHA-256 as the v1 rescue on `147a9da`. The CPU, hardware and output
+fingerprints were `0x1EF8A9B7881DA23D`, `0xECBA4448B41469BE` and
+`0xEF7055193CE595A3`, respectively. The runner reported no unsupported
+feature.
 
 ### Egyptian level 2 and scrolling
 
