@@ -1,0 +1,122 @@
+[
+  {
+    "keyCode": 336,
+    "frame": 2400
+  },
+  {
+    "keyCode": 464,
+    "frame": 2410
+  },
+  {
+    "keyCode": 336,
+    "frame": 2800
+  },
+  {
+    "keyCode": 464,
+    "frame": 2810
+  },
+  {
+    "keyCode": 336,
+    "frame": 3200
+  },
+  {
+    "keyCode": 464,
+    "frame": 3210
+  },
+  {
+    "keyCode": 336,
+    "frame": 3600
+  },
+  {
+    "keyCode": 464,
+    "frame": 3610
+  },
+  {
+    "keyCode": 336,
+    "frame": 4100
+  },
+  {
+    "keyCode": 464,
+    "frame": 4110
+  },
+  {
+    "keyCode": 336,
+    "frame": 4550
+  },
+  {
+    "keyCode": 464,
+    "frame": 4560
+  },
+  {
+    "keyCode": 336,
+    "frame": 5000
+  },
+  {
+    "keyCode": 464,
+    "frame": 5010
+  },
+  {
+    "keyCode": 336,
+    "frame": 5500
+  },
+  {
+    "keyCode": 464,
+    "frame": 5510
+  },
+  {
+    "frame": 15750,
+    "keyCode": 343
+  },
+  {
+    "frame": 15768,
+    "keyCode": 471
+  },
+  {
+    "frame": 15800,
+    "keyCode": 332
+  },
+  {
+    "frame": 15975,
+    "keyCode": 460
+  },
+  {
+    "frame": 16050,
+    "keyCode": 344
+  },
+  {
+    "frame": 16065,
+    "keyCode": 472
+  },
+  {
+    "frame": 16100,
+    "keyCode": 332
+  },
+  {
+    "frame": 16125,
+    "keyCode": 334
+  },
+  {
+    "frame": 16150,
+    "keyCode": 462
+  },
+  {
+    "frame": 16180,
+    "keyCode": 460
+  },
+  {
+    "frame": 16260,
+    "keyCode": 336
+  },
+  {
+    "frame": 16275,
+    "keyCode": 464
+  },
+  {
+    "frame": 16300,
+    "keyCode": 332
+  },
+  {
+    "frame": 16400,
+    "keyCode": 460
+  }
+]

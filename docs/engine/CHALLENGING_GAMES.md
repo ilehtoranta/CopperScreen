@@ -1310,6 +1310,37 @@ The Release replay completed 11,525 fields with CPU fingerprint
 `0xF8A298BB399D8448`, hardware `0x9AE3C0F9EA81CDCC` and output
 `0x92C1DCD5B222DA8B`. It reported no unsupported features.
 
+
+### Movie Adventure pursuit
+
+The original SPS 0805 disks pass protection on CopperScreen `6f60ced`
+with the dongle fitted. The same Release build without a dongle shows
+Access Denied at field 3,000. CopperScreen and cycle-exact WinUAE 6.1
+beta 24 both play the Delta City introduction and enter the first
+pursuit through the Movie Adventure story. The CopperScreen run enters
+the cockpit by field 15,500 after loading the original Disk 2 from DF1.
+
+The same coordinate mapping as the gyropack comparison applies here.
+At CopperScreen field 4,500, all 128,000 sampled Delta City pixels
+match WinUAE x=60–699 and even y=82–480. In pursuit, the CopperScreen
+field-24,500 capture matches 127,406 of 128,000 samples at x=60–699
+and even y=34–432. All 594 differences fall within x=60–333 and even
+y=146–164, where the captures show traffic in different positions.
+The right dashboard fascia (11,620 samples), score and efficiency
+readout (5,560), and map (6,490) match exactly.
+
+Use the [Movie Adventure driving replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/robocop3-sps0805-movie-chase-v1.json)
+with the same PAL A500 profile, all three original disks, and
+`--robocop3-dongle --frames 16800 --boot-probe <directory>`.
+It uses F8 for the suspect camera, cursor inputs for acceleration
+and steering, then F1 to return to the cockpit. WinUAE also
+responded to F8 during independent Movie Adventure gameplay.
+The CopperScreen Release replay completed every field without
+reporting an unsupported feature. CPU, hardware and output
+fingerprints are `0x17CBE0F25A39A641`, `0xBD4A029289E0FCC1` and
+`0x779A90B19138A602`, respectively. The replay covers the pursuit
+opening and camera controls.
+
 ## Secondary compatibility checks
 
 ### Sly Spy: Secret Agent
