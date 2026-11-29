@@ -1156,6 +1156,37 @@ unsupported feature. The replay includes practice restarts and ends at
 the level 4 results. An independent WinUAE level 4 rescue remains open.
 [Egyptian level 4 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v1.json)
 
+### Egyptian level 5 rescue
+
+The original SPS 0625 disks save all 20 lemmings in normal mode on the same
+PAL A1200. The first scout carries the umbrella down to the middle ledge,
+collects suckers and jumps to the left ledge. He drops a bag of 64 suckers
+and blocks before falling. The second scout picks up the bag and climbs.
+Both cross the middle gap. A scout reaches the exit ledge, trades the
+remaining suckers for eight bricks and builds back across the upper gap.
+
+| Diagnostic field | Checkpoint |
+| ---: | --- |
+| 66,883 | The sucker bag falls beside the left wall. |
+| 67,022 | The second scout holds all 64 suckers. |
+| 70,037 | The first scout has eight bricks on the exit ledge. |
+| 70,122 | The game shows the green horizontal build arrow. |
+| 70,673 | The eight bricks join the two upper ledges. |
+| 71,489 | The group has crossed the bridge and is entering the exit. |
+| 72,351 | The result shows all 20 saved. |
+| 74,581 | Play Next Level has opened Egyptian level 6. |
+
+The replay includes practice restarts. Run it with the four original disks
+in release order and use `--frames 72351` and `--boot-probe` to capture the
+result. The unmodified Release runner from `1c47340` completed all 72,351
+fields with no unsupported features and reproduced the diagnostic result
+bitmap byte for byte. Its SHA-256 is
+`3B2A1FDD73D6667D2984BA986382DBC8F398F612EBF21DADDDC8D33DF0A04213`.
+The CPU, hardware and output fingerprints were `0x10E5F7DF762656AA`,
+`0xC0556D2E0671D272` and `0x7F26EB06CD1D50B5`, respectively.
+Independent WinUAE gameplay at this level remains unverified.
+[Egyptian level 5 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v1.json)
+
 ## RoboCop 3
 
 The initial 2,100-field CopperScreen replay of SPS 0805 reached the expected
