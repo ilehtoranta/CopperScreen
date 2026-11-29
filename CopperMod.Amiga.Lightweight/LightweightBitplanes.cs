@@ -307,6 +307,24 @@ internal sealed class LightweightBitplanes
 
         if (_runActive || _hasPendingOutput)
         {
+            if (planeCount == 0 && !_hasPendingOutput)
+            {
+                // OCS keeps the DDF phase with zero enabled planes. Only the
+                // control edges can change the run until a plane is enabled.
+                NextCycle = Math.Min(_pendingBplcon0Cycle, PendingDdfWriteCycle);
+                if (_completionCycle != long.MaxValue)
+                {
+                    Publish(_completionCycle);
+                }
+                else
+                {
+                    var horizontal = machine.BeamColorClock;
+                    var lineClocks = machine.ColorClocksPerLine;
+                    PublishNextHorizontalMatch(cycle, horizontal, lineClocks, _ddfStop & _ddfMask);
+                    PublishNextHorizontalMatch(cycle, horizontal, lineClocks, DdfHardStopCompareHorizontal);
+                }
+                return;
+            }
             // An active sequencer must observe the next CCK. Register input
             // and accepted RAM output cannot precede that physical phase, so
             // repeated minimum calculations cannot select an earlier event.
@@ -354,7 +372,7 @@ internal sealed class LightweightBitplanes
         if (agaStopMatch) _agaDdfOpenLine = -1;
         var lateStart = TPath.Aga && cycle == _agaLateStartCycle;
         if (lateStart) _agaLateStartCycle = long.MaxValue;
-        if (_runActive && (!dmaEnabled || planeCount == 0))
+        if (_runActive && (!dmaEnabled || planeCount == 0 && _ecs))
         {
             if (TPath.Aga && !dmaEnabled)
             {
@@ -426,7 +444,7 @@ internal sealed class LightweightBitplanes
             start |= hardLimits && horizontal == DdfLimitReleaseHorizontal && open;
         }
 
-        if (_startPermit && dmaEnabled && planeCount != 0 && start &&
+        if (_startPermit && dmaEnabled && start && (planeCount != 0 || !_ecs) &&
             IsVerticalWindowOpen<TPath>(machine))
         {
             _runActive = true;
@@ -580,9 +598,7 @@ internal sealed class LightweightBitplanes
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool NeedsDdfControl()
-        // OCS releases the DDF start limit even with zero planes. Keep that
-        // edge observable when BPLCON0 enables planes later in the same line.
-        => (_aga || _dmaEnabled) && (_effectivePlaneCount != 0 || !_ecs && !_startPermit);
+        => (_aga || _dmaEnabled) && (_effectivePlaneCount != 0 || !_ecs);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsDmaEnabled(ushort dmacon)
@@ -630,7 +646,12 @@ internal sealed class LightweightBitplanes
                 (target <= horizontal || stop < target))
                 target = stop;
         }
-        if ((uint)target >= (uint)colorClocksPerLine)
+        PublishNextHorizontalMatch(cycle, horizontal, colorClocksPerLine, target);
+    }
+
+    private void PublishNextHorizontalMatch(long cycle, int horizontal, int lineClocks, int target)
+    {
+        if ((uint)target >= (uint)lineClocks)
         {
             return;
         }
@@ -638,7 +659,7 @@ internal sealed class LightweightBitplanes
         var delta = target - horizontal;
         if (delta <= 0)
         {
-            delta += colorClocksPerLine;
+            delta += lineClocks;
         }
         Publish(cycle + ((long)delta * LightweightClock.CpuCyclesPerColorClock));
     }

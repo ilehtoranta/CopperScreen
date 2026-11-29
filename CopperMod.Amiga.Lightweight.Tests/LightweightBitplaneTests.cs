@@ -338,6 +338,31 @@ public sealed class LightweightBitplaneTests
     }
 
     [Fact]
+    public void OcsPlaneCountEnabledInTerminalGroupUsesTheRunningDdfPhase()
+    {
+        using var machine = new LightweightA500Machine();
+        ConfigureLowRes(machine, planeCount: 0, ddfStop: 0x00D0, modulo1: -6, ddfStart: 0x0020);
+        long cycle = machine.Cycle;
+        Write(machine, LightweightA500Machine.CustomBase + LightweightRegisters.BplPointerFirst + 2,
+            (ushort)PlaneBase, ref cycle);
+
+        var lineStart = (long)DisplayLine * LightweightClock.CpuCyclesPerLine;
+        var enable = lineStart + 0xD3 * LightweightClock.CpuCyclesPerColorClock;
+        var output = lineStart + 0xD8 * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(lineStart + 0x40 * LightweightClock.CpuCyclesPerColorClock);
+        Assert.Equal(lineStart + 0xD0 * LightweightClock.CpuCyclesPerColorClock, machine.BitplaneNextCycle);
+        machine.AdvanceHardwareTo(enable);
+        Assert.Equal(long.MinValue, machine.BitplaneLastOutputCycle);
+        machine.WriteCustomRegisterFromCopper(LightweightRegisters.Bplcon0, 0x4000, enable);
+        machine.AdvanceHardwareTo(output);
+
+        Assert.Equal(output, machine.BitplaneLastOutputCycle);
+        Assert.Equal(0, machine.BitplaneLastPlane);
+        Assert.Equal(PlaneBase, machine.BitplaneLastAddress);
+        Assert.Equal(PlaneBase - 4, machine.GetLiveBitplanePointer(0));
+    }
+
+    [Fact]
     public void InactiveBitplanesPublishTheNextDdfComparatorPhase()
     {
         using var machine = new LightweightA500Machine();
