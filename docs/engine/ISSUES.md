@@ -389,6 +389,44 @@ Fridge selector after a mouse click. The selector animation runs at a
 different phase in those captures. Physical bus measurements, active
 line register changes and other channel combinations remain open.
 
+### Made in Croatia on PAL OCS
+
+The original Binary ADF has SHA-256
+`779844483627A4D98CAC3C0889EF9A3327F697B26587C0E01DAB3155D86482A8`.
+The cold-boot replays use WinUAE 6.0.3, Kickstart 1.3, 512 KiB Chip RAM,
+512 KiB Slow RAM and one normal-speed floppy. Both CopperScreen CPU
+profiles reach the ending loop at `$030CAA` with audio DMA and interrupt
+enables cleared. The fourteen ending captures from fields 30,750
+through 34,000 match the 68000 WinUAE reference on both profiles.
+
+The title card originally clipped a 96-output-pixel strip. All six guest
+bitplanes matched. Its horizontal stop comparator is beyond the PAL
+raster, so Denise retains the open window across scanlines. The OCS
+renderer now retains the comparator state across line and field
+boundaries and resolves changed compare positions when a write takes
+effect. Extra Half-Brite also truncates each four-bit component before
+expanding it to the host palette. The title card matches exactly at
+fields 1,000 and 1,250 on both CPU profiles.
+
+The starfield uses two manually armed sprites for its vertical borders.
+Denise displays an armed sprite at each horizontal match. Agnus alone
+uses the vertical start and stop fields to schedule DMA. Eight sampled
+fields contain 6,674 gray border pixels in the reference. All those
+locations are covered by the repaired borders in both profiles, with
+some color differences where moving stars cross the edges.
+[Commodore Hardware Reference Manual, Sprite Manual Mode](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node00C7.html)
+
+The [WinUAE Beta 12 notes](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/od-win32/winuaechangelog.txt#L2729-L2735)
+describe the related MC68000/MC68010 longword IPL timing problem. A
+standalone probe compares stacked return PCs when one of the two
+`MOVE.L` writes raises INTREQ. The published Copper68k 1.5.16 package
+matches eight of thirteen cases on each CPU. The
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/a242f707c34706daf3787779a9e2ed74a5772e6e)
+matches all thirteen on both with a locally built development package.
+CopperScreen retains its published package pin. Animated captures still
+differ at some fixed field numbers. Full-frame phase and physical
+signal measurements remain open.
+
 ## Disk assumptions
 
 ### LWA-DISK-001 — Request sampling and slot ordering

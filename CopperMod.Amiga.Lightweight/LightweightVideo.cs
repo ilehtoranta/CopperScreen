@@ -136,6 +136,7 @@ internal sealed partial class LightweightVideo
         _effectivePlaneMask = 0;
         _effectivePlanePairMask = 0;
         UpdateWindowBounds();
+        if (!_ecsDisplay) ResolveOcsHorizontalWindow(0, open: false);
         _pendingControlValue = 0;
         _pendingControlOffset = 0;
         _pendingControlCycle = long.MaxValue;
@@ -249,12 +250,14 @@ internal sealed partial class LightweightVideo
                 PalRasterWidth - 4,
                 finalRow + PalRasterWidth - 4,
                 machine);
+            _renderX = PalRasterWidth - 2;
             ApplyPendingInputs(boundaryCycle, machine);
             RenderPixelPair(
                 completedFieldLines - 1,
                 PalRasterWidth - 2,
                 finalRow + PalRasterWidth - 2,
                 machine);
+            BeginOcsHorizontalWindow();
         }
 
         (_completed, _rendering) = (_rendering, _completed);
@@ -339,12 +342,14 @@ internal sealed partial class LightweightVideo
                     _effectiveDiwStart = _pendingControlValue;
                     _ecsDiwHighValid = false;
                     UpdateWindowBounds();
+                    if (!_ecsDisplay) RefreshOcsHorizontalWindow();
                     refreshRenderLine = true;
                     break;
                 case LightweightRegisters.Diwstop:
                     _effectiveDiwStop = _pendingControlValue;
                     _ecsDiwHighValid = false;
                     UpdateWindowBounds();
+                    if (!_ecsDisplay) RefreshOcsHorizontalWindow();
                     refreshRenderLine = true;
                     break;
                 case LightweightRegisters.Diwhigh:
@@ -450,7 +455,8 @@ internal sealed partial class LightweightVideo
         if (_renderX == PalRasterWidth)
         {
             _renderX = 0;
-            _renderLine++;
+            // CompleteFrame has already advanced the window past the old field.
+            if (++_renderLine > 0) BeginOcsHorizontalWindow();
             UpdateRenderLineState();
         }
     }
@@ -992,8 +998,6 @@ internal sealed partial class LightweightVideo
             _verticalWindowStop = window.VerticalStop;
             return;
         }
-        _horizontalWindowStart = _effectiveDiwStart & 0x00FF;
-        _horizontalWindowStop = (_effectiveDiwStop & 0x00FF) + 0x100;
         _verticalWindowStart = (_effectiveDiwStart >> 8) & 0x00FF;
         _verticalWindowStop = (_effectiveDiwStop >> 8) & 0x00FF;
         if (_verticalWindowStop < 0x80)
@@ -1004,6 +1008,28 @@ internal sealed partial class LightweightVideo
         {
             _verticalWindowStop += 0x100;
         }
+    }
+
+    private void BeginOcsHorizontalWindow()
+        => ResolveOcsHorizontalWindow(0, _horizontalWindowStart < PalRasterWidth &&
+            _horizontalWindowStop >= PalRasterWidth);
+
+    private void RefreshOcsHorizontalWindow()
+    {
+        var previousX = _renderX - 1;
+        ResolveOcsHorizontalWindow(_renderX,
+            previousX >= _horizontalWindowStart && previousX < _horizontalWindowStop);
+    }
+
+    private void ResolveOcsHorizontalWindow(int x, bool open)
+    {
+        // OCS HSTART is in the first half of the counter and HSTOP in the
+        // second. The remaining open interval accounts for both comparisons
+        // without checking the latch again at every pixel.
+        var start = _effectiveDiwStart & 0xFF;
+        var stop = (_effectiveDiwStop & 0xFF) + 0x100;
+        _horizontalWindowStart = open ? -1 : start >= x ? start : PalRasterWidth;
+        _horizontalWindowStop = stop >= x ? stop : PalRasterWidth;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1017,15 +1043,19 @@ internal sealed partial class LightweightVideo
 
     private void UpdatePalette(int colorIndex, ushort encoded)
     {
+        var palette = Palette;
+        palette[colorIndex] = DecodePaletteColor(encoded);
+        palette[colorIndex + 32] = DecodePaletteColor((encoded >> 1) & 0x0777);
+        if (_ecsDisplay) _ecsColors[colorIndex] = encoded;
+    }
+
+    private static int DecodePaletteColor(int encoded)
+    {
         var r = ((encoded >> 8) & 0x0F) * 17;
         var g = ((encoded >> 4) & 0x0F) * 17;
         var b = (encoded & 0x0F) * 17;
-        var palette = Palette;
-        palette[colorIndex] = unchecked((int)(0xFF000000u |
+        return unchecked((int)(0xFF000000u |
             ((uint)r << 16) | ((uint)g << 8) | (uint)b));
-        palette[colorIndex + 32] = unchecked((int)(0xFF000000u |
-            ((uint)(r >> 1) << 16) | ((uint)(g >> 1) << 8) | (uint)(b >> 1)));
-        if (_ecsDisplay) _ecsColors[colorIndex] = encoded;
     }
 
     private void UpdateUnsupportedMode()

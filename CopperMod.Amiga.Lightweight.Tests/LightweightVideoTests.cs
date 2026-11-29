@@ -67,6 +67,41 @@ public sealed class LightweightVideoTests
     }
 
     [Fact]
+    public void OcsHorizontalWindowCarriesAcrossRastersUntilItsStopMatches()
+    {
+        using var machine = CreateStoppedMachine();
+        const uint custom = LightweightA500Machine.CustomBase;
+        long cycle = machine.Cycle;
+        Write(machine, custom + 0x180, 0x000F, ref cycle);
+        Write(machine, custom + 0x182, 0x0F00, ref cycle);
+        Write(machine, custom + LightweightRegisters.Diwstrt, 0x2CA0, ref cycle);
+        Write(machine, custom + LightweightRegisters.Diwstop, 0x2CC1, ref cycle);
+        Write(machine, custom + LightweightRegisters.Bplcon0, 0x1000, ref cycle);
+
+        WriteAt(44, 40, LightweightRegisters.Diwstop, 0x2CD1);
+        WriteAt(44, 64, LightweightRegisters.BpldatFirst, 0xFFFF);
+        WriteAt(44, 80, LightweightRegisters.BpldatFirst, 0xFFFF);
+        WriteAt(45, 64, LightweightRegisters.BpldatFirst, 0xFFFF);
+        WriteAt(45, 100, LightweightRegisters.Diwstop, 0x2CC1);
+        WriteAt(46, 64, LightweightRegisters.BpldatFirst, 0xFFFF);
+        machine.ExecuteFrame();
+
+        var frame = machine.Framebuffer.Span;
+        Assert.Equal(Blue, Pixel(frame, 129, 44));
+        Assert.Equal(Red, Pixel(frame, 161, 44));
+        Assert.Equal(Red, Pixel(frame, 129, 45));
+        Assert.Equal(Blue, Pixel(frame, 129, 46));
+
+        void WriteAt(int line, int clock, ushort register, ushort value)
+        {
+            long time = (long)line * LightweightClock.CpuCyclesPerLine +
+                clock * LightweightClock.CpuCyclesPerColorClock;
+            machine.AdvanceHardwareTo(time);
+            Write(machine, custom + register, value, ref time);
+        }
+    }
+
+    [Fact]
     public void CpuPaletteWriteChangesThePixelsOfItsPhysicalOutputCck()
     {
         using var machine = CreateStoppedMachine();
@@ -106,6 +141,28 @@ public sealed class LightweightVideoTests
         Assert.Equal(Black, Pixel(frame, 128, 44));
         Assert.Equal(Red, Pixel(frame, 129, 44));
         Assert.Equal(Black, Pixel(frame, 130, 44));
+    }
+
+    [Fact]
+    public void OcsExtraHalfBriteUsesTheTruncatedFourBitChannels()
+    {
+        using var machine = CreateStoppedMachine();
+        const uint custom = LightweightA500Machine.CustomBase;
+        long cycle = machine.Cycle;
+        Write(machine, custom + 0x180, 0x0F93, ref cycle);
+        Write(machine, custom + LightweightRegisters.Diwstrt, 0x2C81, ref cycle);
+        Write(machine, custom + LightweightRegisters.Diwstop, 0x2CC1, ref cycle);
+        Write(machine, custom + LightweightRegisters.Bplcon0, 0x6000, ref cycle);
+
+        cycle = (44L * LightweightClock.CpuCyclesPerLine) + (62L * 2);
+        machine.AdvanceHardwareTo(cycle);
+        Write(machine, custom + LightweightRegisters.BpldatLast, 0xC000, ref cycle);
+        Write(machine, custom + LightweightRegisters.BpldatFirst, 0, ref cycle);
+        machine.ExecuteFrame();
+
+        var frame = machine.Framebuffer.Span;
+        Assert.Equal(unchecked((int)0xFF774411), Pixel(frame, 129, 44));
+        Assert.Equal(unchecked((int)0xFFFF9933), Pixel(frame, 131, 44));
     }
 
     [Fact]

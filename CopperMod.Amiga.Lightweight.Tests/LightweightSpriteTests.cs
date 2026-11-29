@@ -57,6 +57,31 @@ public sealed class LightweightSpriteTests
     }
 
     [Fact]
+    public void ManualSpriteRepeatsOutsideItsDmaVerticalRangeUntilControlWrite()
+    {
+        using var machine = CreateStoppedMachine();
+        long cycle = machine.Cycle;
+        ConfigureWindow(machine, ref cycle);
+        Write(machine, Color(0), 0x000F, ref cycle);
+        Write(machine, Color(17), 0x0F00, ref cycle);
+        var (pos, ctl) = EncodePosition(SpriteX, y: 0x6C, height: -0x6C);
+        Write(machine, Register(0, 0), pos, ref cycle);
+        Write(machine, Register(0, 2), ctl, ref cycle);
+        Write(machine, Register(0, 6), 0, ref cycle);
+        Write(machine, Register(0, 4), 0x8000, ref cycle);
+
+        cycle = (SpriteY + 2L) * LightweightClock.CpuCyclesPerLine;
+        machine.AdvanceHardwareTo(cycle);
+        Write(machine, Register(0, 2), ctl, ref cycle);
+        machine.ExecuteFrame();
+
+        var frame = machine.Framebuffer.Span;
+        Assert.Equal(Red, Pixel(frame, SpriteX, SpriteY));
+        Assert.Equal(Red, Pixel(frame, SpriteX, SpriteY + 1));
+        Assert.Equal(Blue, Pixel(frame, SpriteX, SpriteY + 2));
+    }
+
+    [Fact]
     public void AllEightManualRegisterSetsSelectTheirOcsPaletteGroups()
     {
         using var machine = CreateStoppedMachine();

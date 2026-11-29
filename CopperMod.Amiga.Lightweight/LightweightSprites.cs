@@ -335,7 +335,7 @@ internal sealed partial class LightweightSprites
         }
         else if ((_dirtyMask & 255) != 0)
         {
-            ApplyDirtyRegisters(line, x);
+            ApplyDirtyRegisters(x);
         }
 
         ObservePlayfieldPair(collisionCode, collisionCode);
@@ -550,7 +550,7 @@ internal sealed partial class LightweightSprites
     private void PrepareHiresLine(int line, int x, int firstCode, int secondCode)
     {
         if (_outputLine != line || x <= _lastOutputX) BeginLine(line, x);
-        else if ((_dirtyMask & 255) != 0) ApplyDirtyRegisters(line, x);
+        else if ((_dirtyMask & 255) != 0) ApplyDirtyRegisters(x);
         ObservePlayfieldPair(firstCode, secondCode);
     }
 
@@ -771,8 +771,9 @@ internal sealed partial class LightweightSprites
         for (var sprite = 0; sprite < ChannelCount; sprite++)
         {
             var bit = (byte)(1 << sprite);
-            if ((_armedMask & bit) == 0 ||
-                !IsVerticallyActive(in _channels[sprite], line))
+            // Agnus uses VSTART and VSTOP to fetch sprite data. Denise
+            // only needs the DATA arm and a horizontal comparator match.
+            if ((_armedMask & bit) == 0)
             {
                 continue;
             }
@@ -792,7 +793,7 @@ internal sealed partial class LightweightSprites
         RefreshNextStart();
     }
 
-    private void ApplyDirtyRegisters(int line, int x)
+    private void ApplyDirtyRegisters(int x)
     {
         var dirty = _dirtyMask & 255;
         _dirtyMask &= 0x100;
@@ -814,9 +815,7 @@ internal sealed partial class LightweightSprites
             }
 
             var start = GetHorizontalStart(in _channels[sprite]);
-            if ((_armedMask & bit) != 0 &&
-                IsVerticallyActive(in _channels[sprite], line) &&
-                start >= x)
+            if ((_armedMask & bit) != 0 && start >= x)
             {
                 _lineArmedMask |= bit;
                 _upcomingMask |= bit;
@@ -904,16 +903,6 @@ internal sealed partial class LightweightSprites
             }
         }
         _nextStart = next;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool IsVerticallyActive(in SpriteChannel state, int line)
-    {
-        var start = ((state.Pos >> 8) & 0xFF) |
-            ((state.Ctl & 0x0004) != 0 ? 0x100 : 0);
-        var stop = ((state.Ctl >> 8) & 0xFF) |
-            ((state.Ctl & 0x0002) != 0 ? 0x100 : 0);
-        return stop > start && line >= start;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
