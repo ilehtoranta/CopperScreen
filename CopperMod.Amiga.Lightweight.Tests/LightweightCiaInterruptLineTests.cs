@@ -7,6 +7,29 @@ namespace CopperMod.Amiga.Lightweight.Tests;
 // These check the held-line contract, not sub-CCK Paula synchronizer timing.
 public sealed class LightweightCiaInterruptLineTests
 {
+    [Theory]
+    [InlineData(4, 14, 1)]
+    [InlineData(6, 15, 2)]
+    public void ContinuousTimerHoldsItsReloadForOneEClock(int latchRegister, int control, byte cause)
+    {
+        var cia = new LightweightCia();
+        cia.Reset();
+        cia.WriteRegister(latchRegister, 168, 0, out _);
+        cia.WriteRegister(latchRegister + 1, 0, 0, out _);
+        cia.WriteRegister(13, (byte)(0x80 | cause), 0, out _);
+        cia.WriteRegister(control, 0x11, 0, out _);
+
+        // Timer A emitted its next interrupt 169 E-clocks after the first
+        // in the cycle-exact A500 trace with latch $00A8.
+        Assert.Equal(1720, cia.GetNextActiveInterruptCycle());
+        Assert.Equal(1720, cia.AdvanceTo(1720));
+        Assert.Equal(168, control == 14 ? cia.TimerACounter : cia.TimerBCounter);
+        Assert.Equal(0x80 | cause, cia.ReadRegister(13, 0xFF, 1720, out _));
+        Assert.Equal(3410, cia.GetNextActiveInterruptCycle());
+        Assert.Equal(long.MaxValue, cia.AdvanceTo(3409));
+        Assert.Equal(3410, cia.AdvanceTo(3410));
+    }
+
     [Fact]
     public void EnablingPendingCauseAssertsLineAndResetReleasesIt()
     {

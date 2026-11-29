@@ -617,6 +617,35 @@ active ready-word sample agrees, and both leave the demo at field
 32,190. The fresh WinUAE capture reproduces the prior hashes and
 field telemetry byte for byte.
 
+The final floppy DMA in the startup trace completes within four CPU
+clocks of the WinUAE position in the corresponding raw raster. The
+first copy write at `$030000` is 1,712 clocks later. Kickstart sees
+different raw MFM words at `$002064`. Substituting the recorded
+WinUAE track buffer at DMA completion reduces the copy-entry lag to
+68 clocks in a diagnostic replay. With that buffer, 34 corresponding
+Kickstart interrupt pauses still consume 2,836 extra clocks in
+Lightweight. At raw field 1,046, the CIA write at `$FC6D7E` misses an
+E-clock edge and strobes 12 clocks later than WinUAE. The write to
+the demo interrupt vector moves 824 clocks earlier with the
+reference buffer. Field 1,693 still differs.
+
+With the CIA and raster phases aligned in a diagnostic build, the
+first two CIA-B Timer A assertions in WinUAE are 1,690 CPU clocks
+apart for latch `$00A8`. Lightweight asserted the second after 1,680
+clocks and sampled it during the final immediate MOVE before DBF.
+The continuous E-clock timer now holds its reloaded value for one
+E-clock. The counter readback, interrupt deadline, port outputs, and
+cascaded forecasts use that cadence. This corrects the second
+assertion. The E-clock phase relative to the raster remains a
+separate issue in the default replay.
+
+Both full captures use the original raster counters through 33,002.
+The timer correction on its own matches 30,495 of 30,497 jointly
+active fields and still differs at 1,693 and 3,800. A diagnostic Agnus
+resume change gives the reference CIA phase and makes 3,800 exact.
+That replay instead differs at 1,693 and 11,709. All active ready-word
+samples agree in both captures. Both exit at field 32,190.
+
 In the primary unpacker, `ADDX.L D2,D2` at `$C078D2` can leave only
 six or eight CPU clocks between the refill and the taken DBF target.
 The WinUAE trace has a minimum of ten clocks at that point. A trial

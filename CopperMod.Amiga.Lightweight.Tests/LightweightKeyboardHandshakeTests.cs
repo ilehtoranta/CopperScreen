@@ -30,10 +30,10 @@ public sealed class LightweightKeyboardHandshakeTests
         cia.WriteRegister(5, 0, 0, out _);
         cia.WriteRegister(14, 0x51, 0, out _);
         cia.WriteRegister(12, 1, 230, out _);
-        Assert.Equal(430, cia.GetNextActiveInterruptCycle());
-        cia.AdvanceTo(429);
+        Assert.Equal(440, cia.GetNextActiveInterruptCycle());
+        cia.AdvanceTo(439);
         Assert.True(cia.SerialCntHigh);
-        cia.AdvanceTo(430);
+        cia.AdvanceTo(440);
         Assert.False(cia.SerialCntHigh);
     }
 

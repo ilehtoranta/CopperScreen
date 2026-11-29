@@ -409,6 +409,8 @@ internal sealed class LightweightCia
             ? (Control & 0x60) == 0
             : (Control & 0x20) == 0;
         private int LatchTicks => Latch == 0 ? 65_536 : Latch;
+        // The reload occupies an E-clock before decrementing resumes.
+        private long ReloadPeriodCycles => (LatchTicks + 1L) * CpuCyclesPerTick;
 
         internal void Reset()
         {
@@ -495,7 +497,7 @@ internal sealed class LightweightCia
             }
 
             var first = _nextTickCycle + ((Counter - 1L) * CpuCyclesPerTick);
-            return first + ((long)eventCount - 1L) * LatchTicks * CpuCyclesPerTick;
+            return first + ((long)eventCount - 1L) * ReloadPeriodCycles;
         }
 
         internal long AdvanceTo(
@@ -517,7 +519,7 @@ internal sealed class LightweightCia
             var underflowCycle = GetNextUnderflowCycle();
             if (underflowCycle <= targetCycle)
             {
-                var intervalCycles = (long)LatchTicks * CpuCyclesPerTick;
+                var intervalCycles = ReloadPeriodCycles;
                 var underflows = OneShot
                     ? 1L
                     : 1L + ((targetCycle - underflowCycle) / intervalCycles);
@@ -542,7 +544,7 @@ internal sealed class LightweightCia
 
                 Counter = LatchTicks;
                 UnderflowOutputs(lastUnderflowCycle, underflows);
-                _nextTickCycle = lastUnderflowCycle + CpuCyclesPerTick;
+                _nextTickCycle = lastUnderflowCycle + 2 * CpuCyclesPerTick;
                 if (OneShot)
                 {
                     Control &= 0xFE;

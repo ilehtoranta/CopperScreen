@@ -818,14 +818,14 @@ public sealed class LightweightA500MachineTests
         cia.WriteRegister(0x0E, 0x11, 0, out _);
         cia.WriteRegister(0x0F, 0x51, 0, out _);
 
-        Assert.Equal(50, cia.GetNextActiveInterruptCycle());
-        Assert.Equal(long.MaxValue, cia.AdvanceTo(49));
-        Assert.Equal(50, cia.AdvanceTo(50));
+        Assert.Equal(60, cia.GetNextActiveInterruptCycle());
+        Assert.Equal(long.MaxValue, cia.AdvanceTo(59));
+        Assert.Equal(60, cia.AdvanceTo(60));
         Assert.Equal(
             LightweightCia.TimerBInterrupt,
             cia.PendingInterrupts & LightweightCia.TimerBInterrupt);
 
-        var icr = cia.ReadRegister(0x0D, 0xFF, 50, out _);
+        var icr = cia.ReadRegister(0x0D, 0xFF, 60, out _);
         Assert.Equal(0x83, icr);
         Assert.Equal(0, cia.PendingInterrupts);
     }
@@ -843,10 +843,10 @@ public sealed class LightweightA500MachineTests
         cia.WriteRegister(0x0E, 0x11, 0, out _);
         cia.WriteRegister(0x0F, 0x51, 0, out _);
 
-        cia.WriteRegister(0x0F, 0x01, 50, out _);
+        cia.WriteRegister(0x0F, 0x01, 60, out _);
 
         Assert.Equal(3, cia.TimerBCounter);
-        Assert.Equal(90, cia.GetNextActiveInterruptCycle());
+        Assert.Equal(100, cia.GetNextActiveInterruptCycle());
     }
 
     [Fact]

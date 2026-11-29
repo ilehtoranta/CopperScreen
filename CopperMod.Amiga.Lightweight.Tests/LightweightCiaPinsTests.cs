@@ -38,7 +38,7 @@ public sealed class LightweightCiaPinsTests
         var underflow = m.Cycle + 230;
         m.AdvanceHardwareTo(underflow);
         Assert.True(m.GetDriveState(3).Selected);
-        m.AdvanceHardwareTo(underflow + 200);
+        m.AdvanceHardwareTo(underflow + 210);
         Assert.False(m.GetDriveState(3).Selected);
         Assert.Null(m.UnsupportedActiveFeature);
     }
@@ -138,19 +138,19 @@ public sealed class LightweightCiaPinsTests
         c.WriteRegister(12, 0xA6, 0, out _);
         for (var bit = 0; bit < 8; bit++)
         {
-            var fall = 50 + bit * 40;
+            var fall = 50 + bit * 60;
             c.AdvanceTo(fall - 1);
             Assert.True(c.SerialCntHigh);
             Assert.Equal(long.MaxValue, c.AdvanceTo(fall));
             Assert.False(c.SerialCntHigh);
             Assert.Equal((0xA6 & (0x80 >> bit)) != 0, c.SerialSpHigh);
             Assert.Equal(0, c.PendingInterrupts & 8);
-            var irq = c.AdvanceTo(fall + 20);
+            var irq = c.AdvanceTo(fall + 30);
             Assert.True(c.SerialCntHigh);
-            Assert.Equal(bit == 7 ? fall + 20 : long.MaxValue, irq);
+            Assert.Equal(bit == 7 ? fall + 30 : long.MaxValue, irq);
         }
         Assert.Equal(8, c.PendingInterrupts & 8);
-        c.ReadRegister(13, 255, 351, out _);
+        c.ReadRegister(13, 255, 501, out _);
         c.AdvanceTo(10000);
         Assert.False(c.SerialSpHigh); // Last bit remains driven while idle.
         Assert.True(c.SerialCntHigh);
@@ -165,17 +165,17 @@ public sealed class LightweightCiaPinsTests
         c.AdvanceTo(50);
         c.WriteRegister(12, 0x11, 55, out _);
         c.WriteRegister(12, 0x55, 60, out _);
-        c.AdvanceTo(350);
+        c.AdvanceTo(500);
         Assert.False(c.SerialSpHigh);
-        c.ReadRegister(13, 255, 351, out _);
+        c.ReadRegister(13, 255, 501, out _);
         byte value = 0;
         for (var bit = 0; bit < 8; bit++)
         {
-            c.AdvanceTo(370 + bit * 40);
+            c.AdvanceTo(530 + bit * 60);
             value = (byte)((value << 1) | (c.SerialSpHigh ? 1 : 0));
         }
         Assert.Equal(0x55, value);
-        c.AdvanceTo(670);
+        c.AdvanceTo(980);
         Assert.Equal(8, c.PendingInterrupts & 8);
     }
 
@@ -234,7 +234,7 @@ public sealed class LightweightCiaPinsTests
         c.AdvanceTo(200);
         Assert.Equal(1, c.TimerBCounter);
         c.SetSerialPins(true, true, 201);
-        c.AdvanceTo(220);
+        c.AdvanceTo(230);
         Assert.Equal(2, c.TimerBCounter);
         Assert.Equal(2, c.PendingInterrupts & 2);
     }
@@ -284,8 +284,8 @@ public sealed class LightweightCiaPinsTests
         Assert.Equal(initial ^ 0x40, c.ReadPort(1, 0, 50) & 0x40);
         c.AdvanceTo(60);
         Assert.Equal(0, c.ReadPort(1, 0, 60) & 0x40);
-        c.AdvanceTo(70);
-        Assert.Equal(0x40, c.ReadPort(1, 0, 70) & 0x40);
+        c.AdvanceTo(80);
+        Assert.Equal(0x40, c.ReadPort(1, 0, 80) & 0x40);
     }
 
     [Fact]
@@ -305,11 +305,11 @@ public sealed class LightweightCiaPinsTests
     public void CascadedPortPulseDeadlineNeverRemainsInPast()
     {
         var c = Timer(0x11, 0x43);
-        c.AdvanceTo(70);
-        Assert.Equal(0x80, c.ReadPort(1, 0, 70) & 0x80);
-        Assert.Equal(80, c.GetNextActiveInterruptCycle());
         c.AdvanceTo(80);
-        Assert.Equal(110, c.GetNextActiveInterruptCycle());
+        Assert.Equal(0x80, c.ReadPort(1, 0, 80) & 0x80);
+        Assert.Equal(90, c.GetNextActiveInterruptCycle());
+        c.AdvanceTo(90);
+        Assert.Equal(140, c.GetNextActiveInterruptCycle());
     }
 
     [Fact]
