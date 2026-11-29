@@ -1094,9 +1094,21 @@ tests with seven optional skips.
 Alien Breed 3D reached the opening room and moved forward through field
 8,250 on the `5b1aca1` candidate. Its opening and movement checkpoints
 retain every RGB sample, Chip RAM byte and PCM sample from the earlier
-replay. On the `2a9c1b8` base, the same input route reaches a system
-request for volume `ab3d2`. The current loader route and later rooms
+replay. On the `2a9c1b8` base, the old input route ends at a system request
+for volume `ab3d2`. With and without the sprite correction, that route
+produces identical CPU and hardware fingerprints, Chip RAM and PCM.
+The visible differences are confined to the corrected blanking edges.
+
+The protection screen at field 6,900 asks for table E, row 13, column G.
+The earlier input used column H's answer. Entering `270` from the
+original codebook at the same keypress times brings the original disk
+set into the opening room on `11b66e0`, using the normal Release runner.
+It reproduces the earlier candidate's field-7,950 bitmap byte for byte.
+At field 8,250 the player has walked forward, with 256 RGB differences
+in two viewport rows relative to the earlier movement capture. The
+replay completes with no unsupported feature reported. Later rooms
 remain open.
+[Original codebook](https://amigaland.de/wp-content/uploads/2024/03/Alien-Breed-3D-Code-book.pdf)
 
 | Capture | SHA-256 |
 | --- | --- |
@@ -1108,6 +1120,8 @@ remain open.
 | WinUAE NTSC probe | `AA702053A9ABC40A1AB0ABF20B61FD79C18EFC34F7DC7492636E078D76B860D5` |
 | Banshee Get Ready, field 8,400 | `1B193EEEAB38FF6E2C8D47A82A7AA693B55C48A7326CA7977C2A0980A43276ED` |
 | Banshee combat, field 10,500 | `3566C7CE4D1779EFD35C47E1015037F2452A03B5934C5E1FB0FBFB7ED93970F9` |
+| Alien Breed 3D opening on `11b66e0`, field 7,950 | `0A6D8C00B221A810486CFF6164412E4B24074411A59DEFEE451361A7C4333C90` |
+| Alien Breed 3D movement on `11b66e0`, field 8,250 | `7BA588140AF1A1F43557539426BC0BB0CCC6B5DEDA6B27E910D33C7D53940C42` |
 
 ### Charlie J. Cool
 
