@@ -1481,6 +1481,18 @@ Independent WinUAE gameplay at this level remains unverified.
 [Egyptian level 5 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v1.json)
 
 
+The retimed replay after the CIA reload and OCS timing changes repeats
+the umbrella descent, the transfer of the sucker bag and the bridge to
+the exit. The unmodified Release runner from `2fa175b` replayed all
+1,848 inputs and saved all 20 lemmings at field 71,761. The result
+matches the historical field 72,351 bitmap byte for byte. The CPU,
+hardware and output fingerprints are `0x49C3ABC5B4D2BEF6`,
+`0x00085C3B3D1B4E1A` and `0xEDAFAF9DE14AC0D0`. The runner reported
+no unsupported features. Use `--frames 71761` and `--boot-probe`
+to capture the result. The stepped continuation opened Egyptian level
+6 at field 73,991.
+[Retimed Egyptian level 5 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v2.json)
+
 ### Egyptian level 6 rescue
 
 The original SPS 0625 disks save all 21 lemmings in normal mode on the
