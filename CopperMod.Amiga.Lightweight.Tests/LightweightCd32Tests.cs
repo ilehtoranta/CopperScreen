@@ -206,6 +206,87 @@ public sealed class LightweightCd32Tests
     }
 
     [Theory]
+    [InlineData(0x2010, false)] // MOVE.L (A0),D0
+    [InlineData(0x2080, true)]  // MOVE.L D0,(A0)
+    public void GuestLongwordWrapKeepsThreeChipRamLanesInOneTransfer(ushort opcode, bool write)
+    {
+        using var machine = Create();
+        long cycle = 20;
+        machine.WriteLong(0, write ? 0xaabbcc44u : 0x11223344u, ref cycle, Write);
+        machine.WriteWord(0x2000, opcode, ref cycle, Write);
+        machine.WriteWord(0x2002, 0x4e71, ref cycle, Write);
+
+        var bus = new RecordingWrappingBus(machine);
+        using var cpu = M68kCoreFactory.Default.CreateA1200Ec020(bus);
+        cpu.Reset(0x2000, 0x8000);
+        cpu.State.A[0] = 0x00ffffff;
+        cpu.State.D[0] = write ? 0xff112233u : 0u;
+        cpu.ExecuteInstruction();
+
+        Assert.Equal((0x00ffffffu, 4, write ? Write : Read), Assert.Single(bus.DataAccesses));
+        Assert.Equal(8L, bus.LongwordClocks);
+        Assert.Equal(0xff112233u, cpu.State.D[0]);
+        Assert.Equal(0x11223344u, BinaryPrimitives.ReadUInt32BigEndian(machine.ChipRam.Span));
+    }
+
+    private sealed class RecordingWrappingBus(LightweightA500Machine machine)
+        : IM68EC020WrappingBus
+    {
+        private readonly LightweightAcceleratorBus _bus = new(machine, M68kCpuModel.M68EC020);
+        public bool WrapsM68EC020Operands => _bus.WrapsM68EC020Operands;
+        public List<(uint Address, int Size, M68kBusAccessKind Kind)> DataAccesses { get; } = [];
+        public long LongwordClocks { get; private set; }
+
+        private void Record(uint address, int size, M68kBusAccessKind kind)
+        {
+            if (kind is Read or Write) DataAccesses.Add((address, size, kind));
+        }
+
+        public byte ReadByte(uint address, ref long cycle, M68kBusAccessKind kind)
+        {
+            Record(address, 1, kind);
+            return _bus.ReadByte(address, ref cycle, kind);
+        }
+
+        public ushort ReadWord(uint address, ref long cycle, M68kBusAccessKind kind)
+        {
+            Record(address, 2, kind);
+            return _bus.ReadWord(address, ref cycle, kind);
+        }
+
+        public uint ReadLong(uint address, ref long cycle, M68kBusAccessKind kind)
+        {
+            Record(address, 4, kind);
+            var start = Math.Max(cycle, machine.Cycle);
+            var value = _bus.ReadLong(address, ref cycle, kind);
+            if (kind == Read) LongwordClocks = cycle - start;
+            return value;
+        }
+
+        public void WriteByte(uint address, byte value, ref long cycle, M68kBusAccessKind kind)
+        {
+            Record(address, 1, kind);
+            _bus.WriteByte(address, value, ref cycle, kind);
+        }
+
+        public void WriteWord(uint address, ushort value, ref long cycle, M68kBusAccessKind kind)
+        {
+            Record(address, 2, kind);
+            _bus.WriteWord(address, value, ref cycle, kind);
+        }
+
+        public void WriteLong(uint address, uint value, ref long cycle, M68kBusAccessKind kind)
+        {
+            Record(address, 4, kind);
+            var start = Math.Max(cycle, machine.Cycle);
+            _bus.WriteLong(address, value, ref cycle, kind);
+            LongwordClocks = cycle - start;
+        }
+
+        public void ResetExternalDevices(long cycle) => _bus.ResetExternalDevices(cycle);
+    }
+
+    [Theory]
     [InlineData(0x37, 4, 0x00FFFFFFu)]
     [InlineData(0x39, 4, 0xFFFFFF00u)]
     [InlineData(0x39, 2, 0xFFFFu)]

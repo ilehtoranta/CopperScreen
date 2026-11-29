@@ -4,9 +4,9 @@
     "net10.0": {
       "Copper68k": {
         "type": "Direct",
-        "requested": "[1.5.16, 1.5.16]",
-        "resolved": "1.5.16",
-        "contentHash": "us1ti+BxAWrW4EWnajjM/nNYx79OOEZQeXMce0rgjDOnDXub4pFN1PT2ADot1ODQ4n8hdxuUd9gkOketeqxDUQ==",
+        "requested": "[1.5.17, 1.5.17]",
+        "resolved": "1.5.17",
+        "contentHash": "tp2Uq8IPtDqpcSd7gjxrQ0zRoTt0eaR/Lrp7dr8AziLVpKcDfF1Z6XEHXk+M6Iw/eVV0dpOLIREEpSTLUJTlVA==",
         "dependencies": {
           "CopperFloat": "[1.0.0]"
         }

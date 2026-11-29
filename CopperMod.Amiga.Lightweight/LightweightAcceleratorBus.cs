@@ -7,9 +7,11 @@ namespace CopperMod.Amiga.Lightweight;
 // clock and the fitted motherboard bus, including split unaligned operands.
 // This is a bounded bridge policy, not a model of a particular accelerator card.
 internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpuModel model)
-    : IM68kBus, IM68kCodeReader, IM68kJitBus, IM68kStablePhysicalAddressMap, IM68kFixedPhysicalAddressMap
+    : IM68EC020WrappingBus, IM68kCodeReader, IM68kJitBus, IM68kStablePhysicalAddressMap, IM68kFixedPhysicalAddressMap
 {
     private readonly uint _addressMask = model == M68kCpuModel.M68EC020 ? 0x00FF_FFFFu : uint.MaxValue;
+    private readonly bool _supportsUnalignedLanes = model is not (M68kCpuModel.M68040 or M68kCpuModel.M68060);
+    public bool WrapsM68EC020Operands => _addressMask == 0x00FF_FFFFu;
     protected LightweightA500Machine Machine => machine;
     // The existing floating-bus policy is preserved for unmapped addresses.
     public bool IsCpuPhysicalAddressMapped(uint address, int bytes, M68kBusAccessKind kind) => true;
@@ -58,7 +60,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
         address &= _addressMask;
         if ((address & 1) != 0)
         {
-            if ((address & 3) == 1 && machine.HasAgaLongBus(address & ~3u))
+            if (_supportsUnalignedLanes && (address & 3) == 1 && machine.HasAgaLongBus(address & ~3u))
                 return (ushort)ReadWideLanes(address, 2, ref cycle);
             return (ushort)((ReadByte(address, ref cycle, kind) << 8) |
                 ReadByte(unchecked(address + 1), ref cycle, kind));
@@ -89,7 +91,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     private uint ReadThreeBytes(uint address, ref long cycle, M68kBusAccessKind kind)
     {
         address &= _addressMask;
-        if (machine.HasAgaLongBus(address & ~3u))
+        if (_supportsUnalignedLanes && machine.HasAgaLongBus(address & ~3u))
             return ReadWideLanes(address, 3, ref cycle);
         if ((address & 1) == 0)
             return ((uint)ReadWord(address, ref cycle, kind) << 8) | ReadByte(address + 2, ref cycle, kind);
@@ -120,7 +122,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
         address &= _addressMask;
         if ((address & 1) != 0)
         {
-            if ((address & 3) == 1 && machine.HasAgaLongBus(address & ~3u))
+            if (_supportsUnalignedLanes && (address & 3) == 1 && machine.HasAgaLongBus(address & ~3u))
             {
                 WriteWideLanes(address, value, 2, ref cycle);
                 return;
@@ -167,7 +169,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     private void WriteThreeBytes(uint address, uint value, ref long cycle, M68kBusAccessKind kind)
     {
         address &= _addressMask;
-        if (machine.HasAgaLongBus(address & ~3u))
+        if (_supportsUnalignedLanes && machine.HasAgaLongBus(address & ~3u))
         {
             WriteWideLanes(address, value, 3, ref cycle);
         }

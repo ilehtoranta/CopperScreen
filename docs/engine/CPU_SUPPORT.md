@@ -1,6 +1,13 @@
 # CPU support and Copper68k package scope
 
-CopperScreen pins Copper68k 1.5.15 from NuGet.org. MOVES operands use their selected address space,
+CopperScreen pins Copper68k 1.5.17 from NuGet.org. Compiled 68040 longword data
+accesses retain the full address, and an aligned timed subroutine push uses one
+longword transfer. On a 68040, a translation fault on the second page of a split
+operand sets the format-7 MA bit. The CD32 bus groups the wrapped Chip RAM byte
+lanes of an EC020 operand in the same transfer. For an odd non-cacheable 68040
+longword, the AGA bridge uses byte, word, and byte transfers in address order.
+
+MOVES operands use their selected address space,
 memory bit fields use sized transfers, and MOVE16 starts each burst at the
 addressed longword within the line. On 68000/68010, arithmetic
 and logical longword writeback stores the low word first. The 68010 clears
