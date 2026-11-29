@@ -175,8 +175,50 @@ interactive capture byte for byte. Its SHA-256 is
 The CPU, hardware and output fingerprints are `0xABDDE46C30AB15AC`,
 `0xAD007B2C77410BE0` and `0xC31D273C124CC208`, respectively.
 The carrier and storm samples are from continued interactive play.
-Full mission completion, boss encounters in later missions and physical
-A1200 output remain unverified.
+
+### Railway crane and the transition to Styx City
+
+CopperScreen `1c47340` and cycle-exact WinUAE 6.1 beta 24 destroyed the
+railway crane and continued into Mission 2 combat on the original
+SPS 0633 release. Both runs used the PAL A1200 baseline and FLEV17
+unlimited lives. The transition followed the boss fight in both runs.
+
+| Capture | CopperScreen field | WinUAE frame | RGB samples matched |
+| --- | ---: | ---: | ---: |
+| Railway approach, barrier and gravel | 59,866 | 54,772 | 7,993 / 7,993 |
+| Crane beam | 62,039 | 58,897 | 7,224 / 7,224 |
+| Crane starboard support | 62,039 | 58,897 | 3,250 / 3,250 |
+| Crane port support | 62,039 | 58,897 | 3,487 / 3,575 |
+| Styx City briefing | 64,005 | 65,232 | 163,840 / 163,840 |
+
+Apply the mission-opening coordinate transform above, with offsets of
++55 x and +66 y for the railway approach, and 0 x and -8 y for the
+three crane regions. The 88 port support differences overlap an orange
+effect. A separate alignment of the right rail at 0 x and -4 y matched
+2,023 of 2,511 samples. The rail comparison retains differences between
+the independent captures. The briefing uses x=58–697 and even
+y=34–544 with zero offsets.
+
+CopperScreen read Disk 3 in DF2 during the transition. The original
+WinUAE session had two enabled drives despite listing four disk paths
+and prompted for Disk 3. Inserting it into DF0 advanced the game. A
+separate WinUAE control boot with DF0–DF3 enabled used the built-in F2
+selector from Mission 1 combat. It reached the same briefing and then
+Mission 2 combat with Disk 1 in DF0 and Disk 3 in DF2. The two WinUAE
+briefing captures also match all 163,840 sampled pixels.
+
+Use the [Mission 1 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-mission1-complete-v1.json)
+with the four original disks enabled, `--frames 64005`,
+`--boot-probe <directory>` and `--boot-probe-interval 3600`.
+The script contains 6,009 input events. The unmodified Release runner
+at `1c47340` completed the replay with no unsupported feature
+reported. The final briefing BMP matched the interactive capture
+byte for byte. Its SHA-256 is
+`623340A6A289B509C20D1FD0AA4D492EB1502261C9F8AD91D18E275DF8762379`.
+The CPU, hardware and output fingerprints are `0xB0AE0214A10C4399`,
+`0x9AEA7D93D60C2D34` and `0x73F8C9B40058B618`, respectively.
+Boss fights in later missions and physical A1200 output remain
+unverified.
 
 ## Zool 2
 
