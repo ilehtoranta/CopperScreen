@@ -886,6 +886,14 @@ fingerprints are CPU `0x6B2088970BB725B0`, hardware
 The runner reports no unsupported feature. Completion of the
 room and the intermediate levels remain unverified.
 
+On `2fa175b`, the same original disk and input script still reach Trap
+Dance, scroll through the room, lose a life at the trap and resume play.
+All 26 captures through field 7,500 match `0b254e4` byte for byte,
+including the field 5,700 opening used for the WinUAE comparison.
+The CPU, hardware and output fingerprints are
+`0xBE7EE7F1FAC2048E`, `0x9616A680D4C3600A` and
+`0xAE01B76C728341FF`. The runner reported no unsupported feature.
+
 ### Four-plane chipset contention
 
 Another WinUAE changelog entry identifies bitplane DMA taking blitter slots
