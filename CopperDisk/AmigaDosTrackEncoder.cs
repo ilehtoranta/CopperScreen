@@ -57,6 +57,7 @@ public static class AmigaDosTrackEncoder
         if (trackData.Length != sectors * AmigaDiskGeometry.SectorSize || sectors is not (11 or 22))
             throw new ArgumentException("AmigaDOS encoding requires 11 or 22 complete sectors.", nameof(trackData));
         var track = Enumerable.Repeat((byte)0xAA, EncodedTrackByteCount * (sectors / 11)).ToArray();
+        var previousDataBit = false;
         for (var physicalIndex = 0; physicalIndex < sectors; physicalIndex++)
         {
             var sector = sectors == 11 ? PhysicalSectorOrder[physicalIndex] : (physicalIndex + 20) % sectors;
@@ -66,9 +67,12 @@ public static class AmigaDosTrackEncoder
                 track.AsSpan(physicalIndex * EncodedSectorBytes, EncodedSectorBytes),
                 trackNumber,
                 sector,
-                sectorsUntilGap);
+                sectorsUntilGap,
+                ref previousDataBit);
         }
 
+        // The first gap clock follows the last data bit from the final sector.
+        if (previousDataBit) track[sectors * EncodedSectorBytes] = 0x2A;
         return track;
     }
 
@@ -81,9 +85,11 @@ public static class AmigaDosTrackEncoder
         return Enumerable.Repeat((byte)0xAA, EncodedTrackByteCount).ToArray();
     }
 
-    private static void EncodeSector(ReadOnlySpan<byte> source, Span<byte> destination, int trackNumber, int sector, int sectorsUntilGap)
+    private static void EncodeSector(ReadOnlySpan<byte> source, Span<byte> destination,
+        int trackNumber, int sector, int sectorsUntilGap, ref bool previousDataBit)
     {
         destination.Fill(0xAA);
+        if (previousDataBit) destination[0] = 0x2A;
         BigEndian.WriteUInt16(destination, 0x04, 0x4489);
         BigEndian.WriteUInt16(destination, 0x06, 0x4489);
 
@@ -105,7 +111,7 @@ public static class AmigaDosTrackEncoder
 
         var headerChecksum = ComputeMfmChecksum(headerAndLabel);
         var dataChecksum = ComputeMfmChecksum(data);
-        var previousDataBit = (BigEndian.ReadUInt16(destination, 0x06, "MFM sync word") & 1) != 0;
+        previousDataBit = true; // The second sync word ends with a one data bit.
         WriteMfmLongs(destination, 0x08, headerAndLabel, ref previousDataBit);
         WriteOddEvenPair(destination, 0x30, headerChecksum, ref previousDataBit);
         WriteOddEvenPair(destination, 0x38, dataChecksum, ref previousDataBit);

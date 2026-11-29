@@ -5,6 +5,24 @@ namespace CopperDisk.Tests;
 
 public sealed class AmigaDiskLoaderTests
 {
+    [Theory]
+    [InlineData(11)]
+    [InlineData(22)]
+    public void AdfTrackUsesPreviousDataBitAtSectorAndGapBoundaries(int sectorsPerTrack)
+    {
+        var image = new byte[80 * 2 * sectorsPerTrack * 512];
+        image[(sectorsPerTrack - 1) * 512 - 1] = 1; // Final data bit of the first encoded sector.
+        image[(sectorsPerTrack - 2) * 512 - 1] = 1; // Final data bit before the track gap.
+        var media = AmigaDiskLoader.FromAdfBytes(image);
+
+        var track = AmigaDosTrackEncoder.EncodeTrack(media, cylinder: 0, head: 0);
+
+        Assert.Equal(0xAA, track[0]);
+        Assert.Equal(0x2A, track[0x440]);
+        Assert.Equal(0x2A, track[sectorsPerTrack * 0x440]);
+        Assert.Equal(0xAA, track[sectorsPerTrack * 0x440 + 1]);
+    }
+
     [Fact]
     public void FromAdfBytesExposesSectorDataAndEncodedTracks()
     {
