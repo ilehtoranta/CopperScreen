@@ -1541,6 +1541,21 @@ The CPU, hardware and output fingerprints are `0x68043CE16DF16B34`,
 `0x8ADD673D9033B53E` and `0x405D2BD5E3BAFE55`, respectively. Independent WinUAE
 gameplay at this level remains unverified.
 
+The [retimed level 6 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level6-v2.json)
+uses 2,069 recorded inputs and the same PAL A1200 and original four disks.
+The mole opened both descending passages, and the spade carrier cut the
+prison roof and floor. The results screen reports 20 of 21 lemmings saved.
+The stepped continuation opened level 7 through Play Next Level.
+
+Run the input script from boot with `--frames 98733`,
+`--boot-probe <directory>`, and `--boot-probe-interval 19000`.
+The unmodified Release runner from `2fa175b` matched the stepped results
+bitmap byte for byte, with SHA-256
+`C225EF2BE24698140A47F394EF565E14FEE909D3EBDF323C942BF019B0C5F185`.
+The CPU, hardware and output fingerprints were `0xAC7B1352785F92FE`,
+`0x5F79A70E7F20640A` and `0x8212C80BC86EE2F9`. The final field had
+nonzero audio and reported no unsupported feature.
+
 ### Egyptian level 7 rescue
 
 The original SPS 0625 disks save all 21 lemmings in normal mode on the
