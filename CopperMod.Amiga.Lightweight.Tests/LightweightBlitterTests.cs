@@ -778,19 +778,23 @@ public sealed class LightweightBlitterTests
     }
 
     [Theory]
-    [InlineData(0x2D, 2, 2, 3, false, 0)]
-    [InlineData(0x31, 2, 2, 3, false, 0)]
-    [InlineData(0x39, 4, 4, 5, false, 0)]
-    [InlineData(0x41, 8, 8, 9, false, 0)]
-    [InlineData(0x49, 12, 12, 13, false, 0)]
-    [InlineData(0x51, 16, 20, 16, false, 0)]
-    [InlineData(0x69, 16, 20, 16, false, 0)]
-    [InlineData(0x89, 16, 20, 16, false, 0)]
-    [InlineData(0x2D, 2, 2, 3, true, 0)]
-    [InlineData(0x2D, 2, 2, 3, false, 4)]
+    [InlineData(0x2D, 2, 2, 3, false, 0, false)]
+    [InlineData(0x31, 2, 2, 3, false, 0, false)]
+    [InlineData(0x39, 4, 4, 5, false, 0, false)]
+    [InlineData(0x41, 8, 8, 9, false, 0, false)]
+    [InlineData(0x49, 12, 12, 13, false, 0, false)]
+    [InlineData(0x51, 16, 20, 16, false, 0, false)]
+    [InlineData(0x69, 16, 20, 16, false, 0, false)]
+    [InlineData(0x89, 16, 20, 16, false, 0, false)]
+    [InlineData(0x2D, 2, 2, 3, true, 0, false)]
+    [InlineData(0x2D, 2, 2, 3, false, 4, false)]
+    [InlineData(0x39, 3, 3, 4, false, 0, true)]
+    [InlineData(0x41, 5, 5, 6, false, 0, true)]
+    [InlineData(0x49, 7, 7, 8, false, 0, true)]
+    [InlineData(0x51, 9, 9, 10, false, 0, true)]
     public void AliceCopperAreaCopyRestartRetainsEarlierDestinationWords(
         int restartHorizontal, int retainedWords, int restartDestination, int restartSource,
-        bool zeroRestart, int shift)
+        bool zeroRestart, int shift, bool withBitplaneDma)
     {
         using var machine = CreateAgaMachine();
         const uint list = 0x70000;
@@ -827,10 +831,18 @@ public sealed class LightweightBlitterTests
             machine.WriteChipWordDma(SourceA + (uint)(2 * restartSource), 0);
             machine.WriteChipWordDma(SourceA + (uint)(2 * (restartSource + 1)), 0);
         }
+        if (withBitplaneDma)
+        {
+            WriteRegister(machine, LightweightRegisters.Diwstrt, 0x2C81);
+            WriteRegister(machine, LightweightRegisters.Diwstop, 0xF4C1);
+            WriteRegister(machine, LightweightRegisters.Ddfstrt, 0x0038);
+            WriteRegister(machine, LightweightRegisters.Ddfstop, 0x00D0);
+            WriteRegister(machine, LightweightRegisters.Bplcon0, 0x4200);
+        }
         WritePointer(machine, LightweightRegisters.Cop1lch, list);
         WriteRegister(machine, LightweightRegisters.Copcon, 2);
         WriteRegister(machine, LightweightRegisters.Copjmp1, 0);
-        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x82C0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, withBitplaneDma ? (ushort)0x83C0 : (ushort)0x82C0);
 
         machine.AdvanceHardwareTo(65 * LightweightClock.CpuCyclesPerLine);
 

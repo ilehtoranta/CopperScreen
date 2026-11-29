@@ -1151,8 +1151,12 @@ internal sealed class LightweightBlitter
         }
 
         var injectStart = _startupRemaining != 0 && --_startupRemaining == 0;
-        if (_startupRemaining != 0) _areaDestinationArmed = false;
-        if (_startupRemaining != 0 || (_alice && injectStart)) _zero = true;
+        if (_startupRemaining != 0 || (_alice && injectStart))
+        {
+            // A selected D transfer already holds its write value.
+            _areaDestinationArmed = false;
+            _zero = true;
+        }
 
         AdvanceLiveAreaStages(stages, injectStart);
         if (_pendingAreaWord && _startupRemaining == 0 && IsFinalWord())
@@ -1194,7 +1198,9 @@ internal sealed class LightweightBlitter
         // Alice holds off the result strobe during restart. The earlier
         // destination latch and accepted bus phases can still retire.
         output &= !_alice || (_startupRemaining == 0 && !injectStart);
-        var next = injectStart ||
+        // A source pulse held by contention already feeds the restarted copy.
+        var startA = injectStart && (!_alice || (stages & AreaStageA) == 0);
+        var next = startA ||
             (output && _startupRemaining == 0 && _rowY < _height && !IsFinalWord()) ? AreaStageA : 0;
         if (skipB)
             next |= (stages & AreaStageA) << 2;

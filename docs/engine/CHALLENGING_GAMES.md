@@ -785,10 +785,46 @@ P.P. Hammer Trap Dance replay retains all 26 bitmaps through field 7,500.
 Both also retain their CPU, hardware and output fingerprints and report
 no unsupported features.
 
-CPU size writes, BLTSIZH, other active channel combinations and physical
-signal timing need separate qualification. A separate beam-polling
-variant reaches the expected ZERO readback but also changes one guarded
-word in CopperScreen. The timing of that additional write remains open.
+#### Restart during bitplane DMA
+
+Add `-FourPlanes` to the Ascending or Descending probe to contend for
+the display fetch slots. The Ascending disk SHA-256 is
+`07220E8F41D1A7270786F1DBB46A93DB5684D622C8B6F64E5ED5E3C79B5F84AA`.
+The Descending disk SHA-256 is
+`9E961EEA318756105FF93FDABFB1C81CE4E287340A93FD5F108325CDA41C681E`.
+
+On line 76 the bitplanes delay the first blitter slot after the size
+write. WinUAE reads the pending A word in that slot and uses it for
+the first output of the restarted copy. CopperScreen previously
+injected a second source pulse at the same time and retained the old
+destination latch. The restart now reuses the pending A pulse and
+clears the destination latch after selecting the transfer for that
+control cycle. Transfers already selected to write D retain their
+value. The Release runner matches all 512 sampled destination and
+guard words across both eight-case probes. The Ascending trace on
+lines 64, 76, 82, 88 and 94 matches all 77 observed A and D transfers
+in channel, address, value and CCK relative to the second size write.
+Four new engine cases exercise the changed slot ordering. All four
+fail on `60b2c67` and pass with the correction.
+
+The Release solution builds without warnings. Engine diagnostics pass
+1,643 tests with seven optional skips. The ZooL 2 Bulberry Hill replay
+retains all 12 captures through field 9,400 and the P.P. Hammer Trap Dance
+replay retains all 26 captures through field 7,500. Both retain their
+CPU, hardware and output fingerprints.
+
+CPU size writes, BLTSIZH, other active channel combinations and
+physical signal timing need separate qualification. In the separate
+beam-polling probe, WinUAE reads the last old A word before the second
+size write. In CopperScreen a CPU read occupies that output slot and
+the old A word is fetched after the size write. The extra guard write
+is gone with the bitplane contention correction. The first-pass
+readback is `$02C0` in CopperScreen and `$22C0` in WinUAE. The continuous
+`-CpuPressure` probe also needs equivalent CPU and blitter bus grants
+before comparing the restart's phase behavior. After the beam-polling
+probe's first blit has drained, consecutive CopperScreen reads of
+`VHPOSR` are seven CCKs apart. The sampled WinUAE read gaps are five
+or six CCKs.
 
 ### Live A source enable
 
