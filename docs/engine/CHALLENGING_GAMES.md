@@ -1028,8 +1028,35 @@ The WinUAE learner replay also opened the prison and freed the occupant.
 The aperture matched 889 of 945 samples at CopperScreen field 22,847
 across reference columns 90–152 and even rows 280–308. The 56 differences
 are all on the CopperScreen cursor at x=138, y=296. The lower bridge
-still matched all 512 samples after the excavation. The normal-mode
-result screen still needs a matched WinUAE replay.
+still matched all 512 samples after the excavation. WinUAE reached the
+results screen and counted three rescues in learner mode. A matched
+normal-mode replay saving all 20 remains open.
+
+### Egyptian level 3 rescue
+
+The original SPS 0625 disks continue from the Egyptian level 2 result
+on the same PAL A1200 configuration. The level 3 input schedule includes
+practice restarts before the completed attempt. Two blockers hold the
+group while the scout digs through the stone, uses the shimmier to pass
+under the exit platform, then jumps past the exit and builds a four-brick
+bridge. Releasing the blockers sends the group across the bridge.
+
+| Diagnostic field | Checkpoint |
+| ---: | --- |
+| 39,930 | The scout traverses the underside of the stone ledge. |
+| 40,175 | The scout lands beyond the exit and collects the brick bag. |
+| 40,877 | The bridge reaches the opposite wall and the scout enters the exit. |
+| 42,775 | The results show all 20 saved and offer Play Next Level. |
+| 44,925 | Egyptian level 4 is in play. |
+
+The ordinary Release runner from `10aa099` reproduced the level 3
+results bitmap byte for byte at field 42,775. The SHA-256 is
+`EAB2FC024ADCBB355CFACB2B9DE7F3551892064E904B8BD637AB0192CC86CEA2`.
+The CPU, hardware and output fingerprints are `0xA4A912D355E0E3F0`,
+`0x71B7E52E726755D2` and `0x9C234A7A30F27FDF`. The runner reported no
+unsupported features. Capture field 42,775 through the extended boot
+probe. WinUAE level 3 gameplay remains to be compared.
+[Egyptian level 3 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v1.json)
 
 ## RoboCop 3
 
