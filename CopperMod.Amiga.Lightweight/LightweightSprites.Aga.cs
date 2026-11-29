@@ -46,7 +46,7 @@ internal sealed partial class LightweightSprites
     internal void OnAgaDmaData(int sprite, bool dataA, ulong value, int bits, long cycle)
     {
         QueueDmaInput(dataA ? PendingInputKind.DmaDataA : PendingInputKind.DmaDataB,
-            sprite, (ushort)(value >> (bits - 16)), 0, cycle);
+            sprite, (ushort)(value >> (bits - 16)), cycle);
         _agaPendingPayload = value << (64 - bits);
         _agaPendingWidth = bits;
     }

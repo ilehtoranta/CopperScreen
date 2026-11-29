@@ -85,7 +85,7 @@ public sealed class LightweightSpriteDmaPresentationTests
     }
 
     [Fact]
-    public void CompleteDmaControlPairEntersDeniseOneCckAfterCtlOutput()
+    public void DmaPositionAndControlEnterDeniseOneCckAfterTheirOwnOutputs()
     {
         using var machine = CreateStoppedMachine();
         const uint address = 0x5000;
@@ -96,10 +96,16 @@ public sealed class LightweightSpriteDmaPresentationTests
         WriteRegister(machine, LightweightRegisters.DmaconWrite,
             DmaSetMasterAndSprites);
 
-        machine.AdvanceHardwareTo(At(25, 0x18));
-
+        machine.AdvanceHardwareTo(At(25, 0x16));
         Assert.Equal((ushort)0, machine.GetCustomRegister(
             LightweightRegisters.SpritePosFirst));
+        Assert.Equal(At(25, 0x17), machine.SpriteNextCycle);
+
+        machine.AdvanceHardwareTo(At(25, 0x18));
+        Assert.Equal(pos, machine.GetCustomRegister(
+            LightweightRegisters.SpritePosFirst));
+        Assert.Equal((ushort)0, machine.GetCustomRegister(
+            (ushort)(LightweightRegisters.SpritePosFirst + 2)));
         Assert.Equal(At(25, 0x19), machine.SpriteNextCycle);
 
         machine.AdvanceHardwareTo(At(25, 0x19));

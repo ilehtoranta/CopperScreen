@@ -18,7 +18,7 @@ public sealed class LightweightSpriteDmaTests
         SetPointer(machine, channel, nullAddress, 0);
         WriteRegister(machine, LightweightRegisters.DmaconWrite, DmaSetMasterAndSprites, 0);
         machine.AdvanceHardwareTo(At(26, 100));
-        Assert.True(machine.IsSpriteDmaExhausted(channel));
+        Assert.Equal(nullAddress + 4, machine.GetLiveSpritePointer(channel));
 
         // Copper supplies POS/CTL separately. The pointer starts at pixel
         // data, not at another descriptor/header owned by the emulator.
@@ -138,10 +138,10 @@ public sealed class LightweightSpriteDmaTests
     }
 
     [Theory]
-    [InlineData(-1, 25)]
-    [InlineData(0, 26)]
-    [InlineData(1, 26)]
-    public void EnableAtBlankEndDoesNotReplayAnElapsedAddressPhase(int offset, int firstLine)
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    public void EnableBetweenControlSlotsDoesNotReplayThePosFetch(int offset, bool fetchPos)
     {
         using var machine = CreateStoppedMachine();
         const uint address = 0x3000;
@@ -151,12 +151,12 @@ public sealed class LightweightSpriteDmaTests
         machine.AdvanceHardwareTo(enableCycle);
         SetPointer(machine, 0, address, enableCycle);
         WriteRegister(machine, LightweightRegisters.DmaconWrite, DmaSetMasterAndSprites, enableCycle);
-        machine.AdvanceHardwareTo(At(firstLine, 0x15) - 1);
-        Assert.Equal(address, machine.GetLiveSpritePointer(0));
-        machine.AdvanceHardwareTo(At(firstLine, 0x15));
-        Assert.Equal(address, machine.SpriteDmaPendingAddress);
-        machine.AdvanceHardwareTo(At(firstLine, 0x16));
-        Assert.Equal(address + 2, machine.GetLiveSpritePointer(0));
+        machine.AdvanceHardwareTo(At(25, 0x1A));
+        Assert.Equal(address + (fetchPos ? 4u : 2u), machine.GetLiveSpritePointer(0));
+        Assert.Equal(fetchPos ? (ushort)0xFE00 : (ushort)0, machine.GetSpriteDmaPos(0));
+        Assert.Equal(fetchPos ? (ushort)0xFF00 : (ushort)0xFE00, machine.GetSpriteDmaCtl(0));
+        machine.AdvanceHardwareTo(At(26, 0x34));
+        Assert.Equal(address + (fetchPos ? 4u : 2u), machine.GetLiveSpritePointer(0));
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class LightweightSpriteDmaTests
     [Theory]
     [InlineData(5, 100, 25)]
     [InlineData(25, 0, 25)]
-    [InlineData(26, 100, 27)]
+    [InlineData(26, 100, 337)]
     public void PeripheralResetKeepsTheLiveFieldOrigin(int line, int horizontal, int firstLine)
     {
         using var machine = CreateStoppedMachine();
@@ -197,7 +197,7 @@ public sealed class LightweightSpriteDmaTests
         SetPointer(machine, 0, address, resetCycle);
         WriteRegister(machine, LightweightRegisters.DmaconWrite, DmaSetMasterAndSprites, resetCycle);
         var firstInput = fieldStart + At(firstLine, 0x15);
-        Assert.Equal(firstInput, machine.SpriteDmaNextCycle);
+        if (firstLine < 312) Assert.Equal(firstInput, machine.SpriteDmaNextCycle);
         machine.AdvanceHardwareTo(firstInput - 1);
         Assert.Equal(address, machine.GetLiveSpritePointer(0));
         machine.AdvanceHardwareTo(firstInput + 2);
@@ -259,11 +259,9 @@ public sealed class LightweightSpriteDmaTests
         machine.AdvanceHardwareTo(At(26, 0x15) - 1);
         Assert.Equal(long.MinValue, machine.SpriteDmaLastInputCycle);
 
-        machine.AdvanceHardwareTo(At(26, 0x15));
-        Assert.Equal(At(26, 0x15), machine.SpriteDmaLastInputCycle);
-        Assert.Equal(At(26, 0x16), machine.SpriteDmaPendingOutputCycle);
-        machine.AdvanceHardwareTo(At(26, 0x16));
-        Assert.Equal(address, machine.SpriteDmaLastAddress);
+        machine.AdvanceHardwareTo(At(36, 0x34));
+        Assert.Equal(long.MinValue, machine.SpriteDmaLastInputCycle);
+        Assert.Equal(address, machine.GetLiveSpritePointer(0));
     }
 
     [Fact]
@@ -317,7 +315,7 @@ public sealed class LightweightSpriteDmaTests
             DmaSetMasterAndSprites, cycle: 0);
 
         machine.AdvanceHardwareTo(At(25, 0x18));
-        Assert.True(machine.IsSpriteDmaActive(0));
+        Assert.False(machine.IsSpriteDmaActive(0));
         Assert.Equal(address + 4, machine.GetLiveSpritePointer(0));
 
         machine.AdvanceHardwareTo(At(26, 0x34));
@@ -325,6 +323,7 @@ public sealed class LightweightSpriteDmaTests
         Assert.Equal(address + 4, machine.GetLiveSpritePointer(0));
 
         machine.AdvanceHardwareTo(At(27, 0x18));
+        Assert.True(machine.IsSpriteDmaActive(0));
         Assert.Equal((ushort)0xA001, machine.GetSpriteDmaDataA(0));
         Assert.Equal((ushort)0xB001, machine.GetSpriteDmaDataB(0));
         Assert.Equal(address + 8, machine.GetLiveSpritePointer(0));
@@ -335,9 +334,103 @@ public sealed class LightweightSpriteDmaTests
         Assert.Equal(address + 12, machine.GetLiveSpritePointer(0));
 
         machine.AdvanceHardwareTo(At(29, 0x18));
-        Assert.True(machine.IsSpriteDmaExhausted(0));
         Assert.False(machine.IsSpriteDmaActive(0));
         Assert.Equal(address + 16, machine.GetLiveSpritePointer(0));
+    }
+
+    [Fact]
+    public void EqualVerticalComparatorsFetchAnotherControlPairWithoutPixelData()
+    {
+        using var machine = CreateStoppedMachine();
+        const uint address = 0x3000;
+        SeedWord(machine, address, 0x2900);
+        SeedWord(machine, address + 2, 0x2900);
+        SetPointer(machine, 0, address, 0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, DmaSetMasterAndSprites, 0);
+
+        machine.AdvanceHardwareTo(At(40, 0x34));
+        Assert.Equal(address + 4, machine.GetLiveSpritePointer(0));
+
+        machine.AdvanceHardwareTo(At(41, 0x34));
+        Assert.Equal(address + 8, machine.GetLiveSpritePointer(0));
+        Assert.Equal((ushort)0, machine.GetSpriteDmaPos(0));
+        Assert.Equal((ushort)0, machine.GetSpriteDmaCtl(0));
+        Assert.Equal((ushort)0, machine.GetSpriteDmaDataA(0));
+    }
+
+    [Theory]
+    [InlineData(72, 0, 72, true)]
+    [InlineData(72, 77, 80, true)]
+    [InlineData(69, 77, 69, false)]
+    public void DirectControlsUseVerticalEqualityAndKeepTheMatchedDataState(
+        int start, int stop, int newStart, bool starts)
+    {
+        using var machine = CreateStoppedMachine();
+        const uint nullAddress = 0x2800, dataAddress = 0x3000;
+        SetPointer(machine, 0, nullAddress, 0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, DmaSetMasterAndSprites, 0);
+        for (var word = 0; word < 10; word++)
+            SeedWord(machine, dataAddress + (uint)(word * 2), (ushort)(0x8000 + word));
+
+        machine.AdvanceHardwareTo(At(70, 0x08));
+        WriteRegister(machine, LightweightRegisters.SpritePosFirst, (ushort)((start << 8) | 0x60), machine.Cycle);
+        WriteRegister(machine, LightweightRegisters.SpritePosFirst + 2, (ushort)(stop << 8), machine.Cycle);
+        SetPointer(machine, 0, dataAddress, machine.Cycle);
+        machine.AdvanceHardwareTo(At(71, 0x34));
+        Assert.Equal(dataAddress, machine.GetLiveSpritePointer(0));
+
+        machine.AdvanceHardwareTo(At(74, 0x34));
+        Assert.Equal(dataAddress + (starts ? 12u : 0u), machine.GetLiveSpritePointer(0));
+        Assert.Equal(starts ? (ushort)0x8004 : (ushort)0, machine.GetSpriteDmaDataA(0));
+
+        machine.AdvanceHardwareTo(At(75, 0x08));
+        WriteRegister(machine, LightweightRegisters.SpritePosFirst,
+            (ushort)((newStart << 8) | 0x60), machine.Cycle);
+        WriteRegister(machine, LightweightRegisters.SpritePosFirst + 2, 0x4D00, machine.Cycle);
+        machine.AdvanceHardwareTo(At(76, 0x34));
+        Assert.Equal(dataAddress + (starts ? 20u : 0u), machine.GetLiveSpritePointer(0));
+
+        machine.AdvanceHardwareTo(At(77, 0x34));
+        Assert.Equal(dataAddress + (starts ? 24u : 4u), machine.GetLiveSpritePointer(0));
+        Assert.Equal(starts ? (ushort)0 : (ushort)0x8000, machine.GetSpriteDmaPos(0));
+        Assert.Equal(starts ? (ushort)0 : (ushort)0x8001, machine.GetSpriteDmaCtl(0));
+    }
+
+    [Fact]
+    public void VerticalMatchesContinueWhileSpriteDmaIsDisabled()
+    {
+        using var machine = CreateStoppedMachine();
+        const uint nullAddress = 0x2800, dataAddress = 0x3000;
+        SetPointer(machine, 0, nullAddress, 0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, DmaSetMasterAndSprites, 0);
+        SeedWord(machine, dataAddress, 0x8000);
+        SeedWord(machine, dataAddress + 2, 0x4000);
+        SeedWord(machine, dataAddress + 4, 0x2000);
+        SeedWord(machine, dataAddress + 6, 0x1000);
+
+        machine.AdvanceHardwareTo(At(70, 0x08));
+        WriteRegister(machine, LightweightRegisters.SpritePosFirst, 0x4860, machine.Cycle);
+        WriteRegister(machine, LightweightRegisters.SpritePosFirst + 2, 0x4D00, machine.Cycle);
+        SetPointer(machine, 0, dataAddress, machine.Cycle);
+        machine.AdvanceHardwareTo(At(71, 0x08));
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x0020, machine.Cycle);
+
+        machine.AdvanceHardwareTo(At(74, 0x08));
+        Assert.Equal(dataAddress, machine.GetLiveSpritePointer(0));
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x8020, machine.Cycle);
+        machine.AdvanceHardwareTo(At(74, 0x34));
+        Assert.Equal(dataAddress + 4, machine.GetLiveSpritePointer(0));
+        Assert.Equal((ushort)0x8000, machine.GetSpriteDmaDataA(0));
+
+        machine.AdvanceHardwareTo(At(76, 0x08));
+        Assert.Equal(dataAddress + 8, machine.GetLiveSpritePointer(0));
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x0020, machine.Cycle);
+        machine.AdvanceHardwareTo(At(78, 0x08));
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x8020, machine.Cycle);
+        machine.AdvanceHardwareTo(At(79, 0x34));
+        Assert.Equal(dataAddress + 8, machine.GetLiveSpritePointer(0));
+        Assert.Equal((ushort)0x4860, machine.GetSpriteDmaPos(0));
+        Assert.Equal((ushort)0x4D00, machine.GetSpriteDmaCtl(0));
     }
 
     [Theory]

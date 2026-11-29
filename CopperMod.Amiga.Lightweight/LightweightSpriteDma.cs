@@ -93,15 +93,11 @@ internal sealed class LightweightSpriteDma
     {
         var wasEnabled = IsDmaEnabled(previous);
         var enabled = IsDmaEnabled(current);
-        if (!wasEnabled && enabled)
+        if (wasEnabled == enabled)
         {
-            ScheduleInputAfter(Math.Max(cycle, _firstFieldInputCycle - 1), machine);
+            return;
         }
-        else if (wasEnabled && !enabled)
-        {
-            _nextInputCycle = long.MaxValue;
-        }
-        PublishNextCycle();
+        RescheduleAfterWrite(cycle, machine, enabled);
     }
 
     internal void OnRegisterWrite(
@@ -117,35 +113,25 @@ internal sealed class LightweightSpriteDma
             PublishNextCycle();
             return;
         }
+        var enabled = IsDmaEnabled(machine.Dmacon);
         if (offset >= LightweightRegisters.SpritePosFirst &&
             offset <= LightweightRegisters.SpriteRegisterLast && (offset & 7) <= 2)
         {
             ref var state = ref _channels[(offset - LightweightRegisters.SpritePosFirst) >> 3];
-            if ((offset & 2) == 0) state.Pos = machine.GetCustomRegister(offset);
-            else state.Ctl = machine.GetCustomRegister(offset);
-            // CPU/Copper writes program Agnus's vertical controls too. A
-            // previous terminator cannot reject a newly programmed sprite;
-            // its pointer may already address pixel data rather than a header.
-            state.Active = true;
-            state.Exhausted = false;
+            WriteControlWord(ref state, (offset & 2) == 0, machine.GetCustomRegister(offset), machine);
         }
         else if (offset >= LightweightRegisters.SpritePointerFirst &&
             offset <= LightweightRegisters.SpritePointerLast)
         {
             var channel = (offset - LightweightRegisters.SpritePointerFirst) >> 2;
             _pointers[channel] = machine.GetSpritePointer(channel);
+            if (!enabled) return;
         }
         else
         {
             return;
         }
-        if (IsDmaEnabled(machine.Dmacon))
-        {
-            // A late write changes only a future address input. It cannot
-            // recreate a fixed slot that has already passed this line.
-            ScheduleInputAfter(Math.Max(cycle, _firstFieldInputCycle - 1), machine);
-        }
-        PublishNextCycle();
+        RescheduleAfterWrite(cycle, machine, enabled);
     }
 
     internal void OnFrameStart(long cycle, LightweightA500Machine machine)
@@ -158,14 +144,13 @@ internal sealed class LightweightSpriteDma
         {
             ref var state = ref _channels[channel];
             state.Active = false;
-            state.Exhausted = false;
-            state.HasPendingPos = false;
+            state.ControlPairRaster = 0;
         }
 
         // Start directly at the first legal input, not at the prohibited blank
         // slots. Enable/pointer writes preserve this lower bound. Ordinary
         // slot advancement therefore needs no per-input blanking check.
-        _nextInputCycle = IsDmaEnabled(machine.Dmacon)
+        _nextInputCycle = IsDmaEnabled(machine.Dmacon) || HasVerticalControls()
             ? _firstFieldInputCycle
             : long.MaxValue;
         PublishNextCycle();
@@ -193,6 +178,11 @@ internal sealed class LightweightSpriteDma
             {
                 TryAcceptInput<TPath>(cycle, machine);
                 ScheduleInputAfter<TPath>(cycle, machine);
+            }
+            else
+            {
+                CompareWithDmaDisabled(machine);
+                ScheduleInputAfter<TPath>(cycle, machine, firstWordOnly: true);
             }
         }
 
@@ -226,9 +216,6 @@ internal sealed class LightweightSpriteDma
     internal bool IsActive(int channel)
         => (uint)channel < ChannelCount && _channels[channel].Active;
 
-    internal bool IsExhausted(int channel)
-        => (uint)channel < ChannelCount && _channels[channel].Exhausted;
-
     private void TryAcceptInput<TPath>(long cycle, LightweightA500Machine machine)
         where TPath : struct, ILightweightExecutionPath
     {
@@ -244,35 +231,24 @@ internal sealed class LightweightSpriteDma
         var word = (relative >> 1) & 1;
         ref var state = ref _channels[channel];
         var line = machine.BeamLine;
-        if (word == 0 && line == machine.SpriteControlReloadLine)
-        {
-            // The field's mandatory control reload still overrides position
-            // registers written during vertical blank.
-            state.Active = false;
-            state.Exhausted = false;
-            state.HasPendingPos = false;
-        }
-        if (state.Exhausted)
+        var fieldReload = line == machine.SpriteControlReloadLine;
+        var control = word == 0
+            ? SampleSlotComparators(ref state, line, fieldReload)
+            : fieldReload || state.ControlPairRaster == line;
+        if (!control && !state.Active)
         {
             return;
         }
 
-        if (word == 0 && state.Active && line >= GetVerticalStop(in state))
-        {
-            state.Active = false;
-            state.HasPendingPos = false;
-        }
+        var purpose = control
+            ? word == 0 ? WordPurpose.ControlPos : WordPurpose.ControlCtl
+            : word == 0 ? WordPurpose.DataA : WordPurpose.DataB;
 
         // SH10 becomes the per-channel scan-double enable. Only active data
         // slots are suppressed; POS/CTL reloads at the stop still run normally.
         // Lisa retains the full previous payload for the alternate raster row.
-        if (TPath.Aga && _scanDouble && state.Active && (state.Pos & 0x80) != 0 &&
-            ((line ^ GetVerticalStart(in state)) & 1) != 0) return;
-
-        if (!TryGetPurpose(in state, line, word, out var purpose))
-        {
-            return;
-        }
+        if (TPath.Aga && _scanDouble && (purpose is WordPurpose.DataA or WordPurpose.DataB) &&
+            (state.Pos & 0x80) != 0 && ((line ^ GetVerticalStart(in state)) & 1) != 0) return;
 
         var outputCycle = cycle + LightweightClock.CpuCyclesPerColorClock;
         if (!machine.CanSpriteOwnOutputSlot(outputCycle))
@@ -308,27 +284,12 @@ internal sealed class LightweightSpriteDma
         switch (purpose)
         {
             case WordPurpose.ControlPos:
-                state.Pos = value;
-                state.HasPendingPos = true;
+                WriteControlWord(ref state, true, value, machine);
+                machine.OnSpriteDmaControlWordOutput(channel, true, value, cycle);
                 break;
             case WordPurpose.ControlCtl:
-                state.Ctl = value;
-                state.HasPendingPos = false;
-                machine.OnSpriteDmaControlOutput(
-                    channel,
-                    state.Pos,
-                    state.Ctl,
-                    cycle);
-                if ((state.Pos | state.Ctl) == 0 ||
-                    GetVerticalStop(in state) <= GetVerticalStart(in state))
-                {
-                    state.Active = false;
-                    state.Exhausted = true;
-                }
-                else
-                {
-                    state.Active = true;
-                }
+                WriteControlWord(ref state, false, value, machine);
+                machine.OnSpriteDmaControlWordOutput(channel, false, value, cycle);
                 break;
             case WordPurpose.DataA:
                 state.DataA = value;
@@ -355,35 +316,65 @@ internal sealed class LightweightSpriteDma
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryGetPurpose(
-        in ChannelState state,
-        int line,
-        int word,
-        out WordPurpose purpose)
+    private static bool SampleSlotComparators(ref ChannelState state, int line, bool fieldReload)
     {
-        // A control POS already fetched from RAM still has its matching CTL
-        // slot, even if a CPU/Copper position write occurs between the words.
-        if (word == 1 && state.HasPendingPos)
-        {
-            purpose = WordPurpose.ControlCtl;
-            return true;
-        }
-        if (!state.Active)
-        {
-            purpose = word == 0
-                ? WordPurpose.ControlPos
-                : WordPurpose.ControlCtl;
-            return word == 0 || state.HasPendingPos;
-        }
+        // Stop and field reload select both control slots even when the
+        // first word is denied. Other lines start data only on VSTART.
+        var control = fieldReload || line == GetVerticalStop(in state);
+        state.ControlPairRaster = control ? (ushort)line : (ushort)0;
+        if (control) state.Active = false;
+        else if (line == GetVerticalStart(in state)) state.Active = true;
+        return control;
+    }
 
-        if (line < GetVerticalStart(in state) || line >= GetVerticalStop(in state))
-        {
-            purpose = default;
-            return false;
-        }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void WriteControlWord(ref ChannelState state, bool pos, ushort value, LightweightA500Machine machine)
+    {
+        var line = machine.BeamLine;
+        var comparisonsEnabled = line > machine.SpriteControlReloadLine;
+        if (comparisonsEnabled) ApplyVerticalComparators(ref state, line);
+        if (pos) state.Pos = value;
+        else state.Ctl = value;
+        if (comparisonsEnabled) ApplyVerticalComparators(ref state, line);
+    }
 
-        purpose = word == 0 ? WordPurpose.DataA : WordPurpose.DataB;
-        return true;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void ApplyVerticalComparators(ref ChannelState state, int line)
+    {
+        if (line == GetVerticalStop(in state)) state.Active = false;
+        else if (line == GetVerticalStart(in state)) state.Active = true;
+    }
+
+    private void CompareWithDmaDisabled(LightweightA500Machine machine)
+    {
+        var relative = machine.BeamColorClock - FirstInputHorizontal;
+        if ((uint)relative <= LastInputHorizontal - FirstInputHorizontal &&
+            (relative & 3) == 0 && machine.BeamLine > machine.SpriteControlReloadLine)
+        {
+            SampleSlotComparators(ref _channels[relative >> 2], machine.BeamLine, false);
+        }
+    }
+
+    private bool HasVerticalControls()
+    {
+        foreach (ref readonly var state in _channels.AsSpan())
+        {
+            if ((state.Pos & 0xFF00) != 0 || (state.Ctl & 0xFF06) != 0) return true;
+        }
+        return false;
+    }
+
+    private void RescheduleAfterWrite(long cycle, LightweightA500Machine machine, bool enabled)
+    {
+        // Disabled DMA still compares the vertical controls at the channel's
+        // first slot. An idle machine with no programmed positions has no
+        // matching rows outside vertical blank.
+        if (!enabled) _nextInputCycle = long.MaxValue;
+        if (enabled || HasVerticalControls())
+        {
+            ScheduleInputAfter(Math.Max(cycle, _firstFieldInputCycle - 1), machine, firstWordOnly: !enabled);
+        }
+        PublishNextCycle();
     }
 
     internal void OnBeamSyncChanged(long cycle, LightweightA500Machine machine)
@@ -395,21 +386,20 @@ internal sealed class LightweightSpriteDma
         {
             _firstFieldInputCycle = (cycle & ~1L) - machine.BeamColorClock * 2 + Math.Max(0, machine.SpriteControlReloadLine - machine.BeamLine) *
                 machine.LineCycles + FirstInputHorizontal * 2;
-            if (IsDmaEnabled(machine.Dmacon))
-                ScheduleInputAfter(Math.Max(cycle, _firstFieldInputCycle - 1), machine);
+            RescheduleAfterWrite(cycle, machine, IsDmaEnabled(machine.Dmacon));
         }
         PublishNextCycle();
     }
 
-    private void ScheduleInputAfter(long cycle, LightweightA500Machine machine)
+    private void ScheduleInputAfter(long cycle, LightweightA500Machine machine, bool firstWordOnly)
     {
         // Register writes, sync recovery and field setup use this cold entry.
         // The active CCK path retains its already selected fitted traits.
-        if (machine.IsEcsAgnus) ScheduleInputAfter<EcsExecutionPath>(cycle, machine);
-        else ScheduleInputAfter<OcsExecutionPath>(cycle, machine);
+        if (machine.IsEcsAgnus) ScheduleInputAfter<EcsExecutionPath>(cycle, machine, firstWordOnly);
+        else ScheduleInputAfter<OcsExecutionPath>(cycle, machine, firstWordOnly);
     }
 
-    private void ScheduleInputAfter<TPath>(long cycle, LightweightA500Machine machine)
+    private void ScheduleInputAfter<TPath>(long cycle, LightweightA500Machine machine, bool firstWordOnly = false)
         where TPath : struct, ILightweightExecutionPath
     {
         if (_beamHeld) return;
@@ -420,7 +410,11 @@ internal sealed class LightweightSpriteDma
         var lineStart = candidate -
             ((long)horizontal * LightweightClock.CpuCyclesPerColorClock);
         var inputHorizontal = Math.Max(horizontal, FirstInputHorizontal);
-        if ((inputHorizontal & 1) == 0)
+        if (firstWordOnly)
+        {
+            inputHorizontal = ((inputHorizontal - FirstInputHorizontal + 3) & ~3) + FirstInputHorizontal;
+        }
+        else if ((inputHorizontal & 1) == 0)
         {
             inputHorizontal++;
         }
@@ -466,8 +460,7 @@ internal sealed class LightweightSpriteDma
         internal ushort Ctl;
         internal ushort DataA;
         internal ushort DataB;
-        internal bool HasPendingPos;
+        internal ushort ControlPairRaster;
         internal bool Active;
-        internal bool Exhausted;
     }
 }

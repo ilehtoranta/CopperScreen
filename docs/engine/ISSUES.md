@@ -262,7 +262,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-HDF-001 | CopperHDF integration | Implemented; bounded native OFS and FFS proof | Native KS 3.1 FFS/RDB boot/write/dispose/reopen passes at 0 and 2 MiB Fast RAM after correcting the initial DOS lock; see [evidence and limits](KICKSTART_31_HD_2026-09-30.md). Retain KS 1.3 OFS partition/RDB evidence; other filesystem handlers need supplied media. Physical IDE/SCSI and host directories are separate features. The 020 indexed-JSR blocker at `$FC4E28` and subsequent reached operand gaps are [resolved in published CPU `.54`](COPPERHDF_020_2026-09-27.md): 020/EC020 native boot and OFS I/O pass with and without Fast RAM. |
 | LWA-VIDEO-002 | Hires transitions | Unverified; OPEN | Investigate supported raster/scroll/mode-transition failures. |
 | LWA-VIDEO-005 | HAM edges | Modes implemented; physical edges OPEN | See [narrow Lisa HAM](#narrow-lisa-ham). Establish hold reset, mid-line mode and sprite interaction phases. |
-| LWA-VIDEO-006 | Sprite sequencing edges | Early-blank and direct-position DMA faults repaired; edges OPEN | CPU/Copper POS/CTL writes update Agnus as well as Denise; Superfrog's character is visible. Verify remaining comparator, manual-data and stolen-slot boundaries. |
+| LWA-VIDEO-006 | Sprite sequencing edges | Vertical match and partial field reload repaired | The Superfrog and Worms fixes cover early blanking, direct-position writes and fixed slot allocation. Interference verifies the vertical DMA latch and individual POS/CTL transfers. Physical timing around simultaneous writes and DMA arbitration remains open. |
 | LWA-VIDEO-008 | Dual-playfield edges | OCS/ECS dual HAM and priority codes 5–7 modeled. Lisa priority codes 5–7 have pixel tests and priority 7 has native game coverage. Physical phases OPEN. | See [nonstandard OCS modes](NONSTANDARD_OCS.md) and [Lisa priority verification](#lisa-dual-playfield-priorities-57). |
 | LWA-COPPER-001 | WAIT wake-up under bitplane DMA | Confirmed early colour write; repaired 2026-09-18 | WAIT wake-up now yields to higher-priority DMA. Six-plane Beast border starts at x288 instead of x272; see the [native record](../NATIVE_VALIDATION.md#copper-wait-wake-up-correction-2026-09-18). Other undocumented control-state edges remain unverified. |
 | LWA-CIA-001 | Board TOD pulse phase | Unverified; OPEN | Obtain board pulse-to-counter/IRQ evidence. |
@@ -601,11 +601,34 @@ the baseline byte for byte.
 
 ### LWA-VIDEO-006 — Sprite comparator and control edges
 
-Premature PAL vertical-blank sprite requests are repaired; direct blank-end
-scheduling preserves the legal line-25 start and accepted completions. Exact
-VSTART/VSTOP equality/reuse, starts on the reset line, manual POS/CTL interaction
-and partial control pairs under stolen slots remain unverified. Obtain physical
-expectations before expanding or certifying the later range-based sequencer.
+PAL OCS sprite control reload is eligible on the vertical-blank end raster.
+Agnus uses a VSTART equality match to enable data DMA and a VSTOP equality
+match to select the next control pair. Direct CPU and Copper writes compare
+the old and new vertical positions and retain the active data latch until a
+stop matches. Data DMA gate changes preserve the vertical comparisons while
+suppressing RAM transfers. POS and CTL reach Denise individually through the
+same input phase used by sprite data. Enabling DMA after the reload raster
+leaves the missed slots elapsed. Enabling between a channel's two control
+slots admits the remaining CTL transfer.
+
+Interference's spacecraft panels and skull-scene border exercise this path
+with Copper-programmed VSTART and a VSTOP below the current raster. On the
+original PAL A500 floppy, the same-phase spacecraft trace matches WinUAE's
+968 sprite transfers by raster, destination, address and value. The skull
+scene restores a 256-raster strip. Separate boot probes qualify equal start
+and stop, rewrites while active, starts already passed, and DMA gates spanning
+a match. The partial reload trace matches all 69 transfers when the sprite
+enable lands between the same two slots. The native probe uses a Copper
+WAIT two CCKs later to match that enable point. The main replay reaches the
+credits and returns to the boot intro. All eight sampled credits frames
+match WinUAE pixel for pixel. The hidden scene enters and the same joystick
+inputs move and turn the camera in both emulators.
+
+The reference configuration uses WinUAE 6.0.3, PAL OCS, a 68000,
+Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. The comparator behavior
+also follows Commodore's [sprite DMA description](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node00C8.html).
+The exact phases when Copper or another DMA owner overlaps a sprite slot
+still need physical measurements.
 
 A CPX Kickstart 3.1 replay exposed a same-cycle collision between a pending
 sprite DMA DATAA input and a Copper sprite-register output. The engine now

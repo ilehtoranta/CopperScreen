@@ -12,7 +12,8 @@ internal sealed partial class LightweightSprites
     private enum PendingInputKind : byte
     {
         Register,
-        DmaControl,
+        DmaPos,
+        DmaCtl,
         DmaDataA,
         DmaDataB
     }
@@ -32,7 +33,6 @@ internal sealed partial class LightweightSprites
     private int _nextStart;
     private ushort _pendingOffset;
     private ushort _pendingValue;
-    private ushort _pendingSecondValue;
     private int _pendingSprite;
     private PendingInputKind _pendingKind;
     private long _pendingInputCycle;
@@ -79,7 +79,6 @@ internal sealed partial class LightweightSprites
         _nextStart = int.MaxValue;
         _pendingOffset = 0;
         _pendingValue = 0;
-        _pendingSecondValue = 0;
         _pendingSprite = -1;
         _pendingKind = default;
         _pendingInputCycle = long.MaxValue;
@@ -106,16 +105,15 @@ internal sealed partial class LightweightSprites
         return true;
     }
 
-    internal void OnDmaControl(
+    internal void OnDmaControlWord(
         int sprite,
-        ushort pos,
-        ushort ctl,
+        bool pos,
+        ushort value,
         long outputCycle)
         => QueueDmaInput(
-            PendingInputKind.DmaControl,
+            pos ? PendingInputKind.DmaPos : PendingInputKind.DmaCtl,
             sprite,
-            pos,
-            ctl,
+            value,
             outputCycle);
 
     internal void OnDmaDataA(int sprite, ushort value, long outputCycle)
@@ -123,7 +121,6 @@ internal sealed partial class LightweightSprites
             PendingInputKind.DmaDataA,
             sprite,
             value,
-            0,
             outputCycle);
 
     internal void OnDmaDataB(int sprite, ushort value, long outputCycle)
@@ -131,7 +128,6 @@ internal sealed partial class LightweightSprites
             PendingInputKind.DmaDataB,
             sprite,
             value,
-            0,
             outputCycle);
 
     internal void Step(long cycle, LightweightA500Machine machine)
@@ -664,7 +660,6 @@ internal sealed partial class LightweightSprites
         PendingInputKind kind,
         int sprite,
         ushort value,
-        ushort secondValue,
         long outputCycle)
     {
         if ((uint)sprite >= ChannelCount)
@@ -678,7 +673,6 @@ internal sealed partial class LightweightSprites
         _pendingKind = kind;
         _pendingSprite = sprite;
         _pendingValue = value;
-        _pendingSecondValue = secondValue;
         _pendingInputCycle = outputCycle + LightweightClock.CpuCyclesPerColorClock;
         NextCycle = Math.Min(NextCycle, _pendingInputCycle);
     }
@@ -697,12 +691,14 @@ internal sealed partial class LightweightSprites
         ref var state = ref _channels[sprite];
         switch (_pendingKind)
         {
-            case PendingInputKind.DmaControl:
+            case PendingInputKind.DmaPos:
                 state.Pos = _pendingValue;
-                state.Ctl = _pendingSecondValue;
-                _armedMask &= (byte)~bit;
                 machine.SetSpriteRegisterFromDma(sprite, 0, _pendingValue);
-                machine.SetSpriteRegisterFromDma(sprite, 2, _pendingSecondValue);
+                break;
+            case PendingInputKind.DmaCtl:
+                state.Ctl = _pendingValue;
+                _armedMask &= (byte)~bit;
+                machine.SetSpriteRegisterFromDma(sprite, 2, _pendingValue);
                 break;
             case PendingInputKind.DmaDataA:
                 state.DataA = _pendingValue;

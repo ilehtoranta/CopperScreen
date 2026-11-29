@@ -1350,20 +1350,17 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     internal bool IsSpriteDmaActive(int sprite)
         => _spriteDma.IsActive(sprite);
 
-    internal bool IsSpriteDmaExhausted(int sprite)
-        => _spriteDma.IsExhausted(sprite);
-
     internal ushort BitplaneEffectiveBplcon0 => _bitplanes.EffectiveBplcon0;
 
     internal void OnBitplaneDataOutput(int plane, ushort value, long cycle)
         => _video.AcceptStandardBitplaneWord(plane, value, cycle);
 
-    internal void OnSpriteDmaControlOutput(
+    internal void OnSpriteDmaControlWordOutput(
         int sprite,
-        ushort pos,
-        ushort ctl,
+        bool pos,
+        ushort value,
         long cycle)
-        => _sprites.OnDmaControl(sprite, pos, ctl, cycle);
+        => _sprites.OnDmaControlWord(sprite, pos, value, cycle);
 
     internal void OnSpriteDmaDataAOutput(
         int sprite,
