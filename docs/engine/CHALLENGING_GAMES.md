@@ -232,7 +232,47 @@ added to WinUAE y. The road sample is x=200–275 and even y=116–190,
 the wall is x=198–273 and even y=240–314, and the tree grove is
 x=434–665 and even y=242–388.
 
-Boss fights in later missions and physical A1200 output remain
+### Styx City Guardian and the transition to Mission 3
+
+CopperScreen and cycle-exact WinUAE 6.1 beta 24 independently defeated
+the tracked Guardian on the original SPS 0633 disks. Both playthroughs
+used the PAL A1200 baseline with four enabled drives and FLEV17
+unlimited lives. Each reached the Mission 3 briefing through the boss
+fight. The game read Disk 3 in DF2 during the CopperScreen transition.
+Normal port 2 fire started Mission 3 combat in both emulators.
+
+| Capture | CopperScreen field | RGB samples matched |
+| --- | ---: | ---: |
+| Tracked Guardian center | 106,432 | 5,394 / 5,412 |
+| Mission 3 briefing | 120,914 | 163,840 / 163,840 |
+| Mission 3 Get Ready scoreboard | 122,214 | 32,768 / 32,768 |
+| Mission 3 Get Ready playfield | 122,214 | 131,584 / 131,584 |
+
+The Guardian differences cluster on the two shoulder edges. The
+briefing and Get Ready comparisons use the same coordinates as the
+mission-opening transform above. The briefing uses x=58–697 and even
+y=34–544. Get Ready separates the scoreboard at x=58–185 and the
+playfield at x=186–697, with the playfield sampled through y=546.
+Later combat shows the player aircraft, moving terrain, snow,
+projectiles and enemy sprites in both emulators.
+
+Use the [Mission 2 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-mission2-complete-v1.json)
+with the four original disks enabled, `--frames 120914`,
+`--boot-probe <directory>` and `--boot-probe-interval 3600`.
+The unmodified Release runner from `10a7e05` completed the 11,865-input
+replay with no unsupported features. The final briefing BMP reproduced
+the interactive capture byte for byte. Its SHA-256 is
+`044CEF009F029A76455F4775FA4DAC48BFFA92AA6DE74DCD248C12931F0B5575`.
+The CPU, hardware and output fingerprints were `0x1DF4042042ED63D8`,
+`0x40464BE14A093EEC` and `0x07C13DF7E7E9B3AF`, respectively.
+
+The same Release runner reproduced the Guardian-entry BMP at field
+106,432 using the first 10,491 inputs and `--frames 106432`. Its SHA-256
+is `B484834FB6F33E6CB64ED8C303D57CF2064287591C49AC8A23DC86F61F85AEDB`.
+The CPU, hardware and output fingerprints were `0x71FCEB556034DF24`,
+`0x98AEB361DA4174B8` and `0x4120F60E0BDFBF3A`, respectively.
+
+Mission 3 and Mission 4 boss fights and physical A1200 output remain
 unverified.
 
 ## Zool 2
