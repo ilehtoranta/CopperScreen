@@ -1407,6 +1407,27 @@ fingerprints were `0x1EF8A9B7881DA23D`, `0xECBA4448B41469BE` and
 `0xEF7055193CE595A3`, respectively. The runner reported no unsupported
 feature.
 
+#### Egyptian level 1 rescue on the later AGA build
+
+On `c6d8023`, the historical level 2 v3 recording still shows the
+first temple's upper floor intact at field 29,223. The first field
+and the field-5,500 bitmap match the `2fa175b` replay, but the floppy
+transfer state already differs at 5,500. At field 12,607 the selected
+spade carrier is about 40 display pixels farther right. The
+[retimed level 1 v3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level1-v3.json)
+adjusts the cursor and the two clicks that select and confirm the
+downward cut. Run the 26 inputs with the same four disks,
+`--frames 14848`, `--boot-probe <directory>` and
+`--boot-probe-interval 5500`.
+
+The unmodified `0ed4c47` Release runner with Copper68k 1.5.18 saved all
+20 lemmings. The results bitmap at field 14,848 matched the earlier
+result byte for byte with SHA-256
+`787E1107C6C641901416BA1380A30E7B79517F3886EEFEFF322845D9F24D7B1D`.
+The CPU, hardware and output fingerprints were `0x654AA9C142A04C3D`,
+`0x5C170F10A61A89BE` and `0x5867E3DFDC18BF35`. The final field had
+nonzero audio and the runner reported no unsupported features.
+
 ### Egyptian level 2 and scrolling
 
 A replay on CopperScreen `2b47027` used the spade twice on the opening
