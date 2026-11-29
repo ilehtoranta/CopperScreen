@@ -739,8 +739,56 @@ Banshee, Lemmings 3 and RoboCop 3 replays retained all 13 captured frames
 and all final CPU, hardware and output fingerprints. Sqrxz reached its
 title at field 1,425 on PAL and NTSC CD32 with identical images to the
 preceding build.
-Arbitrary active BLTSIZE writes, active BLTCON1 mode changes and
-physical signal timing remain open.
+Active BLTCON1 mode changes and physical signal timing remain open.
+
+### Alice area copy size writes
+
+The [bootable area probe](../../scripts/generate-blitter-area-probe.ps1)
+with `-LiveSize Ascending` runs on a PAL A1200 with Kickstart 39.106. The Copper
+starts a 16-word A+D copy and writes a new size of two words at eight
+different positions. The first five writes interrupt the old copy. The
+last three are controls after the final destination output. A distinct
+source word at every address and a nonzero D modulo distinguish a
+retained transfer from an output produced by the new size. The disk
+SHA-256 is `8099E3E696983DA3574196C949F42D03C7917EB4D38BA5A02AE97E26867AB42B`.
+
+In cycle-exact WinUAE 6.1 beta 24, the first case reads source word 2
+before the second BLTSIZE write. The previously latched destination
+word 1 still retires, source word 2 produces no output, and source
+words 3 and 4 fill the next two destination addresses. The output of
+the old copy never reaches its row-end modulo. CopperScreen previously
+completed the full 16-word copy and its modulo before starting the
+two-word copy.
+
+For a Copper BLTSIZE write during an Alice A+D area copy without fill,
+the engine now reloads the size on the write CCK, after retiring the
+accepted transfer. The first available control cycle injects the new
+start pulse and resets ZERO. A retained A word feeds the shift latch even
+when its result strobe is suppressed. The destination row modulo follows
+the completed row of the new copy.
+[WinUAE blitter pipeline](https://github.com/tonioni/WinUAE/blob/3d21f8548e44d2d0336f8dde2eb21cac2e097d1c/blitter.cpp)
+
+The Release runner matches 768 destination words across the 24 cases
+in the Ascending, Shifted and Descending variants. Shifted uses an A shift
+of four. Descending also applies different first and last word masks.
+For the Ascending cases captured on lines 64, 76 and 88, all 48 observed
+A and D transfers match in channel, address, value and CCK relative
+to the second size write. The Zero variant reads `DMACONR=$22C0` in both
+emulators after the restarted copy writes two zero words, with the
+earlier nonzero destination words intact. The diagnostic suite checks
+eight restart positions, the shifted result and the ZERO readback.
+
+The Release solution builds with zero warnings. Engine diagnostics pass
+1,639 tests and skip seven optional native cases. The original ZooL 2
+Bulberry Hill replay retains all 12 bitmaps through field 9,400. The
+P.P. Hammer Trap Dance replay retains all 26 bitmaps through field 7,500.
+Both also retain their CPU, hardware and output fingerprints and report
+no unsupported features.
+
+CPU size writes, BLTSIZH, other active channel combinations and physical
+signal timing need separate qualification. A separate beam-polling
+variant reaches the expected ZERO readback but also changes one guarded
+word in CopperScreen. The timing of that additional write remains open.
 
 ### Live A source enable
 

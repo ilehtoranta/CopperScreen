@@ -345,16 +345,19 @@ internal sealed class LightweightBlitter
         if (_active && !LiveAreaPulseLost)
         {
             // Reload the area counters without discarding the live shifter.
-            if (!machine.IsEcsAgnus && _busy && !_lineMode && _areaUsesLiveStages &&
+            var aliceAreaCopy = _alice && fromCopper && offset == LightweightRegisters.Bltsize &&
+                !_areaChannelsChanged && _useA && !_useB && !_useC && _useD;
+            if (_busy && !_lineMode && (aliceAreaCopy || (!machine.IsEcsAgnus && _areaUsesLiveStages)) &&
                 !_fillEnabled &&
                 (machine.GetCustomRegister(LightweightRegisters.Bltcon1) & Bltcon1LineMode) == 0)
             {
                 _deferredStart = false;
                 if (fromCopper)
                 {
-                    // The old size remains visible through the Copper write clock.
+                    // Alice reloads after the accepted output on the write CCK.
+                    // The OCS shifter sees the old size through that CCK.
                     _copperAreaRestartSize = value;
-                    _copperAreaRestartCycle = NextCckAfter(cycle);
+                    _copperAreaRestartCycle = aliceAreaCopy ? cycle : NextCckAfter(cycle);
                     Publish(_copperAreaRestartCycle);
                 }
                 else
@@ -391,12 +394,15 @@ internal sealed class LightweightBlitter
 
     private void ReloadLiveAreaSize(int width, int height)
     {
+        // A retained X-stage word still reaches the input shift latch.
+        if (_alice)
+            _previousA = (_areaStages & AreaStageX) != 0 ? MaskAreaSourceA() : (ushort)0;
         _widthWords = width;
         _height = height;
         _rowY = 0;
         _wordX = 0;
         _areaCompletionCycle = long.MaxValue;
-        _startupRemaining = 2;
+        _startupRemaining = _alice ? 1 : 2;
     }
 
     internal void WriteAreaControl0(ushort control, bool lowOnly, long cycle)
@@ -606,8 +612,11 @@ internal sealed class LightweightBlitter
             var height = _copperAreaRestartSize >> 6;
             if (width == 0) width = 64;
             if (height == 0) height = 1024;
-            if (_active && _areaUsesLiveStages)
+            if (_active && (_areaUsesLiveStages || _alice))
+            {
+                if (!_areaUsesLiveStages) BeginLiveAreaStages(cycle);
                 ReloadLiveAreaSize(width, height);
+            }
             else
                 Start(width, height, cycle, machine);
         }
@@ -1132,7 +1141,9 @@ internal sealed class LightweightBlitter
 
         var stages = _areaStages;
         var channel = GetLiveAreaChannel(stages);
-        _pendingAreaModuloEnabled = channel == AreaChannel.D ? _wordX == 0 : _wordX == _widthWords - 1;
+        _pendingAreaModuloEnabled = channel == AreaChannel.D
+            ? _wordX == 0 && (!_alice || _rowY != 0)
+            : _wordX == _widthWords - 1;
         if (channel == AreaChannel.D)
         {
             _areaDestinationArmed = false;
@@ -1140,11 +1151,8 @@ internal sealed class LightweightBlitter
         }
 
         var injectStart = _startupRemaining != 0 && --_startupRemaining == 0;
-        if (_startupRemaining != 0)
-        {
-            _areaDestinationArmed = false;
-            _zero = true;
-        }
+        if (_startupRemaining != 0) _areaDestinationArmed = false;
+        if (_startupRemaining != 0 || (_alice && injectStart)) _zero = true;
 
         AdvanceLiveAreaStages(stages, injectStart);
         if (_pendingAreaWord && _startupRemaining == 0 && IsFinalWord())
@@ -1183,6 +1191,9 @@ internal sealed class LightweightBlitter
         _areaSkipB = skipB;
         _areaSkipY = skipY;
 
+        // Alice holds off the result strobe during restart. The earlier
+        // destination latch and accepted bus phases can still retire.
+        output &= !_alice || (_startupRemaining == 0 && !injectStart);
         var next = injectStart ||
             (output && _startupRemaining == 0 && _rowY < _height && !IsFinalWord()) ? AreaStageA : 0;
         if (skipB)
@@ -1504,6 +1515,16 @@ internal sealed class LightweightBlitter
 
     private ushort ComputeAreaOutput()
     {
+        var sourceA = ShiftSource(MaskAreaSourceA(), ref _previousA, _shiftA, _descending);
+        var output = ApplyMinterm(_minterm, sourceA, _shiftedAreaB, _dataC);
+        return _fillEnabled
+            ? ApplyFill(output, _fillExclusive, ref _fillCarry)
+            : output;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private ushort MaskAreaSourceA()
+    {
         ushort mask = 0xFFFF;
         if (_wordX == 0)
         {
@@ -1514,16 +1535,7 @@ internal sealed class LightweightBlitter
             mask &= _lastWordMask;
         }
 
-        var rawA = (ushort)(_dataA & mask);
-        var sourceA = ShiftSource(
-            rawA,
-            ref _previousA,
-            _shiftA,
-            _descending);
-        var output = ApplyMinterm(_minterm, sourceA, _shiftedAreaB, _dataC);
-        return _fillEnabled
-            ? ApplyFill(output, _fillExclusive, ref _fillCarry)
-            : output;
+        return (ushort)(_dataA & mask);
     }
 
     private ushort ComputeLineOutput()

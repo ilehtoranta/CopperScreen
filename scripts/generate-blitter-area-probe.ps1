@@ -17,10 +17,13 @@ param(
     [switch]$LiveDirection,
     [switch]$LiveAEnable,
     [ValidateSet('B', 'BWithC', 'BWithoutA', 'BWithFill', 'C', 'D')][string]$LiveChannels,
+    [ValidateSet('Ascending', 'Shifted', 'Descending', 'Zero')][string]$LiveSize,
     [switch]$Ocs
 )
 
 $ErrorActionPreference = 'Stop'
+$descendingSizeProbe = $LiveSize -eq 'Descending'
+$zeroSizeProbe = $LiveSize -eq 'Zero'
 if ($Overlap -and $LiveModulo) { throw 'Choose either the overlap probe or a live modulo probe.' }
 if ($FourPlanes -and $SevenPlanes) { throw 'Choose either four or seven display bitplanes.' }
 if (($Modes.Count -gt 0 -or $Height -ne 1) -and ($Overlap -or $LiveModulo)) {
@@ -81,13 +84,46 @@ if ($FourPlanes -or $SevenPlanes) {
     $planeCount = if ($SevenPlanes) { 7 } else { 4 }
     for ($plane = 0; $plane -lt $planeCount; $plane++) { Pointer (0x00E0 + 4 * $plane) (0x20000 + 0x4000 * $plane) }
 }
-WriteCopperWord 0x0042 $(if ($Fill) { 0x0012 } else { 0 })
-WriteCopperWord 0x0044 0xFFFF
-WriteCopperWord 0x0046 0xFFFF
+WriteCopperWord 0x0042 $(if ($descendingSizeProbe) { 2 } elseif ($Fill) { 0x0012 } else { 0 })
+WriteCopperWord 0x0044 $(if ($descendingSizeProbe) { 0x0FFF } else { 0xFFFF })
+WriteCopperWord 0x0046 $(if ($descendingSizeProbe) { 0xFFF0 } else { 0xFFFF })
 foreach ($register in 0x0060, 0x0062, 0x0064, 0x0066) { WriteCopperWord $register 0 }
 foreach ($register in 0x0048, 0x004C, 0x0050, 0x0054) { WriteCopperWord $register 1 }
 
-if ($LiveDirection) {
+if ($LiveSize) {
+    # Vary the second size write across the active copy and past its final D.
+    Word 0x227C; Word 2; Word 0x4000 # MOVEA.L #$24000,A1
+    for ($index = 0; $index -lt 48; $index++) {
+        $value = if ($zeroSizeProbe -and $index -in 3,4) { 0 } else { 0x4000 + 37 * $index }
+        Word 0x32FC; Word $value # MOVE.W #pattern,(A1)+
+    }
+    Word 0x227C; Word 1; Word 0x6000 # MOVEA.L #$16000,A1
+    Word 0x303C; Word 0x01FF         # MOVE.W #511,D0
+    Word 0x32FC; Word 0xBEEF         # MOVE.W #$BEEF,(A1)+
+    Word 0x51C8; Word 0xFFFA         # DBF D0 to MOVE.W
+    $control = if ($LiveSize -in 'Shifted','Descending') { 0x49F0 } else { 0x09F0 }
+    WriteCopperWord 0x0040 $control
+    WriteCopperWord 0x0050 2
+    WriteCopperWord 0x0066 0x0008
+    $source = if ($descendingSizeProbe) { 0x405E } else { 0x4000 }
+    $destination = if ($descendingSizeProbe) { 0x603E } else { 0x6000 }
+    $cases = if ($zeroSizeProbe) { 1 } else { 8 }
+    for ($test = 0; $test -lt $cases; $test++) {
+        $line = (64 + 6 * $test) -shl 8
+        WriteCopperWord ($line + 1) 0xFFFE
+        WriteCopperWord 0x0052 $source
+        WriteCopperWord 0x0056 ($destination + 0x80 * $test)
+        WriteCopperWord 0x009C 0x0040
+        WriteCopperWord ($line + 0x29) 0xFFFE
+        WriteCopperWord 0x0058 0x0050
+        WriteCopperWord ($line + (0x2D, 0x31, 0x39, 0x41, 0x49, 0x51, 0x69, 0x89)[$test]) 0xFFFE
+        WriteCopperWord 0x0058 0x0042
+    }
+    if ($zeroSizeProbe) {
+        WriteCopperWord 0x4201 0xFFFE
+        WriteCopperWord 0x009C 0x8010 # Raise COPER after the restarted copy drains.
+    }
+} elseif ($LiveDirection) {
     # Keep area mode and the A+D copy selected throughout each probe.
     Word 0x227C; Word 1; Word 0x6000 # MOVEA.L #$16000,A1
     Word 0x323C; Word 0xA55A        # MOVE.W #$A55A,D1
@@ -327,6 +363,18 @@ Word 0x227C; Word 1; Word 0      # MOVEA.L #$10000,A1
 Word 0x303C; Word ($copper.Count - 1)
 Word 0x32D8                      # MOVE.W (A0)+,(A1)+
 Word 0x51C8; Word 0xFFFC         # DBF D0 to MOVE.W
+if ($zeroSizeProbe) {
+    # Start the list before line 64 in a known field.
+    Word 0x2039; Word 0x00DF; Word 0xF004 # MOVE.L VPOSR/VHPOSR,D0
+    Word 0x0280; Word 0x0001; Word 0xFF00 # ANDI.L #$0001FF00,D0
+    Word 0x0C80; Word 0x0000; Word 0x1000 # CMPI.L #$1000,D0
+    Word 0x66EC                           # BNE.S to MOVE.L
+    Word 0x41FA                           # LEA irqHandler(PC),A0
+    $irqOffset = $asm.Count
+    Word 0
+    Word 0x21C8; Word 0x006C              # MOVE.L A0,$6C.W
+    WriteWord 0xC010 0xDFF09A
+}
 WriteWord ($listBase -shr 16) 0xDFF080
 WriteWord ($listBase -band 0xFFFF) 0xDFF082
 WriteWord 0 0xDFF088
@@ -334,7 +382,14 @@ WriteWord 0xC040 0xDFF09A
 $dmaControl = if ($FourPlanes -or $SevenPlanes) { 0x83C0 } else { 0x82C0 }
 if ($BlitterPriority) { $dmaControl = $dmaControl -bor 0x0400 }
 WriteWord $dmaControl 0xDFF096
-if ($CpuPressure) {
+if ($zeroSizeProbe) {
+    Word 0x4E72; Word 0x2000              # STOP #$2000
+    Word 0x60FA                          # BRA.S to STOP
+    $asm[$irqOffset] = [uint16](2 * ($asm.Count - $irqOffset))
+    Word 0x33F9; Word 0x00DF; Word 0xF002; Word 2; Word 0x5000 # MOVE.W DMACONR,$25000
+    WriteWord 0x0010 0xDFF09C
+    Word 0x4E73                          # RTE
+} elseif ($CpuPressure) {
     Word 0x207C; Word 4; Word 0  # MOVEA.L #$40000,A0
     Word 0x3010; Word 0x60FC     # Repeat MOVE.W (A0),D0
 } else {

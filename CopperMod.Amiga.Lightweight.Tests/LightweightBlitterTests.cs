@@ -778,6 +778,81 @@ public sealed class LightweightBlitterTests
     }
 
     [Theory]
+    [InlineData(0x2D, 2, 2, 3, false, 0)]
+    [InlineData(0x31, 2, 2, 3, false, 0)]
+    [InlineData(0x39, 4, 4, 5, false, 0)]
+    [InlineData(0x41, 8, 8, 9, false, 0)]
+    [InlineData(0x49, 12, 12, 13, false, 0)]
+    [InlineData(0x51, 16, 20, 16, false, 0)]
+    [InlineData(0x69, 16, 20, 16, false, 0)]
+    [InlineData(0x89, 16, 20, 16, false, 0)]
+    [InlineData(0x2D, 2, 2, 3, true, 0)]
+    [InlineData(0x2D, 2, 2, 3, false, 4)]
+    public void AliceCopperAreaCopyRestartRetainsEarlierDestinationWords(
+        int restartHorizontal, int retainedWords, int restartDestination, int restartSource,
+        bool zeroRestart, int shift)
+    {
+        using var machine = CreateAgaMachine();
+        const uint list = 0x70000;
+        const ushort guard = 0xBEEF;
+        ushort[] instructions =
+        [
+            LightweightRegisters.Bltcon1, 0,
+            LightweightRegisters.Bltafwm, 0xFFFF,
+            LightweightRegisters.Bltalwm, 0xFFFF,
+            LightweightRegisters.Bltamod, 0,
+            LightweightRegisters.Bltdmod, 8,
+            LightweightRegisters.Bltapth, 1,
+            LightweightRegisters.Bltdpth, 1,
+            LightweightRegisters.Bltcon0, (ushort)(0x09F0 | (shift << 12)),
+            0x4001, 0xFFFE,
+            LightweightRegisters.Bltapth + 2, 0,
+            LightweightRegisters.Bltdpth + 2, 0x6000,
+            LightweightRegisters.IntreqWrite, 0x0040,
+            0x4029, 0xFFFE,
+            LightweightRegisters.Bltsize, 0x0050,
+            (ushort)(0x4000 | restartHorizontal), 0xFFFE,
+            LightweightRegisters.Bltsize, 0x0042,
+            0xFFFF, 0xFFFE
+        ];
+        for (var i = 0; i < instructions.Length; i++)
+            machine.WriteChipWordDma(list + (uint)(2 * i), instructions[i]);
+        for (var i = 0; i < 32; i++)
+        {
+            machine.WriteChipWordDma(SourceA + (uint)(2 * i), (ushort)(0x4000 + 37 * i));
+            machine.WriteChipWordDma(DestinationD + (uint)(2 * i), guard);
+        }
+        if (zeroRestart)
+        {
+            machine.WriteChipWordDma(SourceA + (uint)(2 * restartSource), 0);
+            machine.WriteChipWordDma(SourceA + (uint)(2 * (restartSource + 1)), 0);
+        }
+        WritePointer(machine, LightweightRegisters.Cop1lch, list);
+        WriteRegister(machine, LightweightRegisters.Copcon, 2);
+        WriteRegister(machine, LightweightRegisters.Copjmp1, 0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x82C0);
+
+        machine.AdvanceHardwareTo(65 * LightweightClock.CpuCyclesPerLine);
+
+        var expected = Enumerable.Repeat(guard, 32).ToArray();
+        for (var i = 0; i < retainedWords; i++)
+            expected[i] = (ushort)(0x4000 + 37 * i);
+        expected[restartDestination] = zeroRestart ? (ushort)0 : (ushort)(0x4000 + 37 * restartSource);
+        expected[restartDestination + 1] = zeroRestart ? (ushort)0 : (ushort)(0x4000 + 37 * (restartSource + 1));
+        if (shift == 4)
+        {
+            // Source 2 feeds the shifter even though its output is suppressed.
+            expected[0] = 0x0400;
+            expected[1] = 0x0402;
+            expected[2] = 0xA406;
+            expected[3] = 0xF409;
+        }
+        Assert.Equal(expected, Enumerable.Range(0, 32)
+            .Select(i => machine.ReadChipWordDma(DestinationD + (uint)(2 * i))));
+        Assert.Equal(zeroRestart ? 0x2000 : 0, machine.GetCustomRegister(LightweightRegisters.Dmaconr) & 0x2000);
+    }
+
+    [Theory]
     [InlineData(false, 0x55)]
     [InlineData(true, 0x53)]
     public void AreaStartupRespectsTheCpuGrantAfterCopperAndBitplaneContention(
