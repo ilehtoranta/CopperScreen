@@ -1244,6 +1244,39 @@ The CPU, hardware and output fingerprints were `0x10E5F7DF762656AA`,
 Independent WinUAE gameplay at this level remains unverified.
 [Egyptian level 5 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v1.json)
 
+
+### Egyptian level 6 rescue
+
+The original SPS 0625 disks save all 21 lemmings in normal mode on the
+same PAL A1200, including the prisoner. The scout uses both brick
+bags to build past the left wall, takes the shimmier past the door
+and builds a four-brick stack to redirect the mole. The mole opens
+both descending passages. A second scout retrieves the spade,
+opens the prison roof and then digs through its floor. The group
+uses the two exits on the bottom floor.
+
+| Diagnostic field | Checkpoint |
+| ---: | --- |
+| 74,581 | The level opens through Play Next Level. |
+| 82,191 | Green vertical build direction appears above the left scout. |
+| 84,783 | The four-brick stack is complete. |
+| 85,799 | The mole has opened the passage leading down from the group. |
+| 87,873 | The spade carrier has reached the prisoner. |
+| 88,442 | The floor is open and the group can reach the exits. |
+| 90,242 | The result shows all 21 saved. |
+
+The [Egyptian level 6 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level6-v1.json)
+includes practice restarts in the 1,579 recorded inputs and starts
+from boot with four original disks. Use `--frames 90242` with
+`--boot-probe <directory> --boot-probe-interval 4500`.
+The unmodified Release runner from `1c47340` completed all 90,242
+fields without reporting an unsupported feature. Its final bitmap
+matches the diagnostic result byte for byte, with SHA-256
+`FEE84DC3811267AEC3683003E203A9A3BF4FCD6E2E3D897A811BF55FB2D69EE5`.
+The CPU, hardware and output fingerprints are `0x68043CE16DF16B34`,
+`0x8ADD673D9033B53E` and `0x405D2BD5E3BAFE55`, respectively. Independent WinUAE
+gameplay at this level remains unverified.
+
 ## RoboCop 3
 
 The initial 2,100-field CopperScreen replay of SPS 0805 reached the expected
