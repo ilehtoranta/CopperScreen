@@ -1058,6 +1058,33 @@ unsupported features. Capture field 42,775 through the extended boot
 probe. WinUAE level 3 gameplay remains to be compared.
 [Egyptian level 3 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v1.json)
 
+### Egyptian level 4 rescue
+
+The SPS 0625 replay continues on the same PAL A1200 configuration. The
+first scout crosses the yellow post and floats down with an umbrella.
+The second scout drops the suckers from the top ledge. The first uses
+them to climb to the ledge with the bricks, then builds a staircase to
+the exit. Repeated jump commands move the rest of the group over the
+post. Releasing the blocker lets them drop onto the staircase.
+
+| Diagnostic field | Checkpoint |
+| ---: | --- |
+| 47,785 | The first scout has the suckers on the lower floor. |
+| 48,402 | The scout has climbed the wall and collected 16 bricks. |
+| 51,952 | The staircase reaches the exit and the scout enters it. |
+| 53,844 | The remaining group has crossed the yellow post. |
+| 54,814 | The normal-mode result shows all 20 saved. |
+| 59,004 | Play Next Level has loaded Egyptian level 5 gameplay. |
+
+The Release runner from `205031b` reproduced the field 54,814 result
+bitmap byte for byte. Its SHA-256 is
+`EF31E00E842AD5DB70DCB225C9BC7704F8518D979ED06FC2F6D91E238445D54A`.
+The CPU, hardware and output fingerprints are `0x5C8B961D7AF3B65F`,
+`0x7964AFA12D03E89E` and `0xAFD431255E05C051`. The runner reported no
+unsupported feature. The replay includes practice restarts and ends at
+the level 4 results. An independent WinUAE level 4 rescue remains open.
+[Egyptian level 4 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v1.json)
+
 ## RoboCop 3
 
 The initial 2,100-field CopperScreen replay of SPS 0805 reached the expected
