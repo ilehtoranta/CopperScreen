@@ -289,8 +289,27 @@ CPU, hardware and output fingerprints were `0x9B71C41DD7F432D8`,
 `0x40464BE14A093EEC` and `0x74DEDCD59B29E46D`, respectively.
 The runner reported no unsupported features.
 
-Mission 3 and Mission 4 boss fights and physical A1200 output remain
-unverified.
+### Mission 3 fortress
+
+The [Mission 3 fortress replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-mission3-fortress-v1.json)
+boots the four original SPS 0633 disks on the same PAL A1200 and continues
+through the first two missions with FLEV17 unlimited lives. It uses
+the game's regular flight controls to reach the fortress and make two
+passes. The stepped run shows the fortress appearing at field 149,984
+and the first pass at field 156,140.
+
+Use the 16,451-input replay with `--frames 163538`,
+`--boot-probe <directory>`, and `--boot-probe-interval 27500`.
+The unmodified Release runner from `2fa175b` reproduced the second
+fortress pass at field 163,538 byte for byte. Its BMP SHA-256 is
+`0109C8322D9999EF3D8E86F8001F7A4879D8A506613F8B11BA43355455118D79`.
+The CPU, hardware and output fingerprints are `0xAFB7FA2841B09EEE`,
+`0x9D52F6A4A043AF28` and `0xCB5D21B591A4DF6D`. The final field had
+nonzero audio and reported no unsupported feature.
+
+The Mission 3 boss victory, the independent WinUAE fortress
+comparison, the Mission 4 boss fight and physical A1200 output
+remain unverified.
 
 ## Zool 2
 
