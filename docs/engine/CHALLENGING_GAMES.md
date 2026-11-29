@@ -1571,6 +1571,21 @@ pixels respectively, out of 284,204 pixels per capture. The unplugged
 comparison differs by 28 RGB pixels on the last two rendered text rows.
 Later objectives and physical dongle timing remain unverified.
 
+The timing boundary replay used the same pinned Copper68k 1.5.16 binary.
+On `147a9da`, all 35 captures and all three terminal fingerprints match
+`6f60ced`. At the CIA reload change `e2b8789`, the game instead shows
+Guru Meditation `#00000004.00C01570`. The same alert persists on
+`edb8cf2`, both with the dongle fitted and with it unplugged. Its first
+differing bitmap in the 500-field samples is field 1,000.
+
+The OCS external-sync resume change in `3bffc78` restores boot and the
+field 4,500 Delta City bitmap. The same commit extends an optional CIA
+bus lookahead that Copper68k 1.5.16 does not expose. Applying that
+lookahead change alone to `edb8cf2` reproduces the Guru bitmap and the
+CPU, hardware and output fingerprints at field 4,500. The OCS resume
+change preserves the remaining horizontal cycles before the vertical
+strobe and their phase relative to the CIA E-clock.
+
 The replay completed without an unsupported feature report. Its CPU,
 hardware and output fingerprints were `0x3E2A6239F5C364CD`,
 `0x7690763AA7709B18` and `0xFAD351F2048581C1`. The Release solution
