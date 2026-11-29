@@ -1369,6 +1369,22 @@ still matched all 512 samples after the excavation. WinUAE reached the
 results screen and counted three rescues in learner mode. A matched
 normal-mode replay saving all 20 remains open.
 
+Stock WinUAE 6.1 beta 24 resumed the saved level 2 chute checkpoint
+with the four original SPS 0625 disks on the same PAL A1200
+configuration. The scout descended the lower stairs, set down the
+first bag of bricks, used the second swimmer and built the
+eight-brick bridge from the left bank.
+
+Against post-CIA CopperScreen field 22,104, all 512 bridge samples
+and all 8,128 samples from the static wall above the pool matched.
+The full playfield matched 101,826 of 102,400 RGB samples using the
+same alignment. All 512 bridge samples changed between the WinUAE
+captures before and after construction. The WinUAE capture SHA-256
+values are `7D6E7CBD34E26FA646C3CC30CE62D560551928619DA81B4131492E1469BFDB94`
+before construction and `682676086FFC71C5305651464001C8B13C2163106207190E80AC0536279BA2BB`
+after construction. The CopperScreen BMP SHA-256 is
+`E25380B61D037F7E5F28D4269BFD8188B5B865E5D888A5A2DBF1B03CF8E2C97C`.
+
 ### Egyptian level 3 rescue
 
 The original SPS 0625 disks continue from the Egyptian level 2 result
