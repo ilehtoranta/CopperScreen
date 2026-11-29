@@ -1558,6 +1558,35 @@ The CPU, hardware and output fingerprints were `0x16DDC21D5600FDE1`,
 After the floppy timing change, the same inputs miss the first stage's
 rescue. The independent WinUAE level 7 comparison remains open.
 
+### Egyptian level 8 completion
+
+On the same PAL A1200 and original SPS 0625 disks, the scout leaves
+the starting ledge, crosses the ceiling with the shimmier and
+collects 16 bricks. He builds a short staircase, survives the drop to
+the lower ledge, discards the bricks and collects three hadokens.
+He defeats the Potato Beast on the bottom floor. The group follows
+through the opened passage and 12 of the 21 lemmings reach the exit.
+
+| CopperScreen field | Observed checkpoint |
+| ---: | --- |
+| 119,639 | The scout has 16 bricks on the gold ledge. |
+| 120,826 | The scout has reached the hadoken platform. |
+| 121,251 | A hadoken hits the Potato Beast. |
+| 123,015 | The released group descends through the opening. |
+| 124,293 | The result shows 12 saved. |
+| 127,433 | The stepped continuation has entered level 9. |
+
+The unmodified `1c47340` Release runner completed the 2,137-input
+[replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level8-v1.json)
+through field 124,293 and matched the stepped results bitmap byte for
+byte. Its SHA-256 is
+`1DAF446700918777AA65556B02D3040CD179E85769DB38B8645B84F7041C60D5`.
+The CPU, hardware and output fingerprints were `0x0BC1BE91B8329CC7`,
+`0x8D10EDAD0037382A` and `0xC551C79F0B03E647`. The runner reported
+no unsupported features. Use `--frames 124293` with `--boot-probe`.
+A current-core replay and independent WinUAE gameplay at this level
+remain unverified.
+
 ## RoboCop 3
 
 The initial 2,100-field CopperScreen replay of SPS 0805 reached the expected
