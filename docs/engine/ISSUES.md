@@ -557,6 +557,32 @@ The full replay through field 33,002 matches 19,901 of 30,496 jointly
 active raster counters. The demo exits at field 32,189 in Lightweight
 and field 32,190 in WinUAE.
 
+At field 19,535, the first line blit starts at line 172, CCK 135 in
+both emulators. The first CPU request to diverge is the prefetch at
+`$031F80`, after `ADDI.L #$2260,D4`. The final refill completes at
+CCK 146 in both emulators, but the original Lightweight path absorbs
+the four internal clocks into the time already spent waiting for DMA.
+The following `BTST #1,D0` similarly loses two clocks between its final
+refill and the taken branch. Keeping each instruction's internal
+clocks after its refill aligns the subsequent requests and grants.
+The same long immediate arithmetic phase applies to `SUBI.L`.
+
+Before the correction, Lightweight clears `$03DB16` at line 255,
+CCK 24, before the interrupt handler sets it. The corrected frozen
+replay sets the word at line 256, CCK 196 and clears it at line 257,
+CCK 88. WinUAE sets and clears it in the same order. Both captures
+end the field with zero and match pixels at field 19,536. The third
+fill still runs on different sides of the interrupt in the two traces.
+
+Both full reruns use the original raster counters and the same ADF
+phase. The frozen engine matches 19,822 of 30,497 jointly active
+fields, with the next ready-word and pixel differences at fields
+20,047 and 20,048 respectively. The tested merged engine with the
+local development CPU package matches 30,494 of 30,497 jointly active
+fields through the capture at field 33,002. The three pixel differences
+are at fields 1,693, 3,800 and 4,249. Every jointly active ready-word
+sample matches, and both leave the demo at field 32,190.
+
 ### LWA-DISK-010 — Recovery-window phase
 
 The implemented slow receiver consumes two/three nominal source cells sequentially
