@@ -2638,9 +2638,16 @@ The development package `1.5.20-dev.robocop-eor.1`, built from
 1.5.19 with the EOR change, reaches the Movie Adventure pursuit at
 field 18,293 with the fitted dongle and shows Access Denied at
 field 3,000 with it unplugged. It uses the original 70-input script
-and PAL A500 configuration above. The production dependency remains
-Copper68k 1.5.19. The pursuit objective and physical A500 timing
-remain unverified.
+and PAL A500 configuration above.
+
+The [Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/1b1bcc82c1b41def44fb1124ee176873b2945cab)
+also reached the pursuit at field 18,293 using the development package
+`1.5.20-dev.robocop-eor.2`. The unplugged control showed Access Denied
+at field 3,000. The 535 interpreter behavior tests and 1,673 engine
+tests passed. Seven optional native tests were skipped. The P.P. Hammer
+ladder replay matched all three retained bitmaps. The production
+dependency remains Copper68k 1.5.19. The pursuit objective and physical
+A500 timing remain unverified.
 
 ## Secondary compatibility checks
 
