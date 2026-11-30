@@ -1174,6 +1174,40 @@ tests skipped. The desktop solution restore still requires
 `CopperStart.FileSystem.Service 0.5.0-dev.16`. The fixture, local
 package and replay comparisons are under
 `artifacts/demo-accuracy/interference/predecrement-dma-bb3fbf3/`.
+The Hardwired retry with the same development package completes
+42,000 fields at the silent ending. All 408 images, the field
+log and the tracker match the retained run. The first attempt
+stopped for disk space after capturing 144,769,024 bytes of PCM.
+That entire captured prefix matches the baseline.
+
+The word-source follow-up verifies the same two address-formation
+clocks before `MOVE.W` predecrement reads. The byte-only candidate's
+word-copy fixture ends 588 CCK early with five bitplanes. With the
+word correction, all 250 observed writes match WinUAE without
+bitplane DMA. In the five-plane run with a one-NOP start adjustment,
+all 249 observed writes and the ending marker match by raster and
+CCK. The start markers are two CCK apart. The five-plane shift
+control matches all 160 sampled writes.
+[Copper68k word-source correction](https://github.com/ilehtoranta/CopperMod/commit/4e0bae871c58dbe6b1434fbd699475089b986b08).
+
+With both corrections, the last sampled decompression writes and
+scene setup land on WinUAE's fields 18,885 and 18,903. The complete
+36,000-field replay reaches the silent intro, and all eight sampled
+credits images match WinUAE. Against the retained CopperScreen
+baseline, 101 of 145 sampled images change. At one fixed 760-sample
+alignment, the left and right waveform correlations at field 19,910
+rise to 0.997 and 0.995. The previously observed transient is absent
+in the aligned passage. A roughly 15.8 ms soundtrack delay remains.
+The first nonzero DMA word still matches the cold WinUAE capture at
+raster 24, CCK 14, with a 165-transfer match in its onset field.
+The candidate enables DMA in field 4,899 after the last disk read
+in field 4,040. Cold-start phase alignment remains open.
+
+The development package passes 541 CPU behavior tests and 1,674
+engine diagnostics, with seven optional tests skipped. The Hardwired
+control completes 42,000 fields with all 408 images, the field log
+and tracker identical to the baseline. Captures and local packages
+are under `artifacts/demo-accuracy/interference/decrunch-word-d281d76/`.
 
 The Hardwired control for the Paula pointer change completes 42,000
 fields and matches all 408 baseline images, the field trackers and PCM.
