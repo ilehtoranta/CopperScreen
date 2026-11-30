@@ -3049,6 +3049,39 @@ comparison are in
 `artifacts/challenging-games/robocop-3/winuae-beta24-pursuit-audio/camera-throttle/`.
 [WinUAE GDB watchpoint documentation](https://github.com/tonioni/WinUAE/blob/master/README_unix.md#gdb-debugging)
 
+#### Channel 2 loop interrupt probe
+
+The [bootable probe](../../scripts/generate-paula-paired-irq-probe.ps1)
+enables channels 1 and 2 and enables only the channel 2 interrupt.
+The level 4 handler acknowledges the startup request. At the next
+request it disables channel 1 DMA, then stops and masks channel 2.
+Generate a boot disk with `-Path <file.adf>` and choose
+`-Channel2Length 1` or `-Channel2Length 3`. Boot on PAL OCS with
+Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. In CopperScreen,
+run through field 350 with the extended boot probe. The 18-byte result
+at `$70000` starts with `$5041` and ends with `$600D`.
+
+Stock cycle-exact WinUAE 6.1 beta 24 and both CopperScreen builds read
+INTREQR `$0320` on each entry and sample VHPOSR `$6653` in the startup
+handler. Their raster samples before enabling DMA differ. The later
+measurements are shown below. The final column compares the complete
+ordered address and word sequence for the two sample buffers.
+
+| AUD2 words | Engine | Loop handler VHPOSR | VHPOSR after channel 1 DMA off | DMA reads against WinUAE |
+| ---: | --- | --- | --- | --- |
+| 1 | WinUAE and both CopperScreen builds | `$6A67` | `$6A7F` | All five match |
+| 3 | WinUAE and `b9cd777` | `$6D7A` | `$6D92` | All eight match |
+| 3 | `443e570` | `$708D` | `$70A5` | Two additional reads |
+
+The old three-word loop reaches the handler 1,400 board cycles later.
+Before shutdown it also reads `$7F80` at `$061000` for channel 2 and
+`$1005` at `$06000A` for channel 1. The corrected engine and WinUAE
+both finish channel 2's block at `$061004` and stop channel 1 after
+`$060008`. Instrumented CopperScreen runs reproduce the uninstrumented
+field hashes and final Chip RAM. The probe verifies this DMA and guest
+interrupt sequence independently of the scene timing. Evidence is
+under `artifacts/paula-output-field-probe/paired-channel-irq-fixture/`.
+
 ## Secondary compatibility checks
 
 ### Sly Spy: Secret Agent
