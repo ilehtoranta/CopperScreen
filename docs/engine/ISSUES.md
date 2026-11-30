@@ -1165,6 +1165,37 @@ Clock records and the comparison script are under
 `artifacts/demo-accuracy/hotbleeps/cold-read-320e5e9/`.
 [WinUAE 6.0.3 savestate clock record](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/savestate.cpp#L933-L947).
 
+The six DMA durations on Copper68k 1.5.19 differ by at most 258 CPU
+clocks. Kickstart arms the fourth read 52,378 clocks later and its DMA
+takes only 24 clocks longer. One large seek delay falls between pulses 34
+and 35 of the preceding 40-cylinder seek. The interval takes 43,940
+clocks in CopperScreen and 27,250 in the original WinUAE seed. CopperScreen
+services VERTB before writing CIA-A Timer B's high byte. The reference
+arms the timer first. Two other WinUAE seeds take 27,270 clocks in this
+interval, with vertical blank outside the interval in one seed.
+
+The released Copper68k 1.5.20 on `ccbac51` retains the difference in
+Kickstart's processing of the second read. The complete disk DMA output
+decodes all 11 track-zero payloads identically to the input ADF on both
+emulators. CopperScreen sees sync at bit position 12 of the DMA word
+throughout the read. WinUAE changes from position 14 to 11 at its gap
+bit skip. At `$FEAF24`, Kickstart issues one alignment blit with
+`BLTSIZE=$2F20` in CopperScreen and two with sizes `$0D20` and
+`$2260` in WinUAE. The guest writes different B shifts before those
+blits. [WinUAE ADF gap bit handling](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/disk.cpp#L4239-L4261).
+
+Both engines use the same last four disk slots on rasters 19 and 20 of
+the second read. They reach those slots with different word counts.
+WinUAE writes the final word at `$0059DE` in the last slot.
+CopperScreen writes `$0059DC` there and completes with its final word
+still queued. This replay compares distinct FIFO histories.
+
+An uninstrumented 2,200-field replay on `ccbac51` reproduces all 113
+dense and all 22 coarse native captures from the 1.5.19 replay exactly.
+Seventy of the 113 dense captures still match WinUAE. The word, slot,
+interrupt and raster comparisons are retained under
+`artifacts/demo-accuracy/hotbleeps/cold-read-320e5e9/`.
+
 Eye Qlazer matches all 411 masked WAIT fetches across 52 sampled
 rasters after the same trace alignment. From fields 900 through
 2,200, the sampled red effect occupies the same 12,792 pixel
