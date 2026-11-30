@@ -2085,6 +2085,17 @@ The Release replay completed 11,525 fields with CPU fingerprint
 `0xF8A298BB399D8448`, hardware `0x9AE3C0F9EA81CDCC` and output
 `0x92C1DCD5B222DA8B`. It reported no unsupported features.
 
+The unmodified Release runner from `7a3ebe9` with Copper68k 1.5.19
+replayed the same inputs and entered the flight HUD at field 10,500
+and the external camera at 10,625. Both captures match all 13,440
+lower-HUD and 4,941 score and efficiency samples from the retained
+WinUAE flight capture. The full run matches 81 of 94 bitmaps from the
+earlier CIA-corrected replay. The flight scene differs at fixed fields
+and the trial objective remains unverified. The run reached field
+11,525 with no unsupported features. The CPU, hardware and output
+fingerprints are `0x3ED66F98D51C3EBE`, `0x4F7BE3DC682B7D10` and
+`0x38E7CC4967212B51`.
+
 
 ### Movie Adventure pursuit
 
