@@ -1061,6 +1061,20 @@ state snapshots compared with the preceding engine. Thirteen Chip
 RAM captures change. The reference coverage is OCS area mode with
 the sampled live channel transitions.
 
+The unmodified `d26bcb0` Release runner with Copper68k 1.5.19
+also replays the original PAL A500 game disks against the
+`30bca13` captures. All 51 paired bitmaps and Chip RAM snapshots
+match, as do all three terminal fingerprints in each run.
+P.P. Hammer reaches the Trap Dance lower corridor at field
+13,446, with six matching pairs. RoboCop 3 passes protection
+and reaches the F9 vehicle camera at field 18,293, with 38
+matching pairs. The unplugged control still shows Access Denied
+at field 3,000, with seven matching pairs. The Release solution
+build succeeds without warnings. The separate engine diagnostics
+pass 1,668 tests with seven optional skips.
+[Trap Dance replay](CHALLENGING_GAMES.md#trap-dance-part-two)
+[RoboCop 3 pursuit replay](CHALLENGING_GAMES.md#movie-adventure-pursuit)
+
 ## Resolved defects and implemented gaps
 
 These IDs remain regression references. Full reproductions, build identities and
