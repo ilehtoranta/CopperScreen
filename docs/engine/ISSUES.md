@@ -1196,6 +1196,35 @@ Seventy of the 113 dense captures still match WinUAE. The word, slot,
 interrupt and raster comparisons are retained under
 `artifacts/demo-accuracy/hotbleeps/cold-read-320e5e9/`.
 
+A control on `443e570` presents both engines with the same 160 raw
+tracks in a UAE-1ADF image. Each track has 101,344 bits and the round
+trip preserves all decoded sectors. WinUAE sees a constant sync phase
+throughout the second DMA and still performs two alignment blits.
+CopperScreen initially sees sector zero first and needs one blit. In a
+diagnostic run with CopperScreen parked at cell 75,388 before startup,
+both engines arm the second read at cell 72,746 and see sector eight
+first. All 7,357 words written by CopperScreen match the same address
+and value in WinUAE's 7,358-word stream. Both engines issue two
+alignment blits with sizes `$0D20` and `$2260` and B shift 2. The
+read's angular start controls how the sectors wrap through the gap.
+WinUAE's sector-ADF gap bit skip changes the shifts used for the two
+parts of that read.
+
+With the common raw image, matching the spindle position reduces the
+fourth-read completion gap from 52,726 to 6,076 CPU clocks. The final
+read completes 1,546 clocks later in CopperScreen. The first `$38C4`
+store to `$0101F8` follows 429,050 clocks after that read, against
+428,406 in WinUAE. The next two store intervals differ by 36 and 40
+clocks. This leaves about 2,190 clocks between the corresponding
+stores in the two engines.
+
+Both engines complete the 2,200-field replay on the shared raw image.
+With matching spindle positions at the second read, 72 of 113 fire
+captures match at the same field and 74 match a field in that window.
+The later color-write phase remains open. The raw image, slot traces
+and comparison scripts are under
+`artifacts/demo-accuracy/hotbleeps/raw-media-443e570/`.
+
 Eye Qlazer matches all 411 masked WAIT fetches across 52 sampled
 rasters after the same trace alignment. From fields 900 through
 2,200, the sampled red effect occupies the same 12,792 pixel
