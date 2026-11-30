@@ -125,6 +125,12 @@ The unmodified `7a3ebe9` Release runner with Copper68k 1.5.19
 reproduced all 133 captured bitmaps and Chip RAM snapshots from that
 replay. The final CPU, hardware and output fingerprints also match.
 
+The same four-mission input on the `667fdb9` floppy timing revision
+matches all six sampled bitmaps at fields 1, 4,500, 9,000, 13,500,
+18,000 and 19,700. The final CPU and hardware fingerprints match.
+The output fingerprint is `0xDFC65A4576914863`, and the runner
+reports no unsupported feature.
+
 ### Mission 1 twin bombers, carrier deck and storm
 
 CopperScreen `1c47340` and cycle-exact WinUAE 6.1 beta 24 both destroyed the
@@ -974,6 +980,18 @@ fields without reporting an unsupported feature.
 | [Mount Ices](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-mount-ices-v2.json) | 9,800 | `0xEF7DAC35C240D789` | `0x498330F76AD9C881` | `0xCB51F713C663DE9C` |
 | [Mental Blockage](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-mental-block-v2.json) | 9,800 | `0x8934C4D7521BE35C` | `0x8B0B5E9320F1EF65` | `0x2DFD7A9367FE08B4` |
 
+The floppy revision `667fdb9` presents a different wheel challenge
+from the one recorded by Bulberry Hill v2. The
+[v3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v3.json)
+answers the observed challenge with the original wheel and retains
+the stage selection and gameplay inputs. On `7118ed0` with
+Copper68k 1.5.19, the unmodified Release runner matched the stepped
+bitmap and Chip RAM at field 9,400 with all 42 inputs. The bitmap
+matches 566,708 of 568,408 RGB pixels from the earlier published-core
+replay. The final CPU, hardware and output fingerprints are
+`0x529A1AA55A9EB619`, `0x0C6AC86B0D718040` and `0xACC061F879C947A7`.
+The runner reported no unsupported feature.
+
 ### Restarting AGA bitplane DMA inside the fetch window
 
 At the stationary Bulberry Hill start, the preceding build shifted the
@@ -1520,9 +1538,18 @@ A diagnostic build keeps the new floppy code and restores only the
 previous half-second motor-to-READY duration. Its bitmaps, Chip RAM and
 board cycle counts match `7a3ebe9` at fields 1, 5,500 and 11,000. This
 isolates the startup shift to the READY duration in this PAL A1200
-replay. The current 5,872-line delay changes the timing assumed by the
-recorded rescue. The full Egyptian route on that delay is still under
-test.
+replay.
+
+On the current 5,872-line delay, the earlier inputs leave the upper
+floor intact at field 14,848. The
+[retimed level 1 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level1-v4.json)
+selects the spade carrier at field 14,937 and confirms the downward
+cut at 14,961. The unmodified `7118ed0` Release runner used all 37
+inputs and saved all 20 at field 16,945. The results bitmap and
+Chip RAM match the stepped run byte for byte. The results bitmap
+also matches the earlier level 1 rescues. The CPU, hardware and output
+fingerprints are `0x9F1DB6E43BE00013`, `0x0A90BBCF3D1F901A`
+and `0x8E7AA312663769AE`. Use `--frames 16945` with the boot probe.
 
 ### Egyptian level 2 and scrolling
 
