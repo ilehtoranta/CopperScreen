@@ -551,7 +551,12 @@ script count `$5A3F`, agreeing with WinUAE. The ordered audio
 writes now agree for WinUAE watch fields 23,565–23,569. The first
 remaining mismatch is the length written to `AUD0LEN` at PC
 `$0294CC` in WinUAE watch field 23,570 and native field 23,572.
-WinUAE writes `$0689` and CopperScreen writes `$0536`. The
+WinUAE writes `$0689` to Paula before the foreground track
+initializer at `$028E30` writes `$0536` to the sample table at
+`$02A7BA`. In CopperScreen the preceding field's copy has already
+returned, and the initializer updates the table before the player
+reads it. The watch logs are retained under
+`artifacts/demo-accuracy/rampage/aud0len-23570/`. The
 24,110-field PCM replay still measures a 962-sample lag change
 across the quiet interval. All 7,691 differences from the previous
 native capture in the PCM comparison window fall within the
