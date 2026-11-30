@@ -476,10 +476,36 @@ from the preceding PAL field and the DMA trace.
 Near the later soundtrack transition, a WinUAE saved state and
 a native instruction fetch with the same copy-loop registers
 place CopperScreen about 8,200 CPU clocks ahead at that point.
-The remaining PCM shift needs a comparison of the guest audio
-writes and Paula output on the same elapsed-clock basis. The
-scheduler traces, WinUAE saved states and comparison scripts
+The scheduler traces, WinUAE saved states and comparison scripts
 are retained under `artifacts/demo-accuracy/rampage/script-start-410e7a4/`.
+
+Fresh traces at `f559915` match all four sampled sequences of
+guest audio and DMA-control writes through script count `$5A3E`.
+At `$5A3F`, a WinUAE memory watch places the player's `$0DBA`
+read before the backward copy overwrites that music pattern row.
+CopperScreen has copied the row by the end of field 23,569. The
+following handler reads `$00` from it and takes the nonnegative
+branch at `$0290CE`. WinUAE reads the preceding `$80` and takes
+the negative-byte path. The guest writes and row pointers diverge
+before the next song is initialized.
+
+The 140,000-byte copy enters at WinUAE watch field 23,479 and
+native field 23,481. With the two labels aligned, CopperScreen
+fetches the iteration entry once more in the first field and 20
+more times cumulatively by WinUAE watch field 23,549. Saved
+destination pointers confirm that the lead grows across the copy.
+The two engines typically fetch 27 iterations per field in the
+early steady interval, with CopperScreen periodically reaching 28.
+The CPU and DMA slot difference behind that gain remains open.
+The copy entry traces and saved states are retained under
+`artifacts/demo-accuracy/rampage/copy-entry-23550/`.
+
+The native PCM also shows constant levels that change with
+volume writes during the quiet interval, with audio DMA off.
+The waveform becomes dynamic again at native field 23,584.
+The WinUAE WAV stays at zero until its waveform restarts. The
+CPU trace, Chip RAM snapshots and PCM analysis are retained
+under `artifacts/demo-accuracy/rampage/audio-player-23568/`.
 
 Starting a stopped CIA one-shot by writing the high latch byte
 now fills the E-clock input pipeline used by a force-load start.
