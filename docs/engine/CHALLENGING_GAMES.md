@@ -1836,6 +1836,11 @@ also matches the earlier level 1 rescues. The CPU, hardware and output
 fingerprints are `0x9F1DB6E43BE00013`, `0x0A90BBCF3D1F901A`
 and `0x8E7AA312663769AE`. Use `--frames 16945` with the boot probe.
 
+The Release runner from `1667da7` repeats the 37-input rescue on the
+same four disks, with all 20 saved. At fields 1 and 16,945 both
+bitmaps and Chip RAM match `7118ed0`. The board cycle and all three
+final fingerprints also match after the OCS final disk slot change.
+
 ### Egyptian level 2 and scrolling
 
 A replay on CopperScreen `2b47027` used the spade twice on the opening
