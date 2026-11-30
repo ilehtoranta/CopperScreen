@@ -1138,9 +1138,19 @@ uses the same disk, ROM and CopperScreen build.
 
 Under that control, `BSET #0,(A6)+` on raster 5 reads the byte
 at `$005D48` at CCK 119 in both engines. WinUAE fetches `$005A56`
-at CCK 121 and writes the byte at CCK 123. CopperScreen writes
-at CCK 121 and refills at CCK 123. This is the next observed
-CPU transfer-order discrepancy.
+at CCK 121 and writes the byte at CCK 123. The original Copper68k
+order is reversed. The correction matches the complete captured
+raster and preserves all four sampled framebuffer checkpoints
+through field 18,000. The terminal framebuffer, PCM, guest RAM
+and machine-state capture are byte-identical to the prior
+development build. [Copper68k BSET correction](https://github.com/ilehtoranta/CopperMod/commit/ec9cef53bfbb39248f84d62cc2d9252c705676a7)
+
+Two transfer pairs still differ in the 13 sampled rasters.
+`AND.W D6,$6092.L` on raster 6 writes at CCK 208 and refills
+at CCK 210 in CopperScreen. WinUAE refills at CCK 208 and
+writes at CCK 210. On raster 14, `MOVE.W (d16,PC),$DFF096.L`
+refills at CCK 82 and writes DMACON at CCK 84 in CopperScreen.
+WinUAE writes at CCK 82 and refills at CCK 84.
 
 ## Resolved defects and implemented gaps
 
