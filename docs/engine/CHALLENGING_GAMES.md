@@ -2054,6 +2054,23 @@ checkpoints. Its CPU, hardware and output fingerprints are
 Use `--frames 61024 --boot-probe-interval 5500` with the boot probe.
 [Egyptian level 5 replay verified on Copper68k 1.5.19](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v3.json)
 
+The [level 5 v4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v4.json)
+continues the level 4 rescue after the floppy READY change. The bridge
+joins the upper ledges and the group is crossing at field 103,930. The
+results screen at field 104,832 records 15 saved before time expires.
+The stepped continuation reaches Egyptian level 6 at field 109,007.
+
+The unmodified `d26bcb0` Release runner with Copper68k 1.5.19 replayed
+all 2,083 inputs and matched the stepped bitmap and Chip RAM at field
+104,832 byte for byte. The bitmap SHA-256 is
+`9CCE928AD151F739E7A771A53D917207F3EF7C08AB8627B051A3DD13CCCBA907`.
+The Chip RAM SHA-256 is
+`7400411D06424FA90F81DAA7F5EF8F80889D332A05B115F29886F1F236B6C2FF`.
+The CPU, hardware and output fingerprints are `0x8D1E79AA0DCD8E18`,
+`0xFF3264D00FCB8BBE` and `0xB50D0F40ECA681C6`. Use
+`--frames 104832 --boot-probe-interval 104832` with the boot probe.
+The runner reported no unsupported feature.
+
 ### Egyptian level 6 rescue
 
 The original SPS 0625 disks save all 21 lemmings in normal mode on the
