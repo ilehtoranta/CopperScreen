@@ -8,11 +8,17 @@ internal sealed partial class MainWindow
 {
     private void CreateWelcomeModelSelector()
     {
-        _welcomeModel = new ComboBox { ItemsSource = new[] { "Amiga 500", "Amiga 500+", "Amiga 1200" }, HorizontalAlignment = HorizontalAlignment.Stretch };
+        _welcomeModel = new ComboBox { ItemsSource = new[] { "Amiga 500", "Amiga 500+", "Amiga 1200", "Amiga CD32 (Experimental)…" }, HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(_welcomeModel, "Amiga model");
         _welcomeModel.SelectionChanged += (_, _) =>
         {
             if (_updatingWelcomeModel || _welcomeModel.SelectedIndex < 0 || _settingsVisible) return;
+            if (_welcomeModel.SelectedIndex == 3)
+            {
+                RefreshWelcomeModel();
+                _ = OpenCd32LauncherAsync();
+                return;
+            }
             var model = (CopperScreenMachineModel)_welcomeModel.SelectedIndex;
             ApplyRomSelection(draft => SelectModelSetup(draft, model));
         };

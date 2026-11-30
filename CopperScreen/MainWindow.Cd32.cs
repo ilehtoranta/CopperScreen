@@ -79,7 +79,7 @@ internal sealed partial class MainWindow
             Margin = new Thickness(22), Spacing = 10,
             Children =
             {
-                SettingsNote("68EC020 · 2 MiB Chip RAM"),
+                SettingsNote("Stock console · PAL by default · Alice/Lisa AGA · 68EC020 · 2 MiB Chip RAM · Akiko CD-ROM · no floppy or Fast RAM"),
                 FileRow("Stock CD32 or CopperStart Full ROM", kickstart, () => PickCd32LocalFileAsync(dialog, "Choose CD32 ROM", Cd32RomFiles)),
                 FileRow("CD32 extended ROM (for split ROMs)", extension, () => PickCd32LocalFileAsync(dialog, "Choose CD32 extended ROM", Cd32RomFiles)),
                 FileRow("CD32 disc (optional)", disc, () => PickCd32DiscPathAsync(dialog)),
