@@ -942,6 +942,35 @@ The early disk-start phase and later animation alignment remain
 open. See `artifacts/demo-accuracy/made-in-croatia/current-lea-4fd278e/`
 and the accompanying `current-lea-winuae-*` captures.
 
+The boot trace matches the first 211 drive-control writes by ROM
+PC and CIA-B port byte. The first different path follows the
+CIA-A status read at `$FE9622`. CopperScreen reports disk change,
+and Kickstart emits an inward STEP pulse at `$FE9678` and
+`$FE967E` before starting the motor. The stock WinUAE snapshot
+has the drive's change latch clear. Commodore's A500 interface
+specification describes the latch as set at power-up and cleared
+by stepping the selected drive with media installed.
+[Commodore A500 Technical Reference Manual, CHNG signal](https://manuzoid.com/manuals/nbpbp-Commodore%20Amiga%20A500%20Technical%20Reference%20Manual)
+
+A paired WinUAE restore toggles only that latch in the field-150
+snapshot. The asserted variant takes the same inward step and
+starts the motor 21,610 CPU clocks later. The corresponding
+native control measures 21,620 clocks. The first `DSKLEN` arm
+stays in the same field in each pair. The extra seek accounts
+for part of the motor-start delay, while the field difference
+at the first disk read persists.
+
+The retained Kickstart 1.3 trace from the Demo Mix 05 boot starts
+its first opcode at raster 26, CCK 219. The default native boot
+starts at raster zero. The ROM polls up to raster 100 before
+reaching `$FCB02E`. Its first-opcode elapsed time is 12,412 CPU
+clocks later in the default native boot. Holding the CPU until
+the matched beam position in a diagnostic run reduces that
+gap to 220 clocks. The native disk read still starts in field
+194. These controls are retained under
+`artifacts/demo-accuracy/made-in-croatia/native-boot-*` and
+`artifacts/demo-accuracy/made-in-croatia/winuae-boot-control-*`.
+
 ## Disk assumptions
 
 ### LWA-DISK-001 — Request sampling and slot ordering
