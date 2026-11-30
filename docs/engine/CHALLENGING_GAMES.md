@@ -154,6 +154,12 @@ and `$1FFFFD` at field 9,450. The final cycle, CPU and hardware
 fingerprints matched. The combined video and audio fingerprint was
 `0x845EA011A4F0F195`.
 
+A diagnostic runner hashed the full framebuffer and PCM separately at
+every field through 9,450. All 9,450 framebuffers match. PCM differs
+in 86 fields, starting at field 8,976. The field-end cycle differs in
+25 fields. Both diagnostic runs reproduce their unmodified Release
+fingerprints with the same recorded inputs and media.
+
 ### Mission 1 twin bombers, carrier deck and storm
 
 CopperScreen `1c47340` and cycle-exact WinUAE 6.1 beta 24 both destroyed the
@@ -2897,8 +2903,14 @@ the Paula audio reload change. All eight sampled bitmaps, Chip RAM,
 Slow RAM and PCM captures match `443e570`, including field 18,293.
 The final board cycle, CPU and hardware fingerprints match. The
 combined video and audio fingerprint across the full replay changes
-from `0xE24AF6EB43796195` to `0x18A743D52C07765D`. The eight captures
-do not locate the first output difference.
+from `0xE24AF6EB43796195` to `0x18A743D52C07765D`.
+
+The field-by-field diagnostic identifies the change in PCM. All 18,293
+complete framebuffers match. PCM differs in 35 fields between 16,080
+and 17,587. The field-end cycle differs at 16,080, 17,443, 17,576 and
+17,578. The final pursuit frame and its PCM match. The diagnostic uses
+one runner and swaps only the engine assembly. Its full-frame SHA-256
+records are retained under `artifacts/paula-output-field-probe/buffered/`.
 
 ## Secondary compatibility checks
 
