@@ -1151,6 +1151,21 @@ all 29 Chip RAM captures, and all three final fingerprints from that
 floppy-timing replay. This comparison used the unmodified `30bca13`
 Release runner with Copper68k 1.5.19.
 
+The [lower-corridor replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-v3.json)
+uses 201 inputs on the same PAL A500 and original SPS 2809 disk.
+It includes practice deaths, then crosses the upper spike shafts and
+descends to the lower corridor at field 13,446. The room exit remains
+unverified. Use `--frames 13446` with `--boot-probe <directory>` and
+`--boot-probe-interval 3000`.
+
+The `7a3ebe9` and `30bca13` Release runners with Copper68k 1.5.19
+match the stepped final bitmap and Chip RAM. All six paired bitmaps
+match. Chip RAM differs at fields 3,000 and 6,000 and matches at the
+other four checkpoints. The final CPU and hardware fingerprints match
+at `0x336A00D98E8EB971` and `0x4E5346161FDD5712`, respectively. The output
+fingerprints are `0x2F125DD8BC2F235D` and `0xF2D887BAF75E7144`,
+respectively. Both runners report no unsupported features.
+
 #### Kickstart timing with Copper68k 1.5.17
 
 Changing only the Copper68k package from 1.5.16 to 1.5.17 in a paired
