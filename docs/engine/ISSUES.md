@@ -905,6 +905,12 @@ changes, physical RC/comparator timing, adapters and reset details remain unveri
 or missing. Host paddle/light-pen mapping is still absent. Add required behavior with
 explicit host-event/pin/counter evidence, without per-cycle polling or generic events.
 
+The [controller-port boot probe](CHALLENGING_GAMES.md#robocop-3) matches
+WinUAE 6.1 beta 24 on the two driven PA7 rising edges and the unplugged
+control. A rising PRA latch write with PA7 configured as input changes
+WinUAE's JOY1DAT bit 8 and leaves CopperScreen's bit steady. Confirm the
+input-mode response and transition timing on a physical dongle.
+
 ## Resolved defects and implemented gaps
 
 These IDs remain regression references. Full reproductions, build identities and

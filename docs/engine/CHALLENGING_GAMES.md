@@ -2015,12 +2015,26 @@ dongle. With `--boot-probe-interval 460`, examine Chip RAM at `$25300`
 for the `$CAFE` header, nine pairs of JOY1DAT and JOY0DAT words, and
 the `$ACED` completion word.
 
-On CopperScreen with Copper68k 1.5.19, the relative JOY1DAT bit 8
-sequence is `0 0 0 0 1 1 1 0 0` when fitted and all zero when
-unplugged. JOY0DAT stays steady in both runs. WinUAE's source increments
-its vertical counter on a rising PRA latch write even when PA7 is an
-input. CopperScreen checks the CIA output direction. The physical
-dongle's response with PA7 configured as input remains unverified.
+Add `-Display` when generating the ADF to show nine bands between
+cyan and magenta markers. Each band shows JOY1DAT bit 8 relative to
+the first sample. Red indicates the same value and green indicates
+a change. The four runs below used the same generated ADF, with
+SHA-256 `545D3A5AAC458B07A34D73F746F769962F574877D785419D8920A6C2B9DB4A24`.
+
+| PAL A500 boot probe | Dongle fitted | Dongle unplugged |
+| --- | --- | --- |
+| CopperScreen `7a3ebe9` with Copper68k 1.5.19 | `0 0 0 0 1 1 1 0 0` | `0 0 0 0 0 0 0 0 0` |
+| WinUAE 6.1 beta 24 | `0 1 1 1 0 0 0 1 1` | `0 0 0 0 0 0 0 0 0` |
+
+Both fitted runs toggle at each of the two driven rising edges. A
+direction change with the latch low, a repeated high write, and falling
+edges leave the sampled bit steady. The only difference in transitions
+is the second sample, immediately after a rising PRA latch write with
+PA7 set as input. WinUAE increments its vertical counter on that write.
+CopperScreen requires PA7 to be an output. The CopperScreen screen
+readings match the recorded Chip RAM words, and its JOY0DAT stays steady
+with and without the dongle. The physical dongle's input-mode response
+and electrical timing remain unverified.
 [WinUAE CIA write path](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/cia.cpp#L2016-L2026)
 
 With the accessory enabled, the PAL A500 replay passed protection and
