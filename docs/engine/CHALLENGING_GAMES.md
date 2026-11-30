@@ -389,6 +389,30 @@ weapon effects and aircraft. The WinUAE PNG SHA-256 is
 `63C1656BA8342612249577F9B378D298770F96994643FBC553772213BC5A7951`.
 The CopperScreen raw BMP SHA-256 is
 `B584692F1E4FCE68A48E45286CCF154BFC7CF2CD8FBB6594D27B1040D94079A7`.
+A cold Release replay on `d26bcb0` reached the same fortress section
+with the boss meter active at field 171,782, with nonzero PCM and no
+unsupported feature report. It matched all 568,408 framebuffer pixels
+at field 137,802, with 51,946 Chip RAM bytes differing from the
+Copper68k 1.5.16 stepped run. At field 171,782 it matched 500,424
+pixels. Chip RAM differed at 82,599 bytes, and the capture was three
+board cycles earlier. The final BMP SHA-256 is
+`3EA78E428B844163BC74D07775C63DAF77015BA9C925F0F8F2125C46F260335B`.
+
+Append the [916-event continuation](../../CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-mission3-fortress-continuation.json)
+to the original 16,451 inputs in order. The continuation starts at
+field 163,538. Use the original PAL A1200 setup and
+`--frames 171782 --boot-probe-interval 137802` to capture both checkpoints.
+
+A shorter cold replay of these inputs sampled field 1 and every 100
+fields through 1,600. The stock `7a3ebe9` build and the `667fdb9`
+control with the earlier READY delay matched all 17 bitmap, Chip RAM,
+CPU and drive captures. With the same Copper68k 1.5.19 dependency,
+`d26bcb0` first differed from these controls in Chip RAM and drive
+state at field 200, and in the bitmap at field 1,100. The older
+`1c47340` stepped-run build already differed from both earlier-READY
+controls in Chip RAM at field 100 when run without stepping. This
+bounds the differences to early boot.
+
 The Mission 3 boss victory, the Mission 4 boss fight and physical
 A1200 output remain unverified.
 
