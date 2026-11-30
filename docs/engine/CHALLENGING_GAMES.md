@@ -2106,8 +2106,18 @@ The shared terrain and stairs match all 10,937 samples in these regions.
 
 Sample every column and even row. The raw CopperScreen coordinates
 are `2 * (x - 16) + 400` and `(y - 2) / 2 + 27`. The scout and
-creature are at different gameplay phases. The WinUAE normal-mode
-rescue remains unverified.
+creature are at different gameplay phases.
+
+A further normal-mode WinUAE run replayed from the right-bank checkpoint.
+The scout set down the eight-brick bag, picked up the swimmer and crossed
+the lower pool. Reference frame 1,350 shows the scout swimming onto the
+left bank. Frame 1,460 shows the scout ashore beside the second bag.
+The capture SHA-256 values are
+`A2D04229BA6EDDDC401F572A0B11B365C15370520B795EF3FBBBBFD844FB2FD0`
+and `8FF1E0B9DC6FC1E9710F097712903752A55AF1BC663511E59CB292451CDCA010`.
+The checkpoint and timed inputs are in
+`artifacts/challenging-games/lemmings-3/next-stage/egyptian-reference-b24-gdb-far-bank/lower-pool-ring-pickup/`.
+The complete WinUAE normal-mode rescue remains unverified.
 
 #### Egyptian level 2 rescue after the EC020 timing update
 
@@ -3019,6 +3029,25 @@ at `$0345E6`. In the old run it handles a second channel 1
 request before disabling channel 2 at `$03462A`. The CPU
 dispatch, register reads and writes are retained in
 `artifacts/paula-output-field-probe/robocop-paula-cpu-interrupt/`.
+
+Stock cycle-exact WinUAE 6.1 beta 24 resumed the saved Delta City scene,
+entered the pursuit and played the F8, throttle and F9 inputs. Before
+the inputs, all 336 sampled Chip RAM bytes match CopperScreen field
+16,080 across the handler and the three sample windows. Over reference
+fields 12,177–12,548, the watches record 458 events with no evictions.
+WinUAE reads channel 2 word `$0000` at `$05ACA6` 19 times. Channel 1
+reads each of `$05C232`, `$05C234` and `$05C236` 11 times, returning
+`$0001`, `$0000` and `$FFFD`, respectively.
+
+The reference shows the explosion with 99% efficiency. The CopperScreen
+capture shows a different pursuit phase at 94%. The reference INTREQR
+watch records PC `$02950A`, and its matched DMA disables come from
+`$C602DE`. The CopperScreen audio interrupt trace reads INTREQR
+from the handler at `$03455A`. Matching the interrupt sequence at the same
+gameplay phase remains open. The checkpoint, watches and byte-window
+comparison are in
+`artifacts/challenging-games/robocop-3/winuae-beta24-pursuit-audio/camera-throttle/`.
+[WinUAE GDB watchpoint documentation](https://github.com/tonioni/WinUAE/blob/master/README_unix.md#gdb-debugging)
 
 ## Secondary compatibility checks
 
