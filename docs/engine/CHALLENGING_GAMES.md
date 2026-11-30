@@ -1599,6 +1599,39 @@ Compare native x=258–897 and y=54–253 with reference coordinates
 The reference configuration, raw inputs and captures are in
 `artifacts/challenging-games/pp-hammer/trap-dance-low-crawl-reference-b24-remapped/`.
 
+#### Lower trap loop
+
+A first continuation dropped into the narrow shaft. Both emulators
+showed the loss-of-energy death message at its base. Starting the
+jump closer to the lip cleared the gap. The player crawled past the
+raised stone, jumped the pressure spikes, and dropped down the far
+shaft onto the safe side of the lower trap.
+
+The `b9cd777` Release runner with Copper68k 1.5.20 matches all
+128,000 active RGB samples at the safe landing. Compare CopperScreen
+field 10,059 with WinUAE `frame-021.png` using the same coordinate
+map as the low crawl. At the approach to the fires below the return
+ladder, CopperScreen field 10,347 and WinUAE `frame-028.png` match
+127,758 of 128,000 samples. The other 242 samples lie within the
+animated flame at reference x=248–279 and y=290–320.
+
+Both engines jumped past the fires, grabbed the hanging ladder and
+climbed back to the upper passage with five lives, both yellow keys
+and 21 treasures still to collect. CopperScreen field 10,512 matches
+127,532 of 128,000 samples from WinUAE `frame-031.png`. The other
+468 samples are within the player's animation at the ladder top.
+
+Run the [262-input lower-loop replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-lower-loop-v1.json)
+with `--frames 10512 --boot-probe <directory> --boot-probe-interval 10059
+--boot-probe-extended` and the same PAL A500 and original disk.
+The `b9cd777` replay's final CPU, hardware and output fingerprints are
+`0x46FB24C4B92DCBF8`, `0x03E5F472597C6F22` and
+`0x3A41C6D2D3BA6ADD`. No unsupported feature was reported. The reference
+controls and captures are in `lower-shaft-continuation/` in the
+reference directory above. The CopperScreen captures and comparisons
+are in `artifacts/challenging-games/pp-hammer/trap-dance-lower-loop-release-1520/`.
+The room exit remains unverified.
+
 ### Four-plane chipset contention
 
 Another WinUAE changelog entry identifies bitplane DMA taking blitter slots
