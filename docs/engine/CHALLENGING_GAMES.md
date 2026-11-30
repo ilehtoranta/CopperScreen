@@ -362,9 +362,35 @@ board cycle with 50,038 Chip RAM bytes different from this pair.
 The older `2fa175b` run differs from this pair at 26,398 Chip RAM
 bytes and ends 99 board cycles later.
 
-The Mission 3 boss victory, the independent WinUAE fortress
-comparison, the Mission 4 boss fight and physical A1200 output
-remain unverified.
+An independent cycle-exact WinUAE 6.1 beta 24 run restored its
+four-drive Mission 2 checkpoint and entered Mission 3 with the
+game's FLEV17 selector. The original SPS 0633 disk set reached
+the fortress through normal flight controls. A fortress capture
+with the boss meter active shares the same wall, gun mounts and
+trench as stepped CopperScreen field 171,782 with Copper68k 1.5.16.
+The player position, enemy activity and damage differ between captures.
+
+Sample every second pixel in the following WinUAE regions. For the
+playfield, the corresponding raw CopperScreen coordinates are
+`2*x + 412` and `floor(y/2) + 59`. For the HUD they are
+`2*x + 400` and `floor(y/2) + 27`.
+
+| Region | WinUAE bounds | Matching RGB samples |
+| --- | --- | ---: |
+| Shared playfield | x=188–689, y=36–480 | 54,347 of 55,973 |
+| Fortress wall and fixtures | x=220–665, y=42–216 | 19,039 of 19,624 |
+| Trench and ground below the fortress | x=210–675, y=250–413 | 18,637 of 19,106 |
+| Player 1 lives and loops artwork | x=60–137, y=94–164 | 1,404 of 1,404 |
+| Boss label | x=59–101, y=277–308 | 352 of 352 |
+| Player 2 HUD including the left edge | x=56–183, y=326–543 | 6,976 of 6,976 |
+
+The differing playfield samples include open and closed hatches,
+weapon effects and aircraft. The WinUAE PNG SHA-256 is
+`63C1656BA8342612249577F9B378D298770F96994643FBC553772213BC5A7951`.
+The CopperScreen raw BMP SHA-256 is
+`B584692F1E4FCE68A48E45286CCF154BFC7CF2CD8FBB6594D27B1040D94079A7`.
+The Mission 3 boss victory, the Mission 4 boss fight and physical
+A1200 output remain unverified.
 
 ## Zool 2
 
