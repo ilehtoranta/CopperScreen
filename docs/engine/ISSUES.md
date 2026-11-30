@@ -646,11 +646,31 @@ diagnostics, with seven optional cases skipped. The production
 Release build passes with the published Copper68k 1.5.20 package.
 [Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/c44648f742abc14e098796df7d9533cfec51d12c)
 
-A later prefetch-order difference occurs at `MULU.W (4,A0),D3`
-at `$03F63E`. WinUAE reads `$03F08A` before fetching `$03F644`.
-CopperScreen can refill `$03F644` first when the instruction
-starts without its displacement in the queue. The preserved bus
-comparison is in `copy-handler-23479/mulu-order.txt`.
+Under contention, `MULU.W (4,A0),D3` at `$03F63E` could fetch
+`$03F644` before reading `$03F08A` when the instruction started
+without its displacement in the queue. The corrected MC68000
+sequence reads the operand first and matches all six observed
+WinUAE transfers. All 9,584 CPU access types and addresses match
+in order from the script update through the interrupt return
+fetch. The bus phase offsets and the read from `$DFF066` still
+differ in the capture. [Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/ba23d5e1bed62475f99b5fa640d7e5b046395aa4)
+
+The local development package completes all 38,028 Rampage
+fields with nonzero PCM, a byte-identical credits BMP, and the
+same final CPU and hardware checksums as the preceding candidate.
+The copy starts 187 CCK early. The later `AUD0LEN` write of
+`$0536` still differs from WinUAE's `$0689`. The candidate passes
+579 focused CPU tests and 1,676 engine diagnostics, with seven
+optional engine tests skipped. The production Release build
+uses the published Copper68k 1.5.20 package.
+
+The paired Hardwired replays use the same PAL A500, ROM, disks,
+media changes, and engine build. Both complete all 42,000 fields
+with the same per-field CPU clock, PC, and audio sample count.
+PCM, the captured disk and instruction traces, Paula state, and
+seven scene captures match exactly. Comparisons are retained under
+`artifacts/demo-accuracy/rampage/copy-handler-23479/mulu-candidate/`
+and `artifacts/demo-accuracy/rampage/copy-handler-23479/hardwired-mulu-control/`.
 
 Starting a stopped CIA one-shot by writing the high latch byte
 now fills the E-clock input pipeline used by a force-load start.
