@@ -448,6 +448,19 @@ extended grid samples still match.
 The native grid covers all 128 angles in 1,666 fields and returns to
 the selector. The image capture offset in this replay is 20 fields.
 
+On `ef77b1e` with Copper68k 1.5.20, the native grid vector first
+appears on field 3,088. The exit click was moved from field 4,744 to
+4,753 to keep the same grid phase. The replay visits all 128 angles
+over 1,666 fields and returns to the selector. All 451 consecutive
+grid captures and 233 extended grid samples match WinUAE at a fixed
+11-field offset. The selector and transition samples still differ
+at that offset.
+
+Both line-mode fixtures match all 36 destination words in the
+retained WinUAE dumps. All 121 focused blitter diagnostics pass.
+The replay and fixture logs are retained under
+`artifacts/demo-accuracy/flexible-zoom/main-ef77b1e/`.
+
 ### Made in Croatia on PAL OCS
 
 The original Binary ADF has SHA-256
