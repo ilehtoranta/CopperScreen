@@ -2015,7 +2015,7 @@ A separate boot of the original SPS 0625 disks solved Egyptian level 2 on
 PAL A1200 with Kickstart 39.106, 2 MiB Chip RAM, no Slow RAM and DF0–DF3 in
 release order. The scout used both swimmer tools, built both eight-brick
 bridges, jumped past the creature over the upper pool and opened the
-prison cell with the spade. After releasing the blocker, all 20 Lemmings
+prison cell with the spade. After releasing the blocker, 20 Lemmings
 reached the exit. The results screen at field 30,005 offered Play Next
 Level. The same interactive run selected it and loaded Egyptian level 3
 by field 32,995.
@@ -2032,7 +2032,7 @@ the extended boot probe to capture the results.
 On `147a9da`, the retimed route built both bridges and opened the cell.
 Each completed bridge matched all 512 sampled RGB pixels from the
 corresponding WinUAE capture. The first attempt saved 10. Repeating Jump
-as the group crossed under the creature on the upper bridge saved all 20.
+as the group crossed under the creature on the upper bridge saved 20.
 
 The unmodified `147a9da` Release runner reproduced the same results
 bitmap at field 29,094, with the SHA-256 given above. The CPU, hardware
@@ -2049,7 +2049,7 @@ sampled WinUAE surface pixels. The adjacent sampled walls matched all
 24,320 pixels below the upper pool and all 8,128 pixels
 above the lower pool.
 
-The unmodified `2fa175b` Release runner saved all 20 with the 688-input
+The unmodified `2fa175b` Release runner saved 20 with the 688-input
 workload at field 29,223 and reproduced the same results bitmap. The CPU,
 hardware and output fingerprints were `0x3BC9BE782DA2446C`,
 `0x3003CE8C61070A12` and `0xE0C7FD2CD747496C`. The runner reported no
@@ -2088,8 +2088,7 @@ The aperture matched 889 of 945 samples at CopperScreen field 22,847
 across reference columns 90–152 and even rows 280–308. The 56 differences
 are all on the CopperScreen cursor at x=138, y=296. The lower bridge
 still matched all 512 samples after the excavation. WinUAE reached the
-results screen and counted three rescues in learner mode. A matched
-normal-mode replay saving all 20 remains open.
+results screen and counted three rescues in learner mode.
 
 Stock WinUAE 6.1 beta 24 resumed the saved level 2 chute checkpoint
 with the four original SPS 0625 disks on the same PAL A1200
@@ -2152,7 +2151,36 @@ are confined to x=140–168 and y=284–310 around the CopperScreen
 cursor. The aperture uses x=106–168 and even rows 282–310.
 The bridge and cell captures, comparison and input records are in
 `artifacts/challenging-games/lemmings-3/next-stage/egyptian-reference-b24-gdb-far-bank/`.
-The complete WinUAE normal-mode rescue remains unverified.
+That run left the upper pool unbridged and reached the normal-mode results
+screen at WinUAE frame 7,241 with three rescues. The capture is
+`normal-mode-cell-open/frame-041.png` beneath the same directory. Its
+SHA-256 is `3CDDA03C51DF4A90271E80EE5C959B615818572130EFD4D190FD4EA3DE75EBAA`.
+
+In a separate stock beta 24 run from the upper right-bank checkpoint,
+leaving the blocker at the upper pool's left lip produced a seven-brick
+bridge. All 448 samples across those seven bricks matched CopperScreen
+field 19,044. With the blocker repositioned farther left before the
+build command, the carrier placed all eight bricks. At WinUAE frame
+842, all 512 bridge samples match CopperScreen across reference columns
+314–441 and even rows 204–210 using the same transform. All 512 had
+changed since the build-direction prompt at frame 201. The carrier
+then jumped past the creature and reached the right bank at frame 979.
+After a checkpoint resume, the same scout crossed the lower pool with
+the second swimmer and laid the eight-brick lower bridge. At frame 2,792
+of the resumed run, all 512 lower bridge samples and all 8,128 samples
+from the wall above match CopperScreen field 21,975. All 512 bridge
+samples changed between the build-direction prompt and completion.
+The scout opened the cell in the same run. The prisoner and scout
+were outside the aperture at frame 3,976.
+At frame 9,517, the WinUAE results screen reported 21 saved and
+offered Play Next Level. CopperScreen's retained field 30,005
+reported 20. The two results screens match 127,604 of 128,000 RGB
+samples across reference columns 74–713 and even rows 88–486.
+The 396 differences are confined to the rescue count and rating.
+The runs use different input sequences. A CopperScreen replay that
+reproduces the 21-rescue route is still needed to compare the outcome.
+The reference checkpoint, timed inputs and per-brick comparisons are
+in `normal-upper-bridge-b24/` beneath the same evidence directory.
 
 #### Egyptian level 2 rescue after the EC020 timing update
 
