@@ -828,6 +828,17 @@ credits and returns to the boot intro. All eight sampled credits frames
 match WinUAE pixel for pixel. The hidden scene enters and the same joystick
 inputs move and turn the camera in both emulators.
 
+The repeat on CopperScreen `5adff37` with Copper68k 1.5.19 ends
+at the silent disk intro after 36,000 fields. All eight sampled
+credits frames match WinUAE. At a 55-field offset, the spacecraft
+and skull traces match all 968 and 3,132 sprite transfers,
+respectively, including addresses and values. The music interrupt
+handler appears 55 fields earlier in CopperScreen. The sampled
+stereo PCM envelopes show a 1.083-second lead through most of the
+demo and 1.092 seconds in the last window. Matching WinUAE's initial
+stationary floppy position reduces the handler offset by two fields.
+The remaining startup timing difference is open.
+
 The reference configuration uses WinUAE 6.0.3, PAL OCS, a 68000,
 Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. The comparator behavior
 also follows Commodore's [sprite DMA description](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node00C8.html).
