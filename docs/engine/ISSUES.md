@@ -1065,6 +1065,34 @@ timing difference remains open. Raw traces, seed controls and the
 comparison scripts are in
 `artifacts/demo-accuracy/demo-mix-05/main-paula-request-audit`.
 
+All three stock WinUAE seed runs already have DF0's disk-change latch
+clear in the field-3 savestate. The native baseline reports a change
+on the first selected-drive status read. Clearing the latch only in
+the diagnostic build removes a seek and advances motor assertion by
+21,570 CPU clocks. The first read still arms in field 194, against
+field 193 in WinUAE. The CIA-B drive probe also starts at different
+raster positions before the motor turns on.
+[WinUAE drive initialization](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/disk.cpp#L874-L878)
+
+A diagnostic READY interval of 5,658 lines leaves the sampled timing
+unchanged. Starting DF0 from the original reference's parked cell
+73,628 moves the final read completion from field 873 to 872 and the
+first AUD1 enable from 1,010 to 1,009. These fields stay the same when
+all three controls are combined. In that run the first read arms at
+cell 39,080 against 39,101 in the reference. The original reference
+still finishes the final read at field 871 and enables AUD1 at 1,008.
+The alternate WinUAE seeds enable it at 1,009.
+
+The reference dump also records a write to `$0059DE` on the first
+read and the next read, although the completion log reports that
+same address as the end pointer. The log can precede the final
+accepted RAM write. Transfer counts require the bus trace or a RAM
+capture. The first native baseline read writes through `$0059DC`.
+Its serial arrival phase differs from the reference, so the observed
+endpoints leave the FIFO completion rule open. The savestates, drive
+controls and terminal traces are in
+`artifacts/demo-accuracy/demo-mix-05/main-drive-startup-audit`.
+
 ### TLC Lotus II live channel transition
 
 An isolated ascending area blit switches from `BLTCON0=$0900`
