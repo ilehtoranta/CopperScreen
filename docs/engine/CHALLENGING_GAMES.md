@@ -1547,6 +1547,21 @@ private filesystem service package preserved the published 0.5.0-dev.15
 assembly byte for byte and declared an exact dependency on the trial CPU.
 The production package pins remain at their published versions.
 
+#### Low crawl in Trap Dance
+
+The [209-input replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-low-crawl-v1.json)
+takes the original SPS 2809 release through the red-lock route and
+crawls beneath the low ceiling toward the lower shaft. Use the same
+PAL A500 with `--frames 9405 --boot-probe <directory>` and
+`--boot-probe-interval 9006 --boot-probe-extended`.
+
+The `443e570` and `b9cd777` Release runners with Copper68k 1.5.20
+match all three framebuffers, Chip RAM, Slow RAM and PCM captures.
+The field 9,405 bitmap also matches the earlier Copper68k 1.5.19
+stepped run. The two Release runs finish at cycle 1,336,289,108 with
+CPU, hardware and output fingerprints `0xC2E49BE8A210452F`,
+`0xA4F14984E35499F2` and `0xD3DC32E9A0F9124F`.
+
 ### Four-plane chipset contention
 
 Another WinUAE changelog entry identifies bitplane DMA taking blitter slots
@@ -2054,6 +2069,24 @@ values are `7D6E7CBD34E26FA646C3CC30CE62D560551928619DA81B4131492E1469BFDB94`
 before construction and `682676086FFC71C5305651464001C8B13C2163106207190E80AC0536279BA2BB`
 after construction. The CopperScreen BMP SHA-256 is
 `E25380B61D037F7E5F28D4269BFD8188B5B865E5D888A5A2DBF1B03CF8E2C97C`.
+
+A stock cycle-exact WinUAE 6.1 beta 24 normal-mode replay continued
+from the far bank. The brick carrier walked into the shaft, descended
+the colored steps and reached the lower pool. Compare WinUAE `frame-014.png`
+and `frame-032.png` with CopperScreen fields 19,480 and 20,130.
+The shared terrain and stairs match all 10,937 samples in these regions.
+
+| Region | WinUAE bounds | Matching RGB samples |
+| --- | --- | ---: |
+| Far-bank gold terrain | x=525–600, y=220–286 | 2,584 of 2,584 |
+| Far-bank shaft and wall | x=617–712, y=221–294 | 3,552 of 3,552 |
+| Upper colored steps | x=530–670, y=194–246 | 3,807 of 3,807 |
+| Lower colored steps | x=374–444, y=248–274 | 994 of 994 |
+
+Sample every column and even row. The raw CopperScreen coordinates
+are `2 * (x - 16) + 400` and `(y - 2) / 2 + 27`. The scout and
+creature are at different gameplay phases. The WinUAE normal-mode
+rescue remains unverified.
 
 #### Egyptian level 2 rescue after the EC020 timing update
 
@@ -2911,6 +2944,12 @@ and 17,587. The field-end cycle differs at 16,080, 17,443, 17,576 and
 17,578. The final pursuit frame and its PCM match. The diagnostic uses
 one runner and swaps only the engine assembly. Its full-frame SHA-256
 records are retained under `artifacts/paula-output-field-probe/buffered/`.
+
+A separate capture at the first differing field, 16,080, matched the
+full framebuffer and Slow RAM. Chip RAM differs. Of the 961 stereo
+sample pairs, 691 differ in the right channel. All left-channel
+samples match, and the largest right-channel delta is 368 in signed
+16-bit PCM units.
 
 ## Secondary compatibility checks
 
