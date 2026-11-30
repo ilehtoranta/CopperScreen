@@ -2422,6 +2422,27 @@ all 11 shared checkpoints. Its CPU, hardware and output fingerprints
 are `0x6C92B878D8687519`, `0x02F31B80A6ACA5B2` and
 `0x0C3C2BCB6A5D9B2A`. The runner reports no unsupported features.
 
+The [level 7 v4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level7-v4.json)
+continues from the 16-lemming Level 6 rescue after the floppy READY
+change. The scout connects the bridge to the exit stairs at field
+157,186 and returns to the pit with five spade charges at 157,996.
+One up-left cut opens the pit lip. The group is walking out by
+field 158,336, and the results at 159,556 show all 16 saved. The
+stepped continuation opens Level 8 at field 164,970.
+
+Run the 2,992 inputs with the four original disks on the same PAL A1200
+with `--frames 159556`, `--boot-probe <directory>` and
+`--boot-probe-interval 158336`. The replay includes practice restarts.
+The unmodified `1667da7` Release runner with Copper68k 1.5.19
+also ran the 2,972-input bridge prefix. Its bitmaps and Chip RAM at
+fields 126,557 and 157,996 match the stepped captures byte for byte.
+The same Release runner matched the bitmap and Chip RAM at fields
+158,336 and 159,556 in the full rescue replay. The final bitmap SHA-256
+is `6E17E51A68AEC096A3720AC7F86E403962B9D441DBC9F677A06D62F1C667AAB5`.
+The run ended at cycle 22,673,132,114 with real PCM and no unsupported
+features. Its CPU, hardware and output fingerprints are
+`0x33F4B7A2AC0FD06B`, `0xFD59095E59AE1F7E` and `0x646423BB89D73AFE`.
+
 ### Egyptian level 8 completion
 
 On the same PAL A1200 and original SPS 0625 disks, the scout leaves
