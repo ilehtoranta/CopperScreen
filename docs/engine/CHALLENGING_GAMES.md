@@ -2669,9 +2669,17 @@ also reached the pursuit at field 18,293 using the development package
 `1.5.20-dev.robocop-eor.2`. The unplugged control showed Access Denied
 at field 3,000. The 535 interpreter behavior tests and 1,673 engine
 tests passed. Seven optional native tests were skipped. The P.P. Hammer
-ladder replay matched all three retained bitmaps. The production
-dependency remains Copper68k 1.5.19. The pursuit objective and physical
-A500 timing remain unverified.
+ladder replay matched all three retained bitmaps.
+
+The Windows x64 Release solution at `2e71df0` built with zero warnings
+using the published dependencies and using the trial CPU package with
+`CopperStart.FileSystem.Service 0.5.0-dev.16-robocop-eor.2`. This
+private service package updates the exact CPU dependency in its metadata.
+Its service assembly matches published `0.5.0-dev.15` byte for byte,
+including the embedded ROM. Both builds passed the same 324 desktop
+disk-image and file-viewer tests and 186 CopperDisk tests. The production
+pin remains Copper68k 1.5.19. The pursuit objective and physical A500
+timing remain unverified.
 
 ## Secondary compatibility checks
 
