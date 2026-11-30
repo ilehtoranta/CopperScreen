@@ -884,6 +884,16 @@ retained reference trace. A fresh WinUAE capture of the field-clear
 probe was unavailable after its debugger connection timed out. CPU grant
 parity across fields and the startup writes remain open.
 
+The same EC020 trial on the Copper68k 1.5.19 source base again matches
+the 256-word projection at fields 197 and 200. It passes 197 selected
+CPU tests and 1,655 engine diagnostics, with seven optional engine
+cases skipped. Both the released and trial packages reach Bulberry
+Hill Stage 1 on the original SPS 0415 disks. Nine of the twelve
+captured bitmaps match. In the last frame, a 93,600-sample terrain
+and background region is identical. The HUD shows different health
+and time, and the player visibility differs. Both runs finish 9,400
+fields without an unsupported feature.
+
 ### Live A source enable
 
 The `-LiveAEnable` probe changes BLTCON0.USEA in both directions
