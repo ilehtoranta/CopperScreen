@@ -1758,6 +1758,23 @@ Use `--frames 54576` and `--boot-probe` to capture the result. The
 stepped continuation entered Egyptian level 5 at field 57,456.
 [Retimed Egyptian level 4 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v2.json)
 
+The next retiming starts from the 21-lemming level 3 rescue. The scout
+entered the exit by field 49,305. Releasing the blocker west of the
+yellow post allowed the rest of the group to jump over it. All of them
+were east of the post at field 51,290. Releasing the blocker at the
+platform edge sent the group down onto the staircase by field 51,590.
+
+The unmodified Release runner from `0ed4c47` with Copper68k 1.5.18
+replayed all 1,404 inputs and saved 21 lemmings at field 52,410. All
+11 shared bitmap and Chip RAM checkpoints match the stepped run. The
+results bitmap SHA-256 is
+`C82FA72C27D23E70A6229BAE9CEEDD070DF1BA4C3CD98905BDF9956BAC1730DD`.
+The CPU, hardware and output fingerprints are `0xA31550B290BED1E7`,
+`0x2DF90C971F8FF31E` and `0xB32BA3B2ADBF6BE8`. The runner reported no
+unsupported feature. Use `--frames 52410` and `--boot-probe` to capture
+the result. The stepped run continued into level 5 at field 54,492.
+[21-lemming Egyptian level 4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v3.json)
+
 ### Egyptian level 5 rescue
 
 The original SPS 0625 disks save all 20 lemmings in normal mode on the same
