@@ -121,6 +121,10 @@ unsupported feature. Its final fingerprints were CPU
 `0xF73AE720BCF37298`, hardware `0xE2A82E09EE87EB4F`, and output
 `0x3624FA01C35BAFE1`.
 
+The unmodified `7a3ebe9` Release runner with Copper68k 1.5.19
+reproduced all 133 captured bitmaps and Chip RAM snapshots from that
+replay. The final CPU, hardware and output fingerprints also match.
+
 ### Mission 1 twin bombers, carrier deck and storm
 
 CopperScreen `1c47340` and cycle-exact WinUAE 6.1 beta 24 both destroyed the
@@ -1137,6 +1141,17 @@ Access Denied at field 3,000. Both original titles run without
 an unsupported-feature report. Production integration awaits
 a published Copper68k package carrying the change.
 
+Copper68k 1.5.19 reproduces five of the six focused MOVE.L failures.
+The same correction rebased to that release passes all 527 selected CPU
+tests and 1,655 engine diagnostics, with seven optional engine cases
+skipped. Its three synthetic bus captures match all 430 ROM and 182
+Chip-code observations. The 17,539-record native Chip-code trace also
+matches. The local package `1.5.20-move-irc-tail-trial.1` reproduces all
+26 P.P. Hammer and 35 fitted RoboCop 3 gameplay captures and the final
+fingerprints of the earlier trial. The unplugged RoboCop control again
+shows Access Denied. Desktop integration requires a filesystem service
+package fitted to the same CPU version.
+
 ### Four-plane chipset contention
 
 Another WinUAE changelog entry identifies bitplane DMA taking blitter slots
@@ -1774,6 +1789,10 @@ The CPU, hardware and output fingerprints are `0xA31550B290BED1E7`,
 unsupported feature. Use `--frames 52410` and `--boot-probe` to capture
 the result. The stepped run continued into level 5 at field 54,492.
 [21-lemming Egyptian level 4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v3.json)
+
+The unmodified `7a3ebe9` Release runner with Copper68k 1.5.19
+reproduced all 11 bitmap and Chip RAM checkpoints and the final
+fingerprints.
 
 ### Egyptian level 5 rescue
 
