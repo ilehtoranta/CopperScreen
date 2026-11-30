@@ -2173,12 +2173,12 @@ samples changed between the build-direction prompt and completion.
 The scout opened the cell in the same run. The prisoner and scout
 were outside the aperture at frame 3,976.
 At frame 9,517, the WinUAE results screen reported 21 saved and
-offered Play Next Level. CopperScreen's retained field 30,005
-reported 20. The two results screens match 127,604 of 128,000 RGB
-samples across reference columns 74–713 and even rows 88–486.
-The 396 differences are confined to the rescue count and rating.
-The runs use different input sequences. A CopperScreen replay that
-reproduces the 21-rescue route is still needed to compare the outcome.
+offered Play Next Level. This matches all 128,000 RGB samples
+from CopperScreen's 21-rescue v4 result at field 33,086, across
+reference columns 74–713 and even rows 88–486. The older 20-rescue
+path at field 30,005 differs only in the rescue count and rating.
+The WinUAE PNG SHA-256 is
+`0669105177BFDAB756B71CA186976A562C15EA4E574D05838CEC8445869BFDD0`.
 The reference checkpoint, timed inputs and per-brick comparisons are
 in `normal-upper-bridge-b24/` beneath the same evidence directory.
 
@@ -2234,6 +2234,12 @@ The CPU, hardware and output fingerprints are `0x4A4FF4BC3D8CECDC`,
 `0xEF6C4F9B3B94E172` and `0x7B47BC679727741C`, and the runner reports
 no unsupported features.
 
+The `b9cd777` Release runner with Copper68k 1.5.20 ran the same v5
+input through field 35,183. It again saved 21, with the same result
+bitmap, CPU fingerprint and hardware fingerprint. The output
+fingerprint was `0xD181917D5DD10635`; the runner reported no
+unsupported features.
+
 ### Egyptian level 3 rescue
 
 The original SPS 0625 disks continue from the Egyptian level 2 result
@@ -2257,8 +2263,31 @@ results bitmap byte for byte at field 42,775. The SHA-256 is
 The CPU, hardware and output fingerprints are `0xA4A912D355E0E3F0`,
 `0x71B7E52E726755D2` and `0x9C234A7A30F27FDF`. The runner reported no
 unsupported features. Capture field 42,775 through the extended boot
-probe. WinUAE level 3 gameplay remains to be compared.
+probe.
 [Egyptian level 3 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v1.json)
+
+Stock WinUAE 6.1 beta 24 continued from the 21-rescue level 2 result
+into Egyptian level 3. At WinUAE frame 1,944, the opening playfield
+matches 100,700 of 102,400 RGB samples from CopperScreen field 35,100.
+All 7,316 central-wall samples and all 5,985 samples from the right
+column match. The characters and their cursor positions differ.
+The scout cut two tiles through the right platform, collected the
+shimmier and traversed the underside of the exit ledge. WinUAE
+frame 4,772 matches CopperScreen field 37,053 on all 256 samples
+from the cut shaft at columns 538–553 and even rows 312–342,
+and on 100,966 of 102,400 samples across the full playfield.
+After the scout jumped past the gate, the four-brick bridge reached
+the opposite wall. A capture at frame 575 after the checkpoint resume
+matches CopperScreen field 38,000 on 248 of 256 bridge samples.
+The remaining eight samples overlap the CopperScreen cursor.
+After both blockers were released, the WinUAE results at frame 2,673
+reported 21 saved. They match all 128,000 RGB samples of CopperScreen's
+21-rescue result at field 40,518, using reference columns 74–713 and
+even rows 88–486. The WinUAE results PNG SHA-256 is
+`405B08872905C3BC28FF487753600D6862A5ED2D608C8FDA39D789F521C65FAA`.
+The reference checkpoint and comparison are in
+`egyptian-reference-b24-gdb-far-bank/normal-upper-bridge-b24/`
+beside the level 2 WinUAE captures and input records.
 
 The retimed run after the CIA reload change again used two blockers,
 the shimmier and the four-brick bridge. In the stepped `edb8cf2` run,
