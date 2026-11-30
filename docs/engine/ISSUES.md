@@ -693,6 +693,60 @@ loop fetch takes 143 CCK from the resumed PC in CopperScreen and
 106 CCK in WinUAE. The aligned
 bus comparison is in `copy-handler-23479/mulu-copy-resumption/`.
 
+The first copy-count lead reappears in WinUAE field 23481
+and CopperScreen field 23483. Both take 196 CCK from the RTE
+opcode fetch to the resumed opcode fetch. WinUAE resumes at
+`$02845A` and runs the second half of a copy iteration.
+CopperScreen resumes at the `DBRA` at `$02846E`. All 30 full
+iterations observed in both captures have identical ordered
+CPU transfer addresses and values. The first common iteration
+starts 237 CCK earlier in CopperScreen. The lead settles at
+128–132 CCK after the first six common iterations. In the
+preceding field, the first four common iterations start one
+raster earlier in CopperScreen and take exactly the same
+number of CCK. The captures use the same guest script counter
+to align the two field numbers.
+
+The first field with a copy-count lead has 42 CPU writes to
+`BLTSIZE` in the same order with the same values. The second
+blit starts and ends in the same CCK in both traces. The first
+CPU timing difference after that blit is the replacement
+prefetch of the indexed `LEA` at `$03F5C4`. WinUAE fetches
+`$03F5C8` at raster 81, CCK 103. CopperScreen fetches it
+at CCK 101. The third `BLTSIZE` write follows two CCK earlier
+in CopperScreen. The slot and instruction comparisons are
+in `copy-handler-23479/mulu-copy-first-drift/`.
+
+The [Copper68k indexed LEA correction](https://github.com/ilehtoranta/CopperMod/commit/58b88ece3fcf6c1861d038c147de04e0c2b49a31)
+places two internal 68000 clocks before each of the two refills
+and lets each previous transfer retire before the next delay.
+The address register and PC-relative forms retain 12 clocks
+without contention. The fixture checks both refills with chip
+bus timing and with early instruction-word publication, including
+an injected 12-clock wait.
+
+With the corrected development package the first copy-loop
+fetch in the sampled field matches WinUAE at raster 283, CCK 209.
+CopperScreen records 31 loop-entry fetches in the sampled window
+and WinUAE records 30. The final blit begins and ends in the same
+slots. At the aligned soundtrack switch, CopperScreen writes
+`AUD0LEN=$0689` on field 23572, then writes `$0536` to the
+track table at `$02A7BA` later in that field. WinUAE records
+the same values in the same order on its field 23570.
+The prior build updates the table the preceding field and
+writes `AUD0LEN=$0536` at the switch. The corrected replay
+completes 38,028 fields with real PCM, the same credits image
+as the prior build, and no unsupported feature flags.
+Captures are in `copy-handler-23479/lea-bus-tail-candidate/`.
+
+The paired Hardwired replay reaches `$03D308` at field 42,000
+with the same final image and 40,382,634 captured samples per
+channel on both builds. Five of seven sampled images are byte
+identical. Fields 19,902 and 38,700 and the full PCM differ
+from the previous build. The paired evidence is in
+`copy-handler-23479/hardwired-lea-bus-tail-candidate/` and
+`copy-handler-23479/hardwired-mulu-control/candidate/`.
+
 Starting a stopped CIA one-shot by writing the high latch byte
 now fills the E-clock input pipeline used by a force-load start.
 With latch `$0004`, the boot fixture measures 80 CPU clocks from
@@ -761,6 +815,16 @@ Both line-mode fixtures match all 36 destination words in the
 retained WinUAE dumps. All 121 focused blitter diagnostics pass.
 The replay and fixture logs are retained under
 `artifacts/demo-accuracy/flexible-zoom/main-ef77b1e/`.
+
+The indexed `LEA` development package replays the same disk through
+field 4,889 and returns to the selector. The grid begins at field
+3,090, advances once per field and visits all 128 angles. All 451
+consecutive grid images and 233 extended samples match WinUAE at
+a nine-field capture offset. The replay keeps the published-package
+exit input at field 4,753, two grid fields earlier than the preceding
+qualification. Selector and transition images still differ at the
+grid offset. The evidence is in
+`artifacts/demo-accuracy/flexible-zoom/lea-bus-tail-candidate/`.
 
 ### Made in Croatia on PAL OCS
 
