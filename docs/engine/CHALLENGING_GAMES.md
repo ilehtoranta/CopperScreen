@@ -1923,6 +1923,25 @@ The unmodified `7a3ebe9` Release runner with Copper68k 1.5.19
 reproduced all 11 bitmap and Chip RAM checkpoints and the final
 fingerprints.
 
+The retimed replay after the drive READY change repeats the umbrella
+descent, sucker transfer and staircase, then sends both groups over the
+yellow post to the exit. The unmodified Release runner from `30bca13`
+with Copper68k 1.5.19 boots the four original disks and replays 1,656
+inputs. The results at field 71,659 show all 21 lemmings saved and
+match the earlier field 52,410 results bitmap byte for byte.
+
+Across two runs from boot, all eight shared bitmap and Chip RAM
+checkpoints match the stepped run. The first run matched fields 1,
+11,000, 22,000, 33,000, 44,000, 55,000 and 66,000 before running out
+of disk space during its final bitmap write. The retry wrote the
+complete results bitmap and Chip RAM. The final Chip RAM SHA-256 is
+`48867CBACD2A4899AB6E6FC2E264A03A3FF12B59592C82F747AFACA4E349E68D`.
+The CPU, hardware and output fingerprints are `0x71834FD78753F025`,
+`0x55D5345F280C0332` and `0x3DD477EA6A5A5D14`. The runner reported no
+unsupported features. Use `--frames 71659 --boot-probe-interval 71659`
+with the boot probe to capture the result.
+[Level 4 replay after the floppy READY change](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v4.json)
+
 ### Egyptian level 5 rescue
 
 The original SPS 0625 disks save all 20 lemmings in normal mode on the same
