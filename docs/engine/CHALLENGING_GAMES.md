@@ -1146,6 +1146,11 @@ field 5,400 belong to the start prompt. The field 8,334 bitmap,
 Chip RAM and final CPU and hardware fingerprints match. The run's
 output fingerprint is `0x742784DA61DA1ED2`.
 
+The OCS Denise display-window change `960bebf` retains all 29 bitmaps,
+all 29 Chip RAM captures, and all three final fingerprints from that
+floppy-timing replay. This comparison used the unmodified `30bca13`
+Release runner with Copper68k 1.5.19.
+
 #### Kickstart timing with Copper68k 1.5.17
 
 Changing only the Copper68k package from 1.5.16 to 1.5.17 in a paired
@@ -1201,6 +1206,9 @@ matches. The local package `1.5.20-move-irc-tail-trial.1` reproduces all
 26 P.P. Hammer and 35 fitted RoboCop 3 gameplay captures and the final
 fingerprints of the earlier trial. The unplugged RoboCop control again
 shows Access Denied.
+
+The full .NET 11 CPU suite on the rebased local trial at `90ff01d`
+passed 5,811 tests with 109 skips.
 
 The Windows x64 desktop suite passed all 324 disk-image and file-viewer
 cases with the published packages and again with the trial CPU. The
@@ -2174,6 +2182,13 @@ at field 3,000. Both runs reached their requested fields without an
 unsupported feature report. The separate engine diagnostics passed
 1,661 tests with seven optional skips.
 
+The unmodified `30bca13` Release runner includes the OCS Denise
+display-window change `960bebf`. All 25 fitted and seven unplugged
+bitmaps and Chip RAM captures match the floppy-timing replays. The
+field 10,500 flight capture again matches all 18,381 sampled WinUAE
+HUD pixels. The production solution builds with zero warnings, and
+the separate engine diagnostics pass 1,666 tests with seven optional
+skips.
 
 ### Movie Adventure pursuit
 
