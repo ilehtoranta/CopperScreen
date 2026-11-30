@@ -2400,6 +2400,33 @@ first beam read then agree at the reference's three-CCK coordinate
 offset. The phase alignment is a diagnostic reference condition. The
 engine retains its existing CIA phase.
 
+The unmodified `4135e37` Release engine with the published Copper68k
+1.5.20 package and default drive timing completes 42,000 consecutive
+fields. The replay reaches its ending loop at `$03D308` and produces
+zero PCM through the last 101 fields. The nominal 68000 sweep checks
+cycle count, product, flags and PC for all 65,536 source words on
+`MULS.W` and `MULU.W` with register, address-indirect and immediate
+sources. All 393,216 cases match.
+
+All 68 active WinUAE ending captures with seed `1795535325` have an
+exact RGB match within the 401 captured native fields. Forty-three
+match at the same field label. The last sampled active image is at
+field 38,732 in both recordings.
+
+The calibrated continuous WinUAE recording with seed `1795535326`
+places the second-song callback within 0.07 ms of the native cue
+relative to the soundtrack. The four sampled later callbacks lead
+their reference cues by about 20.1 ms relative to the soundtrack,
+consistent with the earlier default-drive result. Waveform correlation
+falls below 0.7 in several windows around 360 seconds of audio in both
+CopperScreen builds. The independent WinUAE seed comparison shows a
+similar drop in those windows.
+
+The engine diagnostic suite passes 1,674 tests with seven optional
+tests skipped. All 186 CopperDisk tests pass. Input hashes, complete
+PCM, tracker logs and comparison scripts are retained under
+`artifacts/demo-accuracy/hardwired/main-4135e37-endurance/`.
+
 ## Storage benchmark follow-up, 2026-11-07
 
 - **LWA-HDF-002 — repaired synthetic read-ahead stream resumption:** after a
