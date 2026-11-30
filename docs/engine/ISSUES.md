@@ -1203,6 +1203,28 @@ raster 24, CCK 14, with a 165-transfer match in its onset field.
 The candidate enables DMA in field 4,899 after the last disk read
 in field 4,040. Cold-start phase alignment remains open.
 
+The cold-start register trace ties the soundtrack's field shift to
+the loader's interrupt clear at PC `$C0040C`. WinUAE writes
+`INTREQ=$7FFF` at raster 312, CCK 206 of field 4,809, 21 CCK
+before the next field. The byte-only candidate clears at raster
+311, CCK 31 of that field. With the word correction, the clear
+falls at raster 14, CCK 31 of field 4,810, after VERTB has latched.
+Both runs install the same level-three handler in field 4,810.
+WinUAE handles the pending VERTB in that field, while the word
+candidate handles its first VERTB in field 4,811. The guest's music
+gate, first CIA timer start and first `DMACON=$800D` write then
+land one field later.
+
+The loader is still executing a decompression loop at the end
+of field 4,809 with the word correction. Starting from the retained
+73,628-cell parked-position sample moves the clear to field 4,811
+and the first audio enable to field 4,900. A separate WinUAE cold
+run changes only the seed from 1,795,535,325 to 1,795,535,326.
+Its final disk completion moves from field 4,039 to 4,038, and
+the loader clear, first handler and audio enable each move one
+field earlier. The startup traces and slot comparisons are under
+`artifacts/demo-accuracy/interference/cold-audio-4c0a674/`.
+
 The development package passes 541 CPU behavior tests and 1,674
 engine diagnostics, with seven optional tests skipped. The Hardwired
 control completes 42,000 fields with all 408 images, the field log
