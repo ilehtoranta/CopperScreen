@@ -1159,8 +1159,13 @@ Chip-code observations. The 17,539-record native Chip-code trace also
 matches. The local package `1.5.20-move-irc-tail-trial.1` reproduces all
 26 P.P. Hammer and 35 fitted RoboCop 3 gameplay captures and the final
 fingerprints of the earlier trial. The unplugged RoboCop control again
-shows Access Denied. Desktop integration requires a filesystem service
-package fitted to the same CPU version.
+shows Access Denied.
+
+The Windows x64 desktop suite passed all 324 disk-image and file-viewer
+cases with the published packages and again with the trial CPU. The
+private filesystem service package preserved the published 0.5.0-dev.15
+assembly byte for byte and declared an exact dependency on the trial CPU.
+The production package pins remain at their published versions.
 
 ### Four-plane chipset contention
 
