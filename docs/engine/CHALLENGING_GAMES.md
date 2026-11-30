@@ -147,6 +147,13 @@ run ended at board cycle 2,799,314,831 with nonzero PCM and no
 unsupported feature. Its CPU, hardware and output fingerprints are
 `0xF73AE720BCF37298`, `0xE2A82E09EE87EB4F` and `0xDFC65A4576914863`.
 
+With the Paula DMA pointer reload change, the `b9cd777` Release runner
+retained both Mission 1 bitmaps from the `443e570` replay. Chip RAM
+matched at field 8,850 and differed in 16 bytes between `$1FFFA1`
+and `$1FFFFD` at field 9,450. The final cycle, CPU and hardware
+fingerprints matched. The combined video and audio fingerprint was
+`0x845EA011A4F0F195`.
+
 ### Mission 1 twin bombers, carrier deck and storm
 
 CopperScreen `1c47340` and cycle-exact WinUAE 6.1 beta 24 both destroyed the
@@ -2871,9 +2878,27 @@ reads requested 7,167 words at `$3C7A` and logged completion at `$7476`.
 The track 100 read completed without overwriting the word from
 track 99. CopperScreen's track 100 trace also ends at `$7474`.
 The two runs start the read at different disk phases, so this confirms
-the accepted address boundary for the observed reads. The exact
-reference DSKBLK interrupt phase remains open. The watchpoint log SHA-256
+the accepted address boundary for the observed reads. Comparison of DSKBLK
+timing at the same serial alignment remains open. The watchpoint log SHA-256
 is `084D8C0D93D5A28D6822E5622D6F4908AAD58A9A79D7535B9C53076FDD9A4ED5`.
+
+Another stock run broke on the `$7474` DMA write during track 100.
+At the next debugger stop, line 192 H19 of field 3,424, INTREQR bit 1
+was clear. Instruction stepping found it clear at H88 and set at H96.
+The earlier word `$1492` at `$7476` survived through H168 with no
+additional watched DMA writes. This sequence matches the empty-FIFO
+serial completion path. Its starting disk phase differs from the
+CopperScreen OUTC completion. The instruction-step log SHA-256 is
+`5A8DB97C8A3533A42B5B2AE6A6DC6C39E11A256A45255BD804F6DEEA0B31EFAD`.
+[WinUAE empty-FIFO completion](https://github.com/tonioni/WinUAE/blob/bc946ffbb74b1217e023fd7c2d6246bfd6e2de12/disk.cpp#L4082-L4105).
+
+The `b9cd777` Release runner repeated the fitted-dongle pursuit after
+the Paula audio reload change. All eight sampled bitmaps, Chip RAM,
+Slow RAM and PCM captures match `443e570`, including field 18,293.
+The final board cycle, CPU and hardware fingerprints match. The
+combined video and audio fingerprint across the full replay changes
+from `0xE24AF6EB43796195` to `0x18A743D52C07765D`. The eight captures
+do not locate the first output difference.
 
 ## Secondary compatibility checks
 
