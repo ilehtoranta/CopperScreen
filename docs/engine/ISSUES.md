@@ -1123,6 +1123,31 @@ offset in the trace numbering. The rendered fire matches pixel
 for pixel at fields 400, 500, 1,800 and 2,200. Other sampled fields
 have different effect colors and positions.
 
+A repeat on CopperScreen `f75f9ca` captures consecutive Hotbleeps fire
+fields 930–1,042 with WinUAE warp disabled for the reference window.
+Seventy of 113 whole rasters match at the same field number. None of
+the other 43 match another field in that window. In the first
+discriminating bus captures, the engines agree on the addresses and
+slots for 2,277 paired COLOR00 reads after the established horizontal
+trace alignment. Native field 955 differs in 65 color words and
+field 956 in 44. The CPU writes the same new values to those words.
+At `$013414` and `$01B11C`, WinUAE has written the new color when the
+Copper reads, and CopperScreen still has the previous color.
+
+The first generated-code write to `$0101F8` occurs about 122,708 CPU
+clocks later in the native cold replay. The two sampled CPU writes
+to the color operands are still about 122,568 and 122,588 clocks
+later more than 500 fields into the effect. Absolute field timing uses
+the same trace alignment as the matched Copper slots. The final floppy
+read itself differs by about 156,546 CPU clocks. Starting native DF0 on
+the 73,628th cell saved in the cold WinUAE profile changes the sampled
+launch registers but produces identical native registers and images
+throughout the dense window. The measured color difference follows
+the startup displacement of the producer. The source of the cold-start
+offset remains open. The captures are under
+`artifacts/demo-accuracy/hotbleeps/current-f75f9ca/`.
+[WinUAE 6.0.3 drive-state layout](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/disk.cpp#L5708-L5723).
+
 Eye Qlazer matches all 411 masked WAIT fetches across 52 sampled
 rasters after the same trace alignment. From fields 900 through
 2,200, the sampled red effect occupies the same 12,792 pixel
