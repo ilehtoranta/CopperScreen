@@ -2858,8 +2858,22 @@ read requested `$1BFF` words into `$3C7A` and logged `$7476` at
 completion. The reference did not use the same starting disk phase.
 The [WinUAE disk output path](https://github.com/tonioni/WinUAE/blob/bc946ffbb74b1217e023fd7c2d6246bfd6e2de12/custom.cpp#L11694-L11710)
 can log completion before the pointer increment for the current DMA
-slot. The log alone cannot establish the last RAM write or the track
-100 interrupt phase. Exact reference bus timing remains open.
+slot. A later run captured the actual Chip RAM writes through the
+[WinUAE debugger's disk DMA watchpoints](https://github.com/tonioni/WinUAE/blob/bc946ffbb74b1217e023fd7c2d6246bfd6e2de12/custom.cpp#L5218-L5243).
+Separate watchpoints on CPU writes to DSKLEN delimit each read. Both
+reads requested 7,167 words at `$3C7A` and logged completion at `$7476`.
+
+| DF0 track | WinUAE start and completion fields | Last accepted RAM word | RAM at `$7476` after the read |
+| ---: | --- | --- | --- |
+| 99 | 3,384–3,396 | `$4915` at `$7476` | `$4915` |
+| 100 | 3,411–3,424 | `$5114` at `$7474` | `$4915` |
+
+The track 100 read completed without overwriting the word from
+track 99. CopperScreen's track 100 trace also ends at `$7474`.
+The two runs start the read at different disk phases, so this confirms
+the accepted address boundary for the observed reads. The exact
+reference DSKBLK interrupt phase remains open. The watchpoint log SHA-256
+is `084D8C0D93D5A28D6822E5622D6F4908AAD58A9A79D7535B9C53076FDD9A4ED5`.
 
 ## Secondary compatibility checks
 
