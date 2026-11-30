@@ -1219,6 +1219,26 @@ the latter changes JOY1DAT from `$0000` to `$0100`. Later
 progression and the historical foreground INTREQR case still
 require a reproduction.
 
+### Deformations blitter line drawing and closing card
+
+The PAL OCS replay at `c286cbe` uses the published Copper68k 1.5.19
+package, a 68000 and Kickstart 1.3. It completes all 18,000 fields from
+the same ADF used by WinUAE 6.0.3. Thirty of 37 sampled checkpoints
+have active PCM, and the runner reports no unsupported feature.
+The closing card at fields 17,500 and 18,000 matches WinUAE across
+all 201,072 overlapping RGB pixels at each checkpoint. The comparison
+collapses each duplicated WinUAE scanline and checks the 12 extra
+reference columns separately as a black margin.
+
+The retained WinUAE RAM fixtures agree on all 10,240 words for static
+line texture rotation (`78335e6`) and all 68 words for successive
+BLTSIZE starts (`205031b`). At fields 7,500 and 8,000, the outer 32
+columns on each side of both four-plane vector buffers are clear in
+both emulators. The vector shapes differ at those field numbers, so
+the exact animation phase remains unverified. The replays and
+comparisons are under `artifacts/demo-accuracy/deformations`, in
+`main-c286cbe-demo`, `main-c286cbe-texture` and `main-c286cbe-line-chain`.
+
 ## Resolved defects and implemented gaps
 
 These IDs remain regression references. Full reproductions, build identities and
