@@ -461,6 +461,26 @@ so matching the snapshots uses the adjacent native field
 label. The remaining phase difference is already visible in
 the script counter before the scroller initializes.
 
+A cold replay at `410e7a4` traced copy-loop entry and return,
+then the guest's reset of the script counter to zero. The
+guest takes the same branches and sets the next script pointer
+to `$0369FE` in both emulators. Calibrating the field labels
+with WinUAE's saved CPU clock and beam registers places the
+three corresponding events within about 1,100 CPU clocks.
+The entry-to-return interval
+is 246,676 CPU clocks in CopperScreen and about 246,942 in
+WinUAE. Both engines issue the two reset writes four CPU
+clocks apart. The reference slot clocks are reconstructed
+from the preceding PAL field and the DMA trace.
+
+Near the later soundtrack transition, a WinUAE saved state and
+a native instruction fetch with the same copy-loop registers
+place CopperScreen about 8,200 CPU clocks ahead at that point.
+The remaining PCM shift needs a comparison of the guest audio
+writes and Paula output on the same elapsed-clock basis. The
+scheduler traces, WinUAE saved states and comparison scripts
+are retained under `artifacts/demo-accuracy/rampage/script-start-410e7a4/`.
+
 Starting a stopped CIA one-shot by writing the high latch byte
 now fills the E-clock input pipeline used by a force-load start.
 With latch `$0004`, the boot fixture measures 80 CPU clocks from
