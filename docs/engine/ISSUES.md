@@ -1083,6 +1083,58 @@ pass 1,668 tests with seven optional skips.
 [Trap Dance replay](CHALLENGING_GAMES.md#trap-dance-part-two)
 [RoboCop 3 pursuit replay](CHALLENGING_GAMES.md#movie-adventure-pursuit)
 
+### Seeing Is Believing foreground interrupt timing
+
+The PAL OCS 68000 replays use the Anarchy disk with SHA-256
+`7EDE55E5468932A6574012203067D5098C87655F2C5015D154552413B76066A2`
+and Kickstart 1.3. CopperScreen at `fc097cc` completes 18,000 fields
+and its final message capture matches the previous native run
+pixel for pixel. The prior comparison aligned that same message
+with WinUAE 6.0.3.
+
+Matching Paula DMA addresses, words and slots pairs reference
+field 7,501 with native field 7,512. After translating the WinUAE
+slot indices to beam CCKs, both engines write INTREQ at CCK 5,
+read `$F2` at CCK 12 and fetch the first level-three handler
+instruction at CCK 38. All foreground, audio, exception stack
+and vector transfers match in this window. In 37 consecutive
+audio-aligned fields, 17 complete interrupt paths match. The
+other 20 already have a different foreground transfer sequence
+before the first exception stack write.
+
+One field earlier in the first observed divergent pair, the full raster-0
+capture matches. On rasters 1 and 4, Copper68k 1.5.19 refills
+after the index extension of `MOVE.W (d8,PC,D1.W),D7` one CCK
+early. Both one-CCK differences reproduce with matching Paula
+address, data and slot sequences. The development package
+`1.5.20-dev.croatia-68010.1` includes the existing indexed-source
+fix. It places the refill three CCK after the extension, as
+WinUAE does, and matches the captured transfers on all three
+rasters. The development runner also reaches field 18,000 and
+matches the pinned runner at all four sampled framebuffer
+checkpoints. The CopperScreen production dependency remains at
+1.5.19.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/7db608568d2bcf20f3c47f87a3796a1ab2f0a14f)
+
+In the development trace, the next difference is on raster 5.
+`OR.W D5,(A6)+` reads the operand at CCK 78 in both engines.
+WinUAE refills at CCK 80 and writes the word at CCK 82.
+Copper68k originally reverses those last two transfers. The
+postincrement OR correction matches all 50 sampled transfers
+through CCK 110, including the two corrected slots, and preserves
+all four sampled framebuffer checkpoints through field 18,000.
+[Copper68k OR correction](https://github.com/ilehtoranta/CopperMod/commit/430db87b9bd22fb40d55d4c806adfd925cb08fea)
+
+The next discrepancy is the `$19` write to CIA-B CRA at
+`$BFDE00`. Its strobe is at CCK 111 in CopperScreen and CCK 114
+in WinUAE. The next shared instruction fetch also differs by
+three CCK. This remaining discrepancy affects foreground phase
+before later interrupt entries. On raster 14 the two sampled
+CIA-B accesses differ by eight CCK, the same phase difference
+within the five-CCK E-clock period. Matching the incoming E-clock
+phase is needed to distinguish CIA synchronization from replay
+alignment.
+
 ## Resolved defects and implemented gaps
 
 These IDs remain regression references. Full reproductions, build identities and
