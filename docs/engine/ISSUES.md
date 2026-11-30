@@ -1087,6 +1087,26 @@ byte for byte. The corrected per-channel address sequences match
 WinUAE from field 19,868 through 19,901. The first
 remaining differences on all four channels appear at the next sample
 retrigger, at field 19,902. The audible transient remains open.
+
+At that retrigger, the guest writes `DMACON=$800F` at raster 18, CCK
+160 in WinUAE and raster 27, CCK 154 in Lightweight. Both traces show
+300 bitplane fetches across rasters 2–43 in each field from 19,900
+through 19,903. The blitter transfers in that window alternate between
+fields, with the two runs on opposite fields. Four consecutive batches
+of 68, 46, 36 and 29 blits match in order by size, control words and
+guest-programmed pointers. Lightweight starts each batch one field earlier.
+
+The drawing routine also begins its raster-312 polling one field
+earlier in Lightweight. The first observed poll is at raster 81 of
+field 19,895 in Lightweight, and the first WinUAE poll is in field
+19,896. The guest increments its fade counter after the raster wait in
+those respective fields. The WinUAE custom-register watchpoint exposed
+the read events and PC, while its reported read values were all zero.
+The traces establish the earlier phase at entry to this wait. The
+preceding scene transition still needs alignment. Captures and
+comparisons are retained under
+`artifacts/demo-accuracy/interference/retrigger-8e40c9d/`.
+
 The Hardwired control completes 42,000 fields and matches all 408
 baseline images, the field trackers and PCM. The Release runner builds.
 The engine diagnostics report 1,674 passed and seven optional native
