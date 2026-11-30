@@ -518,8 +518,11 @@ WinUAE field 16,576, 15,140 of 15,256 sampled pixels matched. This sample
 uses the orange and brown pixels in x=304–571 and y=54–140 of the
 642-by-256 normalized CopperScreen capture (`R > G + 12` and
 `R > B + 16`). The WinUAE body is 16 pixels left and 31 rows higher in
-that sample grid. The captures have different scores, claw positions
-and health meter levels.
+that sample grid. The 74 differences at the lower-left edge fall on
+the moving claw, and the 42 at the right edge fall on the vehicle next
+to the boss. Within x=320–551, all 14,382 selected body pixels match.
+The captures have different scores, claw positions and health meter
+levels.
 
 The native run ended at board cycle 4,532,959,208 with nonzero PCM and
 no unsupported feature. Its final CPU, hardware and output fingerprints
@@ -528,8 +531,31 @@ The final BMP SHA-256 is
 `2AF8B5A1CF9A40309AC67C166C215E2DE52305C67DD6E746A1FE9EEEE7623197`.
 The native evidence is under
 `artifacts/challenging-games/banshee/mission1-extended-b24/release-b9cd777-mission4-pulsed/`.
-Defeating the clawed boss on CopperScreen and completing the mission
-remain unverified.
+Defeating the clawed boss on CopperScreen remains unverified.
+
+### Forward Command Base and timed pursuit
+
+The WinUAE continuation restored `mission4-late-11.uss`, saved at field
+35,035. At local field 8,812 (`frame-043.png`), the player reached the
+Forward Command Base, with its lit barrier, rising spikes and full boss
+health meter. Holding Left for 24 fields and Down for eight from
+`mission4-command-above-barrier.uss` moved the player to x=476, y=366
+in the debugger capture. Repeated Fire from there depleted the meter.
+At local field 7,592 after this restore (`frame-059.png`), the orange ship
+was visible over the craters and the countdown read 24 seconds.
+
+An initial pursuit reached the loss ending after the timer expired
+(`frame-066.png`). The successful pursuit restored
+`mission4-command-orb-fire-07.uss` and used batches 068–070. The player
+moved closer to the escaping ship, fired with two fields pressed and
+two released, and sent three Space presses 150 fields apart while firing.
+At local field 1,199 (`frame-070.png`), the countdown read zero and the
+boss meter was empty. After restoring `mission4-command-chase-endline.uss`
+and advancing 1,957 fields, the ending text confirmed Blardax's defeat.
+The victory PNG `frame-074.png` has SHA-256
+`44827E0369321020D20F0E4F4DC04F7F2113E2CE353D5EACEAFA3AC079FE4B7D`.
+The captures, checkpoints and control batches are in the same WinUAE
+reference directory. Mission 4 victory on CopperScreen remains unverified.
 
 ## Zool 2
 
