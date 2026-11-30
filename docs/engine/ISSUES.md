@@ -430,6 +430,14 @@ with latch `$0180`, reads ICR and clears all four Paula DMA
 channels. The one-field difference is already present at the
 copy loop's exit. Its source remains open.
 
+The final copy iteration through the return fetch has the same
+106 ordered CPU transfers and costs 247 CCK in both runs.
+Forty-six transfers occur in different relative slots.
+The guest publishes the initialization callback 75 CCK
+after the return fetch in WinUAE and 76 CCK after it in CopperScreen.
+The preceding copy work already differs in how many 64-byte
+iterations each engine completes per field.
+
 Starting a stopped CIA one-shot by writing the high latch byte
 now fills the E-clock input pipeline used by a force-load start.
 With latch `$0004`, the boot fixture measures 80 CPU clocks from
