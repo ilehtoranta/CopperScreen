@@ -1163,6 +1163,30 @@ Lightweight diagnostic suite passes 1,668 tests with seven
 optional skips. The CopperScreen dependency still pins 1.5.19.
 [Copper68k AND and MOVE corrections](https://github.com/ilehtoranta/CopperMod/commit/de90cde856310af56d78fbd1af20c309a1d61a3f)
 
+### Substance progression after the polygon scene
+
+The Alliance Design and Quartex ADF with SHA-256
+`E814C8396FEA30E7AE2187A08694A124A9B40B6B915E63DB7A9E277A0E6A52C0`
+runs through field 34,000 on the PAL OCS 68000 profile in WinUAE
+6.0.3 and CopperScreen with local Copper68k
+`1.5.20-dev.sib-bus.1`. Each engine used a hands-off control and
+a run with a left-button press at field 28,020 followed by
+release at 28,026. Both hands-off runs remain in the animated
+polygon scene at 34,000. The clicked runs show *My Room Demo II*
+at 29,000 and three bands of plasma at 34,000. After removing
+WinUAE's vertical doubling and aligning the crop, all 30,086
+pixels in the static Quartex logo region match at field 29,000.
+
+At the 500-field checkpoints after the press, both engines show
+the same level-three vector sequence from `$006068` through
+`$0097E6`, `$005FEE` and `$00602E`. CopperScreen produces audio
+and reports no unsupported feature in either run. At field
+34,000 the clicked CopperScreen run samples PC `$00DB52`.
+That branch loops back to `BTST #6,$BFE001` at `$00DB4A` until
+the left button is pressed. The replay reaches this second
+input gate. The rest of the demo and the historical foreground
+INTREQR access remain open.
+
 ## Resolved defects and implemented gaps
 
 These IDs remain regression references. Full reproductions, build identities and
