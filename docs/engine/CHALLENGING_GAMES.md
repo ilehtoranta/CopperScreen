@@ -1621,6 +1621,22 @@ and 21 treasures still to collect. CopperScreen field 10,512 matches
 127,532 of 128,000 samples from WinUAE `frame-031.png`. The other
 468 samples are within the player's animation at the ladder top.
 
+A frame-boundary scan from the same ladder checkpoint reproduces
+both poses in WinUAE 6.1 beta 24. Queue Up immediately and hold it for
+32 fields. At local frame 47 the reference matches all 128,000 RGB
+samples of CopperScreen field 10,512. Delay the same hold by one
+field and frame 47 reproduces the original WinUAE PNG byte for byte.
+The 468-pixel difference follows the start of the ladder input.
+
+Across local frames 21–65, 17 reference captures match the native
+field selected by the board-cycle offset at the safe landing.
+Another 12 match the preceding native field. The scan leaves the
+other 16 capture pairs unresolved. The temporary capture runner's
+bitmap, Chip RAM, Slow RAM and PCM at fields 10,059 and 10,512
+match the stock captures byte for byte. The scan, both reference input
+variants and the comparison are in
+`artifacts/challenging-games/pp-hammer/trap-dance-ladder-animation/`.
+
 Run the [262-input lower-loop replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-lower-loop-v1.json)
 with `--frames 10512 --boot-probe <directory> --boot-probe-interval 10059
 --boot-probe-extended` and the same PAL A500 and original disk.
