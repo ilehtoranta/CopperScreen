@@ -1119,6 +1119,32 @@ fields 17,500 and 18,000. Rampage reaches the established credits at
 and Release comparisons are under
 `artifacts/demo-accuracy/demo-mix-05/main-kickstart-probe-audit`.
 
+In the two Kickstart 1.3 RAM clears, CopperScreen and WinUAE 6.0.3
+reserve the same four refresh slots per line. The CopperScreen control
+delays a contended write but shortens the interval to the next longword
+by the same two CPU clocks. The CPU can see the final ROM prefetch word
+before its physical data phase. Retiring `MOVE.L Dn,(An)+` at that early
+publication lets the next `DBRA` overlap part of the refill.
+
+The Copper68k development fix keeps the final refill's physical data
+phase as the retirement boundary for this MOVE form. The regression
+checks both halves of the longword in all three interpreter dispatch
+modes. With the candidate, the slow-RAM clear takes 2,888,706 CPU clocks
+in both emulators. The Chip RAM interval takes 2,887,720 CPU clocks in
+CopperScreen and 2,887,718 in WinUAE. The unmodified same-source control
+finished those intervals 5,090 and 5,088 clocks early.
+
+The local Copper68k `1.5.20-dev.memclear.1` replay completes 4,000 fields
+with live PCM. The visible capture at field 400 now matches WinUAE, for
+six exact matches out of 20. Deformations reaches its closing card at
+fields 17,500 and 18,000 with the same framebuffer hashes as the previous
+WinUAE-qualified replay. The CIA-B probe at `$FC4990` moves from
+8,146 clocks early to 2,106 clocks late. Motor assertion at `$FEA112`
+still occurs 37,986 clocks late. The production package pin remains
+`1.5.19`. The matched return points, word-grant traces, and replays are
+in `artifacts/demo-accuracy/demo-mix-05/main-memclear-audit`.
+[Copper68k correction](https://github.com/ilehtoranta/CopperMod/commit/d1155bcd49247a52469bc1b54e68451da7eadf07)
+
 ### TLC Lotus II live channel transition
 
 An isolated ascending area blit switches from `BLTCON0=$0900`
