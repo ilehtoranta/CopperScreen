@@ -1333,6 +1333,15 @@ at `0x336A00D98E8EB971` and `0x4E5346161FDD5712`, respectively. The output
 fingerprints are `0x2F125DD8BC2F235D` and `0xF2D887BAF75E7144`,
 respectively. Both runners report no unsupported features.
 
+The Release engine from `636b401`, which includes the PAL OCS
+first-field change `49592d8`, completed the same 13,446-field replay.
+All six bitmaps and Chip RAM captures match `30bca13`. From field
+3,000 through the lower corridor at 13,446, the sampled machine
+states match with a constant offset of 47,410 motherboard cycles
+in the elapsed cycle count. The final CPU, hardware and output
+fingerprints are `0xA805F4D671E861DF`, `0x512FB64DF8FCD202` and
+`0x5F8055C60903C232`. No unsupported feature was reported.
+
 #### Kickstart timing with Copper68k 1.5.17
 
 Changing only the Copper68k package from 1.5.16 to 1.5.17 in a paired
