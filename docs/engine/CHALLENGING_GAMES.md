@@ -1848,6 +1848,18 @@ to capture the result. The stepped continuation opened Egyptian level
 6 at field 73,991.
 [Retimed Egyptian level 5 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v2.json)
 
+The next retiming begins with 21 lemmings. Its stepped run joins the
+upper ledges with eight bricks at field 59,624. The bridge and lower
+scenery match 512 and 59,520 sampled RGB values, respectively, from
+the earlier replay. The results at field 61,024 show 20 saved and one
+loss. The unmodified `7a3ebe9` Release runner with Copper68k 1.5.19
+replayed all 1,504 inputs and matched all 13 shared bitmap and Chip RAM
+checkpoints. Its CPU, hardware and output fingerprints are
+`0x3B7CF0E5F38F77D8`, `0x4592582ACF89463E` and
+`0xB3F969C4102B54BF`. The runner reported no unsupported feature.
+Use `--frames 61024 --boot-probe-interval 5500` with the boot probe.
+[Egyptian level 5 replay verified on Copper68k 1.5.19](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v3.json)
+
 ### Egyptian level 6 rescue
 
 The original SPS 0625 disks save all 21 lemmings in normal mode on the
@@ -1989,6 +2001,22 @@ counter bit on the rising latch transition. The affected JOY1DAT readback
 uses bits 8 and 0. Focused tests cover the output-direction requirement,
 repeated writes, two pulses, unplugged behavior and the other port.
 [WinUAE dongle model](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/dongle.cpp#L151-L201)
+
+The [controller-port boot probe](../../scripts/probes/new-robocop3-controller-pulse.ps1)
+creates an ADF that records actual guest bus reads of both controller
+ports following nine CIA-A latch and direction conditions. Run it on
+a PAL A500 with Kickstart 1.3 through field 460, with and without the
+dongle. With `--boot-probe-interval 460`, examine Chip RAM at `$25300`
+for the `$CAFE` header, nine pairs of JOY1DAT and JOY0DAT words, and
+the `$ACED` completion word.
+
+On CopperScreen with Copper68k 1.5.19, the relative JOY1DAT bit 8
+sequence is `0 0 0 0 1 1 1 0 0` when fitted and all zero when
+unplugged. JOY0DAT stays steady in both runs. WinUAE's source increments
+its vertical counter on a rising PRA latch write even when PA7 is an
+input. CopperScreen checks the CIA output direction. The physical
+dongle's response with PA7 configured as input remains unverified.
+[WinUAE CIA write path](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/cia.cpp#L2016-L2026)
 
 With the accessory enabled, the PAL A500 replay passed protection and
 entered English Movie Adventure, including the Delta City introduction
