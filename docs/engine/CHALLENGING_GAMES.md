@@ -992,6 +992,24 @@ replay. The final CPU, hardware and output fingerprints are
 `0x529A1AA55A9EB619`, `0x0C6AC86B0D718040` and `0xACC061F879C947A7`.
 The runner reported no unsupported feature.
 
+The stepped Bulberry Hill continuation on the updated floppy timing
+scrolls through the electrical hazard area and collects tokens. The HUD
+retains the score and collected percentage across a respawn. At field
+11,258 it shows a score of 410, 5% collected and two lives remaining.
+
+The unmodified `30bca13` Release runner with Copper68k 1.5.19 replayed all
+106 inputs and matched the stepped bitmap and Chip RAM at fields 1,
+9,400 and 11,258. At the last field the bitmap SHA-256 is
+`E1D667239AF8FDBAF9FBAA30F7C5C3405389D293364EBF6BEA3B230348946C86`
+and the Chip RAM SHA-256 is
+`CA766CD1755AD829EC326CF1E5D1387F7314A6C946CF166A1A86ACB6F979293F`.
+The CPU, hardware and output fingerprints are `0xBDDB2DCB05FAAB2D`,
+`0xC70B4F3B3BE30AD2` and `0xF9FDF53075EBC9DB`. The runner reported no
+unsupported features. Use `--frames 11258 --boot-probe-interval 9400`
+with the boot probe. The full stage exit and an independent WinUAE
+comparison of this continuation remain open.
+[Bulberry Hill gameplay replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v4.json)
+
 ### Restarting AGA bitplane DMA inside the fetch window
 
 At the stationary Bulberry Hill start, the preceding build shifted the
