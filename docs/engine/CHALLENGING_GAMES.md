@@ -114,6 +114,13 @@ timer reload change. The CPU, hardware and output fingerprints were
 `0xC7E2550554BAE4A1`, `0xBC7EEFA92F502725` and `0xC737AB9518D5E14D`,
 respectively. The runner reported no unsupported feature.
 
+The unmodified Release runner from `0ed4c47` with Copper68k 1.5.18
+replayed the same 19,700 fields. All seven Get Ready and combat BMPs above
+match the `e2b8789` captures byte for byte. The runner reported no
+unsupported feature. Its final fingerprints were CPU
+`0xF73AE720BCF37298`, hardware `0xE2A82E09EE87EB4F`, and output
+`0x3624FA01C35BAFE1`.
+
 ### Mission 1 twin bombers, carrier deck and storm
 
 CopperScreen `1c47340` and cycle-exact WinUAE 6.1 beta 24 both destroyed the
