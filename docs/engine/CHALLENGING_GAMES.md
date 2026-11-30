@@ -347,6 +347,21 @@ bitmap and Chip RAM pairs, all eight sampled board cycles, and all three
 terminal fingerprints. This isolates the opening divergence to the READY
 delay in this configuration.
 
+The two earlier-READY configurations also completed the full
+16,451-event replay from boot through field 163,538. The stock
+`7a3ebe9` build and the `667fdb9` build with the earlier
+motor-to-READY delay match the field 1 and fortress bitmaps and
+Chip RAM byte for byte. They finish at board cycle 23,238,983,611
+with the same CPU, hardware and output fingerprints
+`0x85D3419BF7505D71`, `0x7CB5BD6119AD0E6F` and
+`0x1C2D5D87D1A08C03`. The fortress Chip RAM SHA-256 is
+`3BB2300D7BEA4623620A571B8DC4023734014379BA8B69E6F68A3C2D9D36A39B`.
+Both runs had nonzero audio and reported no unsupported feature.
+The stock `30bca13` replay reaches the same fortress bitmap and
+board cycle with 50,038 Chip RAM bytes different from this pair.
+The older `2fa175b` run differs from this pair at 26,398 Chip RAM
+bytes and ends 99 board cycles later.
+
 The Mission 3 boss victory, the independent WinUAE fortress
 comparison, the Mission 4 boss fight and physical A1200 output
 remain unverified.
