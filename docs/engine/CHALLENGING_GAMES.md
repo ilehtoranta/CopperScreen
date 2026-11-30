@@ -131,6 +131,15 @@ matches all six sampled bitmaps at fields 1, 4,500, 9,000, 13,500,
 The output fingerprint is `0xDFC65A4576914863`, and the runner
 reports no unsupported feature.
 
+The unmodified `443e570` Release runner with Copper68k 1.5.20 replayed
+the first 9,450 fields from power-on with the same PAL A1200 and disks.
+Use `--frames 9450 --boot-probe-interval 8850` with the same input file.
+The Get Ready and combat BMPs at fields 8,850 and 9,450 match `7a3ebe9`
+byte for byte. Chip RAM differs at 25,118 and 25,117 byte offsets,
+respectively. The run ended at board cycle 1,342,769,331 with nonzero PCM
+and no unsupported feature. The CPU, hardware and output fingerprints
+are `0xE523625ADE893814`, `0x223D53E1230C3C69` and `0xABA94B4B11CD6601`.
+
 ### Mission 1 twin bombers, carrier deck and storm
 
 CopperScreen `1c47340` and cycle-exact WinUAE 6.1 beta 24 both destroyed the
@@ -389,6 +398,31 @@ weapon effects and aircraft. The WinUAE PNG SHA-256 is
 `63C1656BA8342612249577F9B378D298770F96994643FBC553772213BC5A7951`.
 The CopperScreen raw BMP SHA-256 is
 `B584692F1E4FCE68A48E45286CCF154BFC7CF2CD8FBB6594D27B1040D94079A7`.
+
+A second cycle-exact WinUAE 6.1 beta 24 capture compared the green bunker
+and Player 2 scoreboard against stepped CopperScreen field 210,128
+with Copper68k 1.5.16. The bunker housing matched all 4,189 RGB samples
+and the scoreboard matched all 6,552 samples. The conduit and junction
+matched 4,758 of 4,914 samples. The two captures show different boss
+damage and flying objects. These samples cover the listed regions at
+one point in each run. A fortress victory remains unverified.
+
+Normalize the CopperScreen image by mapping the raw rectangle
+`(516, 43, 1280, 256)` to `(58, 32, 640, 512)` with nearest-neighbor
+sampling. Sample every second pixel within the inclusive WinUAE bounds
+and add the given offset to obtain normalized CopperScreen coordinates.
+
+| Region | WinUAE bounds | CopperScreen offset | Matching RGB samples |
+| --- | --- | --- | ---: |
+| Green bunker housing | x=250–391, y=197–314 | (+104, +87) | 4,189 of 4,189 |
+| Conduit and junction | x=433–587, y=335–459 | (+103, +87) | 4,758 of 4,914 |
+| Player 2 scoreboard | x=59–183, y=331–537 | (0, −1) | 6,552 of 6,552 |
+
+The SHA-256 of WinUAE `restored-fortress.png` is
+`157C2DCADB5FEBECBF463C790A4CD5FE124409773A08EC58409D5360DF809E26`.
+The normalized CopperScreen `frame-210128.png` SHA-256 is
+`16ACF494123C46261175AB8429D026741BC24989842AA5DC428991CD38478101`.
+
 A cold Release replay on `d26bcb0` reached the same fortress section
 with the boss meter active at field 171,782, with nonzero PCM and no
 unsupported feature report. It matched all 568,408 framebuffer pixels
