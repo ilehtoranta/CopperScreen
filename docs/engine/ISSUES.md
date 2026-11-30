@@ -683,6 +683,16 @@ fetches the interrupt return instruction 88 CCK earlier and the
 first copy-loop instruction 14 CCK later. The progress trace is
 retained in `copy-handler-23479/mulu-copy-progress/`.
 
+The paired DMA window for those fields shows 77 CCK from the
+WinUAE RTE fetch to the restored PC fetch and 142 CCK in
+CopperScreen. The complete return-to-loop window contains 42
+observed bitplane slots in CopperScreen and nine in WinUAE.
+The stacked PC resumes CopperScreen at the `MOVEM.L` at `$028456`.
+WinUAE resumes at `$02845A` after that store. The first subsequent
+loop fetch takes 143 CCK from the resumed PC in CopperScreen and
+106 CCK in WinUAE. The aligned
+bus comparison is in `copy-handler-23479/mulu-copy-resumption/`.
+
 Starting a stopped CIA one-shot by writing the high latch byte
 now fills the E-clock input pipeline used by a force-load start.
 With latch `$0004`, the boot fixture measures 80 CPU clocks from
