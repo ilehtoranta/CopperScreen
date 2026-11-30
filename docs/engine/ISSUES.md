@@ -1372,6 +1372,37 @@ the exact animation phase remains unverified. The replays and
 comparisons are under `artifacts/demo-accuracy/deformations`, in
 `main-c286cbe-demo`, `main-c286cbe-texture` and `main-c286cbe-line-chain`.
 
+Tracing the byte difference at `$063F50` shows a descending area
+clear writing `$0000` four CPU clocks before the pinned runner's
+field-7,613 sample. WinUAE still holds `$FC00` at the aligned
+field-7,617 sample and clears the word during the next capture
+interval. The samples straddle the clear.
+
+The larger difference in the other buffer precedes that clear.
+During the line draws to `$072930`, the pinned runner supplies
+`BLTCON0=$BBCA` and `BLTCON1=$F049` for the eighth traced write.
+WinUAE and the development runner both supply `$CBCA` and `$F009`,
+with matching line error and modulo inputs. The development run
+matches the values and order of all 34 writes to the traced addresses.
+
+Across fields 7,300 through 8,200, fingerprints of both nonblank
+vector buffers pair at 51 fields with Copper68k 1.5.19 and at 199
+fields with the local development core. The development offsets are
+mostly one or two fields. A package built from `7db6085` already
+produces the same fingerprints as both development packages on
+either side of the Kickstart RAM-clear fix. The word traces and
+phase comparisons are in
+`artifacts/demo-accuracy/deformations/vector-word-reference-tail`,
+`vector-word-native-cpu-dev` and `vector-phase-cpu-candidate`.
+[Copper68k operand and prefetch correction](https://github.com/ilehtoranta/CopperMod/commit/7db608568d2bcf20f3c47f87a3796a1ab2f0a14f)
+
+Both the pinned and development runners at `e0ea63b` complete
+18,000 fields and match all 201,072 shared closing-card pixels
+at fields 17,500 and 18,000. Both produce PCM in 30 of the 37
+captured fields. The replays and comparison use
+`vector-current-pinned-18000`, `vector-current-candidate-18000`
+and `vector-current-closing-card.txt` in the same artifact directory.
+
 ## Resolved defects and implemented gaps
 
 These IDs remain regression references. Full reproductions, build identities and
