@@ -438,6 +438,29 @@ after the return fetch in WinUAE and 76 CCK after it in CopperScreen.
 The preceding copy work already differs in how many 64-byte
 iterations each engine completes per field.
 
+At field 23,549 both runs issue the same 45 CPU BLTSIZE writes.
+The level-one handler fetches its return at raster 301 CCK 73
+in WinUAE and CCK 72 in CopperScreen. Both then fetch 14 copy
+iterations. In fields 23,550 and 23,551, WinUAE skips the two
+scroller blits at PCs `$03B136` and `$03B16A`. CopperScreen
+first skips those writes at field 23,552. WinUAE fetches 50
+copy iterations across the two earlier fields and CopperScreen
+fetches 27. The sampled WinUAE slots at rasters 297–312 contain
+726 blitter transfers in field 23,549 and zero in field 23,550.
+The extra copy work coincides with a change in what the guest
+requests from the blitter.
+
+All 32 ordered CPU BLTSIZE sequences from WinUAE fields
+23,541–23,572 agree with the native sequences two field labels
+later. Matching the guest script counter pairs all 3,765
+scroller-state checkpoints, from before initialization through
+the copy window. The text pointer, countdowns and coordinates
+agree in every pair. The WinUAE state is sampled before the
+field's watched handler and the native state after the field,
+so matching the snapshots uses the adjacent native field
+label. The remaining phase difference is already visible in
+the script counter before the scroller initializes.
+
 Starting a stopped CIA one-shot by writing the high latch byte
 now fills the E-clock input pipeline used by a force-load start.
 With latch `$0004`, the boot fixture measures 80 CPU clocks from
