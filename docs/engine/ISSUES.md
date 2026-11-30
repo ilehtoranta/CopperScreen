@@ -1042,6 +1042,29 @@ start, the clear and its eight interleaved register writes
 match all 5,100 write slots, addresses and values. The probe
 completes in 13,264 CCK with the CPU stopped and audio DMA off.
 
+At `d5ded5f`, the field-2,001 difference starts before blitter
+arbitration. CopperScreen raises AUD1's request three CCK after the
+line's request sample, so it is serviced on raster 242. In WinUAE
+6.0.3 the channel raises its request three CCK before the raster-241
+sample and is serviced on that line. Comparing CopperScreen field
+2,001 with WinUAE field 1,999 matches all 31 sampled AUD1 requests
+by cycle and address and all 31 transfers by cycle, address and word.
+This comparison covers rasters 238 through 295. The instrumented
+CopperScreen replay retains all 60 sampled capture files. The WinUAE
+instrumentation retains all 14,995 decoded entries in the stock DMA dump.
+
+The offset is already present in the boot reads. Both engines complete
+17 reads and make the same 34 DSKLEN writes with the DMA enable bit
+set, in the same order.
+CopperScreen's first disk completion is at field 205 and its last is
+at 873. WinUAE completes those reads at 204 and 871. The first AUD1
+enable is at field 1,010 in CopperScreen and field 1,008 in WinUAE.
+Two additional WinUAE seeds retain the first and last disk completion
+fields and move the first AUD1 enable to 1,009. The origin of the boot
+timing difference remains open. Raw traces, seed controls and the
+comparison scripts are in
+`artifacts/demo-accuracy/demo-mix-05/main-paula-request-audit`.
+
 ### TLC Lotus II live channel transition
 
 An isolated ascending area blit switches from `BLTCON0=$0900`
