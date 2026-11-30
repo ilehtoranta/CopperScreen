@@ -412,6 +412,16 @@ of the differing guest write timing is open. The images, PCM,
 register traces and comparison scripts are retained under
 `artifacts/demo-accuracy/rampage/main-60eb72d-endurance/`.
 
+The `8891b3c` replay reaches field 23,585 with audio and no
+unsupported features. All 849 CPU audio-register writes in the
+two retained trace windows match the earlier native run by
+field, raster, CCK, instruction address, register and value.
+The channel-0 and all-channel DMA clears still land on native
+fields 23,567 and 23,578. The player's DMA-enable handler
+reads CIA-B ICR and writes CRA before updating DMACON at
+`$0293B6`. The timing difference that precedes those writes
+remains open.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
@@ -1768,7 +1778,31 @@ captures match byte for byte at fields 1, 6,000, 12,000 and
 at the three later checkpoints differ from that older run.
 At field 18,000 all 201,072 pixels of the aligned 708 × 284
 WinUAE 6.0.3 viewport match the native closing message.
-The foreground CIA E-clock difference remains open.
+
+On CopperScreen `8891b3c` the two packages produce byte-identical
+bus traces over fields 7,280–7,355, rasters 0–16. Matching the
+Paula transfer addresses, words and slots pairs WinUAE field
+7,306 with native field 7,316. The first difference on rasters
+4–16 is the CIA-B CRA write on raster 5. The native strobe is at
+CCK 113 and the stock reference strobe is at CCK 114. The ICR
+read and CRA write on raster 14 have the same one-CCK offset.
+Setting WinUAE's `eclockphase 2` at the preceding field boundary
+aligns those strobes. All 1,385 sampled CPU, Paula DMA, Copper
+INTREQ and CIA transfers then agree in slot, address and value.
+This isolates the difference to the relative E-clock phase in
+those rasters. Absolute cold-start phase remains open.
+[WinUAE 6.0.3 CIA timing](https://github.com/tonioni/WinUAE/blob/6030/cia.cpp#L2336-L2391)
+
+Across 37 consecutive Paula-aligned fields, the complete
+level-three interrupt path matches in 14 fields with the stock
+phase and in 20 with the adjusted phase. The 17 remaining
+differences start in foreground transfers before the exception
+stack writes. All 41 sampled native entries with matching
+pre-entry conditions match a reference stack and vector path
+in the phase-adjusted capture. WinUAE's debugger failed during
+the last raster of the consecutive dump. Isolated captures of
+that field supply the complete comparison window in both phases.
+The Lightweight diagnostics pass 1,674 tests with seven optional skips.
 
 ### Substance progression after the polygon scene
 
