@@ -1105,6 +1105,23 @@ The CPU, hardware and output fingerprints are
 `0xBE7EE7F1FAC2048E`, `0x9616A680D4C3600A` and
 `0xAE01B76C728341FF`. The runner reported no unsupported feature.
 
+With published Copper68k 1.5.19, all 26 bitmaps through field 7,500
+match the local MOVE.L timing trial. Chip RAM matches at 23 checkpoints.
+The three differences occur at fields 300, 600 and 1,200. The field
+5,700 opening still matches all 86,664 playfield samples from the
+WinUAE capture. Its 208 differing HUD samples fall within the
+countdown digits.
+
+The [extended replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-v2.json)
+crosses three gaps, collects the scroll and descends into the slot.
+It reaches the loss-of-energy message after landing on the lower
+spikes. Use the same PAL A500 and original disk with `--frames 8334`.
+The unmodified `7a3ebe9` Release runner reproduced the stepped
+bitmap and Chip RAM byte for byte with all 79 inputs. The CPU,
+hardware and output fingerprints are `0x962FF28026DE242A`,
+`0xD9B9016FC73A19EE` and `0xEC559286D777B16F`. The room exit
+remains unverified.
+
 #### Kickstart timing with Copper68k 1.5.17
 
 Changing only the Copper68k package from 1.5.16 to 1.5.17 in a paired
@@ -2095,6 +2112,12 @@ and the trial objective remains unverified. The run reached field
 11,525 with no unsupported features. The CPU, hardware and output
 fingerprints are `0x3ED66F98D51C3EBE`, `0x4F7BE3DC682B7D10` and
 `0x38E7CC4967212B51`.
+
+The first bitmap difference from the earlier CIA-corrected replay
+is the Game Options fade at field 4,250. The text occupies the same
+pixels and 1,608 of those pixels differ in color. A field-by-field
+capture reproduces the earlier bitmap byte for byte on the next
+field with Copper68k 1.5.19.
 
 
 ### Movie Adventure pursuit
