@@ -1134,19 +1134,37 @@ field 956 in 44. The CPU writes the same new values to those words.
 At `$013414` and `$01B11C`, WinUAE has written the new color when the
 Copper reads, and CopperScreen still has the previous color.
 
-The first generated-code write to `$0101F8` occurs about 122,708 CPU
-clocks later in the native cold replay. The two sampled CPU writes
-to the color operands are still about 122,568 and 122,588 clocks
-later more than 500 fields into the effect. Absolute field timing uses
-the same trace alignment as the matched Copper slots. The final floppy
-read itself differs by about 156,546 CPU clocks. Starting native DF0 on
-the 73,628th cell saved in the cold WinUAE profile changes the sampled
-launch registers but produces identical native registers and images
-throughout the dense window. The measured color difference follows
-the startup displacement of the producer. The source of the cold-start
-offset remains open. The captures are under
+The first generated-code write to `$0101F8` lands about 122,708 CPU
+clocks later against the numbered display fields in the native cold
+replay. The two sampled CPU writes to the color operands land about
+122,568 and 122,588 clocks later against the same display reference
+more than 500 fields into the effect. Starting native DF0 on the 73,628th
+cell saved in the cold WinUAE profile changes the sampled launch registers
+but produces identical native registers and images throughout the dense
+window. The captures are under
 `artifacts/demo-accuracy/hotbleeps/current-f75f9ca/`.
 [WinUAE 6.0.3 drive-state layout](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/disk.cpp#L5708-L5723).
+
+The numbered fields have different clock origins. Five WinUAE `CYCS`
+savestate records anchor the disk and generated-code traces to elapsed
+CPU clocks. On CopperScreen `320e5e9` with Copper68k 1.5.19, Kickstart
+selects the motor about 24,440 clocks later. During the first seek, WinUAE
+steps from cylinder 0 to 1 and back. CopperScreen starts this seek on
+cylinder 1 and steps directly to 0. The first native disk DMA finishes
+3,210 clocks earlier. Of the six reads, the fourth has the largest
+completion gap at 52,402 clocks later. The sixth finishes 15,244 clocks
+later. From there to the first generated-code write takes 396,760 clocks
+in CopperScreen and 430,592 in WinUAE, so the write occurs about 18,588
+elapsed clocks earlier in CopperScreen.
+
+A private diagnostic build with Copper68k development source
+`90c4c2a` moves the first native disk completion 2,222 clocks later
+and the sixth 162 clocks earlier compared with 1.5.19. Both native
+replays complete 420 fields with the same six disk reads. The cold-start
+timing and the effect's display-relative write phase remain open.
+Clock records and the comparison script are under
+`artifacts/demo-accuracy/hotbleeps/cold-read-320e5e9/`.
+[WinUAE 6.0.3 savestate clock record](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/savestate.cpp#L933-L947).
 
 Eye Qlazer matches all 411 masked WAIT fetches across 52 sampled
 rasters after the same trace alignment. From fields 900 through
