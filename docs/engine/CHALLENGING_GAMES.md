@@ -1404,6 +1404,18 @@ PCM and no unsupported feature. The Release solution build passed
 with zero warnings. Engine diagnostics passed 1,674 cases with
 seven optional skips.
 
+The [yellow-key continuation](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-yellow-keys-continuation.json)
+replaces the inputs from field 9,006 onward. Append its 19 events
+to the first 184 red-lock events. P.P. Hammer jumps the gap beyond the
+open lock and crawls under the stone to collect the first yellow key by
+field 9,130. The remaining potion boost reaches the ledges below the
+second key, which is in inventory at field 9,259. The `1667da7` Release
+run matches both bitmaps and Chip RAM with `--frames 9259` and
+`--boot-probe-interval 9130`. Final fingerprints are `0x7042F014B4E37349`
+for CPU, `0x1B1DEA52B63149CE` for hardware and `0x5450C40350F70D79`
+for output. The treasure counter still reads 21.
+
+
 A separate replay used the first 69 events through field 6,242.
 The unstepped and stepped runs with the same runner binary match
 the bitmap, Chip RAM and machine-state files at 6,113 and 6,242.
