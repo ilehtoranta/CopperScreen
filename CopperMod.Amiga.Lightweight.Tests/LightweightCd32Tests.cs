@@ -602,6 +602,53 @@ public sealed class LightweightCd32Tests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AkikoLongControlWriteChangesSubcodeEnableBeforeTheFirstSubcodeStrobe(bool initiallyEnabled)
+    {
+        const uint requests = 0x04, dataBase = 0x10, ringsBase = 0x14, blockSlots = 0x20, control = 0x24;
+        const uint blockDone = 0x04000000, subcode = 0x80000000;
+        const uint dataFlags = 0x1C000000;
+        const int firstDataByte = 0x20010, subcodeTrailer = 0x10160;
+
+        var path = Path.Combine(Path.GetTempPath(), $"copper-cd32-subcode-{Guid.NewGuid():N}.iso");
+        var image = new byte[20 * 2048];
+        image[0] = 0xA5;
+        File.WriteAllBytes(path, image);
+        try
+        {
+            using var machine = Create();
+            machine.MountCd32Image(path);
+            var cd = new AkikoRegisters(machine);
+            cd.Advance(LightweightClock.CpuCyclesPerLine);
+            Assert.Equal(new byte[] { 0x0A, 1, 0xF4 }, cd.ReadPacket(3));
+
+            cd.Long(dataBase, 0x20000);
+            cd.Long(ringsBase, 0x10000);
+            cd.Long(control, dataFlags | (initiallyEnabled ? subcode : 0));
+            cd.Long(blockSlots, 0x00010000);
+            cd.SendPacket([0x34, 0, 0x02, 0, 0, 0x02, 2, 0x80, 0, 0, 0, 0]);
+            Assert.Equal(new byte[] { 0x34, 2, 0xC9 }, cd.ReadPacket(3));
+
+            var firstSectorCycle = 2L * machine.MotherboardClockHz / 75;
+            cd.Advance(firstSectorCycle + 128 - machine.Cycle);
+            Assert.Equal(0xA5, machine.ChipRam.Span[firstDataByte]);
+            Assert.Equal(0x00010000u, cd.Long(blockSlots));
+            Assert.Equal(0u, cd.Long(requests) & (blockDone | subcode));
+
+            cd.Long(control, dataFlags | (initiallyEnabled ? 0 : subcode));
+            cd.Advance(10_000);
+
+            Assert.Equal(0u, cd.Long(blockSlots));
+            Assert.Equal(blockDone | (initiallyEnabled ? 0 : subcode), cd.Long(requests) & (blockDone | subcode));
+            Assert.Equal(initiallyEnabled ? 0 : 0xFFFF,
+                BinaryPrimitives.ReadUInt16BigEndian(machine.ChipRam.Span[subcodeTrailer..]));
+            Assert.Equal(initiallyEnabled ? 0xC2 : 100, cd.Byte(0x18));
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void CueTracksReadFromSeparateFilesWithRecordedAndSilentPregaps()
     {

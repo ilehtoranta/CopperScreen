@@ -153,6 +153,8 @@ internal sealed class LightweightAkikoCd(int clockFrequency) : IDisposable
                     _requests &= ~DataError;
                 }
                 if ((_control & BlockDma) == 0) _blocks = 0;
+                if (((previous ^ _control) & Subcode) != 0 && _subcodeOffset == 0)
+                    UpdateUnstartedSubcode();
                 break;
             case 0x28 when (_control & TxDma) == 0:
                 _requests &= ~DriveTx;
@@ -160,6 +162,21 @@ internal sealed class LightweightAkikoCd(int clockFrequency) : IDisposable
                 break;
         }
         UpdateTransfer(cycle);
+    }
+
+    private void UpdateUnstartedSubcode()
+    {
+        // Sample the live enable bit until subcode actually owns a DMA slot.
+        // A burst that has accepted a word retains its scheduled transfers.
+        bool enabled = (_control & Subcode) != 0;
+        if (!enabled) _subcodePending = false;
+        if (_dataSlot < 0) return;
+
+        _sendSubcode = enabled;
+        if (enabled)
+            PrepareSubcode(_image!.GetTrack(_lastLba), _lastLba);
+        else if (_dataOffset == RawBytes + 146)
+            CompleteDataSector();
     }
 
     internal bool OnLineCompleted(long cycle)
@@ -472,11 +489,14 @@ internal sealed class LightweightAkikoCd(int clockFrequency) : IDisposable
             }
         }
         if (_dataSlot >= 0 && _dataOffset == RawBytes + 146 && (!_sendSubcode || _subcodeOffset == _subcode.Length))
-        {
-            _blocks &= (ushort)~(1 << _dataSlot);
-            _requests |= BlockDone;
-            _dataSlot = -1;
-        }
+            CompleteDataSector();
+    }
+
+    private void CompleteDataSector()
+    {
+        _blocks &= (ushort)~(1 << _dataSlot);
+        _requests |= BlockDone;
+        _dataSlot = -1;
     }
 
     private void PrepareSubcode(LightweightCd32DiscImage.Track track, int lba)
