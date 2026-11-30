@@ -1107,6 +1107,9 @@ refresh-delayed low words. Comparison aligns the refresh strobes
 and accounts for the one-CCK ROM trace timestamp offset measured
 without contention. The Chip RAM instruction-fetch control
 matches 182 samples and retains the earlier native trace.
+The full Copper68k candidate suite passed 5,773 tests with
+109 skipped. The corresponding engine diagnostics passed 1,655
+tests with seven optional tests skipped.
 
 The trial completes the 7,500-field P.P. Hammer replay with all
 26 bitmaps matching 1.5.17. RoboCop 3 with the dongle fitted
