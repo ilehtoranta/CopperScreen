@@ -496,11 +496,13 @@ DMA-enable edges remain open, along with ECS reads and write request sampling.
 
 ### LWA-DISK-002 — Final word, length and completion interrupt
 
-The read model decrements length at RAM output and latches DSKBLK on final output,
-with provisional immediate CPU visibility. Serial/FIFO/RAM attribution, actual
-IRQ delay and the documented last-read-word quirk need bounded evidence. Revisit
-final-word corruption or completion polling; close with a short-transfer timeline
-including the final serial bit, accepted bus phase, RAM data, count and IRQ.
+The read model normally decrements length at RAM output. When the final serial
+word arrives to an empty receive FIFO with no earlier word pending, it ends the
+transfer without queuing that word and latches DSKBLK at serial completion.
+The Interference track-149 replay verifies that the final word is omitted in
+CopperScreen and WinUAE. The captures exercise different serial and FIFO phases.
+Physical length and interrupt timing, especially when the final serial word
+arrives between request sampling and the last accepted slot, remain open.
 
 ### LWA-DISK-003 — Cancellation and rearming
 
@@ -897,6 +899,30 @@ The initial transfer sequence agrees while the cold-start phase remains
 input-dependent. The exact remaining startup discrepancy is open.
 The capture and comparison scripts are retained locally under
 `artifacts/demo-accuracy/interference/current-2e71df0-waveform/`.
+
+The last track-149 read requests 7,358 words at `$2064` in both
+emulators. The WinUAE completion message reports `$59DC` before the
+same-slot RAM write. Its DMA trace and RAM samples verify that the read
+writes through `$59DC` and leaves `$59DE` at the previous track's
+`912A`. Both native spindle starts also write through `$59DC` and
+leave their previous word at `$59DE`. The final read writes 7,357
+words in all three captures. WinUAE's penultimate read is a control in
+which the completion message reports `$59DE` and the RAM write at
+that address takes place in the logged slot. The traces expose
+different final-word timing without an additional lost RAM transfer
+in the last read. See
+[WinUAE 6.0.3 DMA output ordering](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/custom.cpp#L5194-L5207).
+
+Aligned to the final read completion, WinUAE's saved clock and the
+observed disk and DMACON raster positions put audio enable about
+5.72 ms after the default native run's corresponding interval and
+2.92 ms before the parked-position run's interval. Cold startup
+therefore contributes most of the offsets observed in the PCM captures.
+The remaining interval differences and the effect of the final serial
+word arriving after the last line request sample require separate
+qualification under [LWA-DISK-002](#lwa-disk-002--final-word-length-and-completion-interrupt).
+The disk traces, RAM probes and clock comparison are retained locally
+under `artifacts/demo-accuracy/interference/current-9104c97-disk-tail/`.
 
 The reference configuration uses WinUAE 6.0.3, PAL OCS, a 68000,
 Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. The comparator behavior
