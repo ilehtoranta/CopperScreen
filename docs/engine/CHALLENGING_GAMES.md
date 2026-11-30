@@ -1338,6 +1338,30 @@ unsupported feature. Capture the checkpoint with
 `--frames 11861 --boot-probe-interval 11861` and the boot probe.
 [Bulberry Hill electrical hazard replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v5.json)
 
+The unmodified `7961cd1` Release runner with Copper68k 1.5.20
+completed the same 130-input replay and reproduced the field 11,861
+bitmap byte for byte. The HUD still shows 460 points, 6% collected
+and two lives. The final cycle is 1,685,377,274. The CPU, hardware and
+output fingerprints are `0xF977BDE8BC2B3B9E`, `0x9BD9DF01CF3EECEF`
+and `0xDB55BEC7078A8EE3`. The Chip RAM SHA-256 is
+`B79B33F32D30481D106769D8689D0367D3343F74E2CDDDE68E8428549E5B3B5C`.
+The runner reported no unsupported feature.
+
+An independent WinUAE 6.1 beta 24 run used the same SPS 0415 disks
+and cycle-exact PAL A1200 profile. From a saved title screen it entered
+`RONSON`, selected Zool on Normal and started Bulberry Hill Stage 1.
+At the idle gameplay checkpoint, all 154,880 playfield pixels match
+the `d26bcb0` replay at field 9,300. Sample WinUAE x=74–713 and even
+y=64–546 against CopperScreen x=516–1794 in steps of two and y=58–299.
+
+The WinUAE run then replayed the joystick transitions from the
+gameplay tape, scrolled into the electrical hazard area and reached
+the hanging light with 630 points, 7% collected and three lives. A
+further joystick sequence crossed the electrical hazard and reached
+the passage beyond it. The two runs ended with different actor positions,
+scores and life counts. The first active-gameplay divergence and the
+full stage exit remain open.
+
 ### Restarting AGA bitplane DMA inside the fetch window
 
 At the stationary Bulberry Hill start, the preceding build shifted the
