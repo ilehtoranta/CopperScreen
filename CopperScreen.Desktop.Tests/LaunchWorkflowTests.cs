@@ -53,7 +53,7 @@ public sealed partial class LaunchWorkflowTests
                 Assert.Contains("Recommended for Amiga 500: Kickstart 1.3", Named<TextBlock>(window, "ROM requirements").Text);
                 Assert.Contains("Other supported versions are accepted", Named<TextBlock>(window, "ROM requirements").Text);
             }
-            Assert.Equal(new[] { "Amiga 500", "Amiga 500+", "Amiga 1200" }, Named<ComboBox>(window, "Amiga model").Items.Cast<object>().Select(m => m.ToString()));
+            Assert.Equal(new[] { "Amiga 500", "Amiga 500+", "Amiga 1200", "Amiga CD32 (Experimental)…" }, Named<ComboBox>(window, "Amiga model").Items.Cast<object>().Select(m => m.ToString()));
             Assert.Equal(CopperScreenBundledMiniRom.Included, Button(window, "Start Amiga").IsEnabled);
             Capture(window, "first-run");
         }
@@ -86,13 +86,16 @@ public sealed partial class LaunchWorkflowTests
         {
             var model = Named<ComboBox>(window, "Amiga model");
             var originalModel = model.SelectedIndex;
-            Click(Button(window, "CD32 (Experimental)…"));
+            model.SelectedIndex = 3;
             await Until(() => window.OwnedWindows.Any(w => w.Title == "Launch CD32 (Experimental)"));
             var dialog = window.OwnedWindows.Single(w => w.Title == "Launch CD32 (Experimental)");
             var fields = dialog.GetLogicalDescendants().OfType<TextBox>().Select(AutomationProperties.GetName).ToArray();
-            Assert.Contains("CD32 Kickstart 40.60 or combined ROM", fields);
+            Assert.Contains("Stock CD32 or CopperStart Full ROM", fields);
             Assert.Contains("CD32 extended ROM (for split ROMs)", fields);
             Assert.Contains("CD32 disc (optional)", fields);
+            Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Stock console · PAL by default · Alice/Lisa AGA · 68EC020 · 2 MiB Chip RAM · Akiko CD-ROM · no floppy or Fast RAM");
+            Assert.Equal(0, dialog.GetLogicalDescendants().OfType<ComboBox>().Single(c => AutomationProperties.GetName(c) == "Video standard").SelectedIndex);
+            Assert.Equal(0, dialog.GetLogicalDescendants().OfType<ComboBox>().Single(c => AutomationProperties.GetName(c) == "Fast RAM").SelectedIndex);
             var buttons = dialog.GetLogicalDescendants().OfType<Button>().ToArray();
             Click(buttons.Single(b => Equals(b.Content, "Start CD32")));
             Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Choose a CD32 Kickstart ROM.");
