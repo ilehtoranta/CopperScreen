@@ -1831,6 +1831,20 @@ entered Egyptian level 4 at field 42,650. The Release solution built
 successfully, and separate engine diagnostics passed 1,655 tests
 with seven optional skips.
 
+The [level 3 v4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v4.json)
+continues after the floppy READY change. The adjusted jump clears the
+exit lip and the scout builds the four-brick bridge. The first attempt
+saves 20. On the retry, turning the last blocker toward the bridge
+after releasing him brings the rescue count to 21. The result retains
+the earlier 20-rescue score in its sidebar.
+
+The unmodified `30bca13` Release runner with Copper68k 1.5.19 replays
+1,365 inputs through field 63,340. All seven shared bitmap and Chip RAM
+checkpoints match the stepped run. Use `--boot-probe <directory>` and
+`--boot-probe-interval 11000`. The CPU, hardware and output fingerprints
+are `0x93399BF56BC991BA`, `0xBD410A050C9DE05E` and `0xCE4E022E7FD454A5`.
+The runner reports no unsupported features.
+
 ### Egyptian level 4 rescue
 
 The SPS 0625 replay continues on the same PAL A1200 configuration. The
