@@ -98,7 +98,7 @@ public sealed partial class LaunchWorkflowTests
             Assert.Equal(0, dialog.GetLogicalDescendants().OfType<ComboBox>().Single(c => AutomationProperties.GetName(c) == "Fast RAM").SelectedIndex);
             var buttons = dialog.GetLogicalDescendants().OfType<Button>().ToArray();
             Click(buttons.Single(b => Equals(b.Content, "Start CD32")));
-            Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Choose a CD32 Kickstart ROM.");
+            Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Choose a CD32 ROM.");
             Click(buttons.Single(b => Equals(b.Content, "Cancel")));
             await Until(() => !dialog.IsVisible);
             Assert.Equal(originalModel, model.SelectedIndex);
