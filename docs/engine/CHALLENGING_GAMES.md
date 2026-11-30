@@ -1154,6 +1154,42 @@ into two Chip RAM words. The field 7,222 bitmaps match. The
 candidate still needs the refresh pointer and register effects
 measured above before it can reproduce the collision.
 
+The [NTSC long-line probe](../../scripts/generate-ntsc-line-latch-probe.ps1)
+isolates the length of the rollover line. Boot it with Kickstart 3.0 on
+a PAL A1200 with 2 MiB of Chip RAM.
+
+```powershell
+./scripts/generate-ntsc-line-latch-probe.ps1 -Path line-32.adf
+./scripts/generate-ntsc-line-latch-probe.ps1 -Path line-33.adf -SwitchLine 33
+./scripts/generate-ntsc-line-latch-probe.ps1 -Path field-carry.adf -AcrossFields
+```
+
+At chip address `$70000`, the boot block records a marker, VPOSR and
+VHPOSR for each sample. Marker `$600D` ends the records. A switch from PAL
+to NTSC on raster 32 or 33 leaves the current line at 227 CCK and starts
+the next line at 228 CCK. LOLDIS takes effect at the next horizontal
+boundary. VPOSW clears LOL on the current line. An odd-length NTSC field
+carries the alternating phase across its vertical boundary. VPOSR keeps
+the fitted PAL Alice identifier during the timing switch.
+
+The Release engine matches all 52 full VPOSR samples and corresponding
+VHPOSR vertical bytes from WinUAE 6.1 beta 24. The CPU polling loops reach
+the read at different horizontal positions. The probe covers fixed beam
+timing. Programmable beam timing and physical hardware are unverified.
+[WinUAE VPOSR and VPOSW](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/custom.cpp#L2407-L2475)
+[WinUAE horizontal rollover](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/custom.cpp#L11033-L11046)
+
+The PAL A1200 SPS 0415 Bulberry Hill replay through field 11,861
+retained both captured bitmaps, Chip RAM dumps and machine snapshots.
+Its final CPU, hardware and output fingerprints are
+`0xAAC0A221C0F522C6`, `0x671D6E193D702A2F` and `0xA81DF9B48B1667EB`.
+Sqrxz v1.2 reached the title at field 1,425 at normal disc speed on
+both CD32 profiles. PAL retained its captured state byte for byte.
+NTSC reached the title with different timing and a different phase
+of the title animation. A CD32 Play button press after field 1,450
+opened the title menu on both profiles. Engine diagnostics passed
+1,673 tests and skipped seven optional native tests.
+
 The Banshee mission openings, Lemmings 3 Egyptian scroll, RoboCop 3
 gyropack and P.P. Hammer movement replays retained their final CPU,
 hardware and output fingerprints and all 587 paired bitmap captures.

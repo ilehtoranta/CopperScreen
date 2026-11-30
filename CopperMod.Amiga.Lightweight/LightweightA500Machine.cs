@@ -31,6 +31,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private readonly bool _dmaCanAddressSlowRam;
 
     private readonly LightweightA500Configuration _configuration;
+    private readonly ushort _beamChipIdentification;
     private readonly int _cpuClockShift;
     private readonly byte[] _chipRam;
     private readonly byte[] _slowRam;
@@ -122,6 +123,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     {
         _configuration = configuration ?? new LightweightA500Configuration();
         ValidateCd32Configuration(_configuration);
+        _beamChipIdentification = IsEcsAgnus
+            ? (ushort)((IsAga ? 0x2300 : 0x2000) | (Cd32Region == LightweightCd32Region.Ntsc ? 0x1000 : 0))
+            : (ushort)0;
         MotherboardClockHz = Cd32Region == LightweightCd32Region.Ntsc
             ? LightweightPaulaAudio.NtscCpuFrequency : LightweightPaulaAudio.PalCpuFrequency;
         _paula = new(MotherboardClockHz);
@@ -261,6 +265,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     public long CompletedFrames => _completedFrames;
     public int BeamLine => _clock.Line;
     public int BeamColorClock => _clock.ColorClock;
+    private int BeamFieldFlags => _beamChipIdentification | (_clock.IsLongField ? 0x8000 : 0);
+    private int BeamLongLineFlag => _clock.IsLongLine ? 0x0080 : 0;
     /// <summary>False while ERSY is waiting for an absent external HSYNC.
     /// The current profile has no external genlock source.</summary>
     public bool BeamSyncRunning => !_clock.SyncStopped;
@@ -661,7 +667,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     public void TriggerLightPen()
     {
         if ((_video.EffectiveBplcon0 & 8) == 0 || _lightPenLatched || _clock.Line < 25) return;
-        _lightPenVpos = (ushort)((IsEcsAgnus ? ((_registers.Read(LightweightRegisters.Beamcon0) & 0x20) != 0 ? (IsAga ? 0x2300 : 0x2000) : (IsAga ? 0x3300 : 0x3000)) : 0) | (_clock.IsLongField ? 0x8000 : 0) | ((_clock.Line >> 8) & (IsEcsAgnus ? 7 : 1)));
+        _lightPenVpos = (ushort)(BeamFieldFlags | ((_clock.Line >> 8) & (IsEcsAgnus ? 7 : 1)));
         _lightPenVhpos = (ushort)(((_clock.Line & 255) << 8) | ((_clock.ColorClock + 4) % _clock.ColorClocksPerLine));
         _lightPenLatched = true;
     }
@@ -1641,7 +1647,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     {
         if ((_video.EffectiveBplcon0 & 8) != 0 && !_lightPenLatched)
         {
-            _lightPenVpos = (ushort)((IsEcsAgnus ? ((_registers.Read(LightweightRegisters.Beamcon0) & 0x20) != 0 ? (IsAga ? 0x2300 : 0x2000) : (IsAga ? 0x3300 : 0x3000)) : 0) | (_clock.IsLongField ? 0x8000 : 0) | ((_clock.LinesThisField >> 8) & 1));
+            _lightPenVpos = (ushort)(BeamFieldFlags | ((_clock.LinesThisField >> 8) & 1));
             _lightPenVhpos = (ushort)(((_clock.LinesThisField & 255) << 8) | 4);
             _lightPenLatched = true;
         }
@@ -1960,9 +1966,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             {
                 >= LightweightRegisters.ColorFirst and <= LightweightRegisters.ColorLast when IsAga
                     => _video.ReadAgaColor((offset - LightweightRegisters.ColorFirst) >> 1),
-                LightweightRegisters.Vposr when ReadLatchedLightPen => _lightPenVpos,
+                LightweightRegisters.Vposr when ReadLatchedLightPen => (ushort)(_lightPenVpos | BeamLongLineFlag),
                 LightweightRegisters.Vhposr when ReadLatchedLightPen => _lightPenVhpos,
-                LightweightRegisters.Vposr => (ushort)((IsEcsAgnus ? ((_registers.Read(LightweightRegisters.Beamcon0) & 0x20) != 0 ? (IsAga ? 0x2300 : 0x2000) : (IsAga ? 0x3300 : 0x3000)) : 0) | (_clock.IsLongField ? 0x8000 : 0) |
+                LightweightRegisters.Vposr => (ushort)(BeamFieldFlags | BeamLongLineFlag |
                     ((ReadBeamVerticalPosition() >> 8) & (IsEcsAgnus ? 7 : 1))),
                 LightweightRegisters.Vhposr => (ushort)(((ReadBeamVerticalPosition() & 0xFF) << 8) |
                     (_clock.SyncStopped ? 0 : (_clock.ColorClock + LightweightClock.BeamReadbackLeadColorClocks) % _clock.ColorClocksPerLine)),
@@ -2313,10 +2319,12 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         }
         if (offset == LightweightRegisters.Vposw)
         {
+            var wasLong = _clock.IsLongLine;
             _clock.SelectLongField((value & 0x8000) != 0);
-            if (IsEcsAgnus) _clock.ConfigureEcs(this);
+            if (IsEcsAgnus) _clock.ConfigureEcs(this, clearLongLine: true);
             _registers.Write(offset, value);
-            RefreshCiaInterruptCycle();
+            if (wasLong) OnRasterTimingChanged(cycle);
+            else RefreshCiaInterruptCycle();
             return;
         }
 

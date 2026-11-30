@@ -40,6 +40,7 @@ internal sealed class LightweightClock
     internal int ColorClocksPerLine { get; private set; } = 227;
     internal int PreviousLineColorClocks { get; private set; } = 227;
     internal bool AlternatingLines { get; private set; }
+    internal bool IsLongLine { get; private set; }
     internal long LineStartCycle => Cycle - ColorClock * 2 - _cpuPhase;
     private bool _longField = true;
     private bool _ecsGeometry;
@@ -52,11 +53,13 @@ internal sealed class LightweightClock
         get
         {
             if (SyncStopped) return long.MaxValue;
-            if (_ecsGeometry)
+            if (_executionPath != 0)
             {
                 var remaining = Math.Max(1, LinesThisField - Line);
-                var longLines = AlternatingLines ? (remaining + (Line & 1)) / 2 : 0;
-                var nominal = LineStartCycle + remaining * (long)(AlternatingLines ? 227 : ColorClocksPerLine) * 2 + longLines * 2;
+                var currentExtra = IsLongLine ? 1 : 0;
+                var longLines = AlternatingLines ? (remaining + currentExtra) / 2 : currentExtra;
+                var shortLineClocks = ColorClocksPerLine - currentExtra;
+                var nominal = LineStartCycle + remaining * (long)shortLineClocks * 2 + longLines * 2;
                 return nominal + Math.Max(0, ColorClock * 2 + _cpuPhase - ColorClocksPerLine * 2 + 2 - _cpuPhase);
             }
             var nominalEnd = FrameStartCycle +
@@ -92,6 +95,7 @@ internal sealed class LightweightClock
         ColorClocksPerLine = 227;
         PreviousLineColorClocks = 227;
         AlternatingLines = false;
+        IsLongLine = false;
         _longField = longField;
         _ecsGeometry = false;
     }
@@ -102,14 +106,17 @@ internal sealed class LightweightClock
         if (!_ecsGeometry) LinesThisField = longField ? PalLongFieldLines : PalShortFieldLines;
     }
 
-    internal void ConfigureEcs(LightweightA500Machine machine)
+    internal void ConfigureEcs(LightweightA500Machine machine, bool clearLongLine = false)
     {
         var beam = machine.GetCustomRegister(LightweightRegisters.Beamcon0);
         var variable = (beam & 0x80) != 0;
         var pal = (beam & 0x20) != 0;
         AlternatingLines = !variable && !pal && (beam & 0x800) == 0;
+        if (variable || clearLongLine) IsLongLine = false;
+        // In fixed timing, the new toggle enable is sampled at the next
+        // line boundary. A write can leave the current long line intact.
         ColorClocksPerLine = variable ? machine.GetCustomRegister(LightweightRegisters.Htotal) + 1 :
-            227 + (AlternatingLines ? Line & 1 : 0);
+            227 + (IsLongLine ? 1 : 0);
         LinesThisField = variable ? machine.GetCustomRegister(LightweightRegisters.Vtotal) + 1 :
             pal ? (_longField ? 313 : 312) : (_longField ? 263 : 262);
         if (variable && machine.InterlaceEnabled && _longField) LinesThisField++;
@@ -279,9 +286,10 @@ internal sealed class LightweightClock
                     FrameNumber++;
                     machine.OnFrameCompleted(Cycle);
                 }
-                if (TPath.EnhancedDisplay && AlternatingLines)
+                if (TPath.EnhancedDisplay && (AlternatingLines | IsLongLine))
                 {
-                    ColorClocksPerLine = 227 + (Line & 1);
+                    IsLongLine = AlternatingLines && !IsLongLine;
+                    ColorClocksPerLine = 227 + (IsLongLine ? 1 : 0);
                     _horizontalLimit = ColorClocksPerLine;
                     machine.OnRasterTimingChanged(Cycle);
                 }
