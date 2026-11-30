@@ -916,6 +916,32 @@ remain open. See the replay and fixture captures under
 `artifacts/demo-accuracy/made-in-croatia/main-d9c2b6b-*/` and the
 comparison results under `artifacts/demo-accuracy/made-in-croatia/main-d9c2b6b/`.
 
+The indexed `LEA` development package replays both CPU profiles through
+field 34,000 at `$030CAA` with audio DMA and interrupts disabled. Both
+title cards and all fourteen ending images match the corresponding
+WinUAE run. Each CPU matches all thirteen stacked return PCs in the
+extended longword IPL fixture. The full fixed-field image totals are
+29 of 136 on the MC68000 and 19 of 136 on the MC68010.
+
+The dense MC68000 opening comparison finds a field of drift before the
+demo installs its interrupt handler. Kickstart arms the same 7,358-word
+read at PC `$FEA22E` on WinUAE field 193 and CopperScreen field 194.
+By field 206 WinUAE is executing the demo loader at `$001722`.
+CopperScreen is still in Kickstart at `$FEAA30`. The low word of
+the level-three vector arrives at raster 311, CCK 68 on WinUAE field
+207 and at raster 311, CCK 74 on CopperScreen field 208. The first
+handler clears the Copper interrupt at raster 302, CCK 52 in WinUAE
+and CCK 55 in CopperScreen on their following fields. This places
+the observed field difference before the handler runs.
+
+Explicitly disabling DF1 through DF3 in WinUAE reproduces all 270
+opening images. Starting native DF0 at the previously measured
+73,628-cell parked position moves the vector write 22 CCK earlier
+within field 208 and preserves all 81 sampled native images.
+The early disk-start phase and later animation alignment remain
+open. See `artifacts/demo-accuracy/made-in-croatia/current-lea-4fd278e/`
+and the accompanying `current-lea-winuae-*` captures.
+
 ## Disk assumptions
 
 ### LWA-DISK-001 — Request sampling and slot ordering
@@ -1394,6 +1420,16 @@ The hidden input replay reaches the interactive scene and runs through
 field 29,500 with audio active. Both runs complete without an
 unsupported-feature stop. The final intro and later animated hidden
 captures differ at the same field.
+
+The indexed `LEA` development package also completes the one-drive
+main and hidden replays on `4fd278e`. The main route returns to
+the silent disk intro at field 36,000 with PC `$00165C`. It matches
+12 of 14 sampled WinUAE images, including all eight credits samples.
+The hidden route reaches field 29,500 with audio active at `$02228E`
+and matches 15 of 118 same-field images. The final animation
+checkpoints still differ on both routes. The focused sprite and
+interrupt-sampling diagnostics pass all 241 tests. See
+`artifacts/demo-accuracy/interference/current-lea-4fd278e/`.
 
 Dense visual comparisons match the spacecraft and skull images at
 native fields 7,993 and 13,191, 59 fields ahead of these WinUAE image
