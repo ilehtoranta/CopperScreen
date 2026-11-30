@@ -1102,10 +1102,19 @@ field 19,895 in Lightweight, and the first WinUAE poll is in field
 19,896. The guest increments its fade counter after the raster wait in
 those respective fields. The WinUAE custom-register watchpoint exposed
 the read events and PC, while its reported read values were all zero.
-The traces establish the earlier phase at entry to this wait. The
-preceding scene transition still needs alignment. Captures and
-comparisons are retained under
+Captures and comparisons are retained under
 `artifacts/demo-accuracy/interference/retrigger-8e40c9d/`.
+
+A longer trace follows three passes through the drawing scene.
+It aligns 541 ordered writes by PC, address and value to the
+vertical-blank callback pointer, fade state, and final area-blit start
+of each drawing batch. Lightweight issues 538 of these writes one
+field earlier and three setup writes two fields earlier. The first
+matched write initializes the fade counter at PC `$032020` in fields
+18,902 and 18,903 respectively. The earlier phase is already present
+in scene setup. The timing of the transition from the preceding
+scene remains open. The trace and comparison are retained under
+`artifacts/demo-accuracy/interference/scene-phase-effeb42/`.
 
 The Hardwired control completes 42,000 fields and matches all 408
 baseline images, the field trackers and PCM. The Release runner builds.
