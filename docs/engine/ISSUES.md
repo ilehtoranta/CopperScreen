@@ -407,6 +407,13 @@ Fridge selector after a mouse click. The selector animation runs at a
 different phase in those captures. Physical bus measurements, active
 line register changes and other channel combinations remain open.
 
+On main with Copper68k 1.5.19, the grid vector first appears at
+native field 3,079 and WinUAE field 3,098. With the exit click aligned
+to the end of the grid, all 451 consecutive images and all 233
+extended grid samples still match.
+The native grid covers all 128 angles in 1,666 fields and returns to
+the selector. The image capture offset in this replay is 20 fields.
+
 ### Made in Croatia on PAL OCS
 
 The original Binary ADF has SHA-256
@@ -444,6 +451,9 @@ matches all thirteen on both with a locally built development package.
 CopperScreen retains its published package pin. Animated captures still
 differ at some fixed field numbers. Full-frame phase and physical
 signal measurements remain open.
+
+Replaying the same fixture on main with Copper68k 1.5.19 matches
+all thirteen WinUAE return PCs on both the MC68000 and MC68010.
 
 ## Disk assumptions
 
