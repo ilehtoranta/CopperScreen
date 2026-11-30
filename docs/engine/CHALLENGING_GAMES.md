@@ -1395,9 +1395,10 @@ input still agrees, but the actor's position differs in game RAM.
 At field 12,469 WinUAE shows 665 points, 7% collected and two lives
 during a fade. The full stage exit remains unverified.
 
-The per-field comparison through the first token cluster matches all
-154,880 playfield pixels at fields 9,690 through 9,694. The first
-position difference is at field 9,694 while both games hold left.
+The per-field comparison from the imported WinUAE checkpoint matches
+all 154,880 playfield pixels at fields 9,690 through 9,694. In that
+comparison the first position difference is at field 9,694 while both
+games hold left.
 CopperScreen writes player x `$0BA0` to `$051AD4`. WinUAE retains
 `$0BA5` until the following field. At the vertical blank WinUAE is
 still at `$03490E` in the object-drawing loop. It is in the same loop
@@ -1421,7 +1422,12 @@ these observations leave the exact arbitration difference open.
 
 The game's poll loop reads CIA-A PRA at `$BFE001` twice per iteration
 before sampling the busy bit. The corresponding program bytes agree
-in the two engines. WinUAE's gameplay saves record `CACR=$00000000`.
+in the two engines. The WinUAE comparison from the imported checkpoint
+has `CACR=$00000000`. CopperScreen's CIA and blitter trace shows
+`CACR=$00000001` throughout the sampled interval. The two CIA reads
+in a game poll iteration are five color clocks apart in CopperScreen
+and 16–20 apart in WinUAE's instruction-stop trace. This timing
+comparison paired different instruction-cache settings.
 [WinUAE CPU state format](https://github.com/tonioni/WinUAE/blob/master/newcpu.cpp#L7290-L7311)
 
 The [standalone polling probe](../../scripts/generate-blitter-poll-probe.ps1)
@@ -1453,6 +1459,27 @@ The local per-field comparison and timing traces are under
 and `bulberry-7961cd1-collectible-bus-trace/`. The diagnostic
 CopperScreen trace reproduces the uninstrumented bitmaps at
 fields 9,690 and 9,706.
+
+### Matching the instruction-cache setting
+
+The older WinUAE title checkpoint stores `CACR=$00000001`. Restoring
+it in beta 24 and immediately saving again produces
+`CACR=$00000000` at the same guest PC. WinUAE beta 24 booted cold
+from the original disks, passed the game's wheel and entered Bulberry
+Hill with the cache enabled. A fresh title checkpoint and a fresh
+stage-entry checkpoint each retain `CACR=$00000001` across a restore.
+The final gameplay checkpoint also retains that setting.
+
+The comparison from the fresh stage entry aligns all 154,880 pixels
+at the idle anchor. The player x values at fields 9,694 and 9,698
+now agree at `$0BA0` and `$0B89`. The two one-field delays seen in
+the imported-checkpoint run are absent. One-field position differences
+at 9,700, 9,701 and 9,703 converge by field 9,704. At field 9,800 the
+input, projectile, movement counter, player coordinates and camera y
+agree, along with 153,348 of 154,880 playfield pixels. By field 10,000
+the player coordinates differ again with the same latched input.
+The full stage exit remains open. The fresh WinUAE captures and
+comparison are in `bulberry-hill-gameplay-reference-b24-cold-cacr/`.
 
 ### Restarting AGA bitplane DMA inside the fetch window
 
