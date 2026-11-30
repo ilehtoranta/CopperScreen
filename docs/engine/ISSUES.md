@@ -1145,12 +1145,23 @@ through field 18,000. The terminal framebuffer, PCM, guest RAM
 and machine-state capture are byte-identical to the prior
 development build. [Copper68k BSET correction](https://github.com/ilehtoranta/CopperMod/commit/ec9cef53bfbb39248f84d62cc2d9252c705676a7)
 
-Two transfer pairs still differ in the 13 sampled rasters.
-`AND.W D6,$6092.L` on raster 6 writes at CCK 208 and refills
-at CCK 210 in CopperScreen. WinUAE refills at CCK 208 and
-writes at CCK 210. On raster 14, `MOVE.W (d16,PC),$DFF096.L`
-refills at CCK 82 and writes DMACON at CCK 84 in CopperScreen.
-WinUAE writes at CCK 82 and refills at CCK 84.
+Two further transfer pairs differed in the sampled rasters.
+The original `AND.W D6,$6092.L` writes at CCK 208 and refills
+at CCK 210. WinUAE refills at CCK 208 and writes at CCK 210.
+The original `MOVE.W (d16,PC),$DFF096.L` refills at CCK 82 and
+writes DMACON at CCK 84. WinUAE writes at CCK 82 and refills at
+CCK 84. The CPU corrections match both sequences across scalar,
+kind-table and packed dispatch tests with a queued fetch stall.
+
+The local `1.5.20-dev.sib-bus.1` replay matches all 1,389
+captured CPU, Paula DMA and CIA transfers on the 13
+phase-aligned rasters. It reaches field 18,000 and matches the
+prior build at four sampled framebuffer checkpoints. Its terminal
+framebuffer, PCM, Chip RAM, Slow RAM and machine state are
+byte-identical to the preceding development build. The
+Lightweight diagnostic suite passes 1,668 tests with seven
+optional skips. The CopperScreen dependency still pins 1.5.19.
+[Copper68k AND and MOVE corrections](https://github.com/ilehtoranta/CopperMod/commit/de90cde856310af56d78fbd1af20c309a1d61a3f)
 
 ## Resolved defects and implemented gaps
 
