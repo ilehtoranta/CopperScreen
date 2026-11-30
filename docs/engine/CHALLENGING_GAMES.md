@@ -865,9 +865,20 @@ With both changes, all 180 captured A and D transfers across the eight
 pressure cases match WinUAE in channel, address, value and relative
 CCK. A second regression test supplies the measured CPU grant pattern
 and checks the retained destination words. The same CPU trial leaves
-four of 256 destination words different in the full Chip RAM snapshot.
-CPU grant parity across fields and the remaining word differences are
-open.
+four of 256 destination words different in the original Chip RAM snapshot.
+Two of those words were written on CopperScreen's first partial test field,
+before the Copper list reached its steady scanline schedule.
+
+A follow-up probe clears the destination with a D-only blit near the
+start of each field, then runs the same eight cases. Initializing the
+sampled words to zero and applying the 89 destination writes from the
+retained WinUAE 6.1 beta 24 trace yields a 256-word reference projection.
+The Copper68k stream-read trial matches all 256 words at fields 197 and
+200. The released Copper68k 1.5.18 and 1.5.19 packages each differ on 27
+words in both captures. This compares a fresh CopperScreen run with the
+retained reference trace. A fresh WinUAE capture of the field-clear
+probe was unavailable after its debugger connection timed out. CPU grant
+parity across fields and the startup writes remain open.
 
 ### Live A source enable
 
