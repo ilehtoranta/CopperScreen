@@ -602,7 +602,44 @@ and advancing 1,957 fields, the ending text confirmed Blardax's defeat.
 The victory PNG `frame-074.png` has SHA-256
 `44827E0369321020D20F0E4F4DC04F7F2113E2CE353D5EACEAFA3AC079FE4B7D`.
 The captures, checkpoints and control batches are in the same WinUAE
-reference directory. Mission 4 victory on CopperScreen remains unverified.
+reference directory.
+
+### CopperScreen Mission 4 victory
+
+The local stepped runner from `c33f5c1` used Copper68k 1.5.20 and
+reproduced the unmodified `7961cd1` bitmap, Chip RAM and machine-state
+snapshot at field 46,000 byte for byte. The stepping patch pauses
+the runner between completed fields to accept the next input batch.
+It leaves the engine and package dependencies unchanged.
+
+The stepped run reached the Forward Command Base at field 58,358.
+Its orb and central tower match all 12,065 RGB samples in x=321–447
+and y=23–117 of the normalized grid against WinUAE `frame-046.png`.
+Repeated Fire from beside the tower depleted the core's health meter
+by field 64,858. The escaping ship appeared next, with 30 seconds on
+the countdown at field 65,476. The player closed the gap, fired with
+two fields pressed and two released, and used a loop-the-loop. At
+field 66,730 the escaping ship was breaking apart, the meter was
+empty and the countdown still showed seven seconds.
+
+The ending at field 68,495 confirms Blardax's defeat. All 164,352
+normalized RGB samples match the WinUAE victory capture `frame-074.png`.
+Use the same x and y mapping as the WinUAE Get Ready comparison.
+The native BMP SHA-256 is
+`E3822A0AFCC8EEA151C84BCF04C5E8EB2800112432F3AD88BCDCA68258E29E38`.
+The machine reached board cycle 9,733,181,940 with nonzero PCM and no
+unsupported feature. The final CPU, hardware and output fingerprints
+are `0x8DF8889819331AEE`, `0x612B437E02E24A88` and `0x365DA1B22FF16DA1`.
+
+The [8,433-input victory tape](../../CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-mission4-victory-v1.json)
+combines the cold prefix and the recorded input batches. Use the same
+PAL A1200, Kickstart and original SPS 0633 disks with `--frames 68495`
+and `--boot-probe-interval 46000`. With LF line endings, the tape's
+SHA-256 is `012AE3FCADF79B93DAF95B0A874A32D4708621530EAF7C6D9E020DFE9998CBED`.
+The stepping patch, controls and raw captures are retained with the
+local Mission 4 evidence under `step-c33f5c1-mission4-aimed/`.
+A full run of the exported tape on the unmodified Release runner
+remains to be verified.
 
 ## Zool 2
 
