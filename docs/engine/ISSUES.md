@@ -386,6 +386,32 @@ windows is zero fields in this replay. The Hardwired control also
 completes 42,000 fields with identical tracker records, all 149
 screenshots and the overlapping PCM window.
 
+The unmodified `60eb72d` Release engine with the published Copper68k
+1.5.20 package completes 38,028 consecutive fields and reaches the
+active credits loop with live PCM and level-three and level-four
+vectors `$034522` and `$FC0D6C`. The 56 terrain requests, including
+31 distinct images, all 161 credits captures and all 216 requests in
+the eight scene windows match WinUAE at the same field. All 166
+focused Copper and blitter diagnostics pass.
+
+The opening recording keeps its alignment to within three stereo
+sample frames across the measured 120 seconds after first sound.
+The eight WinUAE scene clips correlate with the native soundtrack
+in each window. The native offset measured from the clip end is
+974–975 stereo samples in the six earlier clips and 13 in the two
+credits clips. A single continuous WinUAE recording from fields
+23,050 through 24,100 confirms that the relative lag decreases by
+962 stereo samples (20.04 ms) across the quiet passage.
+
+The register traces already differ at the guest writes. The player
+clears the channel 0 DMA bit at `$0294C0` on field 23,565 in WinUAE
+and 23,567 in Lightweight. The all-channel clear at `$02900A` occurs
+on field 23,577 in WinUAE and 23,578 in Lightweight. The diagnostic run's
+field trackers match the Release run through field 24,106. The cause
+of the differing guest write timing is open. The images, PCM,
+register traces and comparison scripts are retained under
+`artifacts/demo-accuracy/rampage/main-60eb72d-endurance/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
