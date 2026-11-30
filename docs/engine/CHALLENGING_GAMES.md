@@ -1393,9 +1393,39 @@ The longer WinUAE run with the same input adjustment matches all
 154,880 playfield pixels at field 9,600. By field 9,800 the latched
 input still agrees, but the actor's position differs in game RAM.
 At field 12,469 WinUAE shows 665 points, 7% collected and two lives
-during a fade. The next comparison needs to locate the first remaining
-game-state difference between fields 9,600 and 9,800. The full stage
-exit remains unverified.
+during a fade. The full stage exit remains unverified.
+
+The per-field comparison through the first token cluster matches all
+154,880 playfield pixels at fields 9,690 through 9,694. The first
+position difference is at field 9,694 while both games hold left.
+CopperScreen writes player x `$0BA0` to `$051AD4`. WinUAE retains
+`$0BA5` until the following field. At the vertical blank WinUAE is
+still at `$03490E` in the object-drawing loop. It is in the same loop
+again at field 9,698, where it retains x `$0B95` while CopperScreen
+reaches `$0B89`. A separate WinUAE replay that stops only on three
+selected guest vertical-blank counter writes reproduces both delayed
+positions. The visible difference first appears at field 9,695.
+
+Across the six paired intervals ending at fields 9,689 through 9,694,
+the number, order and values of the `BLTSIZE` writes agree. In the
+last interval, the span from the first to the 48th write is 62,092
+color clocks in the WinUAE write-watch trace and 41,381 in the
+CopperScreen bus-grant trace. The first five repeated A+D copies
+use `BLTCON0=$09F0`, `BLTCON1=$0000` and `BLTSIZE=$1001`.
+Their start intervals are 204–207 color clocks in WinUAE and
+175–184 in CopperScreen. The busy-loop read stops in WinUAE are
+58–64 color clocks apart, while CopperScreen's repeated accepted
+reads are typically 20 apart in the same sequence. WinUAE reports
+instruction stops rather than the individual transfer slots, so
+these observations leave the exact arbitration difference open.
+The comparison exposes an interval for a standalone A+D copy
+and CPU polling probe.
+
+The local per-field comparison and timing traces are under
+`bulberry-hill-gameplay-reference-b24-input-phase-collision-fine/`
+and `bulberry-7961cd1-collectible-bus-trace/`. The diagnostic
+CopperScreen trace reproduces the uninstrumented bitmaps at
+fields 9,690 and 9,706.
 
 ### Restarting AGA bitplane DMA inside the fetch window
 
