@@ -1187,6 +1187,38 @@ the left button is pressed. The replay reaches this second
 input gate. The rest of the demo and the historical foreground
 INTREQR access remain open.
 
+The local ADF contains the published Substance executable.
+Following its 467 OFS data blocks with their original sequence
+and block checksums reconstructs the same 227,788 bytes as the
+scene archive. The executable SHA-256 is
+`0F96C176614B9CED7280FE564012257EDB4A1B53F7ED12351F31A013B5CB1C2C`.
+[Archived executable](https://archive.scene.org/pub/mirrors/amigascne/Groups/Q/Quartex/Quartex-Substance)
+
+Repeating the first press and applying a second press at field
+34,020 advances both emulators into the flight-simulator
+scroller. The diagnostic native replay matches all 345 files
+from the first-click run through field 34,000. It reads the
+second press at `$00DB52` on field 34,021. All 21 common
+level-three vector checkpoints from 34,000 through 44,000 agree
+with WinUAE, ending with `$006084`. Both still show the flight
+scene with a scrolling caption. CopperScreen reports live PCM
+and no unsupported feature at the endpoint.
+
+The native diagnostic records zero guest INTREQR reads through
+field 44,000. Seeing Is Believing produces INTREQR hits in the
+same build. A boot-block control records a canonical word read, a
+mirrored byte read and a mirrored read from the second word of a
+longword. This covers guest accesses outside Kickstart through the
+custom-register decoder for the replayed inputs.
+
+Three 4,000-field WinUAE trials from the field-44,000 savestate
+repeat all 20 sampled frames and level-three vectors from the
+hands-off restore. The trials inject the left button, second-port
+fire and second-port up respectively. A held-up state confirms
+the latter changes JOY1DAT from `$0000` to `$0100`. Later
+progression and the historical foreground INTREQR case still
+require a reproduction.
+
 ## Resolved defects and implemented gaps
 
 These IDs remain regression references. Full reproductions, build identities and
