@@ -480,9 +480,8 @@ only DF0 fitted also reaches `$030CAA` at field 34,000 on the MC68010
 and matches all sixteen sampled title and ending images. All 6,674
 sampled starfield border positions are
 visible, with color differences where stars overlap the edges.
-The shipped pin remains 1.5.19. The CopperStart filesystem service
-package has an exact dependency on that version and needs a matching
-package for a production pin change.
+This replay was qualified while the shipped package was 1.5.19. The
+CopperStart filesystem service accepted only 1.5.19 at the time.
 
 ## Disk assumptions
 
@@ -1409,7 +1408,7 @@ prior build at four sampled framebuffer checkpoints. Its terminal
 framebuffer, PCM, Chip RAM, Slow RAM and machine state are
 byte-identical to the preceding development build. The
 Lightweight diagnostic suite passes 1,668 tests with seven
-optional skips. The CopperScreen dependency still pins 1.5.19.
+optional skips. CopperScreen's shipped dependency at the time was 1.5.19.
 [Copper68k AND and MOVE corrections](https://github.com/ilehtoranta/CopperMod/commit/de90cde856310af56d78fbd1af20c309a1d61a3f)
 
 ### Substance progression after the polygon scene

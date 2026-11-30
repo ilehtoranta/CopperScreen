@@ -1,6 +1,16 @@
 # CPU support and Copper68k package scope
 
-CopperScreen pins Copper68k 1.5.19 from NuGet.org. Compiled 68040 longword data
+CopperScreen pins Copper68k 1.5.20 from NuGet.org. The filesystem service accepts
+Copper68k 1.x from 1.5.19 onward. The application locks its tested CPU version
+for builds and replays.
+
+The 68040 records the starting address of a split operand and retains pending
+writeback data when a translated MOVE.L or MOVE16 write fails on the bus.
+The 68060 distinguishes physical read and write failures and records the
+MOVE16 line transfer. Both models check write permission before a locked
+CAS operand read and identify locked faults in the frame.
+
+Compiled 68040 longword data
 accesses retain the full address, and an aligned timed subroutine push uses one
 longword transfer. On a 68040, a translation fault on the second page of a split
 operand sets the format-7 MA bit. The CD32 bus groups the wrapped Chip RAM byte
