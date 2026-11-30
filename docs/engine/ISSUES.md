@@ -455,6 +455,24 @@ signal measurements remain open.
 Replaying the same fixture on main with Copper68k 1.5.19 matches
 all thirteen WinUAE return PCs on both the MC68000 and MC68010.
 
+With the index-aligned ADF and Copper68k 1.5.19, the default-drive
+MC68010 replay can take VBlank while the drawing routine uses A7
+as a data pointer. The handler overwrites the drawing table and
+a subsequent odd-address word read halts the CPU. Two WinUAE
+controls pass the affected scene with initial spindle positions of
+zero and 73,628 cells.
+
+[The Copper68k correction](https://github.com/ilehtoranta/CopperMod/commit/7f4c07eed0f1b0ba108a87f2e93546d17ecbf1c4)
+applies the MC68010's 40-cycle unsigned multiply and its 40- or
+42-cycle signed multiply, before effective-address cost. The
+corrected local package reaches field 34,000 under default drive
+conditions. Both title cards and all fourteen ending captures
+match WinUAE. All 6,674 sampled starfield border positions are
+visible, with color differences where stars overlap the edges.
+The shipped pin remains 1.5.19. The CopperStart filesystem service
+package has an exact dependency on that version and needs a matching
+package for a production pin change.
+
 ## Disk assumptions
 
 ### LWA-DISK-001 — Request sampling and slot ordering
