@@ -1661,6 +1661,27 @@ control completes 42,000 fields with all 408 images, the field log
 and tracker identical to the baseline. Captures and local packages
 are under `artifacts/demo-accuracy/interference/decrunch-word-d281d76/`.
 
+The subsequent `4fd278e` replay with Copper68k
+`1.5.21-dev.rampage-lea.2` repeats the late interrupt clear at
+field 4,810, raster 36, CCK 73. The first VERTB acknowledgement is
+in field 4,811, and the first audio DMA enable is in field 4,899.
+Across fourteen one-second stereo comparisons through field 24,300,
+CopperScreen audio trails by 759–761 samples at 48 kHz, about
+15.8 ms. At the same fixed 760-sample alignment, the field-19,910
+left and right correlations remain 0.997 and 0.994.
+
+All 132 reads match the reference track order. The final track 149
+read begins 56,146 CPU clocks later in the paired beam traces and
+takes only 144 clocks longer. Of the 132 read durations, 130 differ
+by at most one raster line. The final disk completion to interrupt
+clear interval is 39,758 clocks shorter in CopperScreen, leaving
+the clear 16,532 clocks later than the reference. This puts the
+remaining phase difference before the final transfer starts.
+The later completion still leaves the guest on the opposite side
+of the VERTB latch despite recovering time during the loader.
+The full PCM, register slots, disk pairs and comparison scripts
+are under `artifacts/demo-accuracy/interference/current-lea-4fd278e/`.
+
 The Hardwired control for the Paula pointer change completes 42,000
 fields and matches all 408 baseline images, the field trackers and PCM.
 The Release runner builds.
