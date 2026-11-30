@@ -191,6 +191,14 @@ internal struct LightweightDiskDma
             {
                 _pendingCounts = false;
                 Remaining--;
+                // At OCS OUTC, Paula can complete with one word still in the
+                // FIFO. That word missed the line's request sample.
+                if (!_pendingWrite && Remaining == 1 && _fifoCount == 1 &&
+                    !machine.IsEcsAgnus &&
+                    cycle == machine.LineStartCycle + 12 * LightweightClock.CpuCyclesPerColorClock)
+                {
+                    Remaining = 0;
+                }
                 machine.SetDiskLengthFromDma(Remaining);
                 if (Remaining == 0 && !_pendingWrite) CompleteRead(cycle, machine);
                 if (Writing && DmaEnabled(machine)) ScheduleInput(cycle, machine);

@@ -33,7 +33,7 @@ public sealed class LightweightDiskLiveSyncTests
     [InlineData(true)]
     public void FutureMatchUsesLiveEnableWithoutLosingBufferedWords(bool enable)
     {
-        using var m = Running(3, !enable);
+        using var m = Running(4, !enable);
         Bits(m, 16, 0xCAFE);
         Bits(m, 16, 0xFACE);
         Refresh(m);
@@ -49,6 +49,7 @@ public sealed class LightweightDiskLiveSyncTests
         Assert.Equal(0xFACE, m.ReadChipWordDma(0x1002));
         Assert.Equal(enable ? 0x5678 : 0x1234, m.ReadChipWordDma(0x1004));
         Assert.Equal(0x1006u, m.GetDiskPointer());
+        Bits(m, 16, 0);
         Assert.False(m.DiskDmaActive);
         Assert.Equal(2, m.Intreq & 2);
         Assert.Null(m.UnsupportedActiveFeature);

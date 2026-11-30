@@ -204,16 +204,17 @@ public sealed class LightweightDiskDmaTests
 
     [Theory]
     [InlineData(0, LastOutput, true)]
-    [InlineData(20, NextLine + LastOutput, true)]
+    [InlineData(20, LastOutput, false)]
+    [InlineData(22, LastOutput, false)]
     [InlineData(26, 26, false)]
-    public void LastReadWordRequiresAnEarlierWordInTheFifo(long cycle, long drainCycle, bool preserved)
+    public void OcsLastReadWordMustBeInTheSampledRequest(long cycle, long drainCycle, bool preserved)
     {
         using var m = Armed(2);
         m.WriteChipWordDma(0x1002, 0xA55A);
         FeedWord(m, 0xCAFE);
         m.AdvanceHardwareTo(cycle);
         FeedWord(m, 0xBEEF);
-        Assert.Equal(preserved ? 0 : 2, m.Intreq & 2);
+        Assert.Equal(cycle == drainCycle ? 2 : 0, m.Intreq & 2);
         m.AdvanceHardwareTo(drainCycle);
         Assert.Equal(0xCAFE, m.ReadChipWordDma(0x1000));
         Assert.Equal(preserved ? 0xBEEF : 0xA55A, m.ReadChipWordDma(0x1002));

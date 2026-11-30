@@ -452,7 +452,7 @@ public sealed class LightweightDiskSerialTests
     }
 
     [Fact]
-    public void SlowRecoveredWordUsesExistingPhysicalRamDmaPhases()
+    public void SlowRecoveredFinalWordMissesPhysicalDmaRequestSample()
     {
         using var machine = RunningMachine();
         machine.WriteChipWordDma(0x1000, 0);
@@ -467,14 +467,16 @@ public sealed class LightweightDiskSerialTests
         Assert.Equal(0u, U32(machine.ChipRam.Span.Slice(0x1000)));
         Assert.Equal(2, machine.DiskDmaRemaining);
         var finalWord = first + 63 * 14; // H2, just after the current line's request sample.
-        var finalAddress = finalWord + LightweightClock.CpuCyclesPerLine + 18;
-        machine.AdvanceHardwareTo(finalAddress);
-        Assert.Equal(0xFFFF0000u, U32(machine.ChipRam.Span.Slice(0x1000)));
-        Assert.Equal(0x1004u, machine.GetDiskPointer());
-        Assert.Equal(1, machine.DiskDmaRemaining);
+        var lastAddress = finalWord + 18; // H11 grants only the earlier word.
+        machine.AdvanceHardwareTo(lastAddress);
+        Assert.Equal(0u, U32(machine.ChipRam.Span.Slice(0x1000)));
+        Assert.Equal(0x1002u, machine.GetDiskPointer());
+        Assert.Equal(2, machine.DiskDmaRemaining);
         Assert.Equal(0, machine.Intreq & 2);
-        machine.AdvanceHardwareTo(finalAddress + 2);
-        Assert.Equal(0xFFFFFFFFu, U32(machine.ChipRam.Span.Slice(0x1000)));
+        machine.AdvanceHardwareTo(lastAddress + 2);
+        Assert.Equal(0xFFFF0000u, U32(machine.ChipRam.Span.Slice(0x1000)));
+        Assert.Equal(0x1002u, machine.GetDiskPointer());
+        Assert.Equal(0, machine.DiskDmaRemaining);
         Assert.False(machine.DiskDmaActive);
         Assert.NotEqual(0, machine.Intreq & 2);
         Assert.Null(machine.UnsupportedActiveFeature);

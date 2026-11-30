@@ -239,7 +239,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-BUS-001 | OCS undriven custom-register reads | DENISEID bounded digital model; physical edges OPEN | Previous-CCK DMA data / idle pull-ups implemented for absent `$DFF07C`. Electrical decay, refresh/dummy cycles, coincident edges and other write-only register read side effects are not certified. See [evidence boundary](TOWER_ASSAULT_INVESTIGATION.md#hardware-evidence-and-model-boundary). |
 | LWA-RUNNER-001 | Scripted ZIP-entry media paths on Windows | Corrected 2026-09-26 | Resolve the host archive path separately while preserving `#/` and the entry. Four discriminating tests and the six-title [native regression suite](NATIVE_REGRESSION.md) verify direct ZIP-entry swaps. The [original reproduction](NATIVE_CORPUS_2026-09-21.md#runner-scripted-zip-entry-paths-on-windows) remains historical evidence. |
 | LWA-DISK-001 | Request sampling / slots | OCS read grant positions measured; coincident edges OPEN | Stable read occupancies of one, two and three request the last one, two and three slots on the line. Six phase cases cover deferred arrivals and exact grants. Capture FIFO arrivals coincident with the H1 sample and DMA enables on hardware. ECS and write request sampling remain open. See [Paula bus capture](https://www.techtravels.org/2026/08/from-flux-to-filenames-335ms-inside-paula/). |
-| LWA-DISK-002 | Final word / completion IRQ | Unverified; OPEN | Tie RAM visibility, countdown and interrupt to a hardware-backed timeline. |
+| LWA-DISK-002 | Final word / completion IRQ | OCS final disk slot verified against WinUAE | Knin Peaks confirms the early completion case. Physical interrupt propagation and ECS slot timing remain open. |
 | LWA-DISK-003 | Cancel / rearm | Unverified; OPEN | Check accepted transfers across cancellation/disable/rearm. |
 | LWA-DISK-004 | Non-WORDSYNC alignment | Unverified; OPEN | Vary start strobe across all bit positions. |
 | LWA-DISK-005 | Partial words / drive transitions | Unverified; OPEN | Investigate a transition-related read failure. |
@@ -501,8 +501,39 @@ word arrives to an empty receive FIFO with no earlier word pending, it ends the
 transfer without queuing that word and latches DSKBLK at serial completion.
 The Interference track-149 replay verifies that the final word is omitted in
 CopperScreen and WinUAE. The captures exercise different serial and FIFO phases.
-Physical length and interrupt timing, especially when the final serial word
-arrives between request sampling and the last accepted slot, remain open.
+
+On OCS, OUTC can also complete a read when the last serial word is still
+queued in Paula. It arrived after the line request sample. The granted word
+writes to RAM, the remaining FIFO word is discarded, and DSKBLK is latched
+on that output. The tests place the late arrival on both sides of address
+acceptance and exercise the same boundary with the slow serial receiver.
+[Commodore hardware manual, disk DMA](https://www.theflatnet.de/pub/cbm/amiga/AmigaDevDocs/hard_8.html)
+and [WinUAE 6.0.3 final-slot completion](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/disk.cpp#L3729-L3754).
+
+Knin Peaks exposes this case in its 542-word read loop. On the first
+track-98 attempt, the old model waits until the first sync of sector 4
+has passed before raising DSKBLK. The rearmed read discards the second
+sync as its initial match. The raw buffer contains sector 4's data but
+its missing sync keeps the guest scanner from finding the sector.
+An offline decode recovers all eleven sectors and validates their
+checksums after restoring the marker alone.
+The corrected PAL OCS replay reads all eleven sectors on the first
+attempt. Across tracks 95–119, the loader issues 275 reads, down
+from 418 and equal to WinUAE. All 163,840 visible menu pixels match
+the reference. The production replay enters the F3 end part. The
+6,500 and 10,000 field images match all 201,072 compared pixels,
+while some intervening animated frames differ at the sampled indices.
+The production solution builds and the engine suite passes 1,674
+tests with seven optional native skips. Media provenance, raw buffers
+and captures are retained locally under `artifacts/demo-accuracy/knin-peaks/`.
+
+The production Interference regression replay returns to the silent
+disk intro at field 36,000. All six sampled late checkpoints from
+22,000 through 24,500 match WinUAE. The final intro retains the
+previously observed animation phase difference. The replay is retained
+locally under `artifacts/demo-accuracy/interference/ocs-disk-early-completion-36000/`.
+
+Physical interrupt propagation and ECS final-slot timing remain open.
 
 ### LWA-DISK-003 — Cancellation and rearming
 
@@ -918,9 +949,9 @@ observed disk and DMACON raster positions put audio enable about
 5.72 ms after the default native run's corresponding interval and
 2.92 ms before the parked-position run's interval. Cold startup
 therefore contributes most of the offsets observed in the PCM captures.
-The remaining interval differences and the effect of the final serial
-word arriving after the last line request sample require separate
-qualification under [LWA-DISK-002](#lwa-disk-002--final-word-length-and-completion-interrupt).
+The remaining post-load interval differences are open.
+The later Knin Peaks replay qualifies the OCS late-arrival case under
+[LWA-DISK-002](#lwa-disk-002--final-word-length-and-completion-interrupt).
 The disk traces, RAM probes and clock comparison are retained locally
 under `artifacts/demo-accuracy/interference/current-9104c97-disk-tail/`.
 
