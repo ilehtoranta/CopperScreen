@@ -2714,9 +2714,10 @@ and PAL A500 configuration above.
 The [Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/1b1bcc82c1b41def44fb1124ee176873b2945cab)
 also reached the pursuit at field 18,293 using the development package
 `1.5.20-dev.robocop-eor.2`. The unplugged control showed Access Denied
-at field 3,000. The 535 interpreter behavior tests and 1,673 engine
-tests passed. Seven optional native tests were skipped. The P.P. Hammer
-ladder replay matched all three retained bitmaps.
+at field 3,000. The full Copper68k Release suite at the correction
+commit passed 5,948 tests and skipped 109. CopperScreen engine
+diagnostics passed 1,673 tests and skipped seven optional native tests.
+The P.P. Hammer ladder replay matched all three retained bitmaps.
 
 The Windows x64 Release solution at `2e71df0` built with zero warnings
 using the published dependencies and using the trial CPU package with
