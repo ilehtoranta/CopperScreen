@@ -522,6 +522,35 @@ visible, with color differences where stars overlap the edges.
 This replay was qualified while the shipped package was 1.5.19. The
 CopperStart filesystem service accepted only 1.5.19 at the time.
 
+On `d9c2b6b` with published Copper68k 1.5.20, both CPU profiles
+complete 34,000 fields with one drive and the default spindle position.
+The MC68010 continues past the earlier halt and reaches the WinUAE
+checkpoint PC `$0308AC` on field 7,500. Both runs end at `$030CAA`
+with audio DMA and interrupt enables cleared. Each matches both title
+cards and all fourteen ending captures against its corresponding
+WinUAE CPU profile. All sampled starfield border positions are visible
+on both profiles, with color differences where sprites overlap.
+An MC68010 control using the 73,628-cell WinUAE parked spindle
+position also reaches the ending and matches the same sixteen images.
+
+The extended IPL fixture matches all thirteen WinUAE return PCs on
+each CPU. All four engine interrupt-sampling tests and 573 selected
+CPU tests at the Copper68k 1.5.20 tag pass. The engine diagnostics
+report 1,674 passed and seven optional native tests skipped. All 186
+CopperDisk tests pass. The production solution restore could not
+resolve CopperStart.FileSystem.Service 0.5.0-dev.16 from the configured
+package source. The standalone Release runner builds and runs with
+the published CPU package.
+
+The same-field image totals are 29 of 136 on MC68000 and 19 of 136
+on MC68010. A dense MC68000 replay finds exact matches for WinUAE
+fields 250, 500, 1,750 and 3,500 at native fields 247, 499, 1,748
+and 3,481 respectively. The sampled animation has a varying phase
+difference. Physical IPL sampling and full audio/video alignment
+remain open. See the replay and fixture captures under
+`artifacts/demo-accuracy/made-in-croatia/main-d9c2b6b-*/` and the
+comparison results under `artifacts/demo-accuracy/made-in-croatia/main-d9c2b6b/`.
+
 ## Disk assumptions
 
 ### LWA-DISK-001 — Request sampling and slot ordering
