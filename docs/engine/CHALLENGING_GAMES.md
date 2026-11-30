@@ -1342,6 +1342,21 @@ in the elapsed cycle count. The final CPU, hardware and output
 fingerprints are `0xA805F4D671E861DF`, `0x512FB64DF8FCD202` and
 `0x5F8055C60903C232`. No unsupported feature was reported.
 
+The [ladder replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-v4.json)
+extends the route with 224 inputs from boot. It crosses the lower
+corridor, jumps onto the hanging ladder at field 13,766 and reaches
+the passage above it. Leftward input stops at the red lock by field
+13,957 with one life remaining. The locked route and room exit remain
+unverified. Use `--frames 13957` and `--boot-probe-interval 13766`
+with the same original disk and PAL A500 configuration.
+
+The unmodified Release engine from `636b401` reproduces the stepped bitmap
+and Chip RAM at both fields. The final bitmap SHA-256 is
+`DC1520C21433D5D10807EBA703DE3A31D03986CF8F42B79E61212030C1ED97CD`.
+The final CPU, hardware and output fingerprints are
+`0x71E2325497EBAE7B`, `0xBF6D0C1E9C8210AF` and
+`0x4D0E124E142335B8`. No unsupported feature was reported.
+
 #### Kickstart timing with Copper68k 1.5.17
 
 Changing only the Copper68k package from 1.5.16 to 1.5.17 in a paired
