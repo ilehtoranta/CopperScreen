@@ -85,8 +85,11 @@ public sealed class LightweightVideoTests
         Assert.Equal(Red, Pixel(frame, 144, 44));
     }
 
-    [Fact]
-    public void OcsHorizontalWindowCarriesAcrossRastersUntilItsStopMatches()
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(225, true)]
+    public void OcsHorizontalWindowCarriesAcrossRastersUntilItsStopMatches(
+        int stopWriteClock, bool stopAlreadyPassed)
     {
         using var machine = CreateStoppedMachine();
         const uint custom = LightweightA500Machine.CustomBase;
@@ -101,15 +104,17 @@ public sealed class LightweightVideoTests
         WriteAt(44, 64, LightweightRegisters.BpldatFirst, 0xFFFF);
         WriteAt(44, 80, LightweightRegisters.BpldatFirst, 0xFFFF);
         WriteAt(45, 64, LightweightRegisters.BpldatFirst, 0xFFFF);
-        WriteAt(45, 100, LightweightRegisters.Diwstop, 0x2CC1);
+        WriteAt(45, stopWriteClock, LightweightRegisters.Diwstop, 0x2CC1);
         WriteAt(46, 64, LightweightRegisters.BpldatFirst, 0xFFFF);
+        WriteAt(47, 64, LightweightRegisters.BpldatFirst, 0xFFFF);
         machine.ExecuteFrame();
 
         var frame = machine.Framebuffer.Span;
         Assert.Equal(Blue, Pixel(frame, 129, 44));
         Assert.Equal(Red, Pixel(frame, 161, 44));
         Assert.Equal(Red, Pixel(frame, 129, 45));
-        Assert.Equal(Blue, Pixel(frame, 129, 46));
+        Assert.Equal(stopAlreadyPassed ? Red : Blue, Pixel(frame, 129, 46));
+        Assert.Equal(Blue, Pixel(frame, 129, 47));
 
         void WriteAt(int line, int clock, ushort register, ushort value)
         {
@@ -118,6 +123,32 @@ public sealed class LightweightVideoTests
             machine.AdvanceHardwareTo(time);
             Write(machine, custom + register, value, ref time);
         }
+    }
+
+    [Theory]
+    [InlineData(0xC5, false)]
+    [InlineData(0xC6, false)]
+    [InlineData(0xC7, false)]
+    [InlineData(0xC8, true)]
+    public void OcsHorizontalWindowComparesBothTailCountsBeforeRollover(
+        int stopLowByte, bool carries)
+    {
+        using var machine = CreateStoppedMachine();
+        const uint custom = LightweightA500Machine.CustomBase;
+        long cycle = machine.Cycle;
+        Write(machine, custom + 0x180, 0x000F, ref cycle);
+        Write(machine, custom + 0x182, 0x0F00, ref cycle);
+        Write(machine, custom + LightweightRegisters.Diwstrt, 0x2CA0, ref cycle);
+        Write(machine, custom + LightweightRegisters.Diwstop, (ushort)(0x2C00 | stopLowByte), ref cycle);
+        Write(machine, custom + LightweightRegisters.Bplcon0, 0x1000, ref cycle);
+
+        cycle = 44L * LightweightClock.CpuCyclesPerLine +
+            64L * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(cycle);
+        Write(machine, custom + LightweightRegisters.BpldatFirst, 0xFFFF, ref cycle);
+        machine.ExecuteFrame();
+
+        Assert.Equal(carries ? Red : Blue, Pixel(machine.Framebuffer.Span, 129, 44));
     }
 
     [Fact]

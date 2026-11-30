@@ -360,6 +360,24 @@ diverge from the historical Lotus III baseline at the field-1,000 Chip
 RAM capture. Physical timing and general active blitter behavior
 outside the exercised paths require further evidence.
 
+Later runs with Copper68k 1.5.19 exposed a left-edge difference in the
+credits. The same 211 native captures match byte for byte before and
+after the floppy timing change. With `DIWSTOP=$22C7`, the WinUAE DMA
+trace shows an OCS horizontal-window stop at Denise count `$1C7`
+before rollover. CopperScreen now includes `$1C6` and `$1C7` in the
+rollover decision beyond the rendered raster. A stop written after
+its comparison point leaves the window open across that rollover.
+Focused tests cover the last rendered count, both tail counts, the
+first unreachable count and the late write.
+
+The corrected replay with Copper68k 1.5.19 reaches the active credits
+loop at 38,028 fields with live PCM. All 161 credits captures, all
+216 scene-window captures and all 31 distinct terrain images match
+WinUAE pixel for pixel. The common offset for the credits and scene
+windows is zero fields in this replay. The Hardwired control also
+completes 42,000 fields with identical tracker records, all 149
+screenshots and the overlapping PCM window.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)

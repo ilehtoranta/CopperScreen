@@ -14,6 +14,7 @@ internal sealed partial class LightweightVideo
     internal const int PalRasterWidth =
         LightweightClock.CpuCyclesPerLine / LightweightClock.CpuCyclesPerColorClock * 2;
     internal const int PalRasterHeight = LightweightClock.PalLongFieldLines;
+    private const int OcsDeniseLastHorizontalCount = 0x1C7;
     private const int VisibleRasterXStart = 98;
     private const int VisibleRasterYStart = 26;
     private const int VisibleRasterYStop = 312;
@@ -1013,9 +1014,10 @@ internal sealed partial class LightweightVideo
         }
     }
 
+    // Denise compares $1C6 and $1C7 before rollover, beyond the output buffer.
     private void BeginOcsHorizontalWindow()
         => ResolveOcsHorizontalWindow(0, _horizontalWindowStart < PalRasterWidth &&
-            _horizontalWindowStop >= PalRasterWidth);
+            _horizontalWindowStop > OcsDeniseLastHorizontalCount);
 
     private void RefreshOcsHorizontalWindow()
     {
@@ -1032,7 +1034,7 @@ internal sealed partial class LightweightVideo
         var start = _effectiveDiwStart & 0xFF;
         var stop = (_effectiveDiwStop & 0xFF) + 0x100;
         _horizontalWindowStart = open ? -1 : start >= x ? start : PalRasterWidth;
-        _horizontalWindowStop = stop >= x ? stop : PalRasterWidth;
+        _horizontalWindowStop = stop >= x ? stop : int.MaxValue;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
