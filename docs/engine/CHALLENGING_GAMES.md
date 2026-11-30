@@ -2991,6 +2991,17 @@ interrupt observation still needs a phase-aligned WinUAE trace.
 The instrumentation and logs are in
 `artifacts/paula-output-field-probe/robocop-paula-slot-causality/`.
 
+The CPU trace reproduces both field-hash logs and links this earlier
+request to the guest's DMA writes. Both runs enter the level 4
+handler from `$019D3C` 20 board cycles after latching the loop
+request. At entry the CPU-visible request mask is `$07C0` and
+INTENA is `$4228`, so channel 2 is the only enabled source.
+The handler reads INTREQR at `$03455A` and disables channel 1
+at `$0345E6`. In the old run it handles a second channel 1
+request before disabling channel 2 at `$03462A`. The CPU
+dispatch, register reads and writes are retained in
+`artifacts/paula-output-field-probe/robocop-paula-cpu-interrupt/`.
+
 ## Secondary compatibility checks
 
 ### Sly Spy: Secret Agent
