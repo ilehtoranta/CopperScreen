@@ -570,6 +570,35 @@ the exact filesystem service package from its release archive.
 The candidate replays and comparisons are retained under
 `artifacts/demo-accuracy/rampage/copy-bus-slot-23479/movea-candidate/`.
 
+The MC68000 predecrement `MOVEM.L` fix makes the final queue
+refill follow the register writes even when those writes cross the
+nominal retirement cycle. The next `SUBQ.W` then fetches `$031108`
+before `MOVEA.L` reads the source. The later `MOVEM.L` writes all
+16 words before fetching `$03111C`, in the same order as WinUAE.
+[WinUAE cycle-exact MOVEM generator](https://github.com/tonioni/WinUAE/blob/6030/gencpu.cpp#L4641-L4746)
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/b1b852c4d68c0447574b9c41a669449681e9009c)
+
+All five standalone fixtures match the observed WinUAE CPU transfer
+sequences, including all 361 transfers captured in the control with
+a register save and both DMA channels. The three-bitplane control
+and the Copper plus three-bitplane control without the register
+save match every bus slot across 695 and 351 transfers, respectively.
+Three other fixtures retain slot offsets. The no-DMA copy spans
+1,530 CCK in CopperScreen and 1,529 in WinUAE. The candidate passes
+550 focused CPU tests and 1,676 engine diagnostics, with seven
+optional engine tests skipped. Comparison scripts and traces are
+retained under `artifacts/demo-accuracy/rampage/copy-bus-slot-23479/`.
+
+The local `MOVEM.L` candidate completes all 38,028 fields with
+nonzero PCM and matches all 908 × 313 credits pixels from the
+`MOVEA.L` candidate. The copy still begins at native field 23,481,
+raster 282, CCK 10. The player still reads `$80` at script `$5A3F`.
+The foreground initializer writes `$0536` to `$02A7BA` at raster
+308, CCK 15 of native field 23,571, and Paula receives `$0536` at
+raster 2, CCK 118 of the next field. The `AUD0LEN` race against
+the WinUAE write of `$0689` remains open. This replay used a local
+development package. The production build resolves Copper68k 1.5.20.
+
 Starting a stopped CIA one-shot by writing the high latch byte
 now fills the E-clock input pipeline used by a force-load start.
 With latch `$0004`, the boot fixture measures 80 CPU clocks from
