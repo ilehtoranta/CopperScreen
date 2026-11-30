@@ -1126,6 +1126,18 @@ timing within that interval remains open. The traces and comparisons
 are retained under
 `artifacts/demo-accuracy/interference/scene-phase-effeb42/`.
 
+The next comparison observes entry to the decompressor at PC
+`$0217A8` in field 18,789 on both runs. All 38 sampled decompressed
+bytes match by PC, address and value. The sampled writes at
+`$04C000` match in field 18,811. At `$048000` the writes fall in
+fields 18,821 and 18,822, and the observed field difference persists
+through the final output bytes at `$032000`. The isolated Copper68k
+1.5.20 core matches all 202 nominal cycle checks for the sampled
+68000 instruction forms, including register-controlled shifts and
+rotates, `DBRA`, and predecrement byte copies. Chip bus grants and
+elapsed timing still require comparison under the scene's DMA load.
+[MC68000 timing tables](https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf).
+
 The Hardwired control completes 42,000 fields and matches all 408
 baseline images, the field trackers and PCM. The Release runner builds.
 The engine diagnostics report 1,674 passed and seven optional native
