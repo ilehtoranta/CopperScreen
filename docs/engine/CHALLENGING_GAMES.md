@@ -453,9 +453,13 @@ board cycles earlier. The final BMP SHA-256 is
 `3EA78E428B844163BC74D07775C63DAF77015BA9C925F0F8F2125C46F260335B`.
 
 The cold `443e570` Release replay with Copper68k 1.5.20 matches the
-`d26bcb0` replay at field 137,802. The complete bitmap, Chip RAM,
-machine snapshot and AGA display registers match byte for byte at
-board cycle 19,581,845,214. The evidence is in
+`d26bcb0` replay at field 137,802 and at the final fortress checkpoint,
+field 171,782. The complete bitmap, Chip RAM, machine snapshot and AGA
+display registers match byte for byte at both checkpoints. Both runs
+finish at board cycle 24,410,471,171 with CPU, hardware and output
+fingerprints `0x736BC682981A98B1`, `0x2DCFC355DAE12E9B` and
+`0x3416890D2A4235B3`. Both report nonzero PCM and no unsupported feature.
+The evidence is in
 `artifacts/challenging-games/banshee/mission1-extended-b24/release-443e570-banshee-official-1520-fortress/`.
 
 Append the [916-event continuation](../../CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-mission3-fortress-continuation.json)
