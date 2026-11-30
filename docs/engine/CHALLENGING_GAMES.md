@@ -1079,6 +1079,40 @@ collide with refresh at the line wrap still differ in the isolated
 seven-plane late-enable case. The later stages and physical A1200
 timing remain unverified.
 
+The [AGA refresh collision probe](../../scripts/generate-aga-refresh-collision-probe.ps1)
+reproduces the four-plane late enable seen at field 7,222 of the
+SPS 0415 Bulberry Hill replay. Boot both generated disks with
+Kickstart 3.0 on a PAL A1200 with 2 MiB of Chip RAM.
+
+```powershell
+./scripts/generate-aga-refresh-collision-probe.ps1 -Path refresh.adf
+./scripts/generate-aga-refresh-collision-probe.ps1 -Path earlier-modulo.adf -EarlierOddModulo
+```
+
+The second disk changes BPL1MOD from `-44` to `-56` on raster
+`$39`. Both disks program `-44` and the same BPL1 and BPL3
+pointers on raster `$3A` before enabling DMA. In WinUAE 6.1
+beta 24, the merged refresh register values on raster `$3B`
+are `$014` at CCK `$03` and `$110` at CCK `$05`. The first
+ordinary BPL3 read then returns `$AAAA` from `$07FFF8` on the
+first disk and `$CCCC` from `$07FFEC` on the second. The BPL1
+read returns `$F0F0` from `$080022` on both. Plane 1 appears red
+and plane 3 green. The two 720×568 WinUAE screenshots differ
+only on rows 64 and 65, which show the doubled diagnostic line.
+The comparison works from the screen without an emulator
+debugger. The expected pattern on physical Alice remains open.
+[WinUAE refresh and bitplane output](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/custom.cpp#L11795-L11853)
+
+In the ZooL 2 timing experiment, holding the bitplane sequencer
+at the odd-length rollover moves the last BPL1 request onto a
+refresh slot. The CPU's first differing transfer is a write to
+`$053268` that completes four motherboard clocks earlier.
+The next differing read is VHPOSR, `$2569` in the experiment
+and `$256B` in the baseline. The game incorporates that value
+into two Chip RAM words. The field 7,222 bitmaps match. The
+candidate still needs the refresh pointer and register effects
+measured above before it can reproduce the collision.
+
 The Banshee mission openings, Lemmings 3 Egyptian scroll, RoboCop 3
 gyropack and P.P. Hammer movement replays retained their final CPU,
 hardware and output fingerprints and all 587 paired bitmap captures.
