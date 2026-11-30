@@ -672,6 +672,17 @@ seven scene captures match exactly. Comparisons are retained under
 `artifacts/demo-accuracy/rampage/copy-handler-23479/mulu-candidate/`
 and `artifacts/demo-accuracy/rampage/copy-handler-23479/hardwired-mulu-control/`.
 
+The per-field copy trace records 22 more loop-entry fetches in
+CopperScreen by the end of aligned fields 23,568 and 23,570.
+The native counts include four repeated destination pointers.
+CopperScreen fetches the return instruction at field 23,571,
+raster 305, CCK 54. The WinUAE return belongs to the next aligned
+field. In the 23,491 and 23,493 comparison window, measured
+loop spans in both runs range from 189 to 195 CCK. CopperScreen
+fetches the interrupt return instruction 88 CCK earlier and the
+first copy-loop instruction 14 CCK later. The progress trace is
+retained in `copy-handler-23479/mulu-copy-progress/`.
+
 Starting a stopped CIA one-shot by writing the high latch byte
 now fills the E-clock input pipeline used by a force-load start.
 With latch `$0004`, the boot fixture measures 80 CPU clocks from
