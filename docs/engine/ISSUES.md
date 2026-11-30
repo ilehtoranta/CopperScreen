@@ -1022,8 +1022,28 @@ at field 1,100.
 A matched one-drive Demo Mix 05 replay completes 4,000 sampled
 fields with the animated spheres and scrolling text. Five of 20
 fixed-field captures match and the native sample contains PCM.
-The interleaved register writes and the clear timing across
-different starting beam positions still need a matched trace.
+
+Matching the demo's BLTSIZE beam position gives 11,804 CCK in
+both engines and identical addresses and values for all 5,100
+writes. Write 39 is the first mismatch in slot timing. WinUAE's
+Paula fetches AUD1 at raster 241, CCK 16. CopperScreen services
+that channel on the next raster and uses this slot for the
+blitter. Only 1,694 demo write slots align across the entire
+clear. In a standalone two-plane probe with a Copper-selected
+start, the clear and its eight interleaved register writes
+match all 5,100 write slots, addresses and values. The probe
+completes in 13,264 CCK with the CPU stopped and audio DMA off.
+
+### TLC Lotus II live channel transition
+
+An isolated ascending area blit switches from `BLTCON0=$0900`
+to `$0FE2` at five matched Copper write positions. The PAL OCS
+fixture starts each case with fresh pointers and a destination
+prefilled with `$A55A`. CopperScreen writes one extra late
+destination word in three cases and misses an early destination
+transfer in the other two. Five words differ in the final RAM
+dump, one per case. The register-write and destination timing
+differences remain open.
 
 ## Resolved defects and implemented gaps
 
