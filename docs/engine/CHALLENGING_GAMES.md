@@ -946,7 +946,7 @@ climb.
 ### Retimed world openings
 
 At field 2,000, the `147a9da` replay shows the helmet and backpack
-for window 25. The CIA reload build 2b8789 shows the book pose
+for window 25. The CIA reload build `e2b8789` shows the book pose
 for the same window. The prompt on 2fa175b has the same bitmap. The earlier Swan Lake and Mental Blockage input files
 stop at the code wheel on `2fa175b`. The retimed inputs answer the
 observed challenge with the original wheel and use the game's menus
@@ -1121,6 +1121,12 @@ bitmap and Chip RAM byte for byte with all 79 inputs. The CPU,
 hardware and output fingerprints are `0x962FF28026DE242A`,
 `0xD9B9016FC73A19EE` and `0xEC559286D777B16F`. The room exit
 remains unverified.
+
+After the floppy timing change in `667fdb9`, the same 79 inputs
+produce 28 of the 29 earlier bitmaps. The 1,046 changed pixels at
+field 5,400 belong to the start prompt. The field 8,334 bitmap,
+Chip RAM and final CPU and hardware fingerprints match. The run's
+output fingerprint is `0x742784DA61DA1ED2`.
 
 #### Kickstart timing with Copper68k 1.5.17
 
@@ -1502,6 +1508,21 @@ in DF0. The results screen matches CopperScreen field 14,848 at all
 163,840 sampled RGB pixels across WinUAE columns 58–697 and even rows
 34–544. The WinUAE screenshot SHA-256 is
 `9B94CB3CA733CD6B8841C315803FFEDE47321054F914C8FF85998DDAF14E4F5C`.
+
+#### Egyptian startup after the drive READY change
+
+With the same four IPFs, Copper68k 1.5.19 and the recorded Egyptian
+inputs, `667fdb9` draws the first temple at field 11,000. The
+`7a3ebe9` capture at that field is black during the transition.
+At field 5,500 the two bitmaps match and Chip RAM already differs.
+
+A diagnostic build keeps the new floppy code and restores only the
+previous half-second motor-to-READY duration. Its bitmaps, Chip RAM and
+board cycle counts match `7a3ebe9` at fields 1, 5,500 and 11,000. This
+isolates the startup shift to the READY duration in this PAL A1200
+replay. The current 5,872-line delay changes the timing assumed by the
+recorded rescue. The full Egyptian route on that delay is still under
+test.
 
 ### Egyptian level 2 and scrolling
 
@@ -2118,6 +2139,13 @@ is the Game Options fade at field 4,250. The text occupies the same
 pixels and 1,608 of those pixels differ in color. A field-by-field
 capture reproduces the earlier bitmap byte for byte on the next
 field with Copper68k 1.5.19.
+
+The floppy change `667fdb9` retains the original-disk gyropack entry
+with Copper68k 1.5.19. The field 10,500 capture matches all 18,381
+sampled WinUAE HUD pixels. The unplugged control displays Access Denied
+at field 3,000. Both runs reached their requested fields without an
+unsupported feature report. The separate engine diagnostics passed
+1,661 tests with seven optional skips.
 
 
 ### Movie Adventure pursuit
