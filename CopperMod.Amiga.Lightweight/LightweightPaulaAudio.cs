@@ -369,20 +369,21 @@ internal sealed partial class LightweightPaulaAudio
             {
                 _dmaInputCycle = long.MaxValue;
                 _pendingDiscard = _discardRequest;
-                _pendingReload = !_pendingDiscard && _remainingWords == 0;
-                _pendingAddress = _pendingReload ? Location : _currentAddress;
+                _pendingReload = !_pendingDiscard && _remainingWords == 1;
+                _pendingAddress = _currentAddress;
                 _pendingRemainingWords = _pendingDiscard
                     ? _remainingWords
-                    : (_pendingReload ? LengthWords : _remainingWords) - 1;
+                    : _pendingReload ? LengthWords : _remainingWords - 1;
                 _dmaOutputCycle = cycle + 2;
             }
             if (_dmaOutputCycle == cycle)
             {
                 _pendingData = machine.ReadChipWordBus(_pendingAddress);
-                // The startup restart loads AUDxLC after the discarded bus read.
-                _currentAddress = (_pendingDiscard ? Location : _pendingAddress + 2) & machine.DmaAddressMask;
+                // The restart request loads AUDxLC for the next transfer.
+                var restart = _pendingDiscard || _pendingReload;
+                _currentAddress = (restart ? Location : _pendingAddress + 2) & machine.DmaAddressMask;
                 _remainingWords = _pendingRemainingWords;
-                if (_pendingReload && !_pendingDiscard && _hasOutputWord)
+                if (_pendingReload && _hasOutputWord)
                     _delayedInterrupt = true;
                 _dmaOutputCycle = long.MaxValue;
                 _dmaLoadCycle = cycle + 2;

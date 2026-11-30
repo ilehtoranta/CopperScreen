@@ -1063,6 +1063,39 @@ The remaining differences in bus and sample timing are open. See
 `artifacts/demo-accuracy/interference/main-799b343/` for the
 reference and native comparisons.
 
+The follow-up captured accepted Paula reads through the same passage.
+Before the mismatch, all 555 reads in one aligned field match by
+raster, channel, address and word. Around field 20,040, the matched
+left-channel reads have different raster offsets on channels 0 and 3.
+The first differing restart addresses reproduce in a short PAL OCS
+boot fixture.
+
+The last read of a DMA block now uses the current pointer and loads
+AUDxLC for the next transfer. Paula reloads its length for the next
+block. Previously, updating AUDxLC between those two reads could
+change the address of the first read after the write. It could also
+leave the wrong address for the discarded read when DMA next starts.
+The one-word loop and the one-to-two-word loop each match all 23
+captured WinUAE reads, including both reloads. The focused engine
+test checks the old-word read, the pointer reload and the next word.
+[Commodore audio state machine](https://amigadev.elowar.com/read/ADCD_2.1/Hardware_Manual_guide/node00F2.html)
+[WinUAE cycle-exact pointer update](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/custom.cpp#L11663-L11676).
+
+The corrected Interference run completes 36,000 fields and preserves
+all 145 baseline images. All 24,760 fields of PCM match the baseline
+byte for byte. The corrected per-channel address sequences match
+WinUAE from field 19,868 through 19,901. The first
+remaining differences on all four channels appear at the next sample
+retrigger, at field 19,902. The audible transient remains open.
+The Hardwired control completes 42,000 fields and matches all 408
+baseline images, the field trackers and PCM. The Release runner builds.
+The engine diagnostics report 1,674 passed and seven optional native
+tests skipped. All 186 CopperDisk tests pass. Solution restore still
+requires CopperStart.FileSystem.Service 0.5.0-dev.16, which the
+configured sources did not provide.
+The traces, fixture generators and validation logs are retained under
+`artifacts/demo-accuracy/interference/paula-slots-dc7d197/`.
+
 The reference configuration uses WinUAE 6.0.3, PAL OCS, a 68000,
 Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. The comparator behavior
 also follows Commodore's [sprite DMA description](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node00C8.html).
