@@ -3043,11 +3043,35 @@ The reference shows the explosion with 99% efficiency. The CopperScreen
 capture shows a different pursuit phase at 94%. The reference INTREQR
 watch records PC `$02950A`, and its matched DMA disables come from
 `$C602DE`. The CopperScreen audio interrupt trace reads INTREQR
-from the handler at `$03455A`. Matching the interrupt sequence at the same
-gameplay phase remains open. The checkpoint, watches and byte-window
+from the handler at `$03455A`. The checkpoint, watches and byte-window
 comparison are in
 `artifacts/challenging-games/robocop-3/winuae-beta24-pursuit-audio/camera-throttle/`.
 [WinUAE GDB watchpoint documentation](https://github.com/tonioni/WinUAE/blob/master/README_unix.md#gdb-debugging)
+
+The retimed reference start restores the Officer Lewis briefing.
+All 128,000 cockpit pixels match CopperScreen field 15,750, sampled
+at native x=258–897 and y=44–243 with WinUAE coordinates
+`x - 184` and `2 * y - 51`. The same camera and throttle inputs
+then bring both engines to the 94% efficiency crash. The smoke
+and explosion captures have different animation phases.
+
+WinUAE reads the channel 2 final word at `$032810` and the reloaded
+word at `$05ACA6`, both `$0000`. The handler at `$03455A` reads
+INTREQR values `$07C0`, `$0740` and `$0640` once each. It clears
+channel 1 DMA at `$0345E6` between the second and third reads, and
+then clears channel 2 DMA at `$03462A` and acknowledges its request
+at `$03463A`. The corrected CopperScreen trace has the same sequence.
+The earlier CopperScreen engine handled `$0740` twice in this passage.
+
+The same reference inputs reproduce the sequence with individual
+watchpoint stops in WinUAE field 331. The last three measured intervals,
+starting at the channel 1 DMA disable, are 188, 182 and 40 CPU cycles
+in both traces. The first two CPU-only intervals differ by two and
+four cycles. WinUAE exposes debugger stop cycles, and CopperScreen
+records bus-access cycles. The physical DMA-output intervals remain
+unverified by these stop timings. The checkpoint alignment, logged
+accesses and stop positions are in
+`artifacts/challenging-games/robocop-3/winuae-beta24-pursuit-audio/`.
 
 #### Channel 2 loop interrupt probe
 
