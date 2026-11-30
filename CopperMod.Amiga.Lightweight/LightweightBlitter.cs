@@ -25,6 +25,7 @@ internal sealed class LightweightBlitter
     private const byte AreaStageY = 8;
     private const byte AreaDestinationInput = 1;
     private const byte AreaDestinationSecondClock = 4;
+    private const int LiveAreaDrainSlots = 4;
 
     private const ushort DmaconMaster = 0x0200;
     private const ushort DmaconBlitter = 0x0040;
@@ -136,6 +137,8 @@ internal sealed class LightweightBlitter
     private bool _areaSkipY;
     private byte _areaDestinationDelay;
     private bool _areaDestinationArmed;
+    private sbyte _areaRemainingDrainSlots;
+    private bool _areaRetainedDestination;
     private bool _pendingAreaWord;
     private bool _pendingAreaModuloEnabled;
     private int _destinationX;
@@ -170,6 +173,8 @@ internal sealed class LightweightBlitter
 
     internal void Reset()
     {
+        _areaRemainingDrainSlots = -1;
+        _areaRetainedDestination = false;
         _active = false;
         _beamStopped = false;
         _dmaEnabled = false;
@@ -407,6 +412,7 @@ internal sealed class LightweightBlitter
         _wordX = 0;
         _areaCompletionCycle = long.MaxValue;
         _aliceAreaReloadDelayed = delayedAliceReload;
+        _areaRemainingDrainSlots = -1;
         _startupRemaining = _alice && !delayedAliceReload ? 1 : 2;
     }
 
@@ -745,6 +751,13 @@ internal sealed class LightweightBlitter
         _areaResultCycle = long.MinValue;
         _areaChannelsChanged = false;
         _areaUsesLiveStages = false;
+        _areaRemainingDrainSlots = -1;
+        _areaRetainedDestination &= !_lineMode && _useD;
+        if (!_areaRetainedDestination)
+        {
+            _areaDestinationDelay = 0;
+            _areaDestinationArmed = false;
+        }
         _destinationX = 0;
         _areaDrainCycle = long.MaxValue;
         _areaCompletionCycle = long.MaxValue;
@@ -801,6 +814,8 @@ internal sealed class LightweightBlitter
             return;
         }
 
+        if (_areaRetainedDestination) AdvanceAreaDestinationLatch();
+
         // Startup requires an available control slot. Area startup also
         // defers when a waiting CPU has earned the next output.
         if (!machine.CanBlitterAdvanceControl(cycle) ||
@@ -811,6 +826,22 @@ internal sealed class LightweightBlitter
         }
 
         _startupRemaining--;
+        if (_areaRetainedDestination)
+        {
+            // The first available startup slot can drain the previous result
+            // through the new D pointer before either source is read.
+            var write = _areaDestinationArmed && _useD;
+            _areaRetainedDestination = false;
+            _areaDestinationDelay = 0;
+            _areaDestinationArmed = false;
+            if (write)
+            {
+                _pendingWriteValue = _areaResult;
+                _pendingAreaModuloEnabled = true;
+                AcceptAreaTransfer(cycle, AreaChannel.D, usesBus: true);
+                return;
+            }
+        }
         if (_startupRemaining != 0)
         {
             return;
@@ -1017,7 +1048,8 @@ internal sealed class LightweightBlitter
             case AreaChannel.D when usesBus:
                 if (!_disableOutput) machine.WriteChipWordBus(address, writeValue);
                 _pointerD = AddPointer(address, _descending ? -2 : 2);
-                if (_areaUsesLiveStages)
+                var startupDestination = !_areaUsesLiveStages && _startupRemaining != 0;
+                if (_areaUsesLiveStages || startupDestination)
                 {
                     if (_pendingAreaModuloEnabled)
                         _pointerD = AddModulo(_pointerD, _pendingAreaModulo, _descending);
@@ -1028,6 +1060,7 @@ internal sealed class LightweightBlitter
                     _pointerD = AddModulo(_pointerD, _pendingAreaModulo, _descending);
                 }
                 machine.SetBlitterPointerFromDma(LightweightRegisters.Bltdpth, _pointerD);
+                if (startupDestination) return;
                 break;
         }
 
@@ -1133,16 +1166,30 @@ internal sealed class LightweightBlitter
         _areaChannelsChanged = false;
     }
 
-    private void TryAcceptLiveAreaPhase(
-        long cycle,
-        LightweightA500Machine machine,
-        bool ownedBusThisCycle)
+    private void AdvanceAreaDestinationLatch()
     {
         // This latch runs on physical CCKs even when the input slot stalls.
         if ((_areaDestinationDelay & AreaDestinationSecondClock) != 0 && _useD)
             _areaDestinationArmed = true;
         _areaDestinationDelay = (byte)(((_areaDestinationDelay & AreaDestinationInput) << 1) |
             ((_areaDestinationDelay & 3) == AreaDestinationInput ? AreaDestinationSecondClock : 0));
+    }
+
+    private void TryAcceptLiveAreaPhase(
+        long cycle,
+        LightweightA500Machine machine,
+        bool ownedBusThisCycle)
+    {
+        if (_areaRemainingDrainSlots == 0)
+        {
+            // The sequencer stops after its final drain slots. A D signal
+            // still in the latch advances when the next blit clocks it again.
+            _areaRetainedDestination = _areaDestinationArmed || _areaDestinationDelay != 0;
+            FinishTermination(cycle, machine);
+            return;
+        }
+
+        AdvanceAreaDestinationLatch();
 
         if (_rowY == _height && _areaStages == 0 && _areaDestinationDelay == 0 &&
             !_areaDestinationArmed && _areaCompletionCycle == long.MaxValue)
@@ -1161,6 +1208,7 @@ internal sealed class LightweightBlitter
             !ShouldYieldToCpu(cycle, machine, ownedBusThisCycle);
         if (_delayedModuloWrites != 0) ApplyDelayedAreaModulos(cycle, !canAdvance, machine);
         if (!canAdvance) return;
+        if (_areaRemainingDrainSlots > 0) _areaRemainingDrainSlots--;
 
         var stages = _areaStages;
         var channel = GetLiveAreaChannel(stages);
@@ -1188,7 +1236,11 @@ internal sealed class LightweightBlitter
             if (_alice && _useD)
                 _areaCompletionCycle = cycle + 2 * LightweightClock.CpuCyclesPerColorClock;
             else
+            {
                 PublishMainCompletion(cycle, machine);
+                if (!machine.IsEcsAgnus)
+                    _areaRemainingDrainSlots = LiveAreaDrainSlots;
+            }
         }
 
         AcceptAreaTransfer(cycle, channel, channel != AreaChannel.Idle);

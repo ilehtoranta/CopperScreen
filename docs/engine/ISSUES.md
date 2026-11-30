@@ -1041,9 +1041,25 @@ to `$0FE2` at five matched Copper write positions. The PAL OCS
 fixture starts each case with fresh pointers and a destination
 prefilled with `$A55A`. CopperScreen writes one extra late
 destination word in three cases and misses an early destination
-transfer in the other two. Five words differ in the final RAM
-dump, one per case. The register-write and destination timing
-differences remain open.
+transfer in the other two before the correction. Five words
+differ in the final RAM dump, one per case.
+
+After the isolated first blit, WinUAE saves the inactive engine
+with a D signal still in its two delay latches. Clearing only
+those saved bits removes the early D write on the first startup
+slot after restore. CopperScreen now retires the live OCS area
+sequencer after its four eligible drain slots, preserving any
+D latch contents that have yet to reach the bus. A following
+area start can write the retained result through the newly
+programmed D pointer before fetching its first source.
+
+The five switch positions match WinUAE in each of the zero-result,
+nonzero-result and two-plane DMA controls. These comparisons include
+the complete sampled transfer sequences and guarded destination RAM.
+The 2,400-field intro preserves all 25 framebuffer, PCM and guest
+state snapshots compared with the preceding engine. Thirteen Chip
+RAM captures change. The reference coverage is OCS area mode with
+the sampled live channel transitions.
 
 ## Resolved defects and implemented gaps
 

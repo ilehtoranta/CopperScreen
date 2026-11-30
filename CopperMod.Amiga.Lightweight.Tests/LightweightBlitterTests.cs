@@ -13,6 +13,69 @@ public sealed class LightweightBlitterTests
         LightweightClock.CpuCyclesPerLine + (80 * LightweightClock.CpuCyclesPerColorClock);
 
     [Theory]
+    [InlineData(0x0FE2, 0x0000)]
+    [InlineData(0x0FF0, 0x55AA)]
+    public void AreaChannelChangeCanRetainADestinationForTheNextStartup(ushort control, ushort result)
+    {
+        using var machine = new LightweightA500Machine();
+        const uint list = 0x2000;
+        const ushort guard = 0xA55A;
+        const int cck = LightweightClock.CpuCyclesPerColorClock;
+        for (uint offset = 0; offset < 0x80; offset += 2)
+        {
+            machine.WriteChipWordDma(SourceA + offset, 0x55AA);
+            machine.WriteChipWordDma(DestinationD + offset, guard);
+            machine.WriteChipWordDma(DestinationD + 0x100 + offset, guard);
+        }
+
+        ConfigureArea(machine, 0x0900);
+        uint cursor = list;
+        for (var operation = 0; operation < 2; operation++)
+        {
+            var raster = 220 + operation * 7;
+            var destination = DestinationD + (uint)(operation * 0x100);
+            ushort[] commands =
+            [
+                (ushort)(raster << 8 | 0x05), 0x7FFE,
+                LightweightRegisters.Bltcon0, 0x0900,
+                LightweightRegisters.Bltcon1, 0,
+                LightweightRegisters.Bltcpth, (ushort)(SourceC >> 16),
+                LightweightRegisters.Bltcpth + 2, (ushort)(SourceC & 0xFFFF),
+                LightweightRegisters.Bltbpth, (ushort)(SourceB >> 16),
+                LightweightRegisters.Bltbpth + 2, (ushort)(SourceB & 0xFFFF),
+                LightweightRegisters.Bltapth, (ushort)(SourceA >> 16),
+                LightweightRegisters.Bltapth + 2, (ushort)(SourceA & 0xFFFF),
+                LightweightRegisters.Bltdpth, (ushort)(destination >> 16),
+                LightweightRegisters.Bltdpth + 2, (ushort)(destination & 0xFFFF),
+                LightweightRegisters.Bltsize, 0x0208,
+                (ushort)(raster << 8 | (0x45 + operation * 2)), 0xFFFE,
+                LightweightRegisters.Bltcon0, control
+            ];
+            foreach (var word in commands)
+            {
+                WriteWord(machine, cursor, word);
+                cursor += 2;
+            }
+        }
+        WriteWord(machine, cursor, 0xFFFF);
+        WriteWord(machine, cursor + 2, 0xFFFE);
+        WritePointer(machine, LightweightRegisters.Cop1lch, list);
+        WriteRegister(machine, LightweightRegisters.Copcon, 2);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x82C0);
+        WriteRegister(machine, LightweightRegisters.Copjmp1, 0);
+
+        machine.AdvanceHardwareTo(220L * LightweightClock.CpuCyclesPerLine + 192 * cck);
+        Assert.Equal(guard, ReadWord(machine, DestinationD + 0x10));
+
+        var retainedOutput = 227L * LightweightClock.CpuCyclesPerLine + 50 * cck;
+        machine.AdvanceHardwareTo(retainedOutput - cck);
+        Assert.Equal(guard, ReadWord(machine, DestinationD + 0x100));
+        machine.AdvanceHardwareTo(retainedOutput);
+        Assert.Equal(retainedOutput, machine.BlitterLastOutputCycle);
+        Assert.Equal(result, ReadWord(machine, DestinationD + 0x100));
+    }
+
+    [Theory]
     [InlineData(0x09F0)]
     [InlineData(0x0FF0)]
     public void AreaSourcesKeepOneWordAheadOfAnOverlappingDestination(ushort control)
