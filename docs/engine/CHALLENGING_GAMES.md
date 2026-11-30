@@ -324,6 +324,29 @@ The CPU, hardware and output fingerprints are `0xAFB7FA2841B09EEE`,
 `0x9D52F6A4A043AF28` and `0xCB5D21B591A4DF6D`. The final field had
 nonzero audio and reported no unsupported feature.
 
+The unmodified `30bca13` Release runner with Copper68k 1.5.19 replayed
+the same inputs after the floppy READY change. With
+`--boot-probe-interval 163538`, field 1 matches the previous bitmap
+and Chip RAM. The fortress bitmap matches byte for byte at field
+163,538. The final 2 MiB of Chip RAM differ at 50,804 byte offsets,
+and the capture is 99 board cycles earlier. The final Chip RAM
+SHA-256 is
+`C42C229D29AD3B9E87A7798C4DC9331F5FCDF0793DF2AF772680F6C02D99F605`.
+The CPU, hardware and output fingerprints are `0x85D3419BF7505D71`,
+`0x7CB5BD6119AD0E6F` and `0x387EAA2C1662EC6E`. The run had nonzero
+audio and reported no unsupported feature.
+
+An opening replay with the same inputs compared `7a3ebe9`, `667fdb9`,
+and a `667fdb9` diagnostic build that restores the earlier half-second
+motor-to-READY delay. Capture field 1 and every 1,350 fields through
+9,450 with `--boot-probe-interval 1350`. The default `667fdb9` run first
+differs in both the bitmap and Chip RAM at field 1,350. At field 9,450,
+the opening combat bitmap matches again, though Chip RAM and the aggregate
+output fingerprint differ. Restoring the previous delay matches all eight
+bitmap and Chip RAM pairs, all eight sampled board cycles, and all three
+terminal fingerprints. This isolates the opening divergence to the READY
+delay in this configuration.
+
 The Mission 3 boss victory, the independent WinUAE fortress
 comparison, the Mission 4 boss fight and physical A1200 output
 remain unverified.
