@@ -1022,6 +1022,47 @@ The later Knin Peaks replay qualifies the OCS late-arrival case under
 The disk traces, RAM probes and clock comparison are retained locally
 under `artifacts/demo-accuracy/interference/current-9104c97-disk-tail/`.
 
+On `799b343` with Copper68k 1.5.20, the one-drive main replay returns
+to the silent disk intro at field 36,000. Eight credits images and
+four other sampled main-route images match WinUAE at the same field.
+The hidden input replay reaches the interactive scene and runs through
+field 29,500 with audio active. Both runs complete without an
+unsupported-feature stop. The final intro and later animated hidden
+captures differ at the same field.
+
+Dense visual comparisons match the spacecraft and skull images at
+native fields 7,993 and 13,191, 59 fields ahead of these WinUAE image
+captures. Hidden-route fields 19,000 and 20,000 match native fields
+18,945 and 19,942. Within the 401-field searches around the reference
+intro at field 36,000 and the hidden scene at field 29,500, the best
+native images differ by 45,334 and 2,502 pixels respectively.
+
+The spacecraft and skull traces match all 968 and 3,132 transfers
+respectively by raster, destination register, address and word. The
+aligned native fields are 7,998 and 13,196 against WinUAE fields 8,052
+and 13,250. WinUAE's debug hpos is three units above the native CCK
+label on every matched transfer. All 270 shared output and state
+files from the diagnostic run match the Release run. The 237 focused
+sprite tests pass.
+
+The default native soundtrack first produces PCM on field 4,898.
+In thirteen of fourteen one-second windows, the WinUAE waveform is
+200–203 samples later (4.17–4.23 ms) using the same recording origin
+as above. The shorter windows around field 20,000 show a transient
+waveform difference that is strongest on the left channel and also
+appears in the prior native build after accounting for phase. The
+matching lag returns to its earlier range after the passage.
+
+The guest audio and DMA-control trace from fields 19,852 to 20,157
+contains the same 6,213 writes in both emulators by register, word and
+PC. The DMACON writes at `$03259C` and `$032192` are one field
+earlier in Lightweight. They set graphics DMA enables and contain no
+audio channel bits. All AUDx and ADKCON writes match by field and
+order. The diagnostic PCM exactly matches the Release prefix.
+The remaining differences in bus and sample timing are open. See
+`artifacts/demo-accuracy/interference/main-799b343/` for the
+reference and native comparisons.
+
 The reference configuration uses WinUAE 6.0.3, PAL OCS, a 68000,
 Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. The comparator behavior
 also follows Commodore's [sprite DMA description](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node00C8.html).
