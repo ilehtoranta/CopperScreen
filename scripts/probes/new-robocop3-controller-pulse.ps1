@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Path,
-    [switch]$Display
+    [switch]$Display,
+    [switch]$DirectionRelease
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,8 +14,16 @@ function LoadAddress([uint16]$Opcode, [uint32]$Address) {
     Word ($Address -band 0xFFFF)
 }
 function RecordCounters {
+    if ($DirectionRelease) {
+        for ($instruction = 0; $instruction -lt 16; $instruction++) { Word 0x4E71 }
+    }
     Word 0x38D2                  # MOVE.W (A2),(A4)+, port 2
     Word 0x38D3                  # MOVE.W (A3),(A4)+, port 1
+    if ($DirectionRelease) {
+        Word 0x7000              # MOVEQ #0,D0
+        Word 0x1010              # MOVE.B (A0),D0, sample the PA7 readback
+        Word 0x38C0              # MOVE.W D0,(A4)+
+    }
 }
 function WriteCustomWord([uint16]$Offset, [uint16]$Value) {
     Word 0x33FC                  # MOVE.W #value,$DFF000+offset
@@ -52,28 +61,51 @@ Word 0x0003; Word 0x0080         # ORI.B #$80,D3
 Word 0x0004; Word 0x0080         # ORI.B #$80,D4
 
 Word 0x38FC; Word 0xCAFE         # Result header.
-Word 0x1281                      # MOVE.B D1,(A1), PA7 input.
-Word 0x1082                      # MOVE.B D2,(A0), low latch.
-RecordCounters
-Word 0x1084                      # MOVE.B D4,(A0), high latch while input.
-RecordCounters
-Word 0x1082                      # Return the latch low.
-RecordCounters
-Word 0x1283                      # MOVE.B D3,(A1), PA7 output with low latch.
-RecordCounters
-Word 0x1084                      # First driven rising transition.
-RecordCounters
-Word 0x1084                      # Repeated high write.
-RecordCounters
-Word 0x1082                      # Driven falling transition.
-RecordCounters
-Word 0x1084                      # Second driven rising transition.
-RecordCounters
-Word 0x1082                      # Return the output low.
-RecordCounters
+if ($DirectionRelease) {
+    Word 0x1082                  # Start with the PRA latch low.
+    Word 0x1283                  # Drive PA7 low.
+    RecordCounters
+    Word 0x1281                  # Release the low output to input mode.
+    RecordCounters
+    Word 0x1084                  # Raise only the PRA latch in input mode.
+    RecordCounters
+    Word 0x1082                  # Lower only the PRA latch in input mode.
+    RecordCounters
+    Word 0x1283                  # Return to low output.
+    RecordCounters
+    Word 0x1084                  # Positive control: drive a rising edge.
+    RecordCounters
+    Word 0x1281                  # Release the high output to input mode.
+    RecordCounters
+    Word 0x1283                  # Return to high output.
+    RecordCounters
+    Word 0x1082                  # Drive a falling edge.
+    RecordCounters
+} else {
+    Word 0x1281                      # MOVE.B D1,(A1), PA7 input.
+    Word 0x1082                      # MOVE.B D2,(A0), low latch.
+    RecordCounters
+    Word 0x1084                      # MOVE.B D4,(A0), high latch while input.
+    RecordCounters
+    Word 0x1082                      # Return the latch low.
+    RecordCounters
+    Word 0x1283                      # MOVE.B D3,(A1), PA7 output with low latch.
+    RecordCounters
+    Word 0x1084                      # First driven rising transition.
+    RecordCounters
+    Word 0x1084                      # Repeated high write.
+    RecordCounters
+    Word 0x1082                      # Driven falling transition.
+    RecordCounters
+    Word 0x1084                      # Second driven rising transition.
+    RecordCounters
+    Word 0x1082                      # Return the output low.
+    RecordCounters
+}
 Word 0x38FC; Word 0xACED         # Result complete.
 
 if ($Display) {
+    $sampleSize = if ($DirectionRelease) { 6 } else { 4 }
     WriteCustomWord 0x096 0x7FFF # Switch off DMA while installing the list.
     WriteCustomWord 0x100 0x0200 # No bitplanes, color enabled.
     WriteCustomWord 0x180 0
@@ -87,7 +119,7 @@ if ($Display) {
     for ($sample = 0; $sample -lt 9; $sample++) {
         WriteColorBand (0x58 + 16 * $sample)
         Word 0x3E3C; Word 0x0F00 # MOVE.W #$F00,D7, red marks no change.
-        LoadAddress 0x3039 (0x25302 + 4 * $sample) # MOVE.W sample.L,D0
+        LoadAddress 0x3039 (0x25302 + $sampleSize * $sample) # MOVE.W sample.L,D0
         Word 0xBB40              # EOR.W D5,D0
         Word 0x0240; Word 0x0100 # ANDI.W #$100,D0
         Word 0x6704              # BEQ.S skipGreen

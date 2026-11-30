@@ -2214,6 +2214,34 @@ with and without the dongle. The physical dongle's input-mode response
 and electrical timing remain unverified.
 [WinUAE CIA write path](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/cia.cpp#L2016-L2026)
 
+With `-DirectionRelease`, the probe adds a PRA readback word after
+each JOY1DAT and JOY0DAT pair and samples after 16 NOPs. It separates
+a direction change that releases a low output from a PRA high write
+while PA7 is already an input. The end marker moves to `$25338`. The
+nine display bands still show JOY1DAT bit 8 relative to the first
+sample. The generated disk with `-Display -DirectionRelease` has SHA-256
+`DE8A12F24A2710DB47ABFB7F2709FEBB569B29872E7BA4E307CA5B5CFD321F36`.
+
+CopperScreen `30bca13` with Copper68k 1.5.19 completed both runs
+with the same Kickstart 1.3 ROM and boot-probe settings.
+
+| PAL A500 direction-release probe | Nine samples |
+| --- | --- |
+| CopperScreen CIA-A PRA bit 7, fitted and unplugged | `0 1 1 1 0 1 1 1 0` |
+| CopperScreen relative JOY1DAT bit 8, fitted | `0 0 0 0 0 1 1 1 1` |
+| CopperScreen relative JOY1DAT bit 8, unplugged | `0 0 0 0 0 0 0 0 0` |
+| WinUAE 6.1 beta 24 relative JOY1DAT bit 8, fitted | `0 0 1 1 1 0 0 0 0` |
+
+Both fitted counter traces stay steady when DDRA releases the low
+output. CopperScreen's CIA readback rises at that point and stays
+high across the input-mode latch writes. The WinUAE counter toggles
+on the input-mode high write. Both fitted counters toggle on the
+driven rising edge. The 8520 specification describes the port's
+passive pull-ups. The dongle's response to a direction-only release
+on a physical A500 remains unverified.
+[Commodore 8520 pin behavior](https://www.devili.iki.fi/Computers/Commodore/C1581/Service_Manual/Page_07.html)
+[WinUAE rising-latch change](https://github.com/tonioni/WinUAE/commit/2686fcfd84674707f5553ed8c1bedf5daaf6c620)
+
 With the accessory enabled, the PAL A500 replay passed protection and
 entered English Movie Adventure, including the Delta City introduction
 and the animated Mediabreak. A separate 11,600-field replay entered
