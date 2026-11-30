@@ -638,8 +638,11 @@ and `--boot-probe-interval 46000`. With LF line endings, the tape's
 SHA-256 is `012AE3FCADF79B93DAF95B0A874A32D4708621530EAF7C6D9E020DFE9998CBED`.
 The stepping patch, controls and raw captures are retained with the
 local Mission 4 evidence under `step-c33f5c1-mission4-aimed/`.
-A full run of the exported tape on the unmodified Release runner
-remains to be verified.
+The unmodified `7961cd1` Release runner replayed all 8,433 inputs
+from cold boot and reached the same ending. Its bitmap, Chip RAM and
+machine-state snapshot match the stepped runner byte for byte at
+fields 46,000 and 68,495. The final Chip RAM SHA-256 is
+`A4377B499C46C1FAE7E57824F16FD63C049ED34E49774AA06C4B2B82D8C53FE0`.
 
 ## Zool 2
 
@@ -1319,8 +1322,7 @@ and the Chip RAM SHA-256 is
 The CPU, hardware and output fingerprints are `0xBDDB2DCB05FAAB2D`,
 `0xC70B4F3B3BE30AD2` and `0xF9FDF53075EBC9DB`. The runner reported no
 unsupported features. Use `--frames 11258 --boot-probe-interval 9400`
-with the boot probe. The full stage exit and an independent WinUAE
-comparison of this continuation remain open.
+with the boot probe. The full stage exit remains open.
 [Bulberry Hill gameplay replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v4.json)
 
 The next continuation passes the hanging light, collects a token beside
@@ -1359,8 +1361,41 @@ gameplay tape, scrolled into the electrical hazard area and reached
 the hanging light with 630 points, 7% collected and three lives. A
 further joystick sequence crossed the electrical hazard and reached
 the passage beyond it. The two runs ended with different actor positions,
-scores and life counts. The first active-gameplay divergence and the
-full stage exit remain open.
+scores and life counts.
+
+The next comparison stopped WinUAE at Kickstart's level-3 interrupt
+entry on each vertical blank and checked the reported field before
+sampling the screen and game RAM. With the original scheduling, the
+game's latched direction and Fire word at `$051AF0` changed one
+field later in WinUAE. The projectile, movement counter and position
+also changed one field later. Advancing the WinUAE input sequence by
+one field brings the sampled input, projectile word, movement counter,
+player x/y and camera y into agreement across all 31 sampled fields.
+[WinUAE debugger input sequences](https://github.com/tonioni/WinUAE/blob/master/gdb_monitor.cpp#L3373-L3412)
+
+The correction removes all 56,896 playfield pixel differences at
+field 9,465 and all 63,134 at field 9,470, where the camera scrolls
+during the first jump. All 154,880 playfield pixels also match at the
+sampled fields 9,462, 9,480, 9,490, 9,500 and 9,520. Other captures
+still differ in parts of the scene and HUD.
+
+The [upper-passage replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v6.json)
+adds 33 inputs to the electrical hazard replay. CopperScreen crosses
+to the west wall, jumps back toward the hanging light and reaches
+the upper passage with 655 points, 8% collected and two lives. The
+unmodified `7961cd1` runner matches the stepped bitmap, Chip RAM
+and machine-state snapshot at field 12,469 byte for byte. The bitmap
+SHA-256 is `A48D730AF0754177BF39F73377BA0B1B2C46B8F3F01B61744BC5C53A0D63B131`.
+Use `--frames 12469 --boot-probe-interval 9300` with the boot probe.
+The runner completed all 163 inputs with no unsupported feature.
+
+The longer WinUAE run with the same input adjustment matches all
+154,880 playfield pixels at field 9,600. By field 9,800 the latched
+input still agrees, but the actor's position differs in game RAM.
+At field 12,469 WinUAE shows 665 points, 7% collected and two lives
+during a fade. The next comparison needs to locate the first remaining
+game-state difference between fields 9,600 and 9,800. The full stage
+exit remains unverified.
 
 ### Restarting AGA bitplane DMA inside the fetch window
 
