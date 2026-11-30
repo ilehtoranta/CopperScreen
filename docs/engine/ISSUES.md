@@ -862,6 +862,13 @@ The last window measures 33.3 ms. Normalized correlations range
 from 0.968 to 1.000. These are envelope measurements at 8.33 ms
 resolution. They leave the exact startup and sample phases open.
 
+A diagnostic replay starts DF0 at the 73,628th cell measured in
+the single-drive WinUAE savestate. CopperScreen then installs the
+music handler at the same field as WinUAE and the reference audio
+leads by 33.3 ms across all 14 sampled windows. The default drive
+position gives the smaller envelope offset. Both comparisons show
+a nearly constant soundtrack offset after loading.
+
 The reference configuration uses WinUAE 6.0.3, PAL OCS, a 68000,
 Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. The comparator behavior
 also follows Commodore's [sprite DMA description](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node00C8.html).
@@ -990,6 +997,33 @@ WinUAE 6.1 beta 24 on the two driven PA7 rising edges and the unplugged
 control. A rising PRA latch write with PA7 configured as input changes
 WinUAE's JOY1DAT bit 8 and leaves CopperScreen's bit steady. Confirm the
 input-mode response and transition timing on a physical dongle.
+
+### Hotbleeps and Eye Qlazer masked Copper WAIT replays
+
+Both titles complete 2,200 sampled fields on CopperScreen `5adff37`
+with Copper68k 1.5.19 and on WinUAE 6.0.3. The reference savestates
+confirm one PAL OCS floppy drive. The two native traces retain all
+115 captured files per title from the uninstrumented replays.
+
+Hotbleeps matches 2,928 sampled Copper reads by address and value
+in each of three consecutive native fields, including both words
+of all 26 masked WAITs. Each reference read has the same three-CCK
+offset in the trace numbering. The rendered fire matches pixel
+for pixel at fields 400, 500, 1,800 and 2,200. Other sampled fields
+have different effect colors and positions.
+
+Eye Qlazer matches all 411 masked WAIT fetches across 52 sampled
+rasters after the same trace alignment. From fields 900 through
+2,200, the sampled red effect occupies the same 12,792 pixel
+positions. The rest of the shared view matches throughout those
+samples. The red intensity phase varies, with a complete match
+at field 1,100.
+
+A matched one-drive Demo Mix 05 replay completes 4,000 sampled
+fields with the animated spheres and scrolling text. Five of 20
+fixed-field captures match and the native sample contains PCM.
+The interleaved register writes and the clear timing across
+different starting beam positions still need a matched trace.
 
 ## Resolved defects and implemented gaps
 
