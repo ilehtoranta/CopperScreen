@@ -2597,7 +2597,25 @@ The Level 9 entry BMP SHA-256 is
 The run ended at board cycle 28,812,933,235 with nonzero PCM and no
 unsupported feature. Its CPU, hardware and output fingerprints are
 `0xCA78ABB039B59E04`, `0xB3A4F6BA7AC4E332` and `0x796BCCC584A44A8D`.
-Level 8 gameplay remains unverified with Copper68k 1.5.20 and in WinUAE.
+
+The unmodified `443e570` Release runner with Copper68k 1.5.20 cold-booted
+the same route and continued through Level 9. The results screen at
+field 223,081 reports nine saved and offers Play Next Level. The final
+capture at field 226,581 shows Level 10 gameplay. Both full bitmaps
+and both Chip RAM captures match the stepped playthrough byte for byte.
+The Level 9 result and Level 10 bitmap SHA-256 values are
+`999A444D7B50F79A62D3BDC4D1BEE01C60E3ADA1406E4B9E31856BA3675682B9`
+and `7CFBD91997A461BB4F182EC4AC91809E9C0FC992EB9E06B317AE6E71DF47EBBB`.
+
+Append the [288-event Level 9 continuation](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level9-continuation-v1.json)
+to the 3,411 inputs above, retaining the original field numbers and
+event order. Run the resulting JSON on the same PAL A1200 through
+`--frames 226581 --boot-probe-interval 223081` with `--boot-probe`.
+The end cycle is 32,197,518,671 and the CPU, hardware and output
+fingerprints are `0x908814C0455B476C`, `0x3288419861129D9B` and
+`0x9366D705AD484813`. The runner reports nonzero PCM and no
+unsupported feature. The Level 8 and Level 9 replays still need
+independent WinUAE comparisons.
 
 ## RoboCop 3
 
