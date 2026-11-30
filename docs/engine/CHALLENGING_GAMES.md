@@ -1997,6 +1997,18 @@ The CPU, hardware and output fingerprints were `0xAC7B1352785F92FE`,
 `0x5F79A70E7F20640A` and `0x8212C80BC86EE2F9`. The final field had
 nonzero audio and reported no unsupported feature.
 
+The [level 6 v3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level6-v3.json)
+saves all 21 on the unmodified `7a3ebe9` Release runner with Copper68k
+1.5.19, before the floppy READY change. The four-brick stack is visible
+at field 81,523, both mole tunnels are open at 82,522, and the spade
+carrier opens the floor at 85,105. Run the 1,750 recorded inputs through
+field 87,150 with `--boot-probe <directory> --boot-probe-interval 11000`.
+All nine shared bitmap and Chip RAM checkpoints match the stepped run.
+The results bitmap matches the original 21-lemming rescue. The CPU,
+hardware and output fingerprints are `0x8F38069926BE66AC`,
+`0x35DAE1A360E675DE` and `0x8F45E4020841AE62`. The runner reports no
+unsupported features.
+
 ### Egyptian level 7 rescue
 
 The original SPS 0625 disks save all 21 lemmings in normal mode on the
