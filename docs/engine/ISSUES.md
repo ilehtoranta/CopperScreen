@@ -25,6 +25,14 @@ Published Copper68k 1.5.15 removes two multi-field gaps and reduces the
 longest later gap to two fields. WinUAE's area-averaged reference accounts
 for most of the quiet-cue peak difference. Later gaps, small stereo
 differences and full decoder timing parity remain open.
+
+**Alien 3 tick 2526 is deferred.** The
+[stock NTSC stereo regression check](CD32.md#stock-ntsc-stereo-regression-check)
+retains four near-silent samples per channel at tick 2526, clear windows
+at 2529, 2532 and 2535, and zero early samples. Reopen with a repeatable
+physical NTSC CD32 onset capture or a hardware-backed test that explains
+the missed Paula fetch.
+
 The [CD buffer and task trace](CD32.md#first-cd-buffer-return-and-late-read-wakeup)
 places both first buffer returns after LBA 416 around movie tick 50.
 An Akiko response during an Exec task switch delays the later LBA 2081
