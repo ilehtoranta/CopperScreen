@@ -2179,6 +2179,25 @@ hardware and output fingerprints are `0x8F38069926BE66AC`,
 `0x35DAE1A360E675DE` and `0x8F45E4020841AE62`. The runner reports no
 unsupported features.
 
+The [level 6 v4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level6-v4.json)
+continues the 2,083-event level 5 v4 route after the floppy READY
+change. The scout redirects the mole and the spade carrier reaches
+the prison. The results at field 126,557 show 16 saved and all
+lemmings accounted for. Play Next Level opens Egyptian level 7 in
+the stepped continuation by field 129,927.
+
+Run the 2,247-event script from boot with the original four SPS 0625
+disks, `--frames 126557`, `--boot-probe <directory>` and
+`--boot-probe-interval 124847`. The unmodified `d26bcb0` Release
+runner matches the stepped bitmap and Chip RAM at fields 124,847
+and 126,557. The results bitmap hash is
+`FFBB322EBAB4A2D11FBCF5F8C3CD90DF43A071E6342EEAEA88CA3D810AEA12FF`
+and the Chip RAM hash is
+`E0629AFF1FF54C12A764E275BDA6EED132B69826518DBE728A3099B43489F272`.
+The CPU, hardware and output fingerprints are `0x7D47FCDA98EBE59E`,
+`0xF25A486F89E9790A` and `0x71E2FB9BFC92D967`. The final field
+has nonzero audio and reports no unsupported feature.
+
 ### Egyptian level 7 rescue
 
 The original SPS 0625 disks save all 21 lemmings in normal mode on the
