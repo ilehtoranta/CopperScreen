@@ -25,6 +25,7 @@ internal sealed class LightweightBlitter
     private const byte AreaStageY = 8;
     private const byte AreaDestinationInput = 1;
     private const byte AreaDestinationSecondClock = 4;
+    private const int LiveAreaDrainSlots = 4;
 
     private const ushort DmaconMaster = 0x0200;
     private const ushort DmaconBlitter = 0x0040;
@@ -90,6 +91,7 @@ internal sealed class LightweightBlitter
     private long _cpuRequestCandidateCycle;
     private long _niceYieldCycle;
     private int _startupRemaining;
+    private bool _aliceAreaReloadDelayed;
     private int _phaseIndex;
     private int _phaseCount;
     private int _widthWords;
@@ -135,6 +137,8 @@ internal sealed class LightweightBlitter
     private bool _areaSkipY;
     private byte _areaDestinationDelay;
     private bool _areaDestinationArmed;
+    private sbyte _areaRemainingDrainSlots;
+    private bool _areaRetainedDestination;
     private bool _pendingAreaWord;
     private bool _pendingAreaModuloEnabled;
     private int _destinationX;
@@ -169,6 +173,8 @@ internal sealed class LightweightBlitter
 
     internal void Reset()
     {
+        _areaRemainingDrainSlots = -1;
+        _areaRetainedDestination = false;
         _active = false;
         _beamStopped = false;
         _dmaEnabled = false;
@@ -207,6 +213,7 @@ internal sealed class LightweightBlitter
         _cpuRequestCandidateCycle = long.MaxValue;
         _niceYieldCycle = long.MaxValue;
         _startupRemaining = 0;
+        _aliceAreaReloadDelayed = false;
         _phaseIndex = 0;
         _phaseCount = 0;
         _widthWords = 0;
@@ -345,16 +352,19 @@ internal sealed class LightweightBlitter
         if (_active && !LiveAreaPulseLost)
         {
             // Reload the area counters without discarding the live shifter.
-            if (!machine.IsEcsAgnus && _busy && !_lineMode && _areaUsesLiveStages &&
+            var aliceAreaCopy = _alice && fromCopper && offset == LightweightRegisters.Bltsize &&
+                !_areaChannelsChanged && _useA && !_useB && !_useC && _useD;
+            if (_busy && !_lineMode && (aliceAreaCopy || (!machine.IsEcsAgnus && _areaUsesLiveStages)) &&
                 !_fillEnabled &&
                 (machine.GetCustomRegister(LightweightRegisters.Bltcon1) & Bltcon1LineMode) == 0)
             {
                 _deferredStart = false;
                 if (fromCopper)
                 {
-                    // The old size remains visible through the Copper write clock.
+                    // Alice reloads after the accepted output on the write CCK.
+                    // The OCS shifter sees the old size through that CCK.
                     _copperAreaRestartSize = value;
-                    _copperAreaRestartCycle = NextCckAfter(cycle);
+                    _copperAreaRestartCycle = aliceAreaCopy ? cycle : NextCckAfter(cycle);
                     Publish(_copperAreaRestartCycle);
                 }
                 else
@@ -389,14 +399,21 @@ internal sealed class LightweightBlitter
         Start(width, height, cycle, machine);
     }
 
-    private void ReloadLiveAreaSize(int width, int height)
+    private void ReloadLiveAreaSize(int width, int height, bool delayedAliceReload = false)
     {
+        // A retained X-stage word still reaches the input shift latch.
+        if (_alice)
+            _previousA = !delayedAliceReload && (_areaStages & AreaStageX) != 0
+                ? MaskAreaSourceA()
+                : (ushort)0;
         _widthWords = width;
         _height = height;
         _rowY = 0;
         _wordX = 0;
         _areaCompletionCycle = long.MaxValue;
-        _startupRemaining = 2;
+        _aliceAreaReloadDelayed = delayedAliceReload;
+        _areaRemainingDrainSlots = -1;
+        _startupRemaining = _alice && !delayedAliceReload ? 1 : 2;
     }
 
     internal void WriteAreaControl0(ushort control, bool lowOnly, long cycle)
@@ -606,8 +623,27 @@ internal sealed class LightweightBlitter
             var height = _copperAreaRestartSize >> 6;
             if (width == 0) width = 64;
             if (height == 0) height = 1024;
-            if (_active && _areaUsesLiveStages)
-                ReloadLiveAreaSize(width, height);
+            if (_active && (_areaUsesLiveStages || _alice))
+            {
+                if (!_areaUsesLiveStages) BeginLiveAreaStages(cycle);
+                if (_alice && _startupRemaining == 0 && _areaStages == AreaStageA &&
+                    _areaDestinationArmed && !_hasPendingOutput && _dmaEnabled &&
+                    machine.CanBlitterAdvanceControl(cycle) &&
+                    !ShouldYieldToCpu(cycle, machine, ownedBusThisCycle))
+                {
+                    TryAcceptLiveAreaPhase(cycle, machine, ownedBusThisCycle);
+                    ReloadLiveAreaSize(width, height, delayedAliceReload: true);
+                }
+                else
+                {
+                    // If the input clock stalls with a result still in X, that
+                    // pulse reaches D after the new counters have been reset.
+                    var delayedAliceReload = _alice && (_areaStages & AreaStageX) != 0 &&
+                        (_hasPendingOutput || !_dmaEnabled || !machine.CanBlitterAdvanceControl(cycle) ||
+                            ShouldYieldToCpu(cycle, machine, ownedBusThisCycle));
+                    ReloadLiveAreaSize(width, height, delayedAliceReload);
+                }
+            }
             else
                 Start(width, height, cycle, machine);
         }
@@ -715,6 +751,13 @@ internal sealed class LightweightBlitter
         _areaResultCycle = long.MinValue;
         _areaChannelsChanged = false;
         _areaUsesLiveStages = false;
+        _areaRemainingDrainSlots = -1;
+        _areaRetainedDestination &= !_lineMode && _useD;
+        if (!_areaRetainedDestination)
+        {
+            _areaDestinationDelay = 0;
+            _areaDestinationArmed = false;
+        }
         _destinationX = 0;
         _areaDrainCycle = long.MaxValue;
         _areaCompletionCycle = long.MaxValue;
@@ -724,6 +767,7 @@ internal sealed class LightweightBlitter
         _active = true;
         _busy = true;
         _zero = true;
+        _aliceAreaReloadDelayed = false;
         _deferredStart = false;
         _copperAreaRestartCycle = long.MaxValue;
         _startCycle = cycle;
@@ -763,6 +807,15 @@ internal sealed class LightweightBlitter
         LightweightA500Machine machine,
         bool ownedBusThisCycle)
     {
+        // The live destination latch still clocks when startup input stalls.
+        if (_areaUsesLiveStages)
+        {
+            TryAcceptPhase(cycle, machine, ownedBusThisCycle);
+            return;
+        }
+
+        if (_areaRetainedDestination) AdvanceAreaDestinationLatch();
+
         // Startup requires an available control slot. Area startup also
         // defers when a waiting CPU has earned the next output.
         if (!machine.CanBlitterAdvanceControl(cycle) ||
@@ -772,13 +825,23 @@ internal sealed class LightweightBlitter
             return;
         }
 
-        if (_areaUsesLiveStages)
-        {
-            TryAcceptPhase(cycle, machine, ownedBusThisCycle);
-            return;
-        }
-
         _startupRemaining--;
+        if (_areaRetainedDestination)
+        {
+            // The first available startup slot can drain the previous result
+            // through the new D pointer before either source is read.
+            var write = _areaDestinationArmed && _useD;
+            _areaRetainedDestination = false;
+            _areaDestinationDelay = 0;
+            _areaDestinationArmed = false;
+            if (write)
+            {
+                _pendingWriteValue = _areaResult;
+                _pendingAreaModuloEnabled = true;
+                AcceptAreaTransfer(cycle, AreaChannel.D, usesBus: true);
+                return;
+            }
+        }
         if (_startupRemaining != 0)
         {
             return;
@@ -985,7 +1048,8 @@ internal sealed class LightweightBlitter
             case AreaChannel.D when usesBus:
                 if (!_disableOutput) machine.WriteChipWordBus(address, writeValue);
                 _pointerD = AddPointer(address, _descending ? -2 : 2);
-                if (_areaUsesLiveStages)
+                var startupDestination = !_areaUsesLiveStages && _startupRemaining != 0;
+                if (_areaUsesLiveStages || startupDestination)
                 {
                     if (_pendingAreaModuloEnabled)
                         _pointerD = AddModulo(_pointerD, _pendingAreaModulo, _descending);
@@ -996,6 +1060,7 @@ internal sealed class LightweightBlitter
                     _pointerD = AddModulo(_pointerD, _pendingAreaModulo, _descending);
                 }
                 machine.SetBlitterPointerFromDma(LightweightRegisters.Bltdpth, _pointerD);
+                if (startupDestination) return;
                 break;
         }
 
@@ -1101,16 +1166,30 @@ internal sealed class LightweightBlitter
         _areaChannelsChanged = false;
     }
 
-    private void TryAcceptLiveAreaPhase(
-        long cycle,
-        LightweightA500Machine machine,
-        bool ownedBusThisCycle)
+    private void AdvanceAreaDestinationLatch()
     {
         // This latch runs on physical CCKs even when the input slot stalls.
         if ((_areaDestinationDelay & AreaDestinationSecondClock) != 0 && _useD)
             _areaDestinationArmed = true;
         _areaDestinationDelay = (byte)(((_areaDestinationDelay & AreaDestinationInput) << 1) |
             ((_areaDestinationDelay & 3) == AreaDestinationInput ? AreaDestinationSecondClock : 0));
+    }
+
+    private void TryAcceptLiveAreaPhase(
+        long cycle,
+        LightweightA500Machine machine,
+        bool ownedBusThisCycle)
+    {
+        if (_areaRemainingDrainSlots == 0)
+        {
+            // The sequencer stops after its final drain slots. A D signal
+            // still in the latch advances when the next blit clocks it again.
+            _areaRetainedDestination = _areaDestinationArmed || _areaDestinationDelay != 0;
+            FinishTermination(cycle, machine);
+            return;
+        }
+
+        AdvanceAreaDestinationLatch();
 
         if (_rowY == _height && _areaStages == 0 && _areaDestinationDelay == 0 &&
             !_areaDestinationArmed && _areaCompletionCycle == long.MaxValue)
@@ -1129,10 +1208,13 @@ internal sealed class LightweightBlitter
             !ShouldYieldToCpu(cycle, machine, ownedBusThisCycle);
         if (_delayedModuloWrites != 0) ApplyDelayedAreaModulos(cycle, !canAdvance, machine);
         if (!canAdvance) return;
+        if (_areaRemainingDrainSlots > 0) _areaRemainingDrainSlots--;
 
         var stages = _areaStages;
         var channel = GetLiveAreaChannel(stages);
-        _pendingAreaModuloEnabled = channel == AreaChannel.D ? _wordX == 0 : _wordX == _widthWords - 1;
+        _pendingAreaModuloEnabled = channel == AreaChannel.D
+            ? _wordX == 0 && (!_alice || _rowY != 0 || _aliceAreaReloadDelayed)
+            : _wordX == _widthWords - 1;
         if (channel == AreaChannel.D)
         {
             _areaDestinationArmed = false;
@@ -1140,19 +1222,25 @@ internal sealed class LightweightBlitter
         }
 
         var injectStart = _startupRemaining != 0 && --_startupRemaining == 0;
-        if (_startupRemaining != 0)
+        if (_startupRemaining != 0 || (_alice && injectStart))
         {
+            // A selected D transfer already holds its write value.
             _areaDestinationArmed = false;
             _zero = true;
         }
 
         AdvanceLiveAreaStages(stages, injectStart);
+        if (injectStart) _aliceAreaReloadDelayed = false;
         if (_pendingAreaWord && _startupRemaining == 0 && IsFinalWord())
         {
             if (_alice && _useD)
                 _areaCompletionCycle = cycle + 2 * LightweightClock.CpuCyclesPerColorClock;
             else
+            {
                 PublishMainCompletion(cycle, machine);
+                if (!machine.IsEcsAgnus)
+                    _areaRemainingDrainSlots = LiveAreaDrainSlots;
+            }
         }
 
         AcceptAreaTransfer(cycle, channel, channel != AreaChannel.Idle);
@@ -1183,7 +1271,12 @@ internal sealed class LightweightBlitter
         _areaSkipB = skipB;
         _areaSkipY = skipY;
 
-        var next = injectStart ||
+        // The stalled X pulse can produce a result in the first startup
+        // phase. Only the new copy's pulses advance the reset counters.
+        output &= !_alice || (!injectStart && (_startupRemaining == 0 || _aliceAreaReloadDelayed));
+        // A source pulse held by contention already feeds the restarted copy.
+        var startA = injectStart && (!_alice || (stages & AreaStageA) == 0);
+        var next = startA ||
             (output && _startupRemaining == 0 && _rowY < _height && !IsFinalWord()) ? AreaStageA : 0;
         if (skipB)
             next |= (stages & AreaStageA) << 2;
@@ -1504,6 +1597,16 @@ internal sealed class LightweightBlitter
 
     private ushort ComputeAreaOutput()
     {
+        var sourceA = ShiftSource(MaskAreaSourceA(), ref _previousA, _shiftA, _descending);
+        var output = ApplyMinterm(_minterm, sourceA, _shiftedAreaB, _dataC);
+        return _fillEnabled
+            ? ApplyFill(output, _fillExclusive, ref _fillCarry)
+            : output;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private ushort MaskAreaSourceA()
+    {
         ushort mask = 0xFFFF;
         if (_wordX == 0)
         {
@@ -1514,16 +1617,7 @@ internal sealed class LightweightBlitter
             mask &= _lastWordMask;
         }
 
-        var rawA = (ushort)(_dataA & mask);
-        var sourceA = ShiftSource(
-            rawA,
-            ref _previousA,
-            _shiftA,
-            _descending);
-        var output = ApplyMinterm(_minterm, sourceA, _shiftedAreaB, _dataC);
-        return _fillEnabled
-            ? ApplyFill(output, _fillExclusive, ref _fillCarry)
-            : output;
+        return (ushort)(_dataA & mask);
     }
 
     private ushort ComputeLineOutput()

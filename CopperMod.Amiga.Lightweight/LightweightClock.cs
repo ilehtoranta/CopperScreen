@@ -21,6 +21,8 @@ internal sealed class LightweightClock
 
     internal const int CpuCyclesPerColorClock = 2;
     internal const int CpuCyclesPerLine = 454;
+    internal const int BeamReadbackLeadColorClocks = 4;
+    private const int OcsSyncStopColorClock = CpuCyclesPerLine / CpuCyclesPerColorClock - BeamReadbackLeadColorClocks;
     internal const int PalShortFieldLines = 312;
     internal const int PalLongFieldLines = 313;
     internal const int PalLinesPerFrame = PalLongFieldLines;
@@ -38,6 +40,7 @@ internal sealed class LightweightClock
     internal int ColorClocksPerLine { get; private set; } = 227;
     internal int PreviousLineColorClocks { get; private set; } = 227;
     internal bool AlternatingLines { get; private set; }
+    internal bool IsLongLine { get; private set; }
     internal long LineStartCycle => Cycle - ColorClock * 2 - _cpuPhase;
     private bool _longField = true;
     private bool _ecsGeometry;
@@ -50,11 +53,13 @@ internal sealed class LightweightClock
         get
         {
             if (SyncStopped) return long.MaxValue;
-            if (_ecsGeometry)
+            if (_executionPath != 0)
             {
                 var remaining = Math.Max(1, LinesThisField - Line);
-                var longLines = AlternatingLines ? (remaining + (Line & 1)) / 2 : 0;
-                var nominal = LineStartCycle + remaining * (long)(AlternatingLines ? 227 : ColorClocksPerLine) * 2 + longLines * 2;
+                var currentExtra = IsLongLine ? 1 : 0;
+                var longLines = AlternatingLines ? (remaining + currentExtra) / 2 : currentExtra;
+                var shortLineClocks = ColorClocksPerLine - currentExtra;
+                var nominal = LineStartCycle + remaining * (long)shortLineClocks * 2 + longLines * 2;
                 return nominal + Math.Max(0, ColorClock * 2 + _cpuPhase - ColorClocksPerLine * 2 + 2 - _cpuPhase);
             }
             var nominalEnd = FrameStartCycle +
@@ -75,14 +80,14 @@ internal sealed class LightweightClock
     private int _horizontalLimit = CpuCyclesPerLine / CpuCyclesPerColorClock;
     private long _syncStopCycle;
 
-    internal void Reset()
+    internal void Reset(bool longField)
     {
         Cycle = 0;
         Line = 0;
         ColorClock = 0;
         FrameStartCycle = 0;
         FrameNumber = 0;
-        LinesThisField = PalLongFieldLines;
+        LinesThisField = longField ? PalLongFieldLines : PalShortFieldLines;
         _cpuPhase = 0;
         _externalSync = SyncStopped = false;
         BeamCycleOffset = 0;
@@ -90,7 +95,8 @@ internal sealed class LightweightClock
         ColorClocksPerLine = 227;
         PreviousLineColorClocks = 227;
         AlternatingLines = false;
-        _longField = true;
+        IsLongLine = false;
+        _longField = longField;
         _ecsGeometry = false;
     }
 
@@ -100,14 +106,17 @@ internal sealed class LightweightClock
         if (!_ecsGeometry) LinesThisField = longField ? PalLongFieldLines : PalShortFieldLines;
     }
 
-    internal void ConfigureEcs(LightweightA500Machine machine)
+    internal void ConfigureEcs(LightweightA500Machine machine, bool clearLongLine = false)
     {
         var beam = machine.GetCustomRegister(LightweightRegisters.Beamcon0);
         var variable = (beam & 0x80) != 0;
         var pal = (beam & 0x20) != 0;
         AlternatingLines = !variable && !pal && (beam & 0x800) == 0;
+        if (variable || clearLongLine) IsLongLine = false;
+        // In fixed timing, the new toggle enable is sampled at the next
+        // line boundary. A write can leave the current long line intact.
         ColorClocksPerLine = variable ? machine.GetCustomRegister(LightweightRegisters.Htotal) + 1 :
-            227 + (AlternatingLines ? Line & 1 : 0);
+            227 + (IsLongLine ? 1 : 0);
         LinesThisField = variable ? machine.GetCustomRegister(LightweightRegisters.Vtotal) + 1 :
             pal ? (_longField ? 313 : 312) : (_longField ? 263 : 262);
         if (variable && machine.InterlaceEnabled && _longField) LinesThisField++;
@@ -127,11 +136,24 @@ internal sealed class LightweightClock
     internal void SetExternalSync(bool enabled, LightweightA500Machine machine)
     {
         _externalSync = enabled;
-        if (enabled || !SyncStopped) return;
-        // No line/field strobe was emitted while the HSYNC input was absent.
-        // Resume this same vertical count, at H0, on the canonical clock.
+        if (!SyncStopped)
+        {
+            // A write at or after the OCS hold point takes effect on the next line.
+            _horizontalLimit = enabled && _executionPath == 0 && ColorClock < OcsSyncStopColorClock
+                ? OcsSyncStopColorClock : ColorClocksPerLine;
+            return;
+        }
+        if (enabled) return;
+
         var heldCycles = Cycle - _cpuPhase - _syncStopCycle;
-        FrameStartCycle += heldCycles + CpuCyclesPerLine;
+        if (_executionPath == 0)
+        {
+            // Reported H0 precedes the vertical strobe. The owner still has
+            // the end of this line to retire after the horizontal counter resumes.
+            ColorClock = OcsSyncStopColorClock;
+            FrameStartCycle += heldCycles;
+        }
+        else FrameStartCycle += heldCycles + CpuCyclesPerLine;
         BeamCycleOffset = (BeamCycleOffset + heldCycles) % CpuCyclesPerLine;
         SyncStopped = false;
         _horizontalLimit = ColorClocksPerLine;
@@ -241,20 +263,20 @@ internal sealed class LightweightClock
         ColorClock++;
         if (ColorClock >= _horizontalLimit)
         {
-            PreviousLineColorClocks = ColorClocksPerLine;
-            ColorClock = 0;
-            if (_externalSync)
+            if (SyncStopped) ColorClock = 0;
+            else if (_externalSync && (TPath.EnhancedDisplay || ColorClock == OcsSyncStopColorClock))
             {
-                if (!SyncStopped)
-                {
-                    SyncStopped = true;
-                    _syncStopCycle = Cycle;
-                    _horizontalLimit = 1;
-                    machine.OnBeamSyncChanged(Cycle);
-                }
+                ColorClock = 0;
+                SyncStopped = true;
+                _syncStopCycle = Cycle;
+                _horizontalLimit = 1;
+                machine.OnBeamSyncChanged(Cycle);
             }
             else
             {
+                PreviousLineColorClocks = ColorClocksPerLine;
+                ColorClock = 0;
+                if (!TPath.EnhancedDisplay && _externalSync) _horizontalLimit = OcsSyncStopColorClock;
                 Line++;
                 machine.OnLineCompleted(Cycle);
                 if (Line >= LinesThisField)
@@ -264,9 +286,10 @@ internal sealed class LightweightClock
                     FrameNumber++;
                     machine.OnFrameCompleted(Cycle);
                 }
-                if (TPath.EnhancedDisplay && AlternatingLines)
+                if (TPath.EnhancedDisplay && (AlternatingLines | IsLongLine))
                 {
-                    ColorClocksPerLine = 227 + (Line & 1);
+                    IsLongLine = AlternatingLines && !IsLongLine;
+                    ColorClocksPerLine = 227 + (IsLongLine ? 1 : 0);
                     _horizontalLimit = ColorClocksPerLine;
                     machine.OnRasterTimingChanged(Cycle);
                 }

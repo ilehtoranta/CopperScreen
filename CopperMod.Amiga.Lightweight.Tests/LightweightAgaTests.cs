@@ -25,6 +25,30 @@ public sealed class LightweightAgaTests
         Write(m, 0x1FC, (ushort)mode); Write(m, 0x100, 0x0210); Write(m, 0x096, 0x8300);
     }
 
+    [Theory]
+    [InlineData(M68kCpuModel.M68040, 0x2000u, 4)]
+    [InlineData(M68kCpuModel.M68040, 0x2001u, 12)]
+    [InlineData(M68kCpuModel.M68040, 0x2002u, 8)]
+    [InlineData(M68kCpuModel.M68040, 0x2003u, 12)]
+    [InlineData(M68kCpuModel.M68060, 0x2001u, 12)]
+    [InlineData(M68kCpuModel.M68060, 0x2003u, 12)]
+    public void AcceleratorChipRamLongwordUsesAlignedBusTransfers(M68kCpuModel model, uint address, int clocks)
+    {
+        using var machine = new LightweightA500Machine(new()
+        {
+            AgnusModel = LightweightAgnusModel.Mos8374Alice,
+            DeniseModel = LightweightDeniseModel.Lisa4203,
+            CpuModel = model,
+            ChipRamBytes = 2 * 1024 * 1024,
+            SlowRamBytes = 0
+        });
+        long cycle = 20;
+        machine.WriteLong(address, 0x12345678, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(20 + clocks, cycle);
+        Assert.Equal(0x12345678u, machine.ReadLong(address, ref cycle, M68kBusAccessKind.CpuDataRead));
+        Assert.Equal(20 + 2 * clocks, cycle);
+    }
+
     [Fact]
     public void CpuReadClearsOnlyTheSelectedBitplanePointerHalves()
     {

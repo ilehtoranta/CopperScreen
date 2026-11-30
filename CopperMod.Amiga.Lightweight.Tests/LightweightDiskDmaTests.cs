@@ -3,9 +3,12 @@ using Xunit;
 
 namespace CopperMod.Amiga.Lightweight.Tests;
 
-// Discriminating tests of the bounded H6b2 model, not a physical DMAL oracle.
 public sealed class LightweightDiskDmaTests
 {
+    private const long NextLine = LightweightClock.CpuCyclesPerLine;
+    private const long LastAddress = 22;
+    private const long LastOutput = 24;
+
     [Fact]
     public void FirstEnableOnlyArmsAndDisableCancelsWithoutInterrupt()
     {
@@ -55,7 +58,7 @@ public sealed class LightweightDiskDmaTests
         Assert.Equal(long.MaxValue, m.DiskDmaNextCycle);
 
         m.ReceiveDiskBit(0xCAFE, false, m.Cycle);
-        m.AdvanceHardwareTo(16);
+        m.AdvanceHardwareTo(LastOutput);
 
         Assert.Equal(0xCAFE, m.ReadChipWordDma(0x1000));
         Assert.Equal(0x1002u, m.GetDiskPointer());
@@ -93,14 +96,49 @@ public sealed class LightweightDiskDmaTests
         Assert.Null(m.UnsupportedActiveFeature);
     }
 
+    [Theory]
+    [InlineData(1, 22)]
+    [InlineData(2, 18)]
+    public void OcsReadRequestsTheLastSlotsForWordsQueuedAtTheLineSample(int queued, long firstAddress)
+    {
+        using var m = Armed(4);
+        FeedWord(m, 0x1234);
+        if (queued == 2) FeedWord(m, 0x5678);
+        m.AdvanceHardwareTo(firstAddress - 2);
+        Assert.Equal(0x1000u, m.GetDiskPointer());
+        m.AdvanceHardwareTo(firstAddress);
+        Assert.Equal(0x1002u, m.GetDiskPointer());
+        Assert.Equal(0, m.ReadChipWordDma(0x1000));
+        m.AdvanceHardwareTo(LastOutput);
+        Assert.Equal((uint)(0x1000 + 2 * queued), m.GetDiskPointer());
+        Assert.Equal(0x1234, m.ReadChipWordDma(0x1000));
+        if (queued == 2) Assert.Equal(0x5678, m.ReadChipWordDma(0x1002));
+    }
+
+    [Fact]
+    public void OcsWordReceivedAfterTheLineSampleWaitsForTheNextLine()
+    {
+        using var m = Armed(3);
+        FeedWord(m, 0x1234);
+        m.AdvanceHardwareTo(4); // H2 follows Paula's H1 request sample.
+        FeedWord(m, 0x5678);
+        m.AdvanceHardwareTo(LastOutput);
+        Assert.Equal(0x1002u, m.GetDiskPointer());
+        Assert.Equal(0x1234, m.ReadChipWordDma(0x1000));
+        Assert.Equal(0, m.ReadChipWordDma(0x1002));
+        m.AdvanceHardwareTo(NextLine + LastOutput);
+        Assert.Equal(0x1004u, m.GetDiskPointer());
+        Assert.Equal(0x5678, m.ReadChipWordDma(0x1002));
+    }
+
     [Fact]
     public void CpuCannotUseCompletedDiskOutputCck()
     {
         using var m = Armed(2);
         FeedWord(m, 0xCAFE);
-        long cycle = 16;
+        long cycle = LastOutput;
         Assert.Equal(0xCAFE, m.ReadWord(0x1000, ref cycle, M68kBusAccessKind.CpuDataRead));
-        Assert.Equal(20, cycle); // Disk OUT16; CPU accepts18, completes20.
+        Assert.Equal(28, cycle); // Disk OUT24; CPU accepts26, completes28.
     }
 
     [Fact]
@@ -108,22 +146,22 @@ public sealed class LightweightDiskDmaTests
     {
         using var m = Armed(2);
         FeedWord(m, 0xCAFE);
-        m.AdvanceHardwareTo(14);
+        m.AdvanceHardwareTo(LastAddress);
         Write(m, 0x024, 0x4000);
         Write(m, 0x022, 0x2000);
         Write(m, 0x024, 0x8002);
         Write(m, 0x024, 0x8002);
         FeedWord(m, 0xBEEF);
         FeedWord(m, 0xABCD);
-        m.AdvanceHardwareTo(16);
+        m.AdvanceHardwareTo(LastOutput);
         Assert.Equal(0xCAFE, m.ReadChipWordDma(0x1000));
         Assert.Equal(0, m.ReadChipWordDma(0x2000));
         Assert.Equal(2, m.DiskDmaRemaining);
         Assert.Equal(0, m.Intreq & 2);
-        m.AdvanceHardwareTo(20);
+        m.AdvanceHardwareTo(NextLine + 20);
         Assert.Equal(0xBEEF, m.ReadChipWordDma(0x2000));
         Assert.Equal(0, m.Intreq & 2);
-        m.AdvanceHardwareTo(24);
+        m.AdvanceHardwareTo(NextLine + LastOutput);
         Assert.Equal(0xABCD, m.ReadChipWordDma(0x2002));
         Assert.Equal(2, m.Intreq & 2);
     }
@@ -149,12 +187,12 @@ public sealed class LightweightDiskDmaTests
         using var m = Armed(2);
         FeedWord(m, 0xBEEF);
         Write(m, 0x096, (ushort)mask);
-        m.AdvanceHardwareTo(16);
+        m.AdvanceHardwareTo(LastOutput);
         Assert.Equal(0, m.ReadChipWordDma(0x1000));
         Write(m, 0x096, (ushort)(0x8000 | mask));
-        m.AdvanceHardwareTo(18);
+        m.AdvanceHardwareTo(NextLine + LastAddress);
         Write(m, 0x096, (ushort)mask);
-        m.AdvanceHardwareTo(20);
+        m.AdvanceHardwareTo(NextLine + LastOutput);
         Assert.Equal(0xBEEF, m.ReadChipWordDma(0x1000));
         Assert.Equal(0, m.Intreq & 2);
         Assert.Equal(1, m.DiskDmaRemaining);
@@ -165,18 +203,19 @@ public sealed class LightweightDiskDmaTests
     }
 
     [Theory]
-    [InlineData(0, true)]
-    [InlineData(14, true)]
-    [InlineData(16, false)]
-    public void LastReadWordRequiresAnEarlierWordInTheFifo(long cycle, bool preserved)
+    [InlineData(0, LastOutput, true)]
+    [InlineData(20, LastOutput, false)]
+    [InlineData(22, LastOutput, false)]
+    [InlineData(26, 26, false)]
+    public void OcsLastReadWordMustBeInTheSampledRequest(long cycle, long drainCycle, bool preserved)
     {
         using var m = Armed(2);
         m.WriteChipWordDma(0x1002, 0xA55A);
         FeedWord(m, 0xCAFE);
         m.AdvanceHardwareTo(cycle);
         FeedWord(m, 0xBEEF);
-        Assert.Equal(preserved ? 0 : 2, m.Intreq & 2);
-        m.AdvanceHardwareTo(20);
+        Assert.Equal(cycle == drainCycle ? 2 : 0, m.Intreq & 2);
+        m.AdvanceHardwareTo(drainCycle);
         Assert.Equal(0xCAFE, m.ReadChipWordDma(0x1000));
         Assert.Equal(preserved ? 0xBEEF : 0xA55A, m.ReadChipWordDma(0x1002));
         Assert.Equal(preserved ? 0x1004u : 0x1002u, m.GetDiskPointer());
@@ -194,7 +233,7 @@ public sealed class LightweightDiskDmaTests
         m.ReceiveDiskBit(0x4489, true, m.Cycle);
         FeedWord(m, 0x4489, equal: true);
         FeedWord(m, 0xABCD);
-        m.AdvanceHardwareTo(20);
+        m.AdvanceHardwareTo(LastOutput);
         Assert.Equal(0x4489, m.ReadChipWordDma(0x1000));
         Assert.Equal(0xABCD, m.ReadChipWordDma(0x1002));
     }
@@ -210,19 +249,22 @@ public sealed class LightweightDiskDmaTests
         Assert.Equal(long.MaxValue, m.DiskDmaNextCycle);
         m.ReceiveDiskBit(0x1234, false, m.Cycle);
         Write(m, 0x096, 0x8210); // Refresh the canonical deadline after test injection.
-        m.AdvanceHardwareTo(16);
+        m.AdvanceHardwareTo(LastOutput);
         Assert.Equal(0x1234, m.ReadChipWordDma(0x1000));
     }
 
     [Theory]
-    [InlineData(14, 18)]
-    [InlineData(22, 468)]
-    [InlineData(142100, 142116)] // Queued word crosses the PAL long-field boundary.
-    public void NewlyReadyWordWaitsForAFutureAddressPhase(long ready, long input)
+    [InlineData(14, 456, 476)]
+    [InlineData(22, 456, 476)]
+    [InlineData(142100, 142104, 142124)] // Queued word crosses the PAL long-field boundary.
+    public void NewlyReadyWordWaitsForAFutureAddressPhase(long ready, long sample, long input)
     {
         using var m = Armed(2);
         m.AdvanceHardwareTo(ready);
         FeedWord(m, 0xABCD);
+        Assert.Equal(sample, m.DiskDmaNextCycle);
+        m.AdvanceHardwareTo(sample);
+        Assert.Equal(0x1000u, m.GetDiskPointer());
         Assert.Equal(input, m.DiskDmaNextCycle);
         m.AdvanceHardwareTo(input);
         Assert.Equal(0, m.ReadChipWordDma(0x1000));
@@ -237,22 +279,23 @@ public sealed class LightweightDiskDmaTests
         Write(m, 0x020, 0xFFFF);
         Write(m, 0x022, 0xFFFF);
         FeedWord(m, 0xA55A);
-        m.AdvanceHardwareTo(14);
+        m.AdvanceHardwareTo(LastAddress);
         Assert.Equal(0u, m.GetDiskPointer());
-        m.AdvanceHardwareTo(16);
+        m.AdvanceHardwareTo(LastOutput);
         Assert.Equal(0xA55A, m.ReadChipWordDma(0x7FFFE));
         FeedWord(m, 0xFACE);
-        m.AdvanceHardwareTo(18);
-        m.ResetExternalDevices(18);
-        m.AdvanceHardwareTo(24);
+        m.AdvanceHardwareTo(NextLine + LastAddress);
+        m.ResetExternalDevices(m.Cycle);
+        m.AdvanceHardwareTo(NextLine + LastOutput);
         Assert.Equal(0, m.ReadChipWordDma(0));
         Assert.False(m.DiskDmaActive);
         Assert.Equal(0, m.Intreq & 2);
     }
 
     [Theory]
-    [InlineData(32, 31, 0)]
-    [InlineData(32, 32, 250)] // Final serial word arrives while the preceding transfer is still pending.
+    [InlineData(32, 32, 0)] // Final serial word arrives while the preceding transfer is still pending.
+    [InlineData(32, 31, 120)] // The preceding word reaches RAM before the final word finishes.
+    [InlineData(32, 32, 250)] // The preceding word arrives just after the line's request sample.
     [InlineData(6334, 6333, 0)]
     public void ActualAdfSerialInputTransfersFollowingWordAndCompletesWithoutAllocation(
         int words, int storedWords, int motorStartDelay)
@@ -271,13 +314,14 @@ public sealed class LightweightDiskDmaTests
         var first = m.DiskSerialNextCycle;
         m.AdvanceHardwareTo(first - 2);
         var allocated = GC.GetAllocatedBytesForCurrentThread();
-        m.AdvanceHardwareTo(first + (48 + 16L * words) * 14 + 454);
+        var lastCell = DiskFormatFixture.FirstSyncCell + 16L * words;
+        m.AdvanceHardwareTo(DiskFormatFixture.DoubleDensityCellCycle(first, lastCell) + 454);
         allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
         Assert.Equal(0, allocated);
         Assert.Equal(0x4489, m.ReadChipWordDma(0x1000)); // Second sync in sector header.
         for (var word = 0; word < storedWords; word++)
         {
-            var offset = (6 + word * 2) % expectedDrive.Track.Length;
+            var offset = (DiskFormatFixture.DoubleDensityGapBytes + 6 + word * 2) % expectedDrive.Track.Length;
             var expected = (expectedDrive.Track[offset] << 8) | expectedDrive.Track[offset + 1];
             Assert.Equal(expected, m.ReadChipWordDma((uint)(0x1000 + word * 2)));
         }
@@ -333,6 +377,19 @@ public sealed class LightweightDiskDmaTests
         using var reprogrammed = Armed(8);
         Write(reprogrammed, 0x024, 0x8002);
         Assert.Contains("active DSKLEN", reprogrammed.UnsupportedActiveFeature!);
+    }
+
+    internal static long AdvanceToDiskReadAddress(LightweightA500Machine machine)
+    {
+        var pointer = machine.GetDiskPointer();
+        var limit = machine.Cycle + NextLine + LastOutput;
+        while (machine.GetDiskPointer() == pointer)
+        {
+            var next = machine.DiskDmaNextCycle;
+            Assert.InRange(next, machine.Cycle, limit);
+            machine.AdvanceHardwareTo(Math.Max(next, machine.Cycle + 1));
+        }
+        return machine.Cycle;
     }
 
     private static LightweightA500Machine Armed(int count, bool sync = false)

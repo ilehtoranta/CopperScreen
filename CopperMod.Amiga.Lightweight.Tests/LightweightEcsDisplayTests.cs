@@ -81,6 +81,91 @@ public sealed class LightweightEcsDisplayTests
         m.AdvanceHardwareTo(454); Assert.Equal(456, m.LineCycles); m.AdvanceHardwareTo(910); Assert.Equal(454, m.LineCycles);
         Write(m, 0x1DC, 0x800); m.AdvanceHardwareTo(1364); Assert.Equal(454, m.LineCycles);
     }
+
+    [Theory]
+    [InlineData(32)]
+    [InlineData(33)]
+    public void NtscLineLatchFollowsHorizontalBoundariesAndVposw(int switchLine)
+    {
+        using var m = Create();
+        var switchStart = switchLine * 454L;
+        m.AdvanceHardwareTo(switchStart + 128);
+        Write(m, 0x1DC, 0);
+        Assert.Equal(454, m.LineCycles);
+        Assert.Equal(0x2000, ReadLineFlags());
+        Assert.Equal(263 * 454L + (263 - switchLine) / 2 * 2, m.NextFrameCycle);
+
+        var firstLongStart = switchStart + 454;
+        m.AdvanceHardwareTo(firstLongStart);
+        Assert.Equal(switchLine + 1, m.BeamLine);
+        Assert.Equal(456, m.LineCycles);
+        Assert.Equal(0x2080, ReadLineFlags());
+        Write(m, 0x1DC, 0x0800);
+        Assert.Equal(456, m.LineCycles);
+        Assert.Equal(0x2080, ReadLineFlags());
+        Assert.Equal(263 * 454L + 2, m.NextFrameCycle);
+
+        var disabledStart = firstLongStart + 456;
+        m.AdvanceHardwareTo(disabledStart);
+        Assert.Equal(switchLine + 2, m.BeamLine);
+        Assert.Equal(454, m.LineCycles);
+        Assert.Equal(0x2000, ReadLineFlags());
+        Write(m, 0x1DC, 0);
+        Assert.Equal(454, m.LineCycles);
+        Assert.Equal(0x2000, ReadLineFlags());
+
+        var reenabledStart = disabledStart + 454;
+        m.AdvanceHardwareTo(reenabledStart);
+        Assert.Equal(456, m.LineCycles);
+        Assert.Equal(0x2080, ReadLineFlags());
+        Write(m, 0x02A, 0x8000);
+        Assert.Equal(454, m.LineCycles);
+        Assert.Equal(0x2000, ReadLineFlags());
+        m.AdvanceHardwareTo(reenabledStart + 454);
+        Assert.Equal(switchLine + 4, m.BeamLine);
+        Assert.Equal(456, m.LineCycles);
+        Assert.Equal(0x2080, ReadLineFlags());
+
+        int ReadLineFlags()
+        {
+            long cycle = m.Cycle;
+            return m.ReadWord(0xDFF004, ref cycle, M68kBusAccessKind.CpuDataRead) & 0x7F80;
+        }
+    }
+
+    [Fact]
+    public void NtscAlternationContinuesAcrossAnOddLengthField()
+    {
+        using var m = Create();
+        Write(m, 0x1DC, 0);
+        var end = 263 * 454L + 131 * 2;
+        m.AdvanceHardwareTo(end - 1);
+        Assert.Equal(0, m.CompletedFrames);
+        Assert.Equal(262, m.BeamLine);
+        m.AdvanceHardwareTo(end);
+        Assert.Equal(1, m.CompletedFrames);
+        Assert.Equal(0, m.BeamLine);
+        Assert.Equal(456, m.LineCycles);
+        Assert.Equal(end + 263 * 454L + 132 * 2, m.NextFrameCycle);
+    }
+
+    [Fact]
+    public void LightPenFreezesBeamPositionWhileLongLineReadbackContinues()
+    {
+        using var m = Create();
+        Write(m, 0x100, 8);
+        m.AdvanceHardwareTo(32 * 454L + 128);
+        Write(m, 0x1DC, 0);
+        m.TriggerLightPen();
+        var cycle = m.Cycle;
+        var captured = m.ReadWord(0xDFF006, ref cycle, M68kBusAccessKind.CpuDataRead);
+        Assert.Equal(32, captured >> 8);
+
+        m.AdvanceHardwareTo(33 * 454L + 128);
+        cycle = m.Cycle;
+        Assert.Equal(0x80, m.ReadWord(0xDFF004, ref cycle, M68kBusAccessKind.CpuDataRead) & 0x80);
+        Assert.Equal(captured, m.ReadWord(0xDFF006, ref cycle, M68kBusAccessKind.CpuDataRead));
+    }
     [Theory]
     [InlineData(0x20, 25, 26)]
     [InlineData(0, 20, 21)]

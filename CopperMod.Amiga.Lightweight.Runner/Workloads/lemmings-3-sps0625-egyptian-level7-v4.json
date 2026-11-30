@@ -1,0 +1,12423 @@
+[
+  {
+    "frame": 5450,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 5460
+  },
+  {
+    "frame": 8000,
+    "mouseDeltaX": 100,
+    "mouseDeltaY": 95
+  },
+  {
+    "frame": 8010,
+    "mouseDeltaX": 100,
+    "mouseDeltaY": 93
+  },
+  {
+    "frame": 8020,
+    "mouseDeltaX": 100
+  },
+  {
+    "frame": 8030,
+    "mouseDeltaX": 92
+  },
+  {
+    "frame": 8200,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 8210
+  },
+  {
+    "frame": 11700,
+    "mouseDeltaX": 100
+  },
+  {
+    "frame": 11710,
+    "mouseDeltaX": 100
+  },
+  {
+    "frame": 11720,
+    "mouseDeltaX": 100
+  },
+  {
+    "frame": 11730,
+    "mouseDeltaX": 100
+  },
+  {
+    "frame": 12583,
+    "keyCode": 339,
+    "mouseDeltaX": -106,
+    "mouseDeltaY": -18
+  },
+  {
+    "frame": 12589,
+    "keyCode": 467
+  },
+  {
+    "frame": 12592,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 12600,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 12607,
+    "keyCode": 336,
+    "mouseDeltaX": -78,
+    "mouseDeltaY": -17
+  },
+  {
+    "frame": 12615,
+    "keyCode": 464
+  },
+  {
+    "frame": 12618,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 12626,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 12867,
+    "keyCode": 339,
+    "mouseDeltaX": 84
+  },
+  {
+    "frame": 12878,
+    "keyCode": 467
+  },
+  {
+    "frame": 12899,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 12907,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 12920,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 12928,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 14848,
+    "mouseDeltaX": 106,
+    "mouseDeltaY": 26
+  },
+  {
+    "frame": 14872,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 14884,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 14910,
+    "mouseDeltaX": -92,
+    "mouseDeltaY": -36,
+    "keyCode": 339
+  },
+  {
+    "frame": 14916,
+    "keyCode": 467
+  },
+  {
+    "frame": 14930,
+    "mouseDeltaY": 8
+  },
+  {
+    "frame": 14937,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 14945,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 14951,
+    "mouseDeltaY": 13
+  },
+  {
+    "frame": 14961,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 14969,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 16946,
+    "mouseDeltaX": 106,
+    "mouseDeltaY": 26
+  },
+  {
+    "frame": 16969,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 16981,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 19148,
+    "keyCode": 337,
+    "mouseDeltaX": -72,
+    "mouseDeltaY": -47
+  },
+  {
+    "frame": 19158,
+    "keyCode": 465
+  },
+  {
+    "frame": 19280,
+    "mouseDeltaX": -4
+  },
+  {
+    "frame": 19290,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 19298,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 19698,
+    "mouseDeltaX": 127
+  },
+  {
+    "frame": 19704,
+    "mouseDeltaX": 117
+  },
+  {
+    "frame": 19837,
+    "keyCode": 336,
+    "mouseDeltaX": -108,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 19845,
+    "keyCode": 464
+  },
+  {
+    "frame": 20179,
+    "mouseDeltaX": -4,
+    "mouseDeltaY": 8
+  },
+  {
+    "frame": 20262,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 20267,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 20275,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 20293,
+    "keyCode": 339,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 20298,
+    "keyCode": 467
+  },
+  {
+    "frame": 20299,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 20307,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 20316,
+    "keyCode": 336,
+    "mouseDeltaX": 14
+  },
+  {
+    "frame": 20324,
+    "keyCode": 464
+  },
+  {
+    "frame": 20327,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 20336,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 20351,
+    "keyCode": 339,
+    "mouseDeltaX": -15,
+    "mouseDeltaY": -3
+  },
+  {
+    "frame": 20359,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 20362,
+    "keyCode": 467
+  },
+  {
+    "frame": 20367,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 20370,
+    "mouseDeltaX": 9
+  },
+  {
+    "frame": 20374,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 20382,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 20391,
+    "mouseDeltaX": -22,
+    "mouseDeltaY": 1
+  },
+  {
+    "frame": 20405,
+    "keyCode": 336,
+    "mouseDeltaX": 22,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 20415,
+    "keyCode": 464
+  },
+  {
+    "frame": 20418,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 20426,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 20478,
+    "keyCode": 339,
+    "mouseDeltaX": -23,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 20490,
+    "keyCode": 467
+  },
+  {
+    "frame": 20500,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 20508,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 20516,
+    "mouseDeltaX": -14,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 20530,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 20538
+  },
+  {
+    "frame": 21113,
+    "keyCode": 325
+  },
+  {
+    "frame": 21121,
+    "keyCode": 453
+  },
+  {
+    "frame": 21468,
+    "keyCode": 337,
+    "mouseDeltaX": -72,
+    "mouseDeltaY": -47
+  },
+  {
+    "frame": 21478,
+    "keyCode": 465
+  },
+  {
+    "frame": 21600,
+    "mouseDeltaX": -4
+  },
+  {
+    "frame": 21610,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 21618,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 22018,
+    "mouseDeltaX": 127
+  },
+  {
+    "frame": 22024,
+    "mouseDeltaX": 117
+  },
+  {
+    "frame": 22157,
+    "keyCode": 336,
+    "mouseDeltaX": -108,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 22165,
+    "keyCode": 464
+  },
+  {
+    "frame": 22499,
+    "mouseDeltaX": -4,
+    "mouseDeltaY": 8
+  },
+  {
+    "frame": 22582,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 22587,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 22595,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 22613,
+    "keyCode": 339,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 22618,
+    "keyCode": 467
+  },
+  {
+    "frame": 22619,
+    "mouseDeltaX": 14
+  },
+  {
+    "frame": 22627,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 22635,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 22647,
+    "mouseDeltaX": -20,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 22663,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 22671,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 22753,
+    "mouseDeltaX": -23
+  },
+  {
+    "frame": 22761,
+    "mouseDeltaX": 10
+  },
+  {
+    "frame": 22765,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 22773,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 22776,
+    "mouseDeltaX": -14,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 22783,
+    "keyCode": 325
+  },
+  {
+    "frame": 22791,
+    "keyCode": 453
+  },
+  {
+    "frame": 23138,
+    "keyCode": 337,
+    "mouseDeltaX": -72,
+    "mouseDeltaY": -47
+  },
+  {
+    "frame": 23148,
+    "keyCode": 465
+  },
+  {
+    "frame": 23270,
+    "mouseDeltaX": -4
+  },
+  {
+    "frame": 23280,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 23288,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 23688,
+    "mouseDeltaX": 127
+  },
+  {
+    "frame": 23694,
+    "mouseDeltaX": 117
+  },
+  {
+    "frame": 23827,
+    "keyCode": 336,
+    "mouseDeltaX": -108,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 23835,
+    "keyCode": 464
+  },
+  {
+    "frame": 24169,
+    "mouseDeltaX": -4,
+    "mouseDeltaY": 8
+  },
+  {
+    "frame": 24252,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 24257,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 24265,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 24283,
+    "keyCode": 339,
+    "mouseDeltaX": -16,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 24288,
+    "keyCode": 467
+  },
+  {
+    "frame": 24349,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 24356,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 24358,
+    "mouseDeltaX": -14
+  },
+  {
+    "frame": 24364,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 24370,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 24377,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 24392,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 24404,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 24411,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 24413,
+    "mouseDeltaX": -14
+  },
+  {
+    "frame": 24421,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 24429
+  },
+  {
+    "frame": 25146,
+    "keyCode": 336,
+    "mouseDeltaX": -109,
+    "mouseDeltaY": 10
+  },
+  {
+    "frame": 25155,
+    "keyCode": 464
+  },
+  {
+    "frame": 25158,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 25166,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 25322,
+    "keyCode": 338,
+    "mouseDeltaX": 74,
+    "mouseDeltaY": -8
+  },
+  {
+    "frame": 25330,
+    "keyCode": 466
+  },
+  {
+    "frame": 25430,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 25438,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 25569,
+    "mouseDeltaX": 1
+  },
+  {
+    "frame": 25749,
+    "mouseDeltaX": 123,
+    "mouseDeltaY": 123
+  },
+  {
+    "frame": 25759,
+    "mouseDeltaY": 43
+  },
+  {
+    "frame": 26114,
+    "mouseDeltaY": 100
+  },
+  {
+    "frame": 26579,
+    "mouseDeltaX": -127
+  },
+  {
+    "frame": 26585,
+    "mouseDeltaX": -127
+  },
+  {
+    "frame": 26591,
+    "mouseDeltaX": -15
+  },
+  {
+    "frame": 26761,
+    "keyCode": 336,
+    "mouseDeltaX": 119,
+    "mouseDeltaY": -94
+  },
+  {
+    "frame": 26769,
+    "keyCode": 464
+  },
+  {
+    "frame": 27170,
+    "mouseDeltaX": 3
+  },
+  {
+    "frame": 27225,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 27230,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 27238,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 27320,
+    "keyCode": 339,
+    "mouseDeltaX": 32
+  },
+  {
+    "frame": 27330,
+    "keyCode": 467
+  },
+  {
+    "frame": 27339,
+    "mouseDeltaX": 12
+  },
+  {
+    "frame": 27391,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 27399,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 27409,
+    "mouseDeltaX": 14,
+    "mouseDeltaY": -4
+  },
+  {
+    "frame": 27424,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 27432,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 27986,
+    "keyCode": 336,
+    "mouseDeltaX": 70,
+    "mouseDeltaY": 1
+  },
+  {
+    "frame": 27994,
+    "keyCode": 464
+  },
+  {
+    "frame": 28064,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 28070,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 28078,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 28574,
+    "keyCode": 339,
+    "mouseDeltaX": -127
+  },
+  {
+    "frame": 28582,
+    "mouseDeltaX": -45
+  },
+  {
+    "frame": 28585,
+    "keyCode": 467
+  },
+  {
+    "frame": 28634,
+    "mouseDeltaX": -17,
+    "mouseDeltaY": 1
+  },
+  {
+    "frame": 28741,
+    "mouseDeltaX": -4
+  },
+  {
+    "frame": 28745,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 28753,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 28763,
+    "mouseDeltaX": -14,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 28775,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 28783,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29001,
+    "mouseDeltaX": 50,
+    "mouseDeltaY": -127
+  },
+  {
+    "frame": 29007,
+    "mouseDeltaY": -50
+  },
+  {
+    "frame": 29075,
+    "keyCode": 336
+  },
+  {
+    "frame": 29083,
+    "keyCode": 464
+  },
+  {
+    "frame": 29088,
+    "mouseDeltaY": 57
+  },
+  {
+    "frame": 29123,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29132,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29573,
+    "mouseDeltaX": 127
+  },
+  {
+    "frame": 29581,
+    "mouseDeltaX": 110
+  },
+  {
+    "frame": 29793,
+    "keyCode": 338
+  },
+  {
+    "frame": 29803,
+    "keyCode": 466
+  },
+  {
+    "frame": 29813,
+    "mouseDeltaX": -127,
+    "mouseDeltaY": -6
+  },
+  {
+    "frame": 29819,
+    "mouseDeltaX": -53
+  },
+  {
+    "frame": 29839,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29843,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29848,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29852,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29857,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29861,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29866,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29870,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29875,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29879,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29884,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29888,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29893,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29897,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29902,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29906,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29911,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29915,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29920,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29924,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29929,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29933,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29938,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29942,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29947,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29951,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29956,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29960,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29965,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29969,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29974,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29978,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29983,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29987,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 29992,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 29996,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30001,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30005,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30010,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30014,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30019,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30023,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30028,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30032,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30037,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30041,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30046,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30050,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30055,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30059,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30064,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30068,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30073,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30077,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30082,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30086,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30091,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30095,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30100,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30104,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30109,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30113,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30118,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30122,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30127,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30131,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30136,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30140,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30145,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30149,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30154,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30158,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30163,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30167,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30172,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30176,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30181,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30185,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30190,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30194,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30199,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30203,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30208,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30212,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30217,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30221,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30226,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30230,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30235,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30239,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30244,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30248,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30253,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30257,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30262,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30266,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30271,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30275,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30280,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30284,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30289,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30293,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30298,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30302,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30307,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30311,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30316,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30320,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30325,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30329,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30334,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30338,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30343,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30347,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30352,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30356,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30361,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30365,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30370,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30374,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30383,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30387,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30392,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30396,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30401,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30405,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30410,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30414,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30419,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30423,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30428,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30432,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30437,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30441,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30446,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30450,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30455,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30459,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30464,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30468,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30473,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30477,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30482,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30486,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30491,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30495,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30500,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30504,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30509,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30513,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30518,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30522,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30527,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30531,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30536,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30540,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30545,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30549,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30554,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30558,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30563,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30567,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30572,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30576,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30581,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30585,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30590,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30594,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30599,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30603,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30608,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30612,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30617,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30621,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30626,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30630,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30635,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30639,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30644,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30648,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30653,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30657,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30662,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30666,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30671,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30675,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30680,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30684,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30689,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30693,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30698,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30702,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30707,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30711,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30716,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30720,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30725,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30729,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30734,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30738,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30743,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30747,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30752,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30756,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30761,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30765,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30770,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30774,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30779,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30783,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30788,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30792,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30797,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30801,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30806,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30810,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30815,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30819,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30824,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30828,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30833,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30837,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30842,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30846,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30851,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30855,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30860,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30864,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30869,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30873,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30878,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30882,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30887,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30891,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30896,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30900,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30905,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30909,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30914,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30918,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30923,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30927,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30932,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30936,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30941,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30945,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30950,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30954,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30959,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30963,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30968,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30972,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30977,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30981,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30986,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30990,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 30995,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 30999,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31004,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31008,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31013,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31017,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31022,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31026,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31031,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31035,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31040,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31044,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31049,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31053,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31058,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31062,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31067,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31071,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31076,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31080,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31085,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31089,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31094,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31098,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31103,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31107,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31112,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31116,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31121,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31125,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31130,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31134,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31139,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31143,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31148,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31152,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31157,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31161,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31166,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31170,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31175,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31179,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31184,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31188,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31193,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31197,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31202,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31206,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31211,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31215,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31220,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31224,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31229,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31233,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31238,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31242,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31247,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31251,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31256,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31260,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31265,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31269,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31274,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31278,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31283,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31287,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31292,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31296,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31301,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31305,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31310,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31314,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31319,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31323,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31328,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31332,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31337,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31341,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31346,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31350,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31355,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31359,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31364,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31368,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31373,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31377,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31382,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31386,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31391,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31395,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31400,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31404,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31409,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31413,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31418,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31422,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31427,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31431,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31436,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31440,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31445,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31449,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31454,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31458,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31463,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31467,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31472,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31476,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31481,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31485,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31490,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31494,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31499,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31503,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31508,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31512,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31517,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31521,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31526,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31530,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31535,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31539,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31544,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31548,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31553,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31557,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31562,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31566,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31571,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31575,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31580,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31584,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31589,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31593,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31598,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31602,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31607,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31611,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31616,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31620,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31625,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31629,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31634,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31638,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31643,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31647,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31652,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31656,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31661,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31665,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31670,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31674,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31679,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31683,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31688,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31692,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31697,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31701,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31706,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31710,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31715,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31719,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31724,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31728,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31733,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31737,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31742,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31746,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31751,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31755,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31760,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31764,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31769,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31773,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31778,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31782,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31787,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31791,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31796,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31800,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31805,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31809,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31814,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31818,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31823,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31827,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31832,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31836,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31841,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31845,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31850,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31854,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31859,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31863,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31868,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31872,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31877,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31881,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31886,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31890,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31895,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31899,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31904,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31908,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31913,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31917,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31922,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31926,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31931,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31935,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31940,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31944,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31949,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31953,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31958,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31962,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31967,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31971,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31976,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31980,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31985,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31989,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 31994,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 31998,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32003,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32007,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32012,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32016,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32021,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32025,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32030,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32034,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32039,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32043,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32048,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32052,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32057,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32061,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32066,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32070,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32075,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32079,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32084,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32088,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32093,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32097,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32102,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32106,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32111,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32115,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32120,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32124,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32129,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32133,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32138,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32142,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32147,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32151,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32156,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32160,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32165,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32169,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32174,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32178,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32183,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32187,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32192,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32196,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32201,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32205,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32210,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32214,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32219,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32223,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32228,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32232,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32237,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32241,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32246,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32250,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32255,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32259,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32264,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32268,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32273,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32277,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32282,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32286,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32291,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32295,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32300,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32304,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32309,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32313,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32318,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32322,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32327,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32331,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32336,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32340,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32345,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32349,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32354,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 32358,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 32363,
+    "mouseDeltaY": 127
+  },
+  {
+    "frame": 32370,
+    "mouseDeltaY": 40
+  },
+  {
+    "frame": 35183,
+    "mouseDeltaX": 106,
+    "mouseDeltaY": 26
+  },
+  {
+    "frame": 35207,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 35217,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 37197,
+    "keyCode": 325
+  },
+  {
+    "frame": 37203,
+    "keyCode": 453
+  },
+  {
+    "frame": 37407,
+    "mouseDeltaX": -9,
+    "mouseDeltaY": -54
+  },
+  {
+    "frame": 37417,
+    "keyCode": 337
+  },
+  {
+    "frame": 37423,
+    "keyCode": 465
+  },
+  {
+    "frame": 37582,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 37624,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 37631
+  },
+  {
+    "frame": 37643,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 37702,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 37710
+  },
+  {
+    "frame": 37721,
+    "mouseDeltaX": 37,
+    "mouseDeltaY": 56
+  },
+  {
+    "frame": 37727,
+    "keyCode": 339
+  },
+  {
+    "frame": 37733,
+    "keyCode": 467
+  },
+  {
+    "frame": 37734,
+    "mouseDeltaX": -20,
+    "keyCode": 336
+  },
+  {
+    "frame": 37739,
+    "keyCode": 464
+  },
+  {
+    "frame": 37746,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 37753
+  },
+  {
+    "frame": 37786,
+    "mouseDeltaX": 21
+  },
+  {
+    "frame": 37794,
+    "keyCode": 339
+  },
+  {
+    "frame": 37800,
+    "keyCode": 467
+  },
+  {
+    "frame": 37859,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 37865
+  },
+  {
+    "frame": 37870,
+    "mouseDeltaX": -10,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 37882,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 37889
+  },
+  {
+    "frame": 38127,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -25
+  },
+  {
+    "frame": 38143,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 38146,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 38152
+  },
+  {
+    "frame": 38154,
+    "mouseDeltaX": 5,
+    "mouseDeltaY": 7
+  },
+  {
+    "frame": 38158,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 38164
+  },
+  {
+    "frame": 38168,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": 15
+  },
+  {
+    "frame": 38180,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 38188
+  },
+  {
+    "frame": 38445,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 38449,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 38455
+  },
+  {
+    "frame": 38459,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 38469,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 38477
+  },
+  {
+    "frame": 38649,
+    "mouseDeltaX": -14,
+    "mouseDeltaY": 27,
+    "keyCode": 336
+  },
+  {
+    "frame": 38654,
+    "keyCode": 464
+  },
+  {
+    "frame": 38656,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 38665
+  },
+  {
+    "frame": 38689,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 38759,
+    "keyCode": 340
+  },
+  {
+    "frame": 38766,
+    "keyCode": 468
+  },
+  {
+    "frame": 38783,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 38791
+  },
+  {
+    "frame": 38805,
+    "mouseDeltaX": 6,
+    "keyCode": 336
+  },
+  {
+    "frame": 38810,
+    "keyCode": 464
+  },
+  {
+    "frame": 38813,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 38820
+  },
+  {
+    "frame": 38830,
+    "mouseDeltaX": -3,
+    "keyCode": 339
+  },
+  {
+    "frame": 38836,
+    "keyCode": 467
+  },
+  {
+    "frame": 38845,
+    "mouseDeltaX": -19
+  },
+  {
+    "frame": 38908,
+    "mouseDeltaX": 18
+  },
+  {
+    "frame": 38921,
+    "mouseDeltaX": -15
+  },
+  {
+    "frame": 38955,
+    "mouseDeltaX": 7
+  },
+  {
+    "frame": 38972,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 39001,
+    "mouseDeltaX": -17
+  },
+  {
+    "frame": 39048,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 39056
+  },
+  {
+    "frame": 39150,
+    "mouseDeltaY": 62
+  },
+  {
+    "frame": 39280,
+    "mouseDeltaX": -88
+  },
+  {
+    "frame": 39339,
+    "mouseDeltaX": -11,
+    "mouseDeltaY": -100
+  },
+  {
+    "frame": 39343,
+    "mouseDeltaY": -50
+  },
+  {
+    "frame": 39359,
+    "keyCode": 336
+  },
+  {
+    "frame": 39365,
+    "keyCode": 464
+  },
+  {
+    "frame": 39395,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 39401,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 39408
+  },
+  {
+    "frame": 39424,
+    "mouseDeltaX": 9,
+    "keyCode": 338
+  },
+  {
+    "frame": 39430,
+    "keyCode": 466
+  },
+  {
+    "frame": 39451,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 39458
+  },
+  {
+    "frame": 39495,
+    "mouseDeltaX": 34,
+    "keyCode": 339
+  },
+  {
+    "frame": 39501,
+    "keyCode": 467
+  },
+  {
+    "frame": 39546,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 39554
+  },
+  {
+    "frame": 39559,
+    "mouseDeltaX": 14
+  },
+  {
+    "frame": 39564,
+    "mouseDeltaY": 4
+  },
+  {
+    "frame": 39572,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 39580
+  },
+  {
+    "frame": 40097,
+    "keyCode": 325
+  },
+  {
+    "frame": 40103,
+    "keyCode": 453
+  },
+  {
+    "frame": 40307,
+    "mouseDeltaX": -9,
+    "mouseDeltaY": -54
+  },
+  {
+    "frame": 40317,
+    "keyCode": 337
+  },
+  {
+    "frame": 40323,
+    "keyCode": 465
+  },
+  {
+    "frame": 40482,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 40524,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 40531
+  },
+  {
+    "frame": 40543,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 40602,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 40610
+  },
+  {
+    "frame": 40621,
+    "mouseDeltaX": 37,
+    "mouseDeltaY": 56
+  },
+  {
+    "frame": 40627,
+    "keyCode": 339
+  },
+  {
+    "frame": 40633,
+    "keyCode": 467
+  },
+  {
+    "frame": 40634,
+    "mouseDeltaX": -20,
+    "keyCode": 336
+  },
+  {
+    "frame": 40639,
+    "keyCode": 464
+  },
+  {
+    "frame": 40646,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 40653
+  },
+  {
+    "frame": 40686,
+    "mouseDeltaX": 21
+  },
+  {
+    "frame": 40694,
+    "keyCode": 339
+  },
+  {
+    "frame": 40700,
+    "keyCode": 467
+  },
+  {
+    "frame": 40759,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 40765
+  },
+  {
+    "frame": 40770,
+    "mouseDeltaX": -10,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 40782,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 40789
+  },
+  {
+    "frame": 41027,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -25
+  },
+  {
+    "frame": 41043,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 41046,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 41052
+  },
+  {
+    "frame": 41054,
+    "mouseDeltaX": 5,
+    "mouseDeltaY": 7
+  },
+  {
+    "frame": 41058,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 41064
+  },
+  {
+    "frame": 41068,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": 15
+  },
+  {
+    "frame": 41080,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 41088
+  },
+  {
+    "frame": 41345,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 41349,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 41355
+  },
+  {
+    "frame": 41359,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 41369,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 41377
+  },
+  {
+    "frame": 41549,
+    "mouseDeltaX": -14,
+    "mouseDeltaY": 27,
+    "keyCode": 336
+  },
+  {
+    "frame": 41554,
+    "keyCode": 464
+  },
+  {
+    "frame": 41556,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 41565
+  },
+  {
+    "frame": 41589,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 41659,
+    "keyCode": 340
+  },
+  {
+    "frame": 41666,
+    "keyCode": 468
+  },
+  {
+    "frame": 41683,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 41691
+  },
+  {
+    "frame": 41705,
+    "mouseDeltaX": 6,
+    "keyCode": 336
+  },
+  {
+    "frame": 41710,
+    "keyCode": 464
+  },
+  {
+    "frame": 41713,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 41720
+  },
+  {
+    "frame": 41730,
+    "mouseDeltaX": -3,
+    "keyCode": 339
+  },
+  {
+    "frame": 41736,
+    "keyCode": 467
+  },
+  {
+    "frame": 41745,
+    "mouseDeltaX": -19
+  },
+  {
+    "frame": 41808,
+    "mouseDeltaX": 18
+  },
+  {
+    "frame": 41821,
+    "mouseDeltaX": -15
+  },
+  {
+    "frame": 41855,
+    "mouseDeltaX": 7
+  },
+  {
+    "frame": 41872,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 41901,
+    "mouseDeltaX": -17
+  },
+  {
+    "frame": 41948,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 41956
+  },
+  {
+    "frame": 42050,
+    "mouseDeltaY": 62
+  },
+  {
+    "frame": 42180,
+    "mouseDeltaX": -88
+  },
+  {
+    "frame": 42239,
+    "mouseDeltaX": -11,
+    "mouseDeltaY": -100
+  },
+  {
+    "frame": 42243,
+    "mouseDeltaY": -50
+  },
+  {
+    "frame": 42259,
+    "keyCode": 336
+  },
+  {
+    "frame": 42265,
+    "keyCode": 464
+  },
+  {
+    "frame": 42295,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 42301,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 42308
+  },
+  {
+    "frame": 42324,
+    "mouseDeltaX": 9,
+    "keyCode": 338
+  },
+  {
+    "frame": 42330,
+    "keyCode": 466
+  },
+  {
+    "frame": 42351,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 42358
+  },
+  {
+    "frame": 42395,
+    "mouseDeltaX": 34,
+    "keyCode": 339
+  },
+  {
+    "frame": 42401,
+    "keyCode": 467
+  },
+  {
+    "frame": 42446,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 42454
+  },
+  {
+    "frame": 42459,
+    "mouseDeltaX": 14
+  },
+  {
+    "frame": 42464,
+    "mouseDeltaY": 4
+  },
+  {
+    "frame": 42472,
+    "keyCode": 325
+  },
+  {
+    "frame": 42478,
+    "keyCode": 453
+  },
+  {
+    "frame": 42682,
+    "mouseDeltaX": -9,
+    "mouseDeltaY": -54
+  },
+  {
+    "frame": 42692,
+    "keyCode": 337
+  },
+  {
+    "frame": 42698,
+    "keyCode": 465
+  },
+  {
+    "frame": 42857,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 42899,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 42906
+  },
+  {
+    "frame": 42918,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 42977,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 42985
+  },
+  {
+    "frame": 42996,
+    "mouseDeltaX": 37,
+    "mouseDeltaY": 56
+  },
+  {
+    "frame": 43002,
+    "keyCode": 339
+  },
+  {
+    "frame": 43008,
+    "keyCode": 467
+  },
+  {
+    "frame": 43009,
+    "mouseDeltaX": -20,
+    "keyCode": 336
+  },
+  {
+    "frame": 43014,
+    "keyCode": 464
+  },
+  {
+    "frame": 43021,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 43028
+  },
+  {
+    "frame": 43061,
+    "mouseDeltaX": 21
+  },
+  {
+    "frame": 43069,
+    "keyCode": 339
+  },
+  {
+    "frame": 43075,
+    "keyCode": 467
+  },
+  {
+    "frame": 43134,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 43140
+  },
+  {
+    "frame": 43145,
+    "mouseDeltaX": -10,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 43157,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 43164
+  },
+  {
+    "frame": 43402,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -25
+  },
+  {
+    "frame": 43418,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 43421,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 43427
+  },
+  {
+    "frame": 43429,
+    "mouseDeltaX": 5,
+    "mouseDeltaY": 7
+  },
+  {
+    "frame": 43433,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 43439
+  },
+  {
+    "frame": 43443,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": 15
+  },
+  {
+    "frame": 43455,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 43463
+  },
+  {
+    "frame": 43720,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 43724,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 43730
+  },
+  {
+    "frame": 43734,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 43744,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 43752
+  },
+  {
+    "frame": 43924,
+    "mouseDeltaX": -14,
+    "mouseDeltaY": 27,
+    "keyCode": 336
+  },
+  {
+    "frame": 43929,
+    "keyCode": 464
+  },
+  {
+    "frame": 43931,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 43940
+  },
+  {
+    "frame": 43964,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 44034,
+    "keyCode": 340
+  },
+  {
+    "frame": 44041,
+    "keyCode": 468
+  },
+  {
+    "frame": 44058,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 44066
+  },
+  {
+    "frame": 44080,
+    "mouseDeltaX": 6,
+    "keyCode": 336
+  },
+  {
+    "frame": 44085,
+    "keyCode": 464
+  },
+  {
+    "frame": 44088,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 44095
+  },
+  {
+    "frame": 44105,
+    "mouseDeltaX": -3,
+    "keyCode": 339
+  },
+  {
+    "frame": 44111,
+    "keyCode": 467
+  },
+  {
+    "frame": 44120,
+    "mouseDeltaX": -19
+  },
+  {
+    "frame": 44183,
+    "mouseDeltaX": 18
+  },
+  {
+    "frame": 44196,
+    "mouseDeltaX": -15
+  },
+  {
+    "frame": 44230,
+    "mouseDeltaX": 7
+  },
+  {
+    "frame": 44247,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 44276,
+    "mouseDeltaX": -17
+  },
+  {
+    "frame": 44323,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 44331
+  },
+  {
+    "frame": 44425,
+    "mouseDeltaY": 62
+  },
+  {
+    "frame": 44555,
+    "mouseDeltaX": -88
+  },
+  {
+    "frame": 44614,
+    "mouseDeltaX": -11,
+    "mouseDeltaY": -100
+  },
+  {
+    "frame": 44618,
+    "mouseDeltaY": -50
+  },
+  {
+    "frame": 44634,
+    "keyCode": 336
+  },
+  {
+    "frame": 44640,
+    "keyCode": 464
+  },
+  {
+    "frame": 44670,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 44676,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 44683
+  },
+  {
+    "frame": 44699,
+    "mouseDeltaX": 9,
+    "keyCode": 338
+  },
+  {
+    "frame": 44705,
+    "keyCode": 466
+  },
+  {
+    "frame": 44726,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 44733
+  },
+  {
+    "frame": 44770,
+    "mouseDeltaX": 34,
+    "keyCode": 339
+  },
+  {
+    "frame": 44776,
+    "keyCode": 467
+  },
+  {
+    "mouseDeltaX": 14,
+    "frame": 44807
+  },
+  {
+    "frame": 44837,
+    "keyCode": 325
+  },
+  {
+    "frame": 44843,
+    "keyCode": 453
+  },
+  {
+    "frame": 45047,
+    "mouseDeltaX": -9,
+    "mouseDeltaY": -54
+  },
+  {
+    "frame": 45057,
+    "keyCode": 337
+  },
+  {
+    "frame": 45063,
+    "keyCode": 465
+  },
+  {
+    "frame": 45222,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 45264,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 45271
+  },
+  {
+    "frame": 45283,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 45342,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 45350
+  },
+  {
+    "frame": 45361,
+    "mouseDeltaX": 37,
+    "mouseDeltaY": 56
+  },
+  {
+    "frame": 45367,
+    "keyCode": 339
+  },
+  {
+    "frame": 45373,
+    "keyCode": 467
+  },
+  {
+    "frame": 45374,
+    "mouseDeltaX": -20,
+    "keyCode": 336
+  },
+  {
+    "frame": 45379,
+    "keyCode": 464
+  },
+  {
+    "frame": 45386,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 45393
+  },
+  {
+    "frame": 45426,
+    "mouseDeltaX": 21
+  },
+  {
+    "frame": 45434,
+    "keyCode": 339
+  },
+  {
+    "frame": 45440,
+    "keyCode": 467
+  },
+  {
+    "frame": 45499,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 45505
+  },
+  {
+    "frame": 45510,
+    "mouseDeltaX": -10,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 45522,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 45529
+  },
+  {
+    "frame": 45767,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -25
+  },
+  {
+    "frame": 45783,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 45786,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 45792
+  },
+  {
+    "frame": 45794,
+    "mouseDeltaX": 5,
+    "mouseDeltaY": 7
+  },
+  {
+    "frame": 45798,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 45804
+  },
+  {
+    "frame": 45808,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": 15
+  },
+  {
+    "frame": 45820,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 45828
+  },
+  {
+    "frame": 46085,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 46089,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 46095
+  },
+  {
+    "frame": 46099,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 46109,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 46117
+  },
+  {
+    "frame": 46289,
+    "mouseDeltaX": -14,
+    "mouseDeltaY": 27,
+    "keyCode": 336
+  },
+  {
+    "frame": 46294,
+    "keyCode": 464
+  },
+  {
+    "frame": 46296,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 46305
+  },
+  {
+    "frame": 46329,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 46399,
+    "keyCode": 340
+  },
+  {
+    "frame": 46406,
+    "keyCode": 468
+  },
+  {
+    "frame": 46423,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 46431
+  },
+  {
+    "frame": 46445,
+    "mouseDeltaX": 6,
+    "keyCode": 336
+  },
+  {
+    "frame": 46450,
+    "keyCode": 464
+  },
+  {
+    "frame": 46453,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 46460
+  },
+  {
+    "frame": 46470,
+    "mouseDeltaX": -3,
+    "keyCode": 339
+  },
+  {
+    "frame": 46476,
+    "keyCode": 467
+  },
+  {
+    "frame": 46485,
+    "mouseDeltaX": -19
+  },
+  {
+    "frame": 46548,
+    "mouseDeltaX": 18
+  },
+  {
+    "frame": 46561,
+    "mouseDeltaX": -15
+  },
+  {
+    "frame": 46595,
+    "mouseDeltaX": 7
+  },
+  {
+    "frame": 46612,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 46641,
+    "mouseDeltaX": -17
+  },
+  {
+    "frame": 46688,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 46696
+  },
+  {
+    "frame": 46790,
+    "mouseDeltaY": 62
+  },
+  {
+    "frame": 46920,
+    "mouseDeltaX": -88
+  },
+  {
+    "frame": 46979,
+    "mouseDeltaX": -11,
+    "mouseDeltaY": -100
+  },
+  {
+    "frame": 46983,
+    "mouseDeltaY": -50
+  },
+  {
+    "frame": 46999,
+    "keyCode": 336
+  },
+  {
+    "frame": 47005,
+    "keyCode": 464
+  },
+  {
+    "frame": 47035,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 47041,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 47048
+  },
+  {
+    "frame": 47064,
+    "mouseDeltaX": 57,
+    "mouseDeltaY": 4
+  },
+  {
+    "frame": 47117,
+    "keyCode": 325
+  },
+  {
+    "frame": 47123,
+    "keyCode": 453
+  },
+  {
+    "frame": 47327,
+    "mouseDeltaX": -9,
+    "mouseDeltaY": -54
+  },
+  {
+    "frame": 47337,
+    "keyCode": 337
+  },
+  {
+    "frame": 47343,
+    "keyCode": 465
+  },
+  {
+    "frame": 47502,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 47544,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 47551
+  },
+  {
+    "frame": 47563,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 47622,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 47630
+  },
+  {
+    "frame": 47641,
+    "mouseDeltaX": 37,
+    "mouseDeltaY": 56
+  },
+  {
+    "frame": 47647,
+    "keyCode": 339
+  },
+  {
+    "frame": 47653,
+    "keyCode": 467
+  },
+  {
+    "frame": 47654,
+    "mouseDeltaX": -20,
+    "keyCode": 336
+  },
+  {
+    "frame": 47659,
+    "keyCode": 464
+  },
+  {
+    "frame": 47666,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 47673
+  },
+  {
+    "frame": 47706,
+    "mouseDeltaX": 21
+  },
+  {
+    "frame": 47714,
+    "keyCode": 339
+  },
+  {
+    "frame": 47720,
+    "keyCode": 467
+  },
+  {
+    "frame": 47779,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 47785
+  },
+  {
+    "frame": 47790,
+    "mouseDeltaX": -10,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 47802,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 47809
+  },
+  {
+    "frame": 48047,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -25
+  },
+  {
+    "frame": 48063,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 48066,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 48072
+  },
+  {
+    "frame": 48074,
+    "mouseDeltaX": 5,
+    "mouseDeltaY": 7
+  },
+  {
+    "frame": 48078,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 48084
+  },
+  {
+    "frame": 48088,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": 15
+  },
+  {
+    "frame": 48100,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 48108
+  },
+  {
+    "frame": 48365,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 48369,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 48375
+  },
+  {
+    "frame": 48379,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 48389,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 48397
+  },
+  {
+    "frame": 48569,
+    "mouseDeltaX": -14,
+    "mouseDeltaY": 27,
+    "keyCode": 336
+  },
+  {
+    "frame": 48574,
+    "keyCode": 464
+  },
+  {
+    "frame": 48576,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 48585
+  },
+  {
+    "frame": 48609,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 48679,
+    "keyCode": 340
+  },
+  {
+    "frame": 48686,
+    "keyCode": 468
+  },
+  {
+    "frame": 48703,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 48711
+  },
+  {
+    "frame": 48725,
+    "mouseDeltaX": 6,
+    "keyCode": 336
+  },
+  {
+    "frame": 48730,
+    "keyCode": 464
+  },
+  {
+    "frame": 48733,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 48740
+  },
+  {
+    "frame": 48750,
+    "mouseDeltaX": -3,
+    "keyCode": 339
+  },
+  {
+    "frame": 48756,
+    "keyCode": 467
+  },
+  {
+    "frame": 48765,
+    "mouseDeltaX": -19
+  },
+  {
+    "frame": 48828,
+    "mouseDeltaX": 18
+  },
+  {
+    "frame": 48841,
+    "mouseDeltaX": -15
+  },
+  {
+    "frame": 48875,
+    "mouseDeltaX": 7
+  },
+  {
+    "frame": 48892,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 48921,
+    "mouseDeltaX": -17
+  },
+  {
+    "frame": 48968,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 48976
+  },
+  {
+    "frame": 49070,
+    "mouseDeltaY": 62
+  },
+  {
+    "frame": 49200,
+    "mouseDeltaX": -88
+  },
+  {
+    "frame": 49259,
+    "mouseDeltaX": -11,
+    "mouseDeltaY": -100
+  },
+  {
+    "frame": 49263,
+    "mouseDeltaY": -50
+  },
+  {
+    "frame": 49279,
+    "mouseDeltaX": 24,
+    "keyCode": 339
+  },
+  {
+    "frame": 49284,
+    "keyCode": 467
+  },
+  {
+    "frame": 49305,
+    "mouseDeltaX": -17,
+    "keyCode": 336
+  },
+  {
+    "frame": 49310,
+    "keyCode": 464
+  },
+  {
+    "frame": 49313,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 49322,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 49355,
+    "mouseDeltaX": 39,
+    "keyCode": 339
+  },
+  {
+    "frame": 49360,
+    "keyCode": 467
+  },
+  {
+    "mouseDeltaX": 19,
+    "frame": 49512,
+    "mouseDeltaY": 4
+  },
+  {
+    "frame": 49577,
+    "keyCode": 325
+  },
+  {
+    "frame": 49583,
+    "keyCode": 453
+  },
+  {
+    "frame": 49787,
+    "mouseDeltaX": -9,
+    "mouseDeltaY": -54
+  },
+  {
+    "frame": 49797,
+    "keyCode": 337
+  },
+  {
+    "frame": 49803,
+    "keyCode": 465
+  },
+  {
+    "frame": 49962,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 50004,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 50011
+  },
+  {
+    "frame": 50023,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 50082,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 50090
+  },
+  {
+    "frame": 50101,
+    "mouseDeltaX": 37,
+    "mouseDeltaY": 56
+  },
+  {
+    "frame": 50107,
+    "keyCode": 339
+  },
+  {
+    "frame": 50113,
+    "keyCode": 467
+  },
+  {
+    "frame": 50114,
+    "mouseDeltaX": -20,
+    "keyCode": 336
+  },
+  {
+    "frame": 50119,
+    "keyCode": 464
+  },
+  {
+    "frame": 50126,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 50133
+  },
+  {
+    "frame": 50166,
+    "mouseDeltaX": 21
+  },
+  {
+    "frame": 50174,
+    "keyCode": 339
+  },
+  {
+    "frame": 50180,
+    "keyCode": 467
+  },
+  {
+    "frame": 50239,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 50245
+  },
+  {
+    "frame": 50250,
+    "mouseDeltaX": -10,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 50262,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 50269
+  },
+  {
+    "frame": 50507,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -25
+  },
+  {
+    "frame": 50523,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 50526,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 50532
+  },
+  {
+    "frame": 50534,
+    "mouseDeltaX": 5,
+    "mouseDeltaY": 7
+  },
+  {
+    "frame": 50538,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 50544
+  },
+  {
+    "frame": 50548,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": 15
+  },
+  {
+    "frame": 50560,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 50568
+  },
+  {
+    "frame": 50825,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 50829,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 50835
+  },
+  {
+    "frame": 50839,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 50849,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 50857
+  },
+  {
+    "frame": 51029,
+    "mouseDeltaX": -14,
+    "mouseDeltaY": 27,
+    "keyCode": 336
+  },
+  {
+    "frame": 51034,
+    "keyCode": 464
+  },
+  {
+    "frame": 51036,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 51045
+  },
+  {
+    "frame": 51069,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 51139,
+    "keyCode": 340
+  },
+  {
+    "frame": 51146,
+    "keyCode": 468
+  },
+  {
+    "frame": 51163,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 51171
+  },
+  {
+    "frame": 51185,
+    "mouseDeltaX": 6,
+    "keyCode": 336
+  },
+  {
+    "frame": 51190,
+    "keyCode": 464
+  },
+  {
+    "frame": 51193,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 51200
+  },
+  {
+    "frame": 51210,
+    "mouseDeltaX": -3,
+    "keyCode": 339
+  },
+  {
+    "frame": 51216,
+    "keyCode": 467
+  },
+  {
+    "frame": 51225,
+    "mouseDeltaX": -19
+  },
+  {
+    "frame": 51288,
+    "mouseDeltaX": 18
+  },
+  {
+    "frame": 51301,
+    "mouseDeltaX": -15
+  },
+  {
+    "frame": 51335,
+    "mouseDeltaX": 7
+  },
+  {
+    "frame": 51352,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 51381,
+    "mouseDeltaX": -17
+  },
+  {
+    "frame": 51428,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 51436
+  },
+  {
+    "frame": 51530,
+    "mouseDeltaY": 62
+  },
+  {
+    "frame": 51660,
+    "mouseDeltaX": -88
+  },
+  {
+    "frame": 51719,
+    "mouseDeltaX": -11,
+    "mouseDeltaY": -100
+  },
+  {
+    "frame": 51723,
+    "mouseDeltaY": -50
+  },
+  {
+    "frame": 51765,
+    "mouseDeltaX": 7,
+    "keyCode": 336
+  },
+  {
+    "frame": 51770,
+    "keyCode": 464
+  },
+  {
+    "frame": 51773,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 51782,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 51815,
+    "keyCode": 338
+  },
+  {
+    "frame": 51820,
+    "keyCode": 466
+  },
+  {
+    "frame": 51831,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 51840,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 51853,
+    "mouseDeltaX": 29
+  },
+  {
+    "frame": 51907,
+    "mouseDeltaX": 12,
+    "keyCode": 339
+  },
+  {
+    "frame": 51912,
+    "keyCode": 467
+  },
+  {
+    "frame": 51915,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 51924,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 51928,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 4
+  },
+  {
+    "frame": 51946,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 51965,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 51975,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 52458,
+    "mouseDeltaY": -100,
+    "keyCode": 336
+  },
+  {
+    "frame": 52462,
+    "mouseDeltaY": -100
+  },
+  {
+    "frame": 52464,
+    "keyCode": 464
+  },
+  {
+    "frame": 52524,
+    "mouseDeltaY": 49
+  },
+  {
+    "frame": 52549,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 52557,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 52825,
+    "mouseDeltaX": -41
+  },
+  {
+    "frame": 52864,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 52873,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 52894,
+    "mouseDeltaY": 100
+  },
+  {
+    "frame": 52898,
+    "mouseDeltaY": 100
+  },
+  {
+    "frame": 55325,
+    "mouseDeltaX": 104,
+    "mouseDeltaY": -72
+  },
+  {
+    "frame": 55350,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 55362,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 57350,
+    "mouseDeltaX": 33,
+    "mouseDeltaY": -51
+  },
+  {
+    "frame": 57377,
+    "keyCode": 325
+  },
+  {
+    "frame": 57383,
+    "keyCode": 453
+  },
+  {
+    "frame": 57587,
+    "mouseDeltaX": -9,
+    "mouseDeltaY": -54
+  },
+  {
+    "frame": 57597,
+    "keyCode": 337
+  },
+  {
+    "frame": 57603,
+    "keyCode": 465
+  },
+  {
+    "frame": 57762,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 57804,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 57811,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 57823,
+    "mouseDeltaX": 30
+  },
+  {
+    "frame": 57835,
+    "mouseDeltaX": 6
+  },
+  {
+    "frame": 57882,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 57890
+  },
+  {
+    "frame": 57901,
+    "mouseDeltaX": 37,
+    "mouseDeltaY": 56
+  },
+  {
+    "frame": 57907,
+    "keyCode": 339
+  },
+  {
+    "frame": 57913,
+    "keyCode": 467
+  },
+  {
+    "frame": 57914,
+    "mouseDeltaX": -20,
+    "keyCode": 336
+  },
+  {
+    "frame": 57919,
+    "keyCode": 464
+  },
+  {
+    "frame": 57926,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 57933
+  },
+  {
+    "frame": 57966,
+    "mouseDeltaX": 21
+  },
+  {
+    "frame": 57974,
+    "keyCode": 339
+  },
+  {
+    "frame": 57980,
+    "keyCode": 467
+  },
+  {
+    "frame": 58039,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 58045
+  },
+  {
+    "frame": 58050,
+    "mouseDeltaX": -10,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 58062,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 58069
+  },
+  {
+    "frame": 58307,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -25
+  },
+  {
+    "frame": 58323,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 58326,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 58332
+  },
+  {
+    "frame": 58334,
+    "mouseDeltaX": 5,
+    "mouseDeltaY": 7
+  },
+  {
+    "frame": 58338,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 58344
+  },
+  {
+    "frame": 58348,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": 15
+  },
+  {
+    "frame": 58360,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 58368
+  },
+  {
+    "frame": 58625,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 58629,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 58635
+  },
+  {
+    "frame": 58639,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 58649,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 58657
+  },
+  {
+    "frame": 58829,
+    "mouseDeltaX": -14,
+    "mouseDeltaY": 27,
+    "keyCode": 336
+  },
+  {
+    "frame": 58834,
+    "keyCode": 464
+  },
+  {
+    "frame": 58836,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 58845
+  },
+  {
+    "frame": 58869,
+    "mouseDeltaX": 36
+  },
+  {
+    "frame": 58939,
+    "keyCode": 340
+  },
+  {
+    "frame": 58946,
+    "keyCode": 468
+  },
+  {
+    "frame": 58963,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 58971
+  },
+  {
+    "frame": 58985,
+    "mouseDeltaX": 6,
+    "keyCode": 336
+  },
+  {
+    "frame": 58990,
+    "keyCode": 464
+  },
+  {
+    "frame": 58993,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 59000
+  },
+  {
+    "frame": 59010,
+    "mouseDeltaX": -3,
+    "keyCode": 339
+  },
+  {
+    "frame": 59016,
+    "keyCode": 467
+  },
+  {
+    "frame": 59025,
+    "mouseDeltaX": -19
+  },
+  {
+    "frame": 59088,
+    "mouseDeltaX": 18
+  },
+  {
+    "frame": 59101,
+    "mouseDeltaX": -15
+  },
+  {
+    "frame": 59135,
+    "mouseDeltaX": 7
+  },
+  {
+    "frame": 59152,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 59181,
+    "mouseDeltaX": -17
+  },
+  {
+    "frame": 59228,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 59236
+  },
+  {
+    "frame": 59330,
+    "mouseDeltaY": 62
+  },
+  {
+    "frame": 59460,
+    "mouseDeltaX": -88
+  },
+  {
+    "frame": 59519,
+    "mouseDeltaX": -11,
+    "mouseDeltaY": -100
+  },
+  {
+    "frame": 59523,
+    "mouseDeltaY": -50
+  },
+  {
+    "frame": 59565,
+    "mouseDeltaX": 7,
+    "keyCode": 336
+  },
+  {
+    "frame": 59570,
+    "keyCode": 464
+  },
+  {
+    "frame": 59573,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 59582,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 59615,
+    "keyCode": 338
+  },
+  {
+    "frame": 59620,
+    "keyCode": 466
+  },
+  {
+    "frame": 59631,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 59640,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 59653,
+    "mouseDeltaX": 29
+  },
+  {
+    "frame": 59707,
+    "mouseDeltaX": 12,
+    "keyCode": 339
+  },
+  {
+    "frame": 59712,
+    "keyCode": 467
+  },
+  {
+    "frame": 59715,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 59724,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 59728,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 4
+  },
+  {
+    "frame": 59746,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 59765,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 59775,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 60258,
+    "mouseDeltaY": -100,
+    "keyCode": 336
+  },
+  {
+    "frame": 60262,
+    "mouseDeltaY": -100
+  },
+  {
+    "frame": 60264,
+    "keyCode": 464
+  },
+  {
+    "frame": 60324,
+    "mouseDeltaY": 49
+  },
+  {
+    "frame": 60349,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 60357,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 60625,
+    "mouseDeltaX": -41
+  },
+  {
+    "frame": 60664,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 60673,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 60706,
+    "mouseDeltaX": -6
+  },
+  {
+    "frame": 60714,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 60723,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 60810,
+    "mouseDeltaY": 100
+  },
+  {
+    "frame": 60814,
+    "mouseDeltaY": 100
+  },
+  {
+    "frame": 63340,
+    "mouseDeltaX": 106,
+    "mouseDeltaY": 26
+  },
+  {
+    "frame": 63364,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 63374,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 65472,
+    "keyCode": 325
+  },
+  {
+    "frame": 65479,
+    "keyCode": 453
+  },
+  {
+    "frame": 65866,
+    "mouseDeltaX": -52,
+    "mouseDeltaY": -60,
+    "keyCode": 338
+  },
+  {
+    "frame": 65872,
+    "keyCode": 466
+  },
+  {
+    "frame": 65893,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 65900
+  },
+  {
+    "frame": 66017,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66024,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66035,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66042,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66053,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66060,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66071,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66078,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66089,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66096,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66159,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66167,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66176,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66184,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66193,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66201,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66210,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66218,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66227,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66235,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66292,
+    "keyCode": 337
+  },
+  {
+    "frame": 66297,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66303,
+    "mouseButtons": 0,
+    "keyCode": 465
+  },
+  {
+    "frame": 66318,
+    "keyCode": 340,
+    "mouseDeltaX": 89,
+    "mouseDeltaY": 1
+  },
+  {
+    "frame": 66326,
+    "keyCode": 468
+  },
+  {
+    "frame": 66400,
+    "mouseDeltaX": 10
+  },
+  {
+    "frame": 66449,
+    "mouseDeltaX": -6,
+    "keyCode": 340
+  },
+  {
+    "frame": 66455,
+    "keyCode": 468
+  },
+  {
+    "frame": 66459,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66466,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66473,
+    "mouseDeltaX": 4,
+    "keyCode": 336
+  },
+  {
+    "frame": 66477,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66480,
+    "keyCode": 464
+  },
+  {
+    "frame": 66485,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66488,
+    "mouseDeltaX": 16,
+    "mouseDeltaY": 91,
+    "keyCode": 336
+  },
+  {
+    "frame": 66494,
+    "keyCode": 464
+  },
+  {
+    "frame": 66495,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66502,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66532,
+    "mouseDeltaX": -19,
+    "keyCode": 339
+  },
+  {
+    "frame": 66538,
+    "keyCode": 467
+  },
+  {
+    "frame": 66553,
+    "mouseDeltaX": 2,
+    "mouseDeltaY": -91,
+    "keyCode": 337
+  },
+  {
+    "frame": 66555,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66559,
+    "keyCode": 465
+  },
+  {
+    "frame": 66562,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66653,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": 91,
+    "keyCode": 339
+  },
+  {
+    "frame": 66660,
+    "keyCode": 467
+  },
+  {
+    "frame": 66673,
+    "mouseDeltaX": 5,
+    "keyCode": 336
+  },
+  {
+    "frame": 66679,
+    "keyCode": 464
+  },
+  {
+    "frame": 66680,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66687,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66696,
+    "mouseDeltaX": -5,
+    "keyCode": 339
+  },
+  {
+    "frame": 66701,
+    "keyCode": 467,
+    "mouseDeltaX": 16
+  },
+  {
+    "frame": 66702,
+    "keyCode": 336
+  },
+  {
+    "frame": 66708,
+    "keyCode": 464
+  },
+  {
+    "frame": 66709,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 66716,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 66764,
+    "mouseDeltaX": -21,
+    "keyCode": 339
+  },
+  {
+    "frame": 66771,
+    "keyCode": 467
+  },
+  {
+    "frame": 66782,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 67047,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 67055,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 67181,
+    "mouseDeltaX": -64,
+    "mouseDeltaY": -37
+  },
+  {
+    "frame": 67499,
+    "mouseDeltaX": -21
+  },
+  {
+    "frame": 67609,
+    "mouseDeltaX": 6,
+    "mouseDeltaY": -3,
+    "keyCode": 340
+  },
+  {
+    "frame": 67615,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 67616,
+    "keyCode": 468
+  },
+  {
+    "frame": 67623,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 67631,
+    "mouseDeltaX": -5,
+    "keyCode": 336
+  },
+  {
+    "frame": 67636,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 67638,
+    "keyCode": 464
+  },
+  {
+    "frame": 67643,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 67786,
+    "mouseDeltaX": 51,
+    "keyCode": 339
+  },
+  {
+    "frame": 67793,
+    "keyCode": 467
+  },
+  {
+    "frame": 67814,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 67824,
+    "mouseDeltaX": 6,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 67829,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 67837,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 67844,
+    "mouseDeltaX": 16,
+    "mouseDeltaY": -13
+  },
+  {
+    "frame": 67854,
+    "mouseDeltaX": 9,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 67862,
+    "mouseDeltaX": -26,
+    "mouseDeltaY": 18
+  },
+  {
+    "frame": 68072,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 68080,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 68085,
+    "mouseDeltaX": 25,
+    "mouseDeltaY": -18
+  },
+  {
+    "frame": 68096,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 68103,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 68106,
+    "mouseDeltaX": -29,
+    "mouseDeltaY": 18
+  },
+  {
+    "frame": 68119,
+    "mouseDeltaX": 5
+  },
+  {
+    "frame": 68122,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 68131,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 68135,
+    "mouseDeltaX": 15,
+    "mouseDeltaY": -14
+  },
+  {
+    "frame": 68158,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 68167,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 68850,
+    "mouseDeltaX": -86,
+    "mouseDeltaY": -34,
+    "keyCode": 336
+  },
+  {
+    "frame": 68855,
+    "keyCode": 464
+  },
+  {
+    "frame": 68862,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 68871,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 68917,
+    "mouseDeltaX": -8,
+    "keyCode": 338,
+    "mouseDeltaY": -4
+  },
+  {
+    "frame": 68923,
+    "keyCode": 466
+  },
+  {
+    "frame": 68929,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 68934,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 68940,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 68945,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 68951,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 68956,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 68962,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 68967,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 68973,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 68978,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 68984,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 68989,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 68995,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69000,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69006,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69011,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69017,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69022,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69028,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69033,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69039,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69044,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69050,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69055,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69061,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69066,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69072,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69077,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69083,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69088,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69094,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69099,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69105,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69110,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69116,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69121,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69127,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69132,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69138,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69143,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69149,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69154,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69160,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69165,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69171,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69176,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69182,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69187,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69193,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69198,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69204,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69209,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69215,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69220,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69226,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69231,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69237,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69242,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69248,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69253,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69259,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69264,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69270,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69275,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69281,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69286,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69292,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69297,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69303,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69308,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69314,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69319,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69325,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69330,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69336,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69341,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69347,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69352,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69358,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69363,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69369,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69374,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69380,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69385,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69391,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69396,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69402,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69407,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69413,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69418,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69424,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69429,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69435,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69440,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69446,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69451,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69457,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69462,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69468,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69473,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69479,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69484,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69490,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69495,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69501,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69506,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69512,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69517,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69523,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69528,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69534,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69539,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69545,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69550,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69556,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69561,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69567,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69572,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69578,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69583,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69589,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69594,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69600,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69605,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69611,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69616,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69622,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69627,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69633,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69638,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69644,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69649,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69655,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69660,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69666,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69671,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69677,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69682,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69688,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69693,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69699,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69704,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69710,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69715,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69721,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69726,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69732,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69737,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69743,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69748,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69754,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69759,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69765,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69770,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69776,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69781,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69787,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69792,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69798,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69803,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69809,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69814,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69820,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69825,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69831,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69836,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69842,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69847,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69853,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69858,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69864,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69869,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69875,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69880,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69886,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69891,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69897,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69902,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69908,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69913,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 69917,
+    "mouseDeltaX": 99,
+    "keyCode": 336
+  },
+  {
+    "frame": 69922,
+    "keyCode": 464
+  },
+  {
+    "frame": 69929,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 69938,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 71659,
+    "mouseDeltaX": 57,
+    "mouseDeltaY": 81
+  },
+  {
+    "frame": 71677,
+    "mouseDeltaX": 13,
+    "mouseDeltaY": -60
+  },
+  {
+    "frame": 71694,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 71702,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 73741,
+    "mouseDeltaX": -63,
+    "mouseDeltaY": -47,
+    "keyCode": 337
+  },
+  {
+    "frame": 73747,
+    "keyCode": 465
+  },
+  {
+    "frame": 73751,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 73758,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 74016,
+    "mouseDeltaX": 29
+  },
+  {
+    "frame": 74023,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 74030,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 74064,
+    "mouseDeltaY": 120
+  },
+  {
+    "frame": 74073,
+    "mouseDeltaY": 33
+  },
+  {
+    "frame": 74164,
+    "mouseDeltaX": -4,
+    "mouseDeltaY": -100,
+    "keyCode": 338
+  },
+  {
+    "frame": 74171,
+    "mouseDeltaY": -86,
+    "keyCode": 466
+  },
+  {
+    "frame": 74677,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 74686,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 74729,
+    "mouseDeltaX": -67,
+    "keyCode": 336
+  },
+  {
+    "frame": 74737,
+    "keyCode": 464
+  },
+  {
+    "frame": 74888,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 74897,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 74970,
+    "mouseDeltaX": 33,
+    "keyCode": 340
+  },
+  {
+    "frame": 74977,
+    "keyCode": 468
+  },
+  {
+    "frame": 75033,
+    "mouseDeltaX": -35,
+    "keyCode": 336
+  },
+  {
+    "frame": 75039,
+    "keyCode": 464
+  },
+  {
+    "frame": 75041,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 75050,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 75091,
+    "mouseDeltaX": 36,
+    "keyCode": 340
+  },
+  {
+    "frame": 75098,
+    "keyCode": 468
+  },
+  {
+    "frame": 75201,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 75209,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 75213,
+    "mouseDeltaX": 4,
+    "keyCode": 337
+  },
+  {
+    "frame": 75216,
+    "keyCode": 465
+  },
+  {
+    "frame": 75218,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 75226,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 75235,
+    "mouseDeltaX": 10,
+    "mouseDeltaY": 120
+  },
+  {
+    "frame": 75475,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 75483,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 75489,
+    "mouseDeltaY": -127
+  },
+  {
+    "frame": 75495,
+    "mouseDeltaY": -46
+  },
+  {
+    "frame": 75572,
+    "keyCode": 325
+  },
+  {
+    "frame": 75580,
+    "keyCode": 453
+  },
+  {
+    "frame": 75942,
+    "mouseDeltaX": -47,
+    "mouseDeltaY": -50,
+    "keyCode": 337
+  },
+  {
+    "frame": 75947,
+    "keyCode": 465
+  },
+  {
+    "frame": 76095,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 76103,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 76117,
+    "mouseDeltaY": 114
+  },
+  {
+    "frame": 76206,
+    "mouseDeltaY": -36
+  },
+  {
+    "frame": 76253,
+    "mouseDeltaY": 91,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 76262,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 76395,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": -125,
+    "keyCode": 338
+  },
+  {
+    "frame": 76400,
+    "keyCode": 466
+  },
+  {
+    "frame": 76402,
+    "mouseDeltaY": -58
+  },
+  {
+    "frame": 76858,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 76867,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 76921,
+    "mouseDeltaX": -55
+  },
+  {
+    "frame": 77018,
+    "mouseDeltaX": -20,
+    "keyCode": 336
+  },
+  {
+    "frame": 77023,
+    "keyCode": 464
+  },
+  {
+    "frame": 77075,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 77083,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 77086,
+    "mouseDeltaX": 23
+  },
+  {
+    "frame": 77108,
+    "mouseDeltaX": -43
+  },
+  {
+    "frame": 77283,
+    "mouseDeltaX": 63,
+    "keyCode": 340
+  },
+  {
+    "frame": 77288,
+    "keyCode": 468
+  },
+  {
+    "frame": 77729,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 77738,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 77760,
+    "keyCode": 337
+  },
+  {
+    "frame": 77765,
+    "keyCode": 465
+  },
+  {
+    "frame": 77766,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 77775,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 77788,
+    "mouseDeltaX": 44,
+    "mouseDeltaY": 116,
+    "keyCode": 336
+  },
+  {
+    "frame": 77793,
+    "keyCode": 464
+  },
+  {
+    "frame": 77796,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 77805,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 77955,
+    "mouseDeltaX": -36,
+    "keyCode": 339
+  },
+  {
+    "frame": 77960,
+    "keyCode": 467
+  },
+  {
+    "frame": 77985,
+    "mouseDeltaX": 17,
+    "keyCode": 336
+  },
+  {
+    "frame": 77990,
+    "keyCode": 464
+  },
+  {
+    "frame": 77993,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 78002,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 78054,
+    "mouseDeltaX": -14,
+    "keyCode": 339
+  },
+  {
+    "frame": 78059,
+    "keyCode": 467
+  },
+  {
+    "frame": 78083,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 78092,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 78252,
+    "mouseDeltaX": -13,
+    "mouseDeltaY": -117,
+    "keyCode": 336
+  },
+  {
+    "frame": 78257,
+    "keyCode": 464
+  },
+  {
+    "frame": 78906,
+    "mouseDeltaX": -8
+  },
+  {
+    "frame": 79088,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 79094,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 79103,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 79143,
+    "mouseDeltaX": 13,
+    "keyCode": 338
+  },
+  {
+    "frame": 79148,
+    "keyCode": 466
+  },
+  {
+    "frame": 79173,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 79182,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 79294,
+    "mouseDeltaX": -20
+  },
+  {
+    "frame": 79471,
+    "mouseDeltaX": 11
+  },
+  {
+    "frame": 79489,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 79498,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 79609,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 79819,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 79828,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 79955,
+    "mouseDeltaX": 35,
+    "mouseDeltaY": 118,
+    "keyCode": 339
+  },
+  {
+    "frame": 79960,
+    "keyCode": 467
+  },
+  {
+    "mouseDeltaX": -2,
+    "frame": 80133,
+    "mouseDeltaY": -127
+  },
+  {
+    "mouseDeltaY": -7,
+    "frame": 80142
+  },
+  {
+    "frame": 80192,
+    "keyCode": 325
+  },
+  {
+    "frame": 80200,
+    "keyCode": 453
+  },
+  {
+    "frame": 80562,
+    "mouseDeltaX": -47,
+    "mouseDeltaY": -50,
+    "keyCode": 337
+  },
+  {
+    "frame": 80567,
+    "keyCode": 465
+  },
+  {
+    "frame": 80715,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 80723,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 80737,
+    "mouseDeltaY": 114
+  },
+  {
+    "frame": 80826,
+    "mouseDeltaY": -36
+  },
+  {
+    "frame": 80873,
+    "mouseDeltaY": 91,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 80882,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 81015,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": -125,
+    "keyCode": 338
+  },
+  {
+    "frame": 81020,
+    "keyCode": 466
+  },
+  {
+    "frame": 81022,
+    "mouseDeltaY": -58
+  },
+  {
+    "frame": 81478,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 81487,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 81541,
+    "mouseDeltaX": -55
+  },
+  {
+    "frame": 81638,
+    "mouseDeltaX": -20,
+    "keyCode": 336
+  },
+  {
+    "frame": 81643,
+    "keyCode": 464
+  },
+  {
+    "frame": 81695,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 81703,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 81706,
+    "mouseDeltaX": 23
+  },
+  {
+    "frame": 81728,
+    "mouseDeltaX": -43
+  },
+  {
+    "frame": 81903,
+    "mouseDeltaX": 63,
+    "keyCode": 340
+  },
+  {
+    "frame": 81908,
+    "keyCode": 468
+  },
+  {
+    "frame": 82349,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 82358,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 82380,
+    "keyCode": 337
+  },
+  {
+    "frame": 82385,
+    "keyCode": 465
+  },
+  {
+    "frame": 82386,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 82395,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 82408,
+    "mouseDeltaX": 44,
+    "mouseDeltaY": 116,
+    "keyCode": 336
+  },
+  {
+    "frame": 82413,
+    "keyCode": 464
+  },
+  {
+    "frame": 82416,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 82425,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 82575,
+    "mouseDeltaX": -36,
+    "keyCode": 339
+  },
+  {
+    "frame": 82580,
+    "keyCode": 467
+  },
+  {
+    "frame": 82605,
+    "mouseDeltaX": 17,
+    "keyCode": 336
+  },
+  {
+    "frame": 82610,
+    "keyCode": 464
+  },
+  {
+    "frame": 82613,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 82622,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 82674,
+    "mouseDeltaX": -14,
+    "keyCode": 339
+  },
+  {
+    "frame": 82679,
+    "keyCode": 467
+  },
+  {
+    "frame": 82703,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 82712,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 82872,
+    "mouseDeltaX": -13,
+    "mouseDeltaY": -117,
+    "keyCode": 336
+  },
+  {
+    "frame": 82877,
+    "keyCode": 464
+  },
+  {
+    "frame": 83526,
+    "mouseDeltaX": -8
+  },
+  {
+    "frame": 83708,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 83714,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 83723,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 83763,
+    "mouseDeltaX": 13,
+    "keyCode": 338
+  },
+  {
+    "frame": 83768,
+    "keyCode": 466
+  },
+  {
+    "frame": 83793,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 83802,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 83914,
+    "mouseDeltaX": -20
+  },
+  {
+    "frame": 84091,
+    "mouseDeltaX": 11
+  },
+  {
+    "frame": 84109,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 84118,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 84229,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 84439,
+    "mouseDeltaX": 7
+  },
+  {
+    "frame": 84525,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 84534,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 84629,
+    "mouseDeltaX": 16,
+    "keyCode": 336
+  },
+  {
+    "frame": 84634,
+    "keyCode": 464
+  },
+  {
+    "frame": 84636,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 84645,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 84655,
+    "mouseDeltaX": -9,
+    "keyCode": 338
+  },
+  {
+    "frame": 84660,
+    "keyCode": 466
+  },
+  {
+    "frame": 84893,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 84902,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 85060,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 85069,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 85157,
+    "mouseDeltaX": 112,
+    "keyCode": 339
+  },
+  {
+    "frame": 85162,
+    "keyCode": 467
+  },
+  {
+    "frame": 85193,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 85202,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 85393,
+    "mouseDeltaX": -55,
+    "keyCode": 336,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 85399,
+    "keyCode": 464,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 85402,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 85407,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 85416,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 85449,
+    "mouseDeltaX": 45,
+    "keyCode": 339
+  },
+  {
+    "frame": 85454,
+    "keyCode": 467
+  },
+  {
+    "frame": 85589,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 85597,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 85709,
+    "mouseDeltaX": 30,
+    "mouseDeltaY": -73
+  },
+  {
+    "frame": 85960,
+    "mouseDeltaY": 55
+  },
+  {
+    "frame": 86404,
+    "keyCode": 340
+  },
+  {
+    "frame": 86409,
+    "keyCode": 468
+  },
+  {
+    "frame": 86561,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 86631,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 86640,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 86670,
+    "mouseDeltaX": 10,
+    "keyCode": 336
+  },
+  {
+    "frame": 86675,
+    "keyCode": 464
+  },
+  {
+    "frame": 86677,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 86686,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 86758,
+    "mouseDeltaX": -31,
+    "keyCode": 339
+  },
+  {
+    "frame": 86763,
+    "keyCode": 467
+  },
+  {
+    "frame": 86894,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 86904,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 86910,
+    "mouseDeltaX": -16,
+    "mouseDeltaY": -1
+  },
+  {
+    "frame": 86931,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 86940,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 87471,
+    "mouseDeltaX": -79,
+    "keyCode": 336
+  },
+  {
+    "frame": 87476,
+    "keyCode": 464
+  },
+  {
+    "frame": 87480,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 87489,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 89263,
+    "mouseDeltaX": 125,
+    "mouseDeltaY": -25
+  },
+  {
+    "frame": 89283,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 89291,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 89623,
+    "mouseDeltaX": -24,
+    "mouseDeltaY": -47
+  },
+  {
+    "frame": 89638,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 89647,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 90005,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 90048,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 90063,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 90103,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 91623,
+    "mouseDeltaX": -57,
+    "mouseDeltaY": -126
+  },
+  {
+    "frame": 91633,
+    "mouseDeltaY": -8
+  },
+  {
+    "frame": 91682,
+    "keyCode": 325
+  },
+  {
+    "frame": 91690,
+    "keyCode": 453
+  },
+  {
+    "frame": 92052,
+    "mouseDeltaX": -47,
+    "mouseDeltaY": -50,
+    "keyCode": 337
+  },
+  {
+    "frame": 92057,
+    "keyCode": 465
+  },
+  {
+    "frame": 92205,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 92213,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 92227,
+    "mouseDeltaY": 114
+  },
+  {
+    "frame": 92316,
+    "mouseDeltaY": -36
+  },
+  {
+    "frame": 92363,
+    "mouseDeltaY": 91,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 92372,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 92505,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": -125,
+    "keyCode": 338
+  },
+  {
+    "frame": 92510,
+    "keyCode": 466
+  },
+  {
+    "frame": 92512,
+    "mouseDeltaY": -58
+  },
+  {
+    "frame": 92968,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 92977,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 93031,
+    "mouseDeltaX": -55
+  },
+  {
+    "frame": 93128,
+    "mouseDeltaX": -20,
+    "keyCode": 336
+  },
+  {
+    "frame": 93133,
+    "keyCode": 464
+  },
+  {
+    "frame": 93185,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 93193,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 93196,
+    "mouseDeltaX": 23
+  },
+  {
+    "frame": 93218,
+    "mouseDeltaX": -43
+  },
+  {
+    "frame": 93393,
+    "mouseDeltaX": 63,
+    "keyCode": 340
+  },
+  {
+    "frame": 93398,
+    "keyCode": 468
+  },
+  {
+    "frame": 93839,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 93848,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 93870,
+    "keyCode": 337
+  },
+  {
+    "frame": 93875,
+    "keyCode": 465
+  },
+  {
+    "frame": 93876,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 93885,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 93898,
+    "mouseDeltaX": 44,
+    "mouseDeltaY": 116,
+    "keyCode": 336
+  },
+  {
+    "frame": 93903,
+    "keyCode": 464
+  },
+  {
+    "frame": 93906,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 93915,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 94065,
+    "mouseDeltaX": -36,
+    "keyCode": 339
+  },
+  {
+    "frame": 94070,
+    "keyCode": 467
+  },
+  {
+    "frame": 94095,
+    "mouseDeltaX": 17,
+    "keyCode": 336
+  },
+  {
+    "frame": 94100,
+    "keyCode": 464
+  },
+  {
+    "frame": 94103,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 94112,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 94164,
+    "mouseDeltaX": -14,
+    "keyCode": 339
+  },
+  {
+    "frame": 94169,
+    "keyCode": 467
+  },
+  {
+    "frame": 94193,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 94202,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 94362,
+    "mouseDeltaX": -13,
+    "mouseDeltaY": -117,
+    "keyCode": 336
+  },
+  {
+    "frame": 94367,
+    "keyCode": 464
+  },
+  {
+    "frame": 95016,
+    "mouseDeltaX": -8
+  },
+  {
+    "frame": 95198,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 95204,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 95213,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 95253,
+    "mouseDeltaX": 13,
+    "keyCode": 338
+  },
+  {
+    "frame": 95258,
+    "keyCode": 466
+  },
+  {
+    "frame": 95283,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 95292,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 95404,
+    "mouseDeltaX": -20
+  },
+  {
+    "frame": 95581,
+    "mouseDeltaX": 11
+  },
+  {
+    "frame": 95599,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 95608,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 95719,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 95929,
+    "mouseDeltaX": 24
+  },
+  {
+    "frame": 95933,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 95942,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 96004,
+    "mouseDeltaY": 126
+  },
+  {
+    "frame": 96010,
+    "mouseDeltaY": 64
+  },
+  {
+    "frame": 96169,
+    "mouseDeltaY": -126,
+    "keyCode": 336
+  },
+  {
+    "frame": 96175,
+    "keyCode": 464
+  },
+  {
+    "frame": 96181,
+    "mouseDeltaY": -31
+  },
+  {
+    "frame": 96186,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 96195,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 96213,
+    "mouseDeltaY": -27
+  },
+  {
+    "frame": 96223,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 96232,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 96356,
+    "mouseDeltaX": -37
+  },
+  {
+    "frame": 96362,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 96371,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 96460,
+    "mouseDeltaX": 31,
+    "keyCode": 338
+  },
+  {
+    "frame": 96466,
+    "keyCode": 466
+  },
+  {
+    "frame": 96480,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 96489,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 96625,
+    "mouseDeltaX": 97,
+    "keyCode": 339
+  },
+  {
+    "frame": 96631,
+    "keyCode": 467
+  },
+  {
+    "frame": 96741,
+    "keyCode": 325
+  },
+  {
+    "frame": 96749,
+    "keyCode": 453
+  },
+  {
+    "frame": 97115,
+    "mouseDeltaX": -51,
+    "mouseDeltaY": -50,
+    "keyCode": 337
+  },
+  {
+    "frame": 97121,
+    "keyCode": 465
+  },
+  {
+    "frame": 97164,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 97173,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 97229,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 97237,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 97241,
+    "mouseDeltaY": 107
+  },
+  {
+    "frame": 97263,
+    "mouseDeltaY": 34
+  },
+  {
+    "frame": 97619,
+    "mouseDeltaY": -44
+  },
+  {
+    "frame": 97844,
+    "mouseDeltaX": -4,
+    "mouseDeltaY": -95,
+    "keyCode": 338
+  },
+  {
+    "frame": 97850,
+    "keyCode": 466
+  },
+  {
+    "frame": 97892,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 97901,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 97910,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 97919,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 98079,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 98088,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 98118,
+    "mouseDeltaX": 9
+  },
+  {
+    "frame": 98174,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 98182,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 98188,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 98196,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 98205,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 98213,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 98313,
+    "keyCode": 336,
+    "mouseDeltaX": 6
+  },
+  {
+    "frame": 98319,
+    "keyCode": 464
+  },
+  {
+    "frame": 98324,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 98333,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 98387,
+    "keyCode": 337,
+    "mouseDeltaX": 2
+  },
+  {
+    "frame": 98393,
+    "keyCode": 465
+  },
+  {
+    "frame": 98396,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 98405,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 98447,
+    "mouseDeltaY": 101
+  },
+  {
+    "frame": 98467,
+    "mouseDeltaY": 10
+  },
+  {
+    "frame": 98647,
+    "mouseDeltaY": -9
+  },
+  {
+    "frame": 98807,
+    "mouseDeltaY": 1
+  },
+  {
+    "frame": 98857,
+    "mouseDeltaX": 72,
+    "mouseDeltaY": -35
+  },
+  {
+    "frame": 98869,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 98878,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 98935,
+    "keyCode": 333
+  },
+  {
+    "frame": 99027,
+    "keyCode": 461
+  },
+  {
+    "frame": 99055,
+    "mouseDeltaX": -81
+  },
+  {
+    "frame": 99061,
+    "mouseDeltaY": 91,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 99070,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 99197,
+    "mouseDeltaX": 7,
+    "mouseDeltaY": -125,
+    "keyCode": 338
+  },
+  {
+    "frame": 99202,
+    "keyCode": 466
+  },
+  {
+    "frame": 99204,
+    "mouseDeltaY": -58
+  },
+  {
+    "frame": 99211,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 99220,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 99362,
+    "mouseDeltaX": -31,
+    "keyCode": 340
+  },
+  {
+    "frame": 99368,
+    "keyCode": 468
+  },
+  {
+    "frame": 100068,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 100077,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 100081,
+    "keyCode": 337,
+    "mouseDeltaX": 4
+  },
+  {
+    "frame": 100086,
+    "keyCode": 465
+  },
+  {
+    "frame": 100088,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 100097,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 100114,
+    "mouseDeltaX": 10,
+    "mouseDeltaY": 117
+  },
+  {
+    "frame": 100183,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 100192,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 100343,
+    "keyCode": 336
+  },
+  {
+    "frame": 100349,
+    "keyCode": 464
+  },
+  {
+    "frame": 100352,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 100361,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 100367,
+    "keyCode": 339,
+    "mouseDeltaX": -6
+  },
+  {
+    "frame": 100373,
+    "keyCode": 467
+  },
+  {
+    "frame": 100416,
+    "keyCode": 336,
+    "mouseDeltaX": 21
+  },
+  {
+    "frame": 100422,
+    "keyCode": 464
+  },
+  {
+    "frame": 100425,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 100433,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 100461,
+    "keyCode": 339,
+    "mouseDeltaX": -17
+  },
+  {
+    "frame": 100467,
+    "keyCode": 467
+  },
+  {
+    "frame": 100532,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 100542,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 100561,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 100570,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 100667,
+    "mouseDeltaX": -7,
+    "mouseDeltaY": -117,
+    "keyCode": 336
+  },
+  {
+    "frame": 100673,
+    "keyCode": 464
+  },
+  {
+    "frame": 100681,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 100690,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 100775,
+    "mouseDeltaX": -26
+  },
+  {
+    "frame": 100784,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 100793,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 100834,
+    "mouseDeltaX": 20,
+    "keyCode": 338
+  },
+  {
+    "frame": 100840,
+    "keyCode": 466
+  },
+  {
+    "frame": 100853,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 100862,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 101481,
+    "mouseDeltaX": -14,
+    "keyCode": 336
+  },
+  {
+    "frame": 101487,
+    "keyCode": 464
+  },
+  {
+    "frame": 101523,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 101532,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 101547,
+    "mouseDeltaX": 14,
+    "keyCode": 338
+  },
+  {
+    "frame": 101553,
+    "keyCode": 466
+  },
+  {
+    "frame": 101581,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 101590,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 101690,
+    "mouseDeltaX": 99,
+    "keyCode": 339
+  },
+  {
+    "frame": 101696,
+    "keyCode": 467
+  },
+  {
+    "frame": 101856,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 101865,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 101944,
+    "mouseDeltaX": 28,
+    "mouseDeltaY": -73
+  },
+  {
+    "frame": 102195,
+    "mouseDeltaY": 55
+  },
+  {
+    "frame": 102770,
+    "keyCode": 340,
+    "mouseDeltaX": 27
+  },
+  {
+    "frame": 102776,
+    "keyCode": 468
+  },
+  {
+    "frame": 102913,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 102922,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 102934,
+    "mouseDeltaX": 10,
+    "keyCode": 336
+  },
+  {
+    "frame": 102940,
+    "keyCode": 464
+  },
+  {
+    "frame": 102943,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 102952,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 103019,
+    "mouseDeltaX": -31,
+    "keyCode": 339
+  },
+  {
+    "frame": 103025,
+    "keyCode": 467
+  },
+  {
+    "frame": 103154,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 103163,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 103169,
+    "mouseDeltaX": -16,
+    "mouseDeltaY": -1
+  },
+  {
+    "frame": 103195,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 103204,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 103645,
+    "mouseDeltaX": -85,
+    "keyCode": 336
+  },
+  {
+    "frame": 103651,
+    "keyCode": 464
+  },
+  {
+    "frame": 103666,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 103674,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 104832,
+    "mouseDeltaX": 145,
+    "mouseDeltaY": 73
+  },
+  {
+    "frame": 104848,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 104857,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 106662,
+    "mouseDeltaX": 55,
+    "mouseDeltaY": -49
+  },
+  {
+    "frame": 106680,
+    "mouseDeltaX": 55
+  },
+  {
+    "frame": 106698,
+    "mouseDeltaX": 55
+  },
+  {
+    "frame": 106716,
+    "mouseDeltaX": 54
+  },
+  {
+    "frame": 106768,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 106778,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 108087,
+    "mouseDeltaY": -48
+  },
+  {
+    "frame": 108105,
+    "mouseDeltaY": -48
+  },
+  {
+    "frame": 108131,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 108147,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 108274,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 108330,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 108348,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 108407,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 109007,
+    "keyCode": 325
+  },
+  {
+    "frame": 109015,
+    "keyCode": 453
+  },
+  {
+    "frame": 109127,
+    "mouseDeltaX": 100,
+    "mouseDeltaY": 20
+  },
+  {
+    "frame": 109132,
+    "mouseDeltaX": 84
+  },
+  {
+    "frame": 109897,
+    "mouseDeltaX": -100,
+    "mouseDeltaY": -24,
+    "keyCode": 339
+  },
+  {
+    "frame": 109901,
+    "mouseDeltaX": -100
+  },
+  {
+    "frame": 109905,
+    "mouseDeltaX": -50,
+    "keyCode": 467
+  },
+  {
+    "frame": 110623,
+    "mouseDeltaX": -11,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 110634,
+    "mouseDeltaX": -30,
+    "mouseDeltaY": -6
+  },
+  {
+    "frame": 110714,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 110735,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 110744
+  },
+  {
+    "frame": 110753,
+    "mouseDeltaY": -23
+  },
+  {
+    "frame": 110764,
+    "mouseDeltaY": 22,
+    "mouseDeltaX": -2
+  },
+  {
+    "frame": 110772,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 110780
+  },
+  {
+    "frame": 110784,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 110802,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 110811
+  },
+  {
+    "frame": 111557,
+    "mouseDeltaX": 51,
+    "mouseDeltaY": -47
+  },
+  {
+    "frame": 111772,
+    "mouseDeltaX": 32,
+    "mouseDeltaY": -1,
+    "keyCode": 339
+  },
+  {
+    "frame": 111777,
+    "keyCode": 467
+  },
+  {
+    "frame": 111904,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 111912
+  },
+  {
+    "frame": 112409,
+    "mouseDeltaX": 100,
+    "mouseDeltaY": -4
+  },
+  {
+    "frame": 112413,
+    "mouseDeltaX": 72
+  },
+  {
+    "frame": 112417,
+    "keyCode": 339
+  },
+  {
+    "frame": 112422,
+    "keyCode": 467
+  },
+  {
+    "frame": 112901,
+    "keyCode": 325
+  },
+  {
+    "frame": 112909,
+    "keyCode": 453
+  },
+  {
+    "frame": 113021,
+    "mouseDeltaX": 100,
+    "mouseDeltaY": 20
+  },
+  {
+    "frame": 113026,
+    "mouseDeltaX": 84
+  },
+  {
+    "frame": 113791,
+    "mouseDeltaX": -100,
+    "mouseDeltaY": -24,
+    "keyCode": 339
+  },
+  {
+    "frame": 113795,
+    "mouseDeltaX": -100
+  },
+  {
+    "frame": 113799,
+    "mouseDeltaX": -50,
+    "keyCode": 467
+  },
+  {
+    "frame": 114517,
+    "mouseDeltaX": -11,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 114528,
+    "mouseDeltaX": -30,
+    "mouseDeltaY": -6
+  },
+  {
+    "frame": 114608,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 114629,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 114638
+  },
+  {
+    "frame": 114647,
+    "mouseDeltaY": -23
+  },
+  {
+    "frame": 114658,
+    "mouseDeltaY": 22,
+    "mouseDeltaX": -2
+  },
+  {
+    "frame": 114666,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 114674
+  },
+  {
+    "frame": 114678,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 114696,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 114705
+  },
+  {
+    "frame": 115451,
+    "mouseDeltaX": 51,
+    "mouseDeltaY": -47
+  },
+  {
+    "frame": 115586,
+    "mouseDeltaX": 32,
+    "mouseDeltaY": -4,
+    "keyCode": 339
+  },
+  {
+    "frame": 115592,
+    "keyCode": 467
+  },
+  {
+    "frame": 115794,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 115805,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 115836,
+    "mouseDeltaX": 90,
+    "mouseDeltaY": -4
+  },
+  {
+    "frame": 115846,
+    "mouseDeltaX": 82
+  },
+  {
+    "frame": 116530,
+    "keyCode": 325
+  },
+  {
+    "frame": 116538,
+    "keyCode": 453
+  },
+  {
+    "frame": 116650,
+    "mouseDeltaX": 100,
+    "mouseDeltaY": 20
+  },
+  {
+    "frame": 116655,
+    "mouseDeltaX": 84
+  },
+  {
+    "frame": 117420,
+    "mouseDeltaX": -100,
+    "mouseDeltaY": -24,
+    "keyCode": 339
+  },
+  {
+    "frame": 117424,
+    "mouseDeltaX": -100
+  },
+  {
+    "frame": 117428,
+    "mouseDeltaX": -50,
+    "keyCode": 467
+  },
+  {
+    "frame": 118146,
+    "mouseDeltaX": -11,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 118157,
+    "mouseDeltaX": -30,
+    "mouseDeltaY": -6
+  },
+  {
+    "frame": 118237,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 118258,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 118267
+  },
+  {
+    "frame": 118276,
+    "mouseDeltaY": -23
+  },
+  {
+    "frame": 118287,
+    "mouseDeltaY": 22,
+    "mouseDeltaX": -2
+  },
+  {
+    "frame": 118295,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 118303
+  },
+  {
+    "frame": 118307,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 118325,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 118334
+  },
+  {
+    "frame": 119080,
+    "mouseDeltaX": 51,
+    "mouseDeltaY": -47
+  },
+  {
+    "frame": 119215,
+    "mouseDeltaX": 32,
+    "mouseDeltaY": -1,
+    "keyCode": 339
+  },
+  {
+    "frame": 119221,
+    "keyCode": 467
+  },
+  {
+    "frame": 119408,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 119418,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 119496,
+    "mouseDeltaX": 90,
+    "mouseDeltaY": -3
+  },
+  {
+    "frame": 119509,
+    "mouseDeltaX": 76
+  },
+  {
+    "frame": 120117,
+    "mouseDeltaX": -1,
+    "keyCode": 337
+  },
+  {
+    "frame": 120123,
+    "keyCode": 465
+  },
+  {
+    "frame": 120177,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 120187,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 120510,
+    "mouseDeltaX": -4
+  },
+  {
+    "frame": 120710,
+    "keyCode": 336
+  },
+  {
+    "frame": 120716,
+    "keyCode": 464
+  },
+  {
+    "frame": 120719,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 120729,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 120738,
+    "keyCode": 339
+  },
+  {
+    "frame": 120743,
+    "keyCode": 467
+  },
+  {
+    "frame": 120746,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 120758,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 120761,
+    "mouseDeltaX": -4,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 120778,
+    "mouseDeltaX": -6,
+    "mouseDeltaY": 15,
+    "keyCode": 339
+  },
+  {
+    "frame": 120782,
+    "keyCode": 467
+  },
+  {
+    "frame": 120785,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 120795,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 120799,
+    "mouseDeltaY": -15
+  },
+  {
+    "frame": 120824,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 120834,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 121084,
+    "mouseDeltaY": 100
+  },
+  {
+    "frame": 121094,
+    "mouseDeltaY": 88
+  },
+  {
+    "frame": 121494,
+    "mouseDeltaY": -100
+  },
+  {
+    "frame": 121498,
+    "mouseDeltaY": -100
+  },
+  {
+    "frame": 121564,
+    "mouseDeltaY": 48,
+    "mouseDeltaX": -100
+  },
+  {
+    "frame": 121568,
+    "mouseDeltaX": -33
+  },
+  {
+    "frame": 121573,
+    "mouseDeltaY": -62
+  },
+  {
+    "frame": 121648,
+    "mouseDeltaY": 86,
+    "mouseDeltaX": 100
+  },
+  {
+    "frame": 121652,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 121902,
+    "mouseDeltaY": 100,
+    "mouseDeltaX": -72
+  },
+  {
+    "frame": 121928,
+    "mouseDeltaY": -69
+  },
+  {
+    "frame": 121950,
+    "mouseDeltaY": 86
+  },
+  {
+    "frame": 121986,
+    "mouseDeltaY": -66
+  },
+  {
+    "frame": 122006,
+    "mouseDeltaX": -106,
+    "mouseDeltaY": -55
+  },
+  {
+    "frame": 123316,
+    "mouseDeltaX": 47,
+    "mouseDeltaY": 4,
+    "keyCode": 339
+  },
+  {
+    "frame": 123322,
+    "keyCode": 467
+  },
+  {
+    "frame": 123453,
+    "mouseDeltaX": -26,
+    "mouseDeltaY": -9
+  },
+  {
+    "frame": 123459,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 123468,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 123490,
+    "mouseDeltaX": 4,
+    "mouseDeltaY": 4
+  },
+  {
+    "frame": 123613,
+    "mouseDeltaX": -24
+  },
+  {
+    "frame": 123657,
+    "mouseDeltaX": 33,
+    "mouseDeltaY": 7
+  },
+  {
+    "frame": 123756,
+    "keyCode": 339
+  },
+  {
+    "frame": 123761,
+    "keyCode": 467
+  },
+  {
+    "frame": 123764,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 123774,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 123778,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 123802,
+    "mouseDeltaX": 27,
+    "mouseDeltaY": -16,
+    "keyCode": 336
+  },
+  {
+    "frame": 123807,
+    "keyCode": 464
+  },
+  {
+    "frame": 123810,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 123819,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 123832,
+    "mouseDeltaX": -13,
+    "keyCode": 339
+  },
+  {
+    "frame": 123838,
+    "keyCode": 467
+  },
+  {
+    "frame": 123898,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 123908,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 123914,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 123936,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 123946,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 124083,
+    "mouseDeltaX": -1,
+    "mouseDeltaY": 7,
+    "keyCode": 339
+  },
+  {
+    "frame": 124088,
+    "keyCode": 467
+  },
+  {
+    "frame": 124093,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 124104,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 124109,
+    "mouseDeltaY": 16
+  },
+  {
+    "frame": 124132,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 124142,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 124457,
+    "mouseDeltaY": 75
+  },
+  {
+    "frame": 126557,
+    "mouseDeltaX": 55,
+    "mouseDeltaY": 35
+  },
+  {
+    "frame": 126575,
+    "mouseDeltaX": 55,
+    "mouseDeltaY": 35
+  },
+  {
+    "frame": 126617,
+    "mouseDeltaX": -4,
+    "mouseDeltaY": -44
+  },
+  {
+    "frame": 126631,
+    "mouseDeltaY": -44
+  },
+  {
+    "frame": 126652,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 126663,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 127967,
+    "mouseDeltaY": 42
+  },
+  {
+    "frame": 128028,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 128040,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 129927,
+    "mouseDeltaX": -36,
+    "mouseDeltaY": 31
+  },
+  {
+    "frame": 130132,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 130136,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 130144,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 130156,
+    "mouseDeltaX": 18
+  },
+  {
+    "frame": 130174,
+    "mouseDeltaX": -24,
+    "mouseDeltaY": -3
+  },
+  {
+    "frame": 130178,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 130186,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 130199,
+    "mouseDeltaX": 3,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 130204,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 130212,
+    "mouseButtons": 1,
+    "mouseDeltaX": 18
+  },
+  {
+    "frame": 130229,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 130241,
+    "mouseDeltaX": -20
+  },
+  {
+    "frame": 130247,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 130254,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 130258,
+    "keyCode": 339
+  },
+  {
+    "frame": 130264,
+    "keyCode": 467
+  },
+  {
+    "frame": 130270,
+    "mouseDeltaX": 3
+  },
+  {
+    "frame": 130274,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 130282,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 130287,
+    "mouseDeltaX": 19
+  },
+  {
+    "frame": 130312,
+    "mouseDeltaX": -16,
+    "mouseDeltaY": 45
+  },
+  {
+    "frame": 130322,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 130332,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 130347,
+    "mouseDeltaX": -4,
+    "mouseDeltaY": -45
+  },
+  {
+    "frame": 130372,
+    "mouseDeltaX": -25
+  },
+  {
+    "frame": 130376,
+    "keyCode": 339
+  },
+  {
+    "frame": 130382,
+    "keyCode": 467
+  },
+  {
+    "frame": 130385,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 130393,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 130400,
+    "keyCode": 325
+  },
+  {
+    "frame": 130408,
+    "keyCode": 453
+  },
+  {
+    "frame": 130780,
+    "mouseDeltaX": -36,
+    "mouseDeltaY": 32
+  },
+  {
+    "frame": 130895,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 130899,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 130905
+  },
+  {
+    "frame": 130907,
+    "keyCode": 339
+  },
+  {
+    "frame": 130913,
+    "keyCode": 467
+  },
+  {
+    "frame": 130927,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 130931,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 130939
+  },
+  {
+    "frame": 130951,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 130971,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 130980
+  },
+  {
+    "frame": 131127,
+    "mouseDeltaX": 59,
+    "mouseDeltaY": -10,
+    "keyCode": 338
+  },
+  {
+    "frame": 131133,
+    "keyCode": 466
+  },
+  {
+    "frame": 131297,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 131305
+  },
+  {
+    "frame": 131379,
+    "mouseDeltaX": 58,
+    "mouseDeltaY": 12,
+    "keyCode": 340
+  },
+  {
+    "frame": 131385,
+    "keyCode": 468
+  },
+  {
+    "frame": 131433,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 131442
+  },
+  {
+    "frame": 131449,
+    "mouseDeltaX": 25
+  },
+  {
+    "frame": 131505,
+    "keyCode": 339
+  },
+  {
+    "frame": 131511,
+    "keyCode": 467
+  },
+  {
+    "frame": 131681,
+    "mouseDeltaX": -4
+  },
+  {
+    "frame": 131728,
+    "keyCode": 325
+  },
+  {
+    "frame": 131736,
+    "keyCode": 453
+  },
+  {
+    "frame": 132108,
+    "mouseDeltaX": -36,
+    "mouseDeltaY": 32
+  },
+  {
+    "frame": 132223,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 132227,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 132233
+  },
+  {
+    "frame": 132235,
+    "keyCode": 339
+  },
+  {
+    "frame": 132241,
+    "keyCode": 467
+  },
+  {
+    "frame": 132255,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 132259,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 132267
+  },
+  {
+    "frame": 132279,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 132299,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 132308
+  },
+  {
+    "frame": 132455,
+    "mouseDeltaX": 59,
+    "mouseDeltaY": -10,
+    "keyCode": 338
+  },
+  {
+    "frame": 132461,
+    "keyCode": 466
+  },
+  {
+    "frame": 132625,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 132633
+  },
+  {
+    "frame": 132707,
+    "mouseDeltaX": 41,
+    "keyCode": 340
+  },
+  {
+    "frame": 132712,
+    "keyCode": 468
+  },
+  {
+    "frame": 132714,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 132722
+  },
+  {
+    "frame": 132735,
+    "mouseDeltaX": 42,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 133051,
+    "mouseDeltaX": -25
+  },
+  {
+    "frame": 133178,
+    "keyCode": 339
+  },
+  {
+    "frame": 133186,
+    "keyCode": 467
+  },
+  {
+    "frame": 133195,
+    "mouseDeltaX": -16,
+    "mouseDeltaY": -11,
+    "keyCode": 336
+  },
+  {
+    "frame": 133200,
+    "keyCode": 464
+  },
+  {
+    "frame": 133202,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 133210
+  },
+  {
+    "frame": 133227,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 133290,
+    "keyCode": 339
+  },
+  {
+    "frame": 133296,
+    "keyCode": 467
+  },
+  {
+    "frame": 133303,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 133312
+  },
+  {
+    "frame": 133803,
+    "mouseDeltaX": 34,
+    "mouseDeltaY": -64
+  },
+  {
+    "frame": 133896,
+    "mouseDeltaX": 3,
+    "mouseDeltaY": -7
+  },
+  {
+    "frame": 133962,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -4,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 133970
+  },
+  {
+    "frame": 134127,
+    "mouseDeltaX": -47,
+    "mouseDeltaY": -18
+  },
+  {
+    "frame": 134168,
+    "keyCode": 325
+  },
+  {
+    "frame": 134176,
+    "keyCode": 453
+  },
+  {
+    "frame": 134548,
+    "mouseDeltaX": -36,
+    "mouseDeltaY": 32
+  },
+  {
+    "frame": 134663,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 134667,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 134673
+  },
+  {
+    "frame": 134675,
+    "keyCode": 339
+  },
+  {
+    "frame": 134681,
+    "keyCode": 467
+  },
+  {
+    "frame": 134695,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 134699,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 134707
+  },
+  {
+    "frame": 134719,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 134739,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 134748
+  },
+  {
+    "frame": 134895,
+    "mouseDeltaX": 59,
+    "mouseDeltaY": -10,
+    "keyCode": 338
+  },
+  {
+    "frame": 134901,
+    "keyCode": 466
+  },
+  {
+    "frame": 135065,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 135073
+  },
+  {
+    "frame": 135147,
+    "mouseDeltaX": 41,
+    "keyCode": 340
+  },
+  {
+    "frame": 135152,
+    "keyCode": 468
+  },
+  {
+    "frame": 135154,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 135162
+  },
+  {
+    "frame": 135175,
+    "mouseDeltaX": 42,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 135491,
+    "mouseDeltaX": -25
+  },
+  {
+    "frame": 135618,
+    "keyCode": 339
+  },
+  {
+    "frame": 135626,
+    "keyCode": 467
+  },
+  {
+    "frame": 135635,
+    "mouseDeltaX": -16,
+    "mouseDeltaY": -11,
+    "keyCode": 336
+  },
+  {
+    "frame": 135640,
+    "keyCode": 464
+  },
+  {
+    "frame": 135642,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 135650
+  },
+  {
+    "frame": 135667,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 135730,
+    "keyCode": 339
+  },
+  {
+    "frame": 135736,
+    "keyCode": 467
+  },
+  {
+    "frame": 135743,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 135752
+  },
+  {
+    "frame": 136243,
+    "mouseDeltaX": 34,
+    "mouseDeltaY": -64
+  },
+  {
+    "mouseDeltaY": -8,
+    "mouseDeltaX": 6,
+    "frame": 136336
+  },
+  {
+    "frame": 136384,
+    "mouseDeltaX": -5
+  },
+  {
+    "frame": 136385,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 136393
+  },
+  {
+    "frame": 136459,
+    "mouseDeltaX": -17,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 136505,
+    "mouseDeltaX": 21,
+    "mouseDeltaY": 11,
+    "keyCode": 339
+  },
+  {
+    "frame": 136508,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 136513,
+    "keyCode": 467
+  },
+  {
+    "frame": 136517
+  },
+  {
+    "frame": 136600,
+    "mouseDeltaX": -28,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 136657,
+    "mouseDeltaX": -62,
+    "mouseDeltaY": 21
+  },
+  {
+    "frame": 136835,
+    "mouseDeltaX": -23,
+    "mouseDeltaY": 67,
+    "keyCode": 339
+  },
+  {
+    "frame": 136843,
+    "keyCode": 467
+  },
+  {
+    "frame": 136981,
+    "mouseDeltaY": -9
+  },
+  {
+    "frame": 137041,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 137049,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 137056,
+    "mouseDeltaX": -20,
+    "mouseDeltaY": -18
+  },
+  {
+    "frame": 137068,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 137076,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 137538,
+    "keyCode": 336,
+    "mouseDeltaX": -33,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 137543,
+    "keyCode": 464
+  },
+  {
+    "frame": 137547,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 137554,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 137566,
+    "mouseDeltaX": 4,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 137573,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 137581,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 137652,
+    "keyCode": 340,
+    "mouseDeltaX": 15,
+    "mouseDeltaY": 12
+  },
+  {
+    "frame": 137657,
+    "keyCode": 468
+  },
+  {
+    "frame": 137661,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 137669,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 137782,
+    "keyCode": 338,
+    "mouseDeltaX": 45,
+    "mouseDeltaY": 23
+  },
+  {
+    "frame": 137790,
+    "keyCode": 466
+  },
+  {
+    "frame": 137920,
+    "mouseDeltaX": 5,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 137957,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 137965,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 138103,
+    "keyCode": 336,
+    "mouseDeltaX": 51,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 138108,
+    "keyCode": 464
+  },
+  {
+    "frame": 138112,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 138120,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 138152,
+    "keyCode": 338,
+    "mouseDeltaX": -10,
+    "mouseDeltaY": 0
+  },
+  {
+    "frame": 138160,
+    "keyCode": 466
+  },
+  {
+    "frame": 138194,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -1
+  },
+  {
+    "frame": 138211,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 138219,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 138348,
+    "keyCode": 336,
+    "mouseDeltaX": -62,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 138353,
+    "keyCode": 464
+  },
+  {
+    "frame": 138357,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 138365,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 138434,
+    "keyCode": 339,
+    "mouseDeltaX": 24,
+    "mouseDeltaY": 3
+  },
+  {
+    "frame": 138442,
+    "keyCode": 467
+  },
+  {
+    "frame": 138479,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 138487,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 138494,
+    "mouseDeltaX": 22,
+    "mouseDeltaY": 22
+  },
+  {
+    "frame": 138506,
+    "keyCode": 338,
+    "mouseDeltaX": 2,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 138514,
+    "keyCode": 466
+  },
+  {
+    "frame": 138569,
+    "mouseDeltaX": -4
+  },
+  {
+    "frame": 138581,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 138589,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 138650,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 138655,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 138663,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 138698,
+    "mouseDeltaX": 37,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 138752,
+    "keyCode": 339,
+    "mouseDeltaX": -27,
+    "mouseDeltaY": 6
+  },
+  {
+    "frame": 138757,
+    "keyCode": 467
+  },
+  {
+    "frame": 138761,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 138769,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 138775,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 138788,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 138796,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 138804,
+    "mouseDeltaX": -17,
+    "mouseDeltaY": -14
+  },
+  {
+    "frame": 138816,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 138824,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 138902,
+    "mouseDeltaX": 26,
+    "mouseDeltaY": 12
+  },
+  {
+    "frame": 138915,
+    "keyCode": 339
+  },
+  {
+    "frame": 138921,
+    "keyCode": 467
+  },
+  {
+    "frame": 138939,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 138949,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 138955,
+    "mouseDeltaX": -25,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 138981,
+    "mouseDeltaY": 10
+  },
+  {
+    "frame": 139003,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 3,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 139012,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 139021,
+    "keyCode": 339
+  },
+  {
+    "frame": 139027,
+    "keyCode": 467
+  },
+  {
+    "frame": 139057,
+    "mouseDeltaX": 8,
+    "keyCode": 336
+  },
+  {
+    "frame": 139064,
+    "keyCode": 464
+  },
+  {
+    "frame": 139068,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 139076,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 139112,
+    "keyCode": 339
+  },
+  {
+    "frame": 139118,
+    "keyCode": 467
+  },
+  {
+    "frame": 139122,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 139130,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 139135,
+    "mouseDeltaX": -25
+  },
+  {
+    "frame": 139144,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 139154,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 139225,
+    "mouseDeltaX": 17,
+    "keyCode": 339
+  },
+  {
+    "frame": 139231,
+    "keyCode": 467
+  },
+  {
+    "frame": 139293,
+    "mouseDeltaX": 15,
+    "keyCode": 336
+  },
+  {
+    "frame": 139299,
+    "keyCode": 464
+  },
+  {
+    "frame": 139304,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 139312,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 139341,
+    "mouseDeltaX": -12,
+    "mouseDeltaY": 8,
+    "keyCode": 339
+  },
+  {
+    "frame": 139348,
+    "keyCode": 467
+  },
+  {
+    "frame": 139407,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": 8,
+    "keyCode": 338
+  },
+  {
+    "frame": 139414,
+    "keyCode": 466
+  },
+  {
+    "frame": 139422,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 139431,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 139765,
+    "keyCode": 325
+  },
+  {
+    "frame": 139773,
+    "keyCode": 453
+  },
+  {
+    "frame": 140145,
+    "mouseDeltaX": -36,
+    "mouseDeltaY": 32
+  },
+  {
+    "frame": 140260,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 140264,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 140270
+  },
+  {
+    "frame": 140272,
+    "keyCode": 339
+  },
+  {
+    "frame": 140278,
+    "keyCode": 467
+  },
+  {
+    "frame": 140292,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 140296,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 140304
+  },
+  {
+    "frame": 140316,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 140336,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 140345
+  },
+  {
+    "frame": 140492,
+    "mouseDeltaX": 59,
+    "mouseDeltaY": -10,
+    "keyCode": 338
+  },
+  {
+    "frame": 140498,
+    "keyCode": 466
+  },
+  {
+    "frame": 140662,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 140670
+  },
+  {
+    "frame": 140744,
+    "mouseDeltaX": 41,
+    "keyCode": 340
+  },
+  {
+    "frame": 140749,
+    "keyCode": 468
+  },
+  {
+    "frame": 140751,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 140759
+  },
+  {
+    "frame": 140772,
+    "mouseDeltaX": 42,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 141088,
+    "mouseDeltaX": -25
+  },
+  {
+    "frame": 141215,
+    "keyCode": 339
+  },
+  {
+    "frame": 141223,
+    "keyCode": 467
+  },
+  {
+    "frame": 141232,
+    "mouseDeltaX": -16,
+    "mouseDeltaY": -11,
+    "keyCode": 336
+  },
+  {
+    "frame": 141237,
+    "keyCode": 464
+  },
+  {
+    "frame": 141239,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 141247
+  },
+  {
+    "frame": 141264,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 141327,
+    "keyCode": 339
+  },
+  {
+    "frame": 141333,
+    "keyCode": 467
+  },
+  {
+    "frame": 141340,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 141349
+  },
+  {
+    "frame": 141840,
+    "mouseDeltaX": 34,
+    "mouseDeltaY": -64
+  },
+  {
+    "frame": 141933,
+    "mouseDeltaX": 3,
+    "mouseDeltaY": -7
+  },
+  {
+    "frame": 141999,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -4,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 142007
+  },
+  {
+    "frame": 142164,
+    "mouseDeltaX": -47,
+    "mouseDeltaY": -18
+  },
+  {
+    "frame": 142205,
+    "keyCode": 325
+  },
+  {
+    "frame": 142213,
+    "keyCode": 453
+  },
+  {
+    "frame": 142585,
+    "mouseDeltaX": -36,
+    "mouseDeltaY": 32
+  },
+  {
+    "frame": 142700,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 142704,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 142710
+  },
+  {
+    "frame": 142712,
+    "keyCode": 339
+  },
+  {
+    "frame": 142718,
+    "keyCode": 467
+  },
+  {
+    "frame": 142732,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 142736,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 142744
+  },
+  {
+    "frame": 142756,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 142776,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 142785
+  },
+  {
+    "frame": 142932,
+    "mouseDeltaX": 59,
+    "mouseDeltaY": -10,
+    "keyCode": 338
+  },
+  {
+    "frame": 142938,
+    "keyCode": 466
+  },
+  {
+    "frame": 143102,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 143110
+  },
+  {
+    "frame": 143184,
+    "mouseDeltaX": 41,
+    "keyCode": 340
+  },
+  {
+    "frame": 143189,
+    "keyCode": 468
+  },
+  {
+    "frame": 143191,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 143199
+  },
+  {
+    "frame": 143212,
+    "mouseDeltaX": 42,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 143528,
+    "mouseDeltaX": -25
+  },
+  {
+    "frame": 143655,
+    "keyCode": 339
+  },
+  {
+    "frame": 143663,
+    "keyCode": 467
+  },
+  {
+    "frame": 143672,
+    "mouseDeltaX": -16,
+    "mouseDeltaY": -11,
+    "keyCode": 336
+  },
+  {
+    "frame": 143677,
+    "keyCode": 464
+  },
+  {
+    "frame": 143679,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 143687
+  },
+  {
+    "frame": 143704,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 143767,
+    "keyCode": 339
+  },
+  {
+    "frame": 143773,
+    "keyCode": 467
+  },
+  {
+    "frame": 143780,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 143789
+  },
+  {
+    "frame": 144280,
+    "mouseDeltaX": 34,
+    "mouseDeltaY": -64
+  },
+  {
+    "mouseDeltaY": -8,
+    "mouseDeltaX": 6,
+    "frame": 144373
+  },
+  {
+    "frame": 144421,
+    "mouseDeltaX": -5
+  },
+  {
+    "frame": 144422,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 144430
+  },
+  {
+    "frame": 144496,
+    "mouseDeltaX": -17,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 144542,
+    "mouseDeltaX": 21,
+    "mouseDeltaY": 11,
+    "keyCode": 339
+  },
+  {
+    "frame": 144545,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 144550,
+    "keyCode": 467
+  },
+  {
+    "frame": 144554
+  },
+  {
+    "frame": 144637,
+    "mouseDeltaX": -28,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 144694,
+    "mouseDeltaX": -62,
+    "mouseDeltaY": 21
+  },
+  {
+    "frame": 144872,
+    "mouseDeltaX": -23,
+    "mouseDeltaY": 67,
+    "keyCode": 339
+  },
+  {
+    "frame": 144880,
+    "keyCode": 467
+  },
+  {
+    "frame": 145018,
+    "mouseDeltaY": -9
+  },
+  {
+    "frame": 145078,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 145086,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 145093,
+    "mouseDeltaX": -20,
+    "mouseDeltaY": -18
+  },
+  {
+    "frame": 145105,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 145113,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 145575,
+    "keyCode": 336,
+    "mouseDeltaX": -33,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 145580,
+    "keyCode": 464
+  },
+  {
+    "frame": 145584,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 145591,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 145603,
+    "mouseDeltaX": 4,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 145610,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 145618,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 145689,
+    "keyCode": 340,
+    "mouseDeltaX": 15,
+    "mouseDeltaY": 12
+  },
+  {
+    "frame": 145694,
+    "keyCode": 468
+  },
+  {
+    "frame": 145698,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 145706,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 145819,
+    "keyCode": 338,
+    "mouseDeltaX": 45,
+    "mouseDeltaY": 23
+  },
+  {
+    "frame": 145827,
+    "keyCode": 466
+  },
+  {
+    "frame": 145957,
+    "mouseDeltaX": 5,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 145994,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 146002,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 146140,
+    "keyCode": 336,
+    "mouseDeltaX": 51,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 146145,
+    "keyCode": 464
+  },
+  {
+    "frame": 146149,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 146157,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 146189,
+    "keyCode": 338,
+    "mouseDeltaX": -10,
+    "mouseDeltaY": 0
+  },
+  {
+    "frame": 146197,
+    "keyCode": 466
+  },
+  {
+    "frame": 146231,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -1
+  },
+  {
+    "frame": 146248,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 146256,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 146385,
+    "keyCode": 336,
+    "mouseDeltaX": -62,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 146390,
+    "keyCode": 464
+  },
+  {
+    "frame": 146394,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 146402,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 146471,
+    "keyCode": 339,
+    "mouseDeltaX": 24,
+    "mouseDeltaY": 3
+  },
+  {
+    "frame": 146479,
+    "keyCode": 467
+  },
+  {
+    "frame": 146516,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 146524,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 146531,
+    "mouseDeltaX": 22,
+    "mouseDeltaY": 22
+  },
+  {
+    "frame": 146543,
+    "keyCode": 338,
+    "mouseDeltaX": 2,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 146551,
+    "keyCode": 466
+  },
+  {
+    "frame": 146606,
+    "mouseDeltaX": -4
+  },
+  {
+    "frame": 146618,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 146626,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 146687,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 146692,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 146700,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 146735,
+    "mouseDeltaX": 2,
+    "keyCode": 339
+  },
+  {
+    "frame": 146741,
+    "keyCode": 467
+  },
+  {
+    "frame": 146821,
+    "mouseDeltaX": -2
+  },
+  {
+    "frame": 146837,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 146845,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 146850,
+    "mouseDeltaX": -17,
+    "mouseDeltaY": -14
+  },
+  {
+    "frame": 146864,
+    "mouseDeltaX": 32,
+    "mouseDeltaY": 14,
+    "keyCode": 338
+  },
+  {
+    "frame": 146871,
+    "keyCode": 466
+  },
+  {
+    "frame": 146909,
+    "mouseDeltaX": -13,
+    "keyCode": 339
+  },
+  {
+    "frame": 146912,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 146918,
+    "keyCode": 467,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 146921,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 146924,
+    "mouseDeltaX": -18,
+    "mouseDeltaY": -13
+  },
+  {
+    "frame": 146936,
+    "mouseDeltaX": 18,
+    "mouseDeltaY": 13,
+    "keyCode": 339
+  },
+  {
+    "frame": 146944,
+    "keyCode": 467
+  },
+  {
+    "frame": 147004,
+    "mouseDeltaX": -12,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 147018,
+    "mouseDeltaX": 10,
+    "mouseDeltaY": 12,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 147025,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147033,
+    "mouseDeltaX": 3,
+    "keyCode": 339
+  },
+  {
+    "frame": 147038,
+    "keyCode": 467
+  },
+  {
+    "frame": 147073,
+    "mouseDeltaX": -3
+  },
+  {
+    "frame": 147083,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147091,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147101,
+    "mouseDeltaX": -17,
+    "mouseDeltaY": -14
+  },
+  {
+    "frame": 147112,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 12,
+    "keyCode": 339
+  },
+  {
+    "frame": 147117,
+    "keyCode": 467
+  },
+  {
+    "frame": 147121,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147129,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147134,
+    "mouseDeltaX": -18,
+    "mouseDeltaY": -14
+  },
+  {
+    "frame": 147148,
+    "mouseDeltaX": 18,
+    "mouseDeltaY": 14,
+    "keyCode": 338
+  },
+  {
+    "frame": 147157,
+    "keyCode": 466
+  },
+  {
+    "frame": 147170,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147176,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147182,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147188,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147194,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147200,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147206,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147212,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147218,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147224,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147230,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147236,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147242,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147248,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147254,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147260,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147266,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147272,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147278,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147284,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147290,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147296,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147302,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147308,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147314,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147320,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147326,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147332,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147338,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147344,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147350,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147356,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147362,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147368,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147374,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147380,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147471,
+    "keyCode": 339
+  },
+  {
+    "frame": 147476,
+    "keyCode": 467
+  },
+  {
+    "frame": 147480,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147488,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147492,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147500,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147504,
+    "mouseDeltaY": 3
+  },
+  {
+    "frame": 147508,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147513,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147516,
+    "mouseDeltaX": -17,
+    "mouseDeltaY": -14
+  },
+  {
+    "frame": 147528,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 14
+  },
+  {
+    "frame": 147538,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147544,
+    "mouseButtons": 0,
+    "keyCode": 342
+  },
+  {
+    "frame": 147550,
+    "keyCode": 470
+  },
+  {
+    "frame": 147558,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147566,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147570,
+    "keyCode": 336,
+    "mouseDeltaY": 8
+  },
+  {
+    "frame": 147576,
+    "keyCode": 464
+  },
+  {
+    "frame": 147579,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147585,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147594,
+    "keyCode": 339
+  },
+  {
+    "frame": 147599,
+    "keyCode": 467
+  },
+  {
+    "frame": 147605,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147612,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147617,
+    "mouseDeltaY": -8
+  },
+  {
+    "frame": 147687,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147692,
+    "mouseDeltaX": -1,
+    "mouseDeltaY": 2,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147697,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147704,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147708,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147713,
+    "mouseButtons": 1,
+    "mouseDeltaX": -17,
+    "mouseDeltaY": -14
+  },
+  {
+    "frame": 147720,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147729,
+    "keyCode": 336,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 14
+  },
+  {
+    "frame": 147735,
+    "keyCode": 464
+  },
+  {
+    "frame": 147739,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147747,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147782,
+    "keyCode": 339,
+    "mouseDeltaX": 12,
+    "mouseDeltaY": -4
+  },
+  {
+    "frame": 147788,
+    "keyCode": 467
+  },
+  {
+    "frame": 147791,
+    "mouseDeltaX": -9,
+    "mouseDeltaY": 3
+  },
+  {
+    "frame": 147811,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147817,
+    "mouseButtons": 1,
+    "mouseDeltaX": -11,
+    "mouseDeltaY": -7
+  },
+  {
+    "frame": 147828,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147858,
+    "keyCode": 338,
+    "mouseDeltaX": 9,
+    "mouseDeltaY": 6
+  },
+  {
+    "frame": 147863,
+    "keyCode": 466
+  },
+  {
+    "frame": 147865,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147873,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147884,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147889,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147891,
+    "keyCode": 339,
+    "mouseDeltaX": 4,
+    "mouseDeltaY": 0
+  },
+  {
+    "frame": 147896,
+    "keyCode": 467
+  },
+  {
+    "frame": 147899,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147906,
+    "mouseButtons": 1,
+    "mouseDeltaX": -15,
+    "mouseDeltaY": -2
+  },
+  {
+    "frame": 147914,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 147918,
+    "mouseDeltaX": -8,
+    "mouseDeltaY": -11
+  },
+  {
+    "frame": 147927,
+    "mouseDeltaX": 14,
+    "mouseDeltaY": 10
+  },
+  {
+    "frame": 147939,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 147947,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 148017,
+    "mouseDeltaX": -13,
+    "mouseDeltaY": -13
+  },
+  {
+    "frame": 148023,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 148030,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 148039,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 16
+  },
+  {
+    "frame": 148073,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 148080,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 148087,
+    "mouseDeltaX": -16,
+    "mouseDeltaY": -13
+  },
+  {
+    "frame": 148098,
+    "keyCode": 338,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 17
+  },
+  {
+    "frame": 148103,
+    "keyCode": 466
+  },
+  {
+    "frame": 148104,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 148113,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 148115,
+    "keyCode": 339,
+    "mouseDeltaX": 9,
+    "mouseDeltaY": -4
+  },
+  {
+    "frame": 148122,
+    "keyCode": 467
+  },
+  {
+    "frame": 148133,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 148141,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 148146,
+    "mouseDeltaX": -27,
+    "mouseDeltaY": -14
+  },
+  {
+    "frame": 148156,
+    "mouseDeltaX": 9,
+    "mouseDeltaY": 0
+  },
+  {
+    "frame": 148167,
+    "keyCode": 325,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 148175,
+    "keyCode": 453
+  },
+  {
+    "frame": 148467,
+    "mouseDeltaX": -43,
+    "mouseDeltaY": -20
+  },
+  {
+    "frame": 148547,
+    "mouseDeltaX": 23,
+    "mouseDeltaY": 52
+  },
+  {
+    "frame": 148662,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 148666,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 148672
+  },
+  {
+    "frame": 148674,
+    "keyCode": 339
+  },
+  {
+    "frame": 148680,
+    "keyCode": 467
+  },
+  {
+    "frame": 148694,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 148698,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 148706
+  },
+  {
+    "frame": 148718,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 148738,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 148747
+  },
+  {
+    "frame": 148894,
+    "mouseDeltaX": 59,
+    "mouseDeltaY": -10,
+    "keyCode": 338
+  },
+  {
+    "frame": 148900,
+    "keyCode": 466
+  },
+  {
+    "frame": 149064,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 149072
+  },
+  {
+    "frame": 149146,
+    "mouseDeltaX": -96,
+    "mouseDeltaY": 10,
+    "keyCode": 339
+  },
+  {
+    "frame": 149153,
+    "keyCode": 467
+  },
+  {
+    "frame": 149250,
+    "mouseDeltaX": -7,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 149257,
+    "mouseDeltaX": 6
+  },
+  {
+    "frame": 149271,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 149279,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 149289,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 149305,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 149314,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 149427,
+    "mouseDeltaX": 3
+  },
+  {
+    "frame": 149471,
+    "mouseDeltaX": 59,
+    "mouseDeltaY": -10,
+    "keyCode": 338
+  },
+  {
+    "frame": 149477,
+    "keyCode": 466
+  },
+  {
+    "frame": 149641,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 149649
+  },
+  {
+    "frame": 149723,
+    "mouseDeltaX": 58,
+    "mouseDeltaY": 12,
+    "keyCode": 340
+  },
+  {
+    "frame": 149729,
+    "keyCode": 468
+  },
+  {
+    "frame": 149777,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 149786
+  },
+  {
+    "frame": 149793,
+    "mouseDeltaX": 25
+  },
+  {
+    "frame": 149849,
+    "keyCode": 339
+  },
+  {
+    "frame": 149855,
+    "keyCode": 467
+  },
+  {
+    "frame": 149865,
+    "keyCode": 339,
+    "mouseDeltaX": -68,
+    "mouseDeltaY": 4
+  },
+  {
+    "frame": 149872,
+    "keyCode": 467
+  },
+  {
+    "frame": 149889,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 149898,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 149908,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": -14
+  },
+  {
+    "frame": 149923,
+    "mouseDeltaX": 5,
+    "mouseDeltaY": -1
+  },
+  {
+    "frame": 149935,
+    "mouseDeltaX": -46,
+    "mouseDeltaY": 3
+  },
+  {
+    "frame": 149945,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": -4
+  },
+  {
+    "frame": 149955,
+    "keyCode": 336,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 15
+  },
+  {
+    "frame": 149961,
+    "keyCode": 464
+  },
+  {
+    "frame": 149963,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 149971,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 149983,
+    "keyCode": 339,
+    "mouseDeltaX": -6,
+    "mouseDeltaY": 1
+  },
+  {
+    "frame": 149990,
+    "keyCode": 467
+  },
+  {
+    "frame": 150048,
+    "keyCode": 325,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 150056,
+    "keyCode": 453
+  },
+  {
+    "frame": 150428,
+    "mouseDeltaX": -36,
+    "mouseDeltaY": 32
+  },
+  {
+    "frame": 150543,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 150547,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 150553
+  },
+  {
+    "frame": 150555,
+    "keyCode": 339
+  },
+  {
+    "frame": 150561,
+    "keyCode": 467
+  },
+  {
+    "frame": 150575,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 150579,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 150587
+  },
+  {
+    "frame": 150599,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 150619,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 150628
+  },
+  {
+    "frame": 150775,
+    "mouseDeltaX": 59,
+    "mouseDeltaY": -10,
+    "keyCode": 338
+  },
+  {
+    "frame": 150781,
+    "keyCode": 466
+  },
+  {
+    "frame": 150945,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 150953
+  },
+  {
+    "frame": 151027,
+    "mouseDeltaX": 58,
+    "mouseDeltaY": 12,
+    "keyCode": 340
+  },
+  {
+    "frame": 151033,
+    "keyCode": 468
+  },
+  {
+    "frame": 151081,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 151090
+  },
+  {
+    "frame": 151097,
+    "mouseDeltaX": 25
+  },
+  {
+    "frame": 151153,
+    "keyCode": 339
+  },
+  {
+    "frame": 151159,
+    "keyCode": 467
+  },
+  {
+    "frame": 151329,
+    "mouseDeltaX": -4
+  },
+  {
+    "frame": 151376,
+    "keyCode": 325
+  },
+  {
+    "frame": 151384,
+    "keyCode": 453
+  },
+  {
+    "frame": 151756,
+    "mouseDeltaX": -36,
+    "mouseDeltaY": 32
+  },
+  {
+    "frame": 151871,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 151875,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 151881
+  },
+  {
+    "frame": 151883,
+    "keyCode": 339
+  },
+  {
+    "frame": 151889,
+    "keyCode": 467
+  },
+  {
+    "frame": 151903,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 151907,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 151915
+  },
+  {
+    "frame": 151927,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 151947,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 151956
+  },
+  {
+    "frame": 152103,
+    "mouseDeltaX": 59,
+    "mouseDeltaY": -10,
+    "keyCode": 338
+  },
+  {
+    "frame": 152109,
+    "keyCode": 466
+  },
+  {
+    "frame": 152273,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 152281
+  },
+  {
+    "frame": 152355,
+    "mouseDeltaX": 41,
+    "keyCode": 340
+  },
+  {
+    "frame": 152360,
+    "keyCode": 468
+  },
+  {
+    "frame": 152362,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 152370
+  },
+  {
+    "frame": 152383,
+    "mouseDeltaX": 42,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 152699,
+    "mouseDeltaX": -25
+  },
+  {
+    "frame": 152826,
+    "keyCode": 339
+  },
+  {
+    "frame": 152834,
+    "keyCode": 467
+  },
+  {
+    "frame": 152843,
+    "mouseDeltaX": -16,
+    "mouseDeltaY": -11,
+    "keyCode": 336
+  },
+  {
+    "frame": 152848,
+    "keyCode": 464
+  },
+  {
+    "frame": 152850,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 152858
+  },
+  {
+    "frame": 152875,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 152938,
+    "keyCode": 339
+  },
+  {
+    "frame": 152944,
+    "keyCode": 467
+  },
+  {
+    "frame": 152951,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 152960
+  },
+  {
+    "frame": 153451,
+    "mouseDeltaX": 34,
+    "mouseDeltaY": -64
+  },
+  {
+    "frame": 153544,
+    "mouseDeltaX": 3,
+    "mouseDeltaY": -7
+  },
+  {
+    "frame": 153610,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -4,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 153618
+  },
+  {
+    "frame": 153775,
+    "mouseDeltaX": -47,
+    "mouseDeltaY": -18
+  },
+  {
+    "frame": 153816,
+    "keyCode": 325
+  },
+  {
+    "frame": 153824,
+    "keyCode": 453
+  },
+  {
+    "frame": 154196,
+    "mouseDeltaX": -36,
+    "mouseDeltaY": 32
+  },
+  {
+    "frame": 154311,
+    "mouseDeltaX": -10
+  },
+  {
+    "frame": 154315,
+    "mouseButtons": 2
+  },
+  {
+    "frame": 154321
+  },
+  {
+    "frame": 154323,
+    "keyCode": 339
+  },
+  {
+    "frame": 154329,
+    "keyCode": 467
+  },
+  {
+    "frame": 154343,
+    "mouseDeltaX": 8,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 154347,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 154355
+  },
+  {
+    "frame": 154367,
+    "mouseDeltaX": 20
+  },
+  {
+    "frame": 154387,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 154396
+  },
+  {
+    "frame": 154543,
+    "mouseDeltaX": 59,
+    "mouseDeltaY": -10,
+    "keyCode": 338
+  },
+  {
+    "frame": 154549,
+    "keyCode": 466
+  },
+  {
+    "frame": 154713,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 154721
+  },
+  {
+    "frame": 154795,
+    "mouseDeltaX": 41,
+    "keyCode": 340
+  },
+  {
+    "frame": 154800,
+    "keyCode": 468
+  },
+  {
+    "frame": 154802,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 154810
+  },
+  {
+    "frame": 154823,
+    "mouseDeltaX": 42,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 155139,
+    "mouseDeltaX": -25
+  },
+  {
+    "frame": 155266,
+    "keyCode": 339
+  },
+  {
+    "frame": 155274,
+    "keyCode": 467
+  },
+  {
+    "frame": 155283,
+    "mouseDeltaX": -16,
+    "mouseDeltaY": -11,
+    "keyCode": 336
+  },
+  {
+    "frame": 155288,
+    "keyCode": 464
+  },
+  {
+    "frame": 155290,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 155298
+  },
+  {
+    "frame": 155315,
+    "mouseDeltaX": 17,
+    "mouseDeltaY": 11
+  },
+  {
+    "frame": 155378,
+    "keyCode": 339
+  },
+  {
+    "frame": 155384,
+    "keyCode": 467
+  },
+  {
+    "frame": 155391,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 155400
+  },
+  {
+    "frame": 155891,
+    "mouseDeltaX": 34,
+    "mouseDeltaY": -64
+  },
+  {
+    "mouseDeltaY": -8,
+    "mouseDeltaX": 6,
+    "frame": 155984
+  },
+  {
+    "frame": 156032,
+    "mouseDeltaX": -5
+  },
+  {
+    "frame": 156033,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 156041
+  },
+  {
+    "frame": 156107,
+    "mouseDeltaX": -17,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 156153,
+    "mouseDeltaX": 21,
+    "mouseDeltaY": 11,
+    "keyCode": 339
+  },
+  {
+    "frame": 156156,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 156161,
+    "keyCode": 467
+  },
+  {
+    "frame": 156165
+  },
+  {
+    "frame": 156248,
+    "mouseDeltaX": -28,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 156305,
+    "mouseDeltaX": -62,
+    "mouseDeltaY": 21
+  },
+  {
+    "frame": 156483,
+    "mouseDeltaX": -23,
+    "mouseDeltaY": 67,
+    "keyCode": 339
+  },
+  {
+    "frame": 156491,
+    "keyCode": 467
+  },
+  {
+    "frame": 156629,
+    "mouseDeltaY": -9
+  },
+  {
+    "frame": 156689,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 156697,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 156704,
+    "mouseDeltaX": -20,
+    "mouseDeltaY": -18
+  },
+  {
+    "frame": 156716,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 156724,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 157186,
+    "keyCode": 336,
+    "mouseDeltaX": -33,
+    "mouseDeltaY": -12
+  },
+  {
+    "frame": 157191,
+    "keyCode": 464
+  },
+  {
+    "frame": 157195,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 157202,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 157214,
+    "mouseDeltaX": 4,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 157221,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 157229,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 157300,
+    "keyCode": 340,
+    "mouseDeltaX": 15,
+    "mouseDeltaY": 12
+  },
+  {
+    "frame": 157305,
+    "keyCode": 468
+  },
+  {
+    "frame": 157309,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 157317,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 157430,
+    "keyCode": 338,
+    "mouseDeltaX": 45,
+    "mouseDeltaY": 23
+  },
+  {
+    "frame": 157438,
+    "keyCode": 466
+  },
+  {
+    "frame": 157568,
+    "mouseDeltaX": 5,
+    "mouseDeltaY": -5
+  },
+  {
+    "frame": 157605,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 157613,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 157751,
+    "keyCode": 336,
+    "mouseDeltaX": 51,
+    "mouseDeltaY": 2
+  },
+  {
+    "frame": 157756,
+    "keyCode": 464
+  },
+  {
+    "frame": 157760,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 157768,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 157800,
+    "keyCode": 338,
+    "mouseDeltaX": -10,
+    "mouseDeltaY": 0
+  },
+  {
+    "frame": 157808,
+    "keyCode": 466
+  },
+  {
+    "frame": 157842,
+    "mouseDeltaX": -3,
+    "mouseDeltaY": -1
+  },
+  {
+    "frame": 157859,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 157867,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 157996,
+    "keyCode": 339,
+    "mouseDeltaX": -28,
+    "mouseDeltaY": 8
+  },
+  {
+    "frame": 158003,
+    "keyCode": 467
+  },
+  {
+    "frame": 158008,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 158016,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 158024,
+    "mouseDeltaX": -17,
+    "mouseDeltaY": -13
+  },
+  {
+    "frame": 158035,
+    "keyCode": 336,
+    "mouseDeltaX": 24,
+    "mouseDeltaY": 12
+  },
+  {
+    "frame": 158042,
+    "keyCode": 464
+  },
+  {
+    "frame": 158047,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 158056,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 158103,
+    "keyCode": 339,
+    "mouseDeltaX": -7
+  },
+  {
+    "frame": 158109,
+    "keyCode": 467
+  },
+  {
+    "frame": 158174,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 158182,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 158188,
+    "mouseDeltaX": -18,
+    "mouseDeltaY": -13
+  },
+  {
+    "frame": 158196,
+    "mouseDeltaX": 19,
+    "mouseDeltaY": 13
+  },
+  {
+    "frame": 158201,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 158209,
+    "mouseButtons": 0
+  },
+  {
+    "frame": 158218,
+    "mouseDeltaX": -17,
+    "mouseDeltaY": -13
+  },
+  {
+    "frame": 158228,
+    "mouseButtons": 1
+  },
+  {
+    "frame": 158236,
+    "mouseButtons": 0
+  }
+]

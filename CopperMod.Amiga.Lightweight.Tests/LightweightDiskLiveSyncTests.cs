@@ -33,11 +33,11 @@ public sealed class LightweightDiskLiveSyncTests
     [InlineData(true)]
     public void FutureMatchUsesLiveEnableWithoutLosingBufferedWords(bool enable)
     {
-        using var m = Running(3, !enable);
+        using var m = Running(4, !enable);
         Bits(m, 16, 0xCAFE);
         Bits(m, 16, 0xFACE);
         Refresh(m);
-        m.AdvanceHardwareTo(m.DiskDmaNextCycle); // One accepted, one queued.
+        LightweightDiskDmaTests.AdvanceToDiskReadAddress(m); // One accepted, one queued.
         Bits(m, 7, 0);
         Write(m, 0x09E, enable ? (ushort)0x8400 : (ushort)0x0400);
         m.ReceiveDiskBit(0x4489, true, m.Cycle);
@@ -49,6 +49,7 @@ public sealed class LightweightDiskLiveSyncTests
         Assert.Equal(0xFACE, m.ReadChipWordDma(0x1002));
         Assert.Equal(enable ? 0x5678 : 0x1234, m.ReadChipWordDma(0x1004));
         Assert.Equal(0x1006u, m.GetDiskPointer());
+        Bits(m, 16, 0);
         Assert.False(m.DiskDmaActive);
         Assert.Equal(2, m.Intreq & 2);
         Assert.Null(m.UnsupportedActiveFeature);
@@ -115,12 +116,12 @@ public sealed class LightweightDiskLiveSyncTests
         var cycle = m.Cycle;
         m.WriteByte(0xBFD100, (byte)(0x7F & ~(8 << drive)), ref cycle, M68kBusAccessKind.CpuDataWrite);
         m.WriteByte(0xBFD300, 0xFF, ref cycle, M68kBusAccessKind.CpuDataWrite);
-        var sync = m.GetDiskNextCycle(drive) + 47 * 14;
-        m.AdvanceHardwareTo(sync + 7 * 14);
+        var first = m.GetDiskNextCycle(drive);
+        m.AdvanceHardwareTo(DiskFormatFixture.DoubleDensityCellCycle(first, DiskFormatFixture.FirstSyncCell + 7));
         Write(m, 0x09E, 0x0400);
-        m.AdvanceHardwareTo(sync + 10 * 14);
+        m.AdvanceHardwareTo(DiskFormatFixture.DoubleDensityCellCycle(first, DiskFormatFixture.FirstSyncCell + 10));
         Write(m, 0x09E, 0x8400);
-        m.AdvanceHardwareTo(sync + 16 * 14);
+        m.AdvanceHardwareTo(DiskFormatFixture.DoubleDensityCellCycle(first, DiskFormatFixture.FirstSyncCell + 16));
         Drain(m);
         Assert.Equal(0x4489, m.ReadChipWordDma(0x1000)); // Second sector-header sync.
         Assert.Equal(0x1002u, m.GetDiskPointer());
@@ -170,8 +171,8 @@ public sealed class LightweightDiskLiveSyncTests
     private static void Drain(LightweightA500Machine m)
     {
         Refresh(m);
-        Assert.NotEqual(long.MaxValue, m.DiskDmaNextCycle);
-        m.AdvanceHardwareTo(m.DiskDmaNextCycle + 2);
+        var input = LightweightDiskDmaTests.AdvanceToDiskReadAddress(m);
+        m.AdvanceHardwareTo(input + 2);
     }
 
     private static void Write(LightweightA500Machine m, ushort offset, ushort value)

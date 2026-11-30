@@ -3,9 +3,9 @@ param([string]$PackagePath)
 
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$packageName = 'CopperStart.FileSystem.Service.0.5.0-dev.12.nupkg'
-$releaseUrl = 'https://github.com/ilehtoranta/CopperScreen/releases/download/filesystem-service-0.5.0-dev.12'
-$expectedHash = '6AA967D32B394CF248DAE92C08C2A4B4C60DF904920237E5A04BD48B7AAE0913'
+$packageName = 'CopperStart.FileSystem.Service.0.5.0-dev.16.nupkg'
+$releaseUrl = 'https://github.com/ilehtoranta/CopperScreen/releases/download/filesystem-service-0.5.0-dev.16'
+$expectedHash = 'FD0E2B3C7137E92D25B5E9667F56E795811B295F12F6F4849306F3468A5C5413'
 
 if ($PackagePath) {
     $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $PackagePath).ProviderPath)

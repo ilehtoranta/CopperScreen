@@ -52,6 +52,37 @@ public sealed class LightweightFloppyDriveTests
         Assert.Equal(0, drive.ReadInputPins(ready + 2) & 0x20);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InsertingMediaWithMotorLatchedWaitsForReady(bool mountBeforeMotorStart)
+    {
+        using var machine = new LightweightA500Machine();
+        var image = new byte[LightweightFloppyDrive.StandardAdfBytes];
+        if (mountBeforeMotorStart) machine.MountAdf(image);
+        long cycle = 0;
+        Write(machine, 0xBFD300, 0xFF, ref cycle);
+        Write(machine, 0xBFD100, 0x7F, ref cycle);
+        Write(machine, 0xBFD100, 0x77, ref cycle);
+        cycle += LightweightFloppyDrive.MotorSpinUpCycles + 1000;
+        machine.AdvanceHardwareTo(cycle);
+        if (mountBeforeMotorStart)
+        {
+            Assert.Equal(0, Read(machine, 0xBFE001, ref cycle) & 0x20);
+            machine.EjectAdf();
+        }
+
+        Assert.True(machine.DriveState.MotorOn);
+        Assert.NotEqual(0, Read(machine, 0xBFE001, ref cycle) & 0x20);
+        machine.MountAdf(image);
+        var deadline = machine.Cycle + LightweightFloppyDrive.MotorSpinUpCycles;
+        Assert.NotEqual(0, Read(machine, 0xBFE001, ref cycle) & 0x20);
+        cycle = deadline - 100;
+        Assert.NotEqual(0, Read(machine, 0xBFE001, ref cycle) & 0x20);
+        cycle = deadline;
+        Assert.Equal(0, Read(machine, 0xBFE001, ref cycle) & 0x20);
+    }
+
     [Fact]
     public void DiskDmaReceivesDataWhileDriveReadyIsInactive()
     {
@@ -68,7 +99,7 @@ public sealed class LightweightFloppyDriveTests
         machine.WriteWord(0xDFF024, 0x8004, ref cycle, M68kBusAccessKind.CpuDataWrite);
         machine.WriteWord(0xDFF024, 0x8004, ref cycle, M68kBusAccessKind.CpuDataWrite);
 
-        cycle += 20_000;
+        cycle += 100_000; // Include the index gap and first sector's sync before READY.
         machine.AdvanceHardwareTo(cycle);
 
         Assert.NotEqual(0, Read(machine, 0xBFE001, ref cycle) & 0x20);

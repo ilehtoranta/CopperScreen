@@ -21,7 +21,6 @@ public static class AmigaDosTrackEncoder
     public const int EncodedTrackByteCount = (EncodedSectorBytes * AmigaDiskGeometry.SectorsPerTrack) + EncodedTrackGapBytes;
 
     private const uint MfmDataMask = 0x5555_5555;
-    private static readonly int[] PhysicalSectorOrder = { 9, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8 };
 
     /// <summary>
     /// Encodes one physical track from decoded sector media.
@@ -57,22 +56,22 @@ public static class AmigaDosTrackEncoder
         if (trackData.Length != sectors * AmigaDiskGeometry.SectorSize || sectors is not (11 or 22))
             throw new ArgumentException("AmigaDOS encoding requires 11 or 22 complete sectors.", nameof(trackData));
         var track = Enumerable.Repeat((byte)0xAA, EncodedTrackByteCount * (sectors / 11)).ToArray();
+        var sectorOffset = track.Length - sectors * EncodedSectorBytes;
         var previousDataBit = false;
-        for (var physicalIndex = 0; physicalIndex < sectors; physicalIndex++)
+        for (var sector = 0; sector < sectors; sector++)
         {
-            var sector = sectors == 11 ? PhysicalSectorOrder[physicalIndex] : (physicalIndex + 20) % sectors;
-            var sectorsUntilGap = sectors - physicalIndex;
             EncodeSector(
                 trackData.Slice(sector * AmigaDiskGeometry.SectorSize, AmigaDiskGeometry.SectorSize),
-                track.AsSpan(physicalIndex * EncodedSectorBytes, EncodedSectorBytes),
+                track.AsSpan(sectorOffset, EncodedSectorBytes),
                 trackNumber,
                 sector,
-                sectorsUntilGap,
+                sectors - sector,
                 ref previousDataBit);
+            sectorOffset += EncodedSectorBytes;
         }
 
-        // The first gap clock follows the last data bit from the final sector.
-        if (previousDataBit) track[sectors * EncodedSectorBytes] = 0x2A;
+        // At the index, the first gap clock follows the final sector's last data bit.
+        if (previousDataBit) track[0] = 0x2A;
         return track;
     }
 

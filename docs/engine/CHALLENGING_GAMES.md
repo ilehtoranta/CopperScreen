@@ -106,6 +106,60 @@ unsupported features. Its final fingerprints are CPU
 `0xF62E87BF828CA1A1`, hardware `0x1DEDD78A815D1BBC`, and output
 `0x589893C4B4E7A07D`.
 
+The same inputs on the unmodified Release runner from `e2b8789` retain
+the four Get Ready BMPs at fields 8,850, 11,850, 15,750 and 19,050, and
+the combat BMPs at 9,450, 13,950 and 19,700. This replay used a capture
+interval of 150 fields and completed all 19,700 fields after the CIA
+timer reload change. The CPU, hardware and output fingerprints were
+`0xC7E2550554BAE4A1`, `0xBC7EEFA92F502725` and `0xC737AB9518D5E14D`,
+respectively. The runner reported no unsupported feature.
+
+The unmodified Release runner from `0ed4c47` with Copper68k 1.5.18
+replayed the same 19,700 fields. All seven Get Ready and combat BMPs above
+match the `e2b8789` captures byte for byte. The runner reported no
+unsupported feature. Its final fingerprints were CPU
+`0xF73AE720BCF37298`, hardware `0xE2A82E09EE87EB4F`, and output
+`0x3624FA01C35BAFE1`.
+
+The unmodified `7a3ebe9` Release runner with Copper68k 1.5.19
+reproduced all 133 captured bitmaps and Chip RAM snapshots from that
+replay. The final CPU, hardware and output fingerprints also match.
+
+The same four-mission input on the `667fdb9` floppy timing revision
+matches all six sampled bitmaps at fields 1, 4,500, 9,000, 13,500,
+18,000 and 19,700. The final CPU and hardware fingerprints match.
+The output fingerprint is `0xDFC65A4576914863`, and the runner
+reports no unsupported feature.
+
+The unmodified `443e570` Release runner with Copper68k 1.5.20 replayed
+the first 9,450 fields from power-on with the same PAL A1200 and disks.
+Use `--frames 9450 --boot-probe-interval 8850` with the same input file.
+The Get Ready and combat BMPs at fields 8,850 and 9,450 match `7a3ebe9`
+byte for byte. Chip RAM differs at 25,118 and 25,117 byte offsets,
+respectively. The run ended at board cycle 1,342,769,331 with nonzero PCM
+and no unsupported feature. The CPU, hardware and output fingerprints
+are `0xE523625ADE893814`, `0x223D53E1230C3C69` and `0xABA94B4B11CD6601`.
+
+The same Release runner replayed all 19,700 fields from power-on with
+`--boot-probe-interval 19050`. Mission 4's Get Ready and opening combat
+BMPs at fields 19,050 and 19,700 match `7a3ebe9` byte for byte. The
+run ended at board cycle 2,799,314,831 with nonzero PCM and no
+unsupported feature. Its CPU, hardware and output fingerprints are
+`0xF73AE720BCF37298`, `0xE2A82E09EE87EB4F` and `0xDFC65A4576914863`.
+
+With the Paula DMA pointer reload change, the `b9cd777` Release runner
+retained both Mission 1 bitmaps from the `443e570` replay. Chip RAM
+matched at field 8,850 and differed in 16 bytes between `$1FFFA1`
+and `$1FFFFD` at field 9,450. The final cycle, CPU and hardware
+fingerprints matched. The combined video and audio fingerprint was
+`0x845EA011A4F0F195`.
+
+A diagnostic runner hashed the full framebuffer and PCM separately at
+every field through 9,450. All 9,450 framebuffers match. PCM differs
+in 86 fields, starting at field 8,976. The field-end cycle differs in
+25 fields. Both diagnostic runs reproduce their unmodified Release
+fingerprints with the same recorded inputs and media.
+
 ### Mission 1 twin bombers, carrier deck and storm
 
 CopperScreen `1c47340` and cycle-exact WinUAE 6.1 beta 24 both destroyed the
@@ -272,8 +326,323 @@ is `B484834FB6F33E6CB64ED8C303D57CF2064287591C49AC8A23DC86F61F85AEDB`.
 The CPU, hardware and output fingerprints were `0x71FCEB556034DF24`,
 `0x98AEB361DA4174B8` and `0x4120F60E0BDFBF3A`, respectively.
 
-Mission 3 and Mission 4 boss fights and physical A1200 output remain
-unverified.
+The unmodified `2fa175b` Release runner completed the same 120,914-field
+workload after the CIA reload and OCS timing changes. The Mission 3
+briefing matches the earlier result bitmap at field 120,914. The
+captures at fields 36,000, 72,000 and 108,000 also match byte for
+byte. The
+CPU, hardware and output fingerprints were `0x9B71C41DD7F432D8`,
+`0x40464BE14A093EEC` and `0x74DEDCD59B29E46D`, respectively.
+The runner reported no unsupported features.
+
+### Mission 3 fortress
+
+The [Mission 3 fortress replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-mission3-fortress-v1.json)
+boots the four original SPS 0633 disks on the same PAL A1200 and continues
+through the first two missions with FLEV17 unlimited lives. It uses
+the game's regular flight controls to reach the fortress and make two
+passes. The stepped run shows the fortress appearing at field 149,984
+and the first pass at field 156,140.
+
+Use the 16,451-input replay with `--frames 163538`,
+`--boot-probe <directory>`, and `--boot-probe-interval 27500`.
+The unmodified Release runner from `2fa175b` reproduced the second
+fortress pass at field 163,538 byte for byte. Its BMP SHA-256 is
+`0109C8322D9999EF3D8E86F8001F7A4879D8A506613F8B11BA43355455118D79`.
+The CPU, hardware and output fingerprints are `0xAFB7FA2841B09EEE`,
+`0x9D52F6A4A043AF28` and `0xCB5D21B591A4DF6D`. The final field had
+nonzero audio and reported no unsupported feature.
+
+The unmodified `30bca13` Release runner with Copper68k 1.5.19 replayed
+the same inputs after the floppy READY change. With
+`--boot-probe-interval 163538`, field 1 matches the previous bitmap
+and Chip RAM. The fortress bitmap matches byte for byte at field
+163,538. The final 2 MiB of Chip RAM differ at 50,804 byte offsets,
+and the capture is 99 board cycles earlier. The final Chip RAM
+SHA-256 is
+`C42C229D29AD3B9E87A7798C4DC9331F5FCDF0793DF2AF772680F6C02D99F605`.
+The CPU, hardware and output fingerprints are `0x85D3419BF7505D71`,
+`0x7CB5BD6119AD0E6F` and `0x387EAA2C1662EC6E`. The run had nonzero
+audio and reported no unsupported feature.
+
+An opening replay with the same inputs compared `7a3ebe9`, `667fdb9`,
+and a `667fdb9` diagnostic build that restores the earlier half-second
+motor-to-READY delay. Capture field 1 and every 1,350 fields through
+9,450 with `--boot-probe-interval 1350`. The default `667fdb9` run first
+differs in both the bitmap and Chip RAM at field 1,350. At field 9,450,
+the opening combat bitmap matches again, though Chip RAM and the aggregate
+output fingerprint differ. Restoring the previous delay matches all eight
+bitmap and Chip RAM pairs, all eight sampled board cycles, and all three
+terminal fingerprints. This isolates the opening divergence to the READY
+delay in this configuration.
+
+The two earlier-READY configurations also completed the full
+16,451-event replay from boot through field 163,538. The stock
+`7a3ebe9` build and the `667fdb9` build with the earlier
+motor-to-READY delay match the field 1 and fortress bitmaps and
+Chip RAM byte for byte. They finish at board cycle 23,238,983,611
+with the same CPU, hardware and output fingerprints
+`0x85D3419BF7505D71`, `0x7CB5BD6119AD0E6F` and
+`0x1C2D5D87D1A08C03`. The fortress Chip RAM SHA-256 is
+`3BB2300D7BEA4623620A571B8DC4023734014379BA8B69E6F68A3C2D9D36A39B`.
+Both runs had nonzero audio and reported no unsupported feature.
+The stock `30bca13` replay reaches the same fortress bitmap and
+board cycle with 50,038 Chip RAM bytes different from this pair.
+The older `2fa175b` run differs from this pair at 26,398 Chip RAM
+bytes and ends 99 board cycles later.
+
+An independent cycle-exact WinUAE 6.1 beta 24 run restored its
+four-drive Mission 2 checkpoint and entered Mission 3 with the
+game's FLEV17 selector. The original SPS 0633 disk set reached
+the fortress through normal flight controls. A fortress capture
+with the boss meter active shares the same wall, gun mounts and
+trench as stepped CopperScreen field 171,782 with Copper68k 1.5.16.
+The player position, enemy activity and damage differ between captures.
+
+Sample every second pixel in the following WinUAE regions. For the
+playfield, the corresponding raw CopperScreen coordinates are
+`2*x + 412` and `floor(y/2) + 59`. For the HUD they are
+`2*x + 400` and `floor(y/2) + 27`.
+
+| Region | WinUAE bounds | Matching RGB samples |
+| --- | --- | ---: |
+| Shared playfield | x=188–689, y=36–480 | 54,347 of 55,973 |
+| Fortress wall and fixtures | x=220–665, y=42–216 | 19,039 of 19,624 |
+| Trench and ground below the fortress | x=210–675, y=250–413 | 18,637 of 19,106 |
+| Player 1 lives and loops artwork | x=60–137, y=94–164 | 1,404 of 1,404 |
+| Boss label | x=59–101, y=277–308 | 352 of 352 |
+| Player 2 HUD including the left edge | x=56–183, y=326–543 | 6,976 of 6,976 |
+
+The differing playfield samples include open and closed hatches,
+weapon effects and aircraft. The WinUAE PNG SHA-256 is
+`63C1656BA8342612249577F9B378D298770F96994643FBC553772213BC5A7951`.
+The CopperScreen raw BMP SHA-256 is
+`B584692F1E4FCE68A48E45286CCF154BFC7CF2CD8FBB6594D27B1040D94079A7`.
+
+A second cycle-exact WinUAE 6.1 beta 24 capture compared the green bunker
+and Player 2 scoreboard against stepped CopperScreen field 210,128
+with Copper68k 1.5.16. The bunker housing matched all 4,189 RGB samples
+and the scoreboard matched all 6,552 samples. The conduit and junction
+matched 4,758 of 4,914 samples. The two captures show different boss
+damage and flying objects. These samples cover the listed regions at
+one point in each run. A fortress victory remains unverified.
+
+Normalize the CopperScreen image by mapping the raw rectangle
+`(516, 43, 1280, 256)` to `(58, 32, 640, 512)` with nearest-neighbor
+sampling. Sample every second pixel within the inclusive WinUAE bounds
+and add the given offset to obtain normalized CopperScreen coordinates.
+
+| Region | WinUAE bounds | CopperScreen offset | Matching RGB samples |
+| --- | --- | --- | ---: |
+| Green bunker housing | x=250–391, y=197–314 | (+104, +87) | 4,189 of 4,189 |
+| Conduit and junction | x=433–587, y=335–459 | (+103, +87) | 4,758 of 4,914 |
+| Player 2 scoreboard | x=59–183, y=331–537 | (0, −1) | 6,552 of 6,552 |
+
+The SHA-256 of WinUAE `restored-fortress.png` is
+`157C2DCADB5FEBECBF463C790A4CD5FE124409773A08EC58409D5360DF809E26`.
+The normalized CopperScreen `frame-210128.png` SHA-256 is
+`16ACF494123C46261175AB8429D026741BC24989842AA5DC428991CD38478101`.
+
+A cold Release replay on `d26bcb0` reached the same fortress section
+with the boss meter active at field 171,782, with nonzero PCM and no
+unsupported feature report. It matched all 568,408 framebuffer pixels
+at field 137,802, with 51,946 Chip RAM bytes differing from the
+Copper68k 1.5.16 stepped run. At field 171,782 it matched 500,424
+pixels. Chip RAM differed at 82,599 bytes, and the capture was three
+board cycles earlier. The final BMP SHA-256 is
+`3EA78E428B844163BC74D07775C63DAF77015BA9C925F0F8F2125C46F260335B`.
+
+The cold `443e570` Release replay with Copper68k 1.5.20 matches the
+`d26bcb0` replay at field 137,802 and at the final fortress checkpoint,
+field 171,782. The complete bitmap, Chip RAM, machine snapshot and AGA
+display registers match byte for byte at both checkpoints. Both runs
+finish at board cycle 24,410,471,171 with CPU, hardware and output
+fingerprints `0x736BC682981A98B1`, `0x2DCFC355DAE12E9B` and
+`0x3416890D2A4235B3`. Both report nonzero PCM and no unsupported feature.
+The evidence is in
+`artifacts/challenging-games/banshee/mission1-extended-b24/release-443e570-banshee-official-1520-fortress/`.
+
+Append the [916-event continuation](../../CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-mission3-fortress-continuation.json)
+to the original 16,451 inputs in order. The continuation starts at
+field 163,538. Use the original PAL A1200 setup and
+`--frames 171782 --boot-probe-interval 137802` to capture both checkpoints.
+
+A shorter cold replay of these inputs sampled field 1 and every 100
+fields through 1,600. The stock `7a3ebe9` build and the `667fdb9`
+control with the earlier READY delay matched all 17 bitmap, Chip RAM,
+CPU and drive captures. With the same Copper68k 1.5.19 dependency,
+`d26bcb0` first differed from these controls in Chip RAM and drive
+state at field 200, and in the bitmap at field 1,100. The older
+`1c47340` stepped-run build already differed from both earlier-READY
+controls in Chip RAM at field 100 when run without stepping. This
+bounds the differences to early boot.
+
+The Mission 3 boss victory and physical A1200 output remain unverified.
+
+### Mission 4 approach to Veenix
+
+The cycle-exact WinUAE 6.1 beta 24 run restored a single-player Mission 3
+opening with `FLEV17` enabled and pressed F4. The Veenix briefing was
+visible at reference field 110. At reference field 2,204, Mission 4's Get
+Ready screen matched all 32,768 scoreboard and 131,584 playfield samples
+from the `443e570` CopperScreen capture at field 19,050. Compare WinUAE
+debugger x=72–713 and even y=36–546 with CopperScreen x=`2 * (x - 16) + 400`
+and y=`(y - 2) / 2 + 27`. The reference PNG SHA-256 is
+`3B446DFC363F1ACEDBF02F466D78BD05476908D50A0238699B17A91DD38EE60D`.
+
+Repeated joystick Fire presses carried the WinUAE run past the armed
+platform at field 7,985 and the metal gantries at field 12,315. The clawed
+boss and its health meter were visible at field 15,207. Each Fire pulse
+held the button for five fields and released it for seven within each
+batch. An input-queue rejection ended the debugger session and
+WinUAE ran forward before reconnection. Resume the aimed
+passes from `mission4-boss-after-pulses.uss` at field 20,122. A 36-field
+Right press moved the player nearer the center. At field 22,322 the boss
+was exploding with an empty health meter. The terrain resumed scrolling
+and brought the large silver robot into view at field 23,228. The captures
+and input batches are under
+`artifacts/challenging-games/banshee/mission1-extended-b24/reference-mission4-b24-checkpoint/`.
+
+The cold `b9cd777` Release runner with Copper68k 1.5.20 reached the same
+Mission 4 opening at native field 19,700. Its BMP matched the `443e570`
+capture byte for byte with SHA-256
+`8BEDB9B1EAD22F8FDBBBF911F42451AAEF365BB03545CB7A4BE9311C7A22E784`.
+The native continuation appends 1,015 Fire presses on port 1 to the
+four-mission tape. The first press is at field 19,720 and they recur
+every 12 fields through field 31,888. Each release is five fields after
+its press. Use `--frames 31900 --boot-probe-interval 19700`.
+
+CopperScreen reached the clawed boss at field 31,900 with both claws
+and the boss health meter visible. After aligning the boss body against
+WinUAE field 16,576, 15,140 of 15,256 sampled pixels matched. This sample
+uses the orange and brown pixels in x=304–571 and y=54–140 of the
+642-by-256 normalized CopperScreen capture (`R > G + 12` and
+`R > B + 16`). The WinUAE body is 16 pixels left and 31 rows higher in
+that sample grid. The 74 differences at the lower-left edge fall on
+the moving claw, and the 42 at the right edge fall on the vehicle next
+to the boss. Within x=320–551, all 14,382 selected body pixels match.
+The captures have different scores, claw positions and health meter
+levels.
+
+The native run ended at board cycle 4,532,959,208 with nonzero PCM and
+no unsupported feature. Its final CPU, hardware and output fingerprints
+are `0x723E8B2B1DE3159A`, `0x3F513123C202E8CF` and `0xEEE0140398B895C8`.
+The final BMP SHA-256 is
+`2AF8B5A1CF9A40309AC67C166C215E2DE52305C67DD6E746A1FE9EEEE7623197`.
+The native evidence is under
+`artifacts/challenging-games/banshee/mission1-extended-b24/release-b9cd777-mission4-pulsed/`.
+
+### CopperScreen flight beyond the clawed boss
+
+The `b9cd777` Release runner repeated the input from power-on and
+continued the same Fire pulses through field 45,988. Right was held
+from field 36,968 through 37,003 while firing. Use `--frames 46000`
+with `--boot-probe-interval 6380`. The replay reproduced the field
+31,900 bitmap, Chip RAM and machine-state snapshot byte for byte.
+
+The continued replay defeated the clawed boss and showed the silver
+robot at field 38,280, with `BPLCON0` at `$7201`. WinUAE reached the
+same section at local field 563 after restoring
+`mission4-boss-final-pulses.uss`. In the normalized 642-by-256 grids,
+the WinUAE playfield is offset by 76 pixels right and four rows down.
+All 11,926 RGB samples in the rectangle around the visible robot
+(x=214–391, y=0–66) and all 9,270 samples in a floor rectangle
+(x=352–557, y=75–119) match. Across the shared playfield at x=130–565
+and y=0–251, 106,001 of 109,872 samples match. The remaining differences
+follow the player and projectile positions. The WinUAE comparison
+capture `frame-076.png` has SHA-256
+`68FF878C42825ACE63C43104357434A1D6F2974EFCE5690763E13C8101EE5FAE`.
+
+CopperScreen continued through the electrical barriers at field 44,660.
+`frame-090.png`, at WinUAE local field 125 after restoring
+`mission4-late-05.uss`, matches all 16,470 RGB samples around the
+blue laser (x=180–301, y=35–169). Align WinUAE 99 pixels right.
+At native field 46,000 the replay reached the circular installation on
+the base approach. Compare WinUAE `frame-082.png` at local field 491
+after restoring `mission4-late-06.uss`. Align it 157 pixels right and
+four rows down. The installation rectangle (x=194–317, y=8–79)
+matches all 8,928 RGB samples. The shared playfield matches 87,240
+of 89,460 samples.
+
+The native replay reported nonzero PCM and no unsupported feature
+at the last capture. The final CPU, hardware and
+output fingerprints are `0x0364EDBE50D42BE5`, `0xDBE5117F6731E0D1` and
+`0xAEF921E6ACA725A3`. The native captures and input tape are under
+`artifacts/challenging-games/banshee/mission1-extended-b24/release-b9cd777-mission4-aimed/`.
+
+The unmodified `7961cd1` runner replayed this same tape after the CIA
+one-shot startup correction `edd5d17`. All nine captured bitmaps and
+program counters match. Field 1 has the same board cycle and Chip RAM.
+The other eight captures are 40 board cycles later. Chip RAM differs
+at 201 bytes at field 6,380 and 12,676 bytes at field 46,000. The last
+capture has nonzero PCM, with CPU, hardware and output fingerprints
+`0x9989C35DE4F12F2D`, `0x87F505AB668D7D61` and `0xC85821D3F5374DE7`.
+The paired run is under
+`artifacts/challenging-games/banshee/mission1-extended-b24/release-7961cd1-mission4-aimed/`.
+
+### Forward Command Base and timed pursuit
+
+The WinUAE continuation restored `mission4-late-11.uss`, saved at field
+35,035. At local field 8,812 (`frame-043.png`), the player reached the
+Forward Command Base, with its lit barrier, rising spikes and full boss
+health meter. Holding Left for 24 fields and Down for eight from
+`mission4-command-above-barrier.uss` moved the player to x=476, y=366
+in the debugger capture. Repeated Fire from there depleted the meter.
+At local field 7,592 after this restore (`frame-059.png`), the orange ship
+was visible over the craters and the countdown read 24 seconds.
+
+An initial pursuit reached the loss ending after the timer expired
+(`frame-066.png`). The successful pursuit restored
+`mission4-command-orb-fire-07.uss` and used batches 068–070. The player
+moved closer to the escaping ship, fired with two fields pressed and
+two released, and sent three Space presses 150 fields apart while firing.
+At local field 1,199 (`frame-070.png`), the countdown read zero and the
+boss meter was empty. After restoring `mission4-command-chase-endline.uss`
+and advancing 1,957 fields, the ending text confirmed Blardax's defeat.
+The victory PNG `frame-074.png` has SHA-256
+`44827E0369321020D20F0E4F4DC04F7F2113E2CE353D5EACEAFA3AC079FE4B7D`.
+The captures, checkpoints and control batches are in the same WinUAE
+reference directory.
+
+### CopperScreen Mission 4 victory
+
+The local stepped runner from `c33f5c1` used Copper68k 1.5.20 and
+reproduced the unmodified `7961cd1` bitmap, Chip RAM and machine-state
+snapshot at field 46,000 byte for byte. The stepping patch pauses
+the runner between completed fields to accept the next input batch.
+It leaves the engine and package dependencies unchanged.
+
+The stepped run reached the Forward Command Base at field 58,358.
+Its orb and central tower match all 12,065 RGB samples in x=321–447
+and y=23–117 of the normalized grid against WinUAE `frame-046.png`.
+Repeated Fire from beside the tower depleted the core's health meter
+by field 64,858. The escaping ship appeared next, with 30 seconds on
+the countdown at field 65,476. The player closed the gap, fired with
+two fields pressed and two released, and used a loop-the-loop. At
+field 66,730 the escaping ship was breaking apart, the meter was
+empty and the countdown still showed seven seconds.
+
+The ending at field 68,495 confirms Blardax's defeat. All 164,352
+normalized RGB samples match the WinUAE victory capture `frame-074.png`.
+Use the same x and y mapping as the WinUAE Get Ready comparison.
+The native BMP SHA-256 is
+`E3822A0AFCC8EEA151C84BCF04C5E8EB2800112432F3AD88BCDCA68258E29E38`.
+The machine reached board cycle 9,733,181,940 with nonzero PCM and no
+unsupported feature. The final CPU, hardware and output fingerprints
+are `0x8DF8889819331AEE`, `0x612B437E02E24A88` and `0x365DA1B22FF16DA1`.
+
+The [8,433-input victory tape](../../CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-mission4-victory-v1.json)
+combines the cold prefix and the recorded input batches. Use the same
+PAL A1200, Kickstart and original SPS 0633 disks with `--frames 68495`
+and `--boot-probe-interval 46000`. With LF line endings, the tape's
+SHA-256 is `012AE3FCADF79B93DAF95B0A874A32D4708621530EAF7C6D9E020DFE9998CBED`.
+The stepping patch, controls and raw captures are retained with the
+local Mission 4 evidence under `step-c33f5c1-mission4-aimed/`.
+The unmodified `7961cd1` Release runner replayed all 8,433 inputs
+from cold boot and reached the same ending. Its bitmap, Chip RAM and
+machine-state snapshot match the stepped runner byte for byte at
+fields 46,000 and 68,495. The final Chip RAM SHA-256 is
+`A4377B499C46C1FAE7E57824F16FD63C049ED34E49774AA06C4B2B82D8C53FE0`.
 
 ## Zool 2
 
@@ -703,8 +1072,149 @@ Banshee, Lemmings 3 and RoboCop 3 replays retained all 13 captured frames
 and all final CPU, hardware and output fingerprints. Sqrxz reached its
 title at field 1,425 on PAL and NTSC CD32 with identical images to the
 preceding build.
-Arbitrary active BLTSIZE writes, active BLTCON1 mode changes and
-physical signal timing remain open.
+Active BLTCON1 mode changes and physical signal timing remain open.
+
+### Alice area copy size writes
+
+The [bootable area probe](../../scripts/generate-blitter-area-probe.ps1)
+with `-LiveSize Ascending` runs on a PAL A1200 with Kickstart 39.106. The Copper
+starts a 16-word A+D copy and writes a new size of two words at eight
+different positions. The first five writes interrupt the old copy. The
+last three are controls after the final destination output. A distinct
+source word at every address and a nonzero D modulo distinguish a
+retained transfer from an output produced by the new size. The disk
+SHA-256 is `8099E3E696983DA3574196C949F42D03C7917EB4D38BA5A02AE97E26867AB42B`.
+
+In cycle-exact WinUAE 6.1 beta 24, the first case reads source word 2
+before the second BLTSIZE write. The previously latched destination
+word 1 still retires, source word 2 produces no output, and source
+words 3 and 4 fill the next two destination addresses. The output of
+the old copy never reaches its row-end modulo. CopperScreen previously
+completed the full 16-word copy and its modulo before starting the
+two-word copy.
+
+For a Copper BLTSIZE write during an Alice A+D area copy without fill,
+the engine now reloads the size on the write CCK, after retiring the
+accepted transfer. The first available control cycle injects the new
+start pulse and resets ZERO. A retained A word feeds the shift latch even
+when its result strobe is suppressed. The destination row modulo follows
+the completed row of the new copy.
+[WinUAE blitter pipeline](https://github.com/tonioni/WinUAE/blob/3d21f8548e44d2d0336f8dde2eb21cac2e097d1c/blitter.cpp)
+
+The Release runner matches 768 destination words across the 24 cases
+in the Ascending, Shifted and Descending variants. Shifted uses an A shift
+of four. Descending also applies different first and last word masks.
+For the Ascending cases captured on lines 64, 76 and 88, all 48 observed
+A and D transfers match in channel, address, value and CCK relative
+to the second size write. The Zero variant reads `DMACONR=$22C0` in both
+emulators after the restarted copy writes two zero words, with the
+earlier nonzero destination words intact. The diagnostic suite checks
+eight restart positions, the shifted result and the ZERO readback.
+
+The Release solution builds with zero warnings. Engine diagnostics pass
+1,639 tests and skip seven optional native cases. The original ZooL 2
+Bulberry Hill replay retains all 12 bitmaps through field 9,400. The
+P.P. Hammer Trap Dance replay retains all 26 bitmaps through field 7,500.
+Both also retain their CPU, hardware and output fingerprints and report
+no unsupported features.
+
+#### Restart during bitplane DMA
+
+Add `-FourPlanes` to the Ascending or Descending probe to contend for
+the display fetch slots. The Ascending disk SHA-256 is
+`07220E8F41D1A7270786F1DBB46A93DB5684D622C8B6F64E5ED5E3C79B5F84AA`.
+The Descending disk SHA-256 is
+`9E961EEA318756105FF93FDABFB1C81CE4E287340A93FD5F108325CDA41C681E`.
+
+On line 76 the bitplanes delay the first blitter slot after the size
+write. WinUAE reads the pending A word in that slot and uses it for
+the first output of the restarted copy. CopperScreen previously
+injected a second source pulse at the same time and retained the old
+destination latch. The restart now reuses the pending A pulse and
+clears the destination latch after selecting the transfer for that
+control cycle. Transfers already selected to write D retain their
+value. The Release runner matches all 512 sampled destination and
+guard words across both eight-case probes. The Ascending trace on
+lines 64, 76, 82, 88 and 94 matches all 77 observed A and D transfers
+in channel, address, value and CCK relative to the second size write.
+Four new engine cases exercise the changed slot ordering. All four
+fail on `60b2c67` and pass with the correction.
+
+The Release solution builds without warnings. Engine diagnostics pass
+1,643 tests with seven optional skips. The ZooL 2 Bulberry Hill replay
+retains all 12 captures through field 9,400 and the P.P. Hammer Trap Dance
+replay retains all 26 captures through field 7,500. Both retain their
+CPU, hardware and output fingerprints.
+
+CPU size writes, BLTSIZH, other active channel combinations and
+physical signal timing need separate qualification. In the separate
+beam-polling probe, WinUAE reads the last old A word before the second
+size write. In CopperScreen a CPU read occupies that output slot and
+the old A word is fetched after the size write. The extra guard write
+is gone with the bitplane contention correction. The first-pass
+readback is `$02C0` in CopperScreen and `$22C0` in WinUAE. The continuous
+`-CpuPressure` probe also needs equivalent CPU and blitter bus grants
+before comparing the restart's phase behavior. After the beam-polling
+probe's first blit has drained, consecutive CopperScreen reads of
+`VHPOSR` are seven CCKs apart. The sampled WinUAE read gaps are five
+or six CCKs.
+
+#### Restart with a stalled result stage
+
+The continuous `-CpuPressure` probe distinguishes a restart that coincides
+with the old result stage from one that can accept the next blitter input
+on the write clock. When the pending CPU read stalls the input, the old
+result stage survives the size reload. The first available slot selects
+the older destination result and clocks the retained stage without
+advancing the new row counter. The destination latch continues to clock
+while the blitter input stalls. Both old results receive the D modulo
+from the reset horizontal counter. The quiet and four-plane controls
+retain their earlier results.
+
+The focused engine tests exercise both zero and positive destination
+modulo and a four-bit A shift. The initial pressured case matches
+WinUAE 6.1 beta 24 in all ten A and D transfers, including their
+addresses, values and relative CCKs. The zero-modulo and shifted
+disk variants also match that case. Those comparisons use the local
+68EC020 prefetch trial to align the CPU data and fetch slots.
+Across 256 destination words in the pressure probe, Chip RAM differences
+drop from 24 to 9 with the same CPU trial.
+
+On line 82 a source read can be accepted on the BLTSIZE write clock.
+When the old destination is already armed, that source input advances
+the old shifter before the new startup begins. The two old results
+then drain with the reset counter's modulo. Clearing the destination
+latch on the write clock lost the first old result and counted the
+second toward the restarted copy.
+
+With both changes, all 180 captured A and D transfers across the eight
+pressure cases match WinUAE in channel, address, value and relative
+CCK. A second regression test supplies the measured CPU grant pattern
+and checks the retained destination words. The same CPU trial leaves
+four of 256 destination words different in the original Chip RAM snapshot.
+Two of those words were written on CopperScreen's first partial test field,
+before the Copper list reached its steady scanline schedule.
+
+A follow-up probe clears the destination with a D-only blit near the
+start of each field, then runs the same eight cases. Initializing the
+sampled words to zero and applying the 89 destination writes from the
+retained WinUAE 6.1 beta 24 trace yields a 256-word reference projection.
+The Copper68k stream-read trial matches all 256 words at fields 197 and
+200. The released Copper68k 1.5.18 and 1.5.19 packages each differ on 27
+words in both captures. This compares a fresh CopperScreen run with the
+retained reference trace. A fresh WinUAE capture of the field-clear
+probe was unavailable after its debugger connection timed out. CPU grant
+parity across fields and the startup writes remain open.
+
+The same EC020 trial on the Copper68k 1.5.19 source base again matches
+the 256-word projection at fields 197 and 200. It passes 197 selected
+CPU tests and 1,655 engine diagnostics, with seven optional engine
+cases skipped. Both the released and trial packages reach Bulberry
+Hill Stage 1 on the original SPS 0415 disks. Nine of the twelve
+captured bitmaps match. In the last frame, a 93,600-sample terrain
+and background region is identical. The HUD shows different health
+and time, and the player visibility differs. Both runs finish 9,400
+fields without an unsupported feature.
 
 ### Live A source enable
 
@@ -755,6 +1265,138 @@ unsupported feature. The replay checks cover the stage openings.
 The Swan Lake replay includes treasure collection, scrolling and a wall
 climb.
 
+### Retimed world openings
+
+At field 2,000, the `147a9da` replay shows the helmet and backpack
+for window 25. The CIA reload build `e2b8789` shows the book pose
+for the same window. The prompt on 2fa175b has the same bitmap. The earlier Swan Lake and Mental Blockage input files
+stop at the code wheel on `2fa175b`. The retimed inputs answer the
+observed challenge with the original wheel and use the game's menus
+on the same SPS 0415 disks and PAL A1200 configuration.
+
+Both unmodified `2fa175b` Release replays reproduced the stepped
+gameplay bitmaps byte for byte and reported no unsupported features.
+Swan Lake shows treasure collection, scrolling and a wall grab.
+Mental Blockage shows treasure collection and a wall climb beside
+the opening sculpture, with the HUD remaining visible.
+
+Bulberry Hill, Tooting Common, Snaking Pass and Mount Ices also
+reached Stage 1 gameplay on `2fa175b`. Those replays update the
+wheel response and retain the previous stage selectors and game
+controls. The final captures show distinct playfields and the
+HUD for all four worlds. Each runner completed its requested
+fields without reporting an unsupported feature.
+
+| World | Final field | CPU | Hardware | Output |
+| --- | ---: | --- | --- | --- |
+| [Swan Lake](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-swan-lake-v2.json) | 11,772 | `0xD7C038DB2C49DE29` | `0x816784BBB3A3FFB5` | `0x1E32E52345973485` |
+| [Bulberry Hill](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v2.json) | 9,400 | `0x9552A27606F2A87A` | `0x86A08409768BB52D` | `0xA21B838C018D5A33` |
+| [Tooting Common](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-tooting-common-v2.json) | 9,800 | `0x98C01F907E997E69` | `0x8471D4B7DA4AFBA5` | `0xDD108B91B905CB94` |
+| [Snaking Pass](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-snaking-pass-v2.json) | 9,800 | `0x3E0C6FC9316962F1` | `0x419968AB393B785F` | `0xD6046F5E824CB23B` |
+| [Mount Ices](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-mount-ices-v2.json) | 9,800 | `0xEF7DAC35C240D789` | `0x498330F76AD9C881` | `0xCB51F713C663DE9C` |
+| [Mental Blockage](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-mental-block-v2.json) | 9,800 | `0x8934C4D7521BE35C` | `0x8B0B5E9320F1EF65` | `0x2DFD7A9367FE08B4` |
+
+The floppy revision `667fdb9` presents a different wheel challenge
+from the one recorded by Bulberry Hill v2. The
+[v3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v3.json)
+answers the observed challenge with the original wheel and retains
+the stage selection and gameplay inputs. On `7118ed0` with
+Copper68k 1.5.19, the unmodified Release runner matched the stepped
+bitmap and Chip RAM at field 9,400 with all 42 inputs. The bitmap
+matches 566,708 of 568,408 RGB pixels from the earlier published-core
+replay. The final CPU, hardware and output fingerprints are
+`0x529A1AA55A9EB619`, `0x0C6AC86B0D718040` and `0xACC061F879C947A7`.
+The runner reported no unsupported feature.
+
+The stepped Bulberry Hill continuation on the updated floppy timing
+scrolls through the electrical hazard area and collects tokens. The HUD
+retains the score and collected percentage across a respawn. At field
+11,258 it shows a score of 410, 5% collected and two lives remaining.
+
+The unmodified `30bca13` Release runner with Copper68k 1.5.19 replayed all
+106 inputs and matched the stepped bitmap and Chip RAM at fields 1,
+9,400 and 11,258. At the last field the bitmap SHA-256 is
+`E1D667239AF8FDBAF9FBAA30F7C5C3405389D293364EBF6BEA3B230348946C86`
+and the Chip RAM SHA-256 is
+`CA766CD1755AD829EC326CF1E5D1387F7314A6C946CF166A1A86ACB6F979293F`.
+The CPU, hardware and output fingerprints are `0xBDDB2DCB05FAAB2D`,
+`0xC70B4F3B3BE30AD2` and `0xF9FDF53075EBC9DB`. The runner reported no
+unsupported features. Use `--frames 11258 --boot-probe-interval 9400`
+with the boot probe. The full stage exit remains open.
+[Bulberry Hill gameplay replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v4.json)
+
+The next continuation passes the hanging light, collects a token beside
+the vertical column and moves into the next electrical hazard area.
+At field 11,861 the HUD shows 460 points, 6% collected and two lives.
+The unmodified `d26bcb0` Release runner with Copper68k 1.5.19 replays the
+130 inputs and matches the stepped bitmap and Chip RAM at field 11,861
+byte for byte. The bitmap SHA-256 is
+`707B9C5CEA0C180FB822D806CF4DAD6A2FDE7A1B771617EC2A229D9D20476200`
+and the Chip RAM SHA-256 is
+`4B5BE53020CDB977A940ADDC7A3BCA0CA53A150011F0E0F6C8F15687956B35B3`.
+The CPU, hardware and output fingerprints are `0xAAC0A221C0F522C6`,
+`0x671D6E193D702A2F` and `0xA81DF9B48B1667EB`. The runner reported no
+unsupported feature. Capture the checkpoint with
+`--frames 11861 --boot-probe-interval 11861` and the boot probe.
+[Bulberry Hill electrical hazard replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v5.json)
+
+The unmodified `7961cd1` Release runner with Copper68k 1.5.20
+completed the same 130-input replay and reproduced the field 11,861
+bitmap byte for byte. The HUD still shows 460 points, 6% collected
+and two lives. The final cycle is 1,685,377,274. The CPU, hardware and
+output fingerprints are `0xF977BDE8BC2B3B9E`, `0x9BD9DF01CF3EECEF`
+and `0xDB55BEC7078A8EE3`. The Chip RAM SHA-256 is
+`B79B33F32D30481D106769D8689D0367D3343F74E2CDDDE68E8428549E5B3B5C`.
+The runner reported no unsupported feature.
+
+An independent WinUAE 6.1 beta 24 run used the same SPS 0415 disks
+and cycle-exact PAL A1200 profile. From a saved title screen it entered
+`RONSON`, selected Zool on Normal and started Bulberry Hill Stage 1.
+At the idle gameplay checkpoint, all 154,880 playfield pixels match
+the `d26bcb0` replay at field 9,300. Sample WinUAE x=74–713 and even
+y=64–546 against CopperScreen x=516–1794 in steps of two and y=58–299.
+
+The WinUAE run then replayed the joystick transitions from the
+gameplay tape, scrolled into the electrical hazard area and reached
+the hanging light with 630 points, 7% collected and three lives. A
+further joystick sequence crossed the electrical hazard and reached
+the passage beyond it. The two runs ended with different actor positions,
+scores and life counts.
+
+The next comparison stopped WinUAE at Kickstart's level-3 interrupt
+entry on each vertical blank and checked the reported field before
+sampling the screen and game RAM. With the original scheduling, the
+game's latched direction and Fire word at `$051AF0` changed one
+field later in WinUAE. The projectile, movement counter and position
+also changed one field later. Advancing the WinUAE input sequence by
+one field brings the sampled input, projectile word, movement counter,
+player x/y and camera y into agreement across all 31 sampled fields.
+[WinUAE debugger input sequences](https://github.com/tonioni/WinUAE/blob/master/gdb_monitor.cpp#L3373-L3412)
+
+The correction removes all 56,896 playfield pixel differences at
+field 9,465 and all 63,134 at field 9,470, where the camera scrolls
+during the first jump. All 154,880 playfield pixels also match at the
+sampled fields 9,462, 9,480, 9,490, 9,500 and 9,520. Other captures
+still differ in parts of the scene and HUD.
+
+The [upper-passage replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v6.json)
+adds 33 inputs to the electrical hazard replay. CopperScreen crosses
+to the west wall, jumps back toward the hanging light and reaches
+the upper passage with 655 points, 8% collected and two lives. The
+unmodified `7961cd1` runner matches the stepped bitmap, Chip RAM
+and machine-state snapshot at field 12,469 byte for byte. The bitmap
+SHA-256 is `A48D730AF0754177BF39F73377BA0B1B2C46B8F3F01B61744BC5C53A0D63B131`.
+Use `--frames 12469 --boot-probe-interval 9300` with the boot probe.
+The runner completed all 163 inputs with no unsupported feature.
+
+The longer WinUAE run with the same input adjustment matches all
+154,880 playfield pixels at field 9,600. By field 9,800 the latched
+input still agrees, but the actor's position differs in game RAM.
+At field 12,469 WinUAE shows 665 points, 7% collected and two lives
+during a fade. The next comparison needs to locate the first remaining
+game-state difference between fields 9,600 and 9,800. The full stage
+exit remains unverified.
+
 ### Restarting AGA bitplane DMA inside the fetch window
 
 At the stationary Bulberry Hill start, the preceding build shifted the
@@ -785,6 +1427,87 @@ capture times. A steady-state dual-playfield probe also matches all
 collide with refresh at the line wrap still differ in the isolated
 seven-plane late-enable case. The later stages and physical A1200
 timing remain unverified.
+
+The [AGA refresh collision probe](../../scripts/generate-aga-refresh-collision-probe.ps1)
+reproduces the four-plane late enable seen at field 7,222 of the
+SPS 0415 Bulberry Hill replay. Boot both generated disks with
+Kickstart 3.0 on a PAL A1200 with 2 MiB of Chip RAM.
+
+```powershell
+./scripts/generate-aga-refresh-collision-probe.ps1 -Path refresh.adf
+./scripts/generate-aga-refresh-collision-probe.ps1 -Path earlier-modulo.adf -EarlierOddModulo
+```
+
+The second disk changes BPL1MOD from `-44` to `-56` on raster
+`$39`. Both disks program `-44` and the same BPL1 and BPL3
+pointers on raster `$3A` before enabling DMA. In WinUAE 6.1
+beta 24, the merged refresh register values on raster `$3B`
+are `$014` at CCK `$03` and `$110` at CCK `$05`. The first
+ordinary BPL3 read then returns `$AAAA` from `$07FFF8` on the
+first disk and `$CCCC` from `$07FFEC` on the second. The BPL1
+read returns `$F0F0` from `$080022` on both. Plane 1 appears red
+and plane 3 green. The two 720×568 WinUAE screenshots differ
+only on rows 64 and 65, which show the doubled diagnostic line.
+The comparison works from the screen without an emulator
+debugger. The expected pattern on physical Alice remains open.
+[WinUAE refresh and bitplane output](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/custom.cpp#L11795-L11853)
+
+In the ZooL 2 timing experiment, holding the bitplane sequencer
+at the odd-length rollover moves the last BPL1 request onto a
+refresh slot. The CPU's first differing transfer is a write to
+`$053268` that completes four motherboard clocks earlier.
+The next differing read is VHPOSR, `$2569` in the experiment
+and `$256B` in the baseline. The game incorporates that value
+into two Chip RAM words. The field 7,222 bitmaps match. The
+candidate still needs the refresh pointer and register effects
+measured above before it can reproduce the collision.
+
+The [NTSC long-line probe](../../scripts/generate-ntsc-line-latch-probe.ps1)
+isolates the length of the rollover line. Boot it with Kickstart 3.0 on
+a PAL A1200 with 2 MiB of Chip RAM.
+
+```powershell
+./scripts/generate-ntsc-line-latch-probe.ps1 -Path line-32.adf
+./scripts/generate-ntsc-line-latch-probe.ps1 -Path line-33.adf -SwitchLine 33
+./scripts/generate-ntsc-line-latch-probe.ps1 -Path field-carry.adf -AcrossFields
+```
+
+At chip address `$70000`, the boot block records a marker, VPOSR and
+VHPOSR for each sample. Marker `$600D` ends the records. A switch from PAL
+to NTSC on raster 32 or 33 leaves the current line at 227 CCK and starts
+the next line at 228 CCK. LOLDIS takes effect at the next horizontal
+boundary. VPOSW clears LOL on the current line. An odd-length NTSC field
+carries the alternating phase across its vertical boundary. VPOSR keeps
+the fitted PAL Alice identifier during the timing switch.
+
+The Release engine matches all 52 full VPOSR samples and corresponding
+VHPOSR vertical bytes from WinUAE 6.1 beta 24. The CPU polling loops reach
+the read at different horizontal positions. The probe covers fixed beam
+timing. Programmable beam timing and physical hardware are unverified.
+[WinUAE VPOSR and VPOSW](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/custom.cpp#L2407-L2475)
+[WinUAE horizontal rollover](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/custom.cpp#L11033-L11046)
+
+The PAL A1200 SPS 0415 Bulberry Hill replay through field 11,861
+retained both captured bitmaps, Chip RAM dumps and machine snapshots.
+Its final CPU, hardware and output fingerprints are
+`0xAAC0A221C0F522C6`, `0x671D6E193D702A2F` and `0xA81DF9B48B1667EB`.
+
+The [130-input Bulberry Hill replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v5.json)
+also matches across the Paula change. The same diagnostic runner with
+the `443e570` and `b9cd777` Release engine assemblies matches the
+complete framebuffer, PCM and board cycle for every one of the
+11,861 PAL fields. The final bitmap, Chip RAM, machine snapshot and
+AGA display state also match the earlier PAL Alice qualification.
+Both runs finish at board cycle 1,685,377,234 with the fingerprints
+above. The SHA-256 field records are in
+`artifacts/paula-output-field-probe/buffered/zool2-pal-*/`.
+
+Sqrxz v1.2 reached the title at field 1,425 at normal disc speed on
+both CD32 profiles. PAL retained its captured state byte for byte.
+NTSC reached the title with different timing and a different phase
+of the title animation. A CD32 Play button press after field 1,450
+opened the title menu on both profiles. Engine diagnostics passed
+1,673 tests and skipped seven optional native tests.
 
 The Banshee mission openings, Lemmings 3 Egyptian scroll, RoboCop 3
 gyropack and P.P. Hammer movement replays retained their final CPU,
@@ -877,6 +1600,273 @@ fingerprints are CPU `0x6B2088970BB725B0`, hardware
 `0xB705B1EB9798011A` and output `0xD3678C8B33ADA01C`.
 The runner reports no unsupported feature. Completion of the
 room and the intermediate levels remain unverified.
+
+On `2fa175b`, the same original disk and input script still reach Trap
+Dance, scroll through the room, lose a life at the trap and resume play.
+All 26 captures through field 7,500 match `0b254e4` byte for byte,
+including the field 5,700 opening used for the WinUAE comparison.
+The CPU, hardware and output fingerprints are
+`0xBE7EE7F1FAC2048E`, `0x9616A680D4C3600A` and
+`0xAE01B76C728341FF`. The runner reported no unsupported feature.
+
+With published Copper68k 1.5.19, all 26 bitmaps through field 7,500
+match the local MOVE.L timing trial. Chip RAM matches at 23 checkpoints.
+The three differences occur at fields 300, 600 and 1,200. The field
+5,700 opening still matches all 86,664 playfield samples from the
+WinUAE capture. Its 208 differing HUD samples fall within the
+countdown digits.
+
+The [extended replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-v2.json)
+crosses three gaps, collects the scroll and descends into the slot.
+It reaches the loss-of-energy message after landing on the lower
+spikes. Use the same PAL A500 and original disk with `--frames 8334`.
+The unmodified `7a3ebe9` Release runner reproduced the stepped
+bitmap and Chip RAM byte for byte with all 79 inputs. The CPU,
+hardware and output fingerprints are `0x962FF28026DE242A`,
+`0xD9B9016FC73A19EE` and `0xEC559286D777B16F`. The room exit
+remains unverified.
+
+After the floppy timing change in `667fdb9`, the same 79 inputs
+produce 28 of the 29 earlier bitmaps. The 1,046 changed pixels at
+field 5,400 belong to the start prompt. The field 8,334 bitmap,
+Chip RAM and final CPU and hardware fingerprints match. The run's
+output fingerprint is `0x742784DA61DA1ED2`.
+
+The OCS Denise display-window change `960bebf` retains all 29 bitmaps,
+all 29 Chip RAM captures, and all three final fingerprints from that
+floppy-timing replay. This comparison used the unmodified `30bca13`
+Release runner with Copper68k 1.5.19.
+
+The [lower-corridor replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-v3.json)
+uses 201 inputs on the same PAL A500 and original SPS 2809 disk.
+It includes practice deaths, then crosses the upper spike shafts and
+descends to the lower corridor at field 13,446. The room exit remains
+unverified. Use `--frames 13446` with `--boot-probe <directory>` and
+`--boot-probe-interval 3000`.
+
+The `7a3ebe9` and `30bca13` Release runners with Copper68k 1.5.19
+match the stepped final bitmap and Chip RAM. All six paired bitmaps
+match. Chip RAM differs at fields 3,000 and 6,000 and matches at the
+other four checkpoints. The final CPU and hardware fingerprints match
+at `0x336A00D98E8EB971` and `0x4E5346161FDD5712`, respectively. The output
+fingerprints are `0x2F125DD8BC2F235D` and `0xF2D887BAF75E7144`,
+respectively. Both runners report no unsupported features.
+
+The Release engine from `636b401`, which includes the PAL OCS
+first-field change `49592d8`, completed the same 13,446-field replay.
+All six bitmaps and Chip RAM captures match `30bca13`. From field
+3,000 through the lower corridor at 13,446, the sampled machine
+states match with a constant offset of 47,410 motherboard cycles
+in the elapsed cycle count. The final CPU, hardware and output
+fingerprints are `0xA805F4D671E861DF`, `0x512FB64DF8FCD202` and
+`0x5F8055C60903C232`. No unsupported feature was reported.
+
+The [ladder replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-v4.json)
+extends the route with 224 inputs from boot. It crosses the lower
+corridor, jumps onto the hanging ladder at field 13,766 and reaches
+the passage above it. Leftward input stops at the red lock by field
+13,957 with one life remaining. This replay ends at the lock. Use `--frames 13957` and `--boot-probe-interval 13766`
+with the same original disk and PAL A500 configuration.
+
+The unmodified Release engine from `636b401` reproduces the stepped bitmap
+and Chip RAM at both fields. The final bitmap SHA-256 is
+`DC1520C21433D5D10807EBA703DE3A31D03986CF8F42B79E61212030C1ED97CD`.
+The final CPU, hardware and output fingerprints are
+`0x71E2325497EBAE7B`, `0xBF6D0C1E9C8210AF` and
+`0x4D0E124E142335B8`. No unsupported feature was reported.
+
+#### Surface route and red lock
+
+The [red-lock replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-red-lock-v1.json)
+uses 186 inputs from boot with the same original SPS 2809 disk and
+PAL A500 profile. It crosses the upper gaps and climbs the hanging
+ladder at field 7,666. A falling block forms the foothold by 8,192,
+and drilling the cracked floor exposes a blue potion that is in
+inventory at 8,491. The return route uses the potion to reach the
+ladder, then uses the fallen block to jump into the red-key alcove.
+It collects the key at field 8,826 and uses F1 at 8,969. At field
+9,042 P.P. Hammer is on the far side of the opened lock with five
+lives and 21 treasures still to collect.
+[Independent level recording](https://www.youtube.com/watch?v=pY20HIjkWBk&t=50s)
+
+The `1667da7` Release runner matches the stepped bitmap and Chip RAM
+at fields 8,192 and 8,491 with the corresponding input prefix. With
+the full replay and `--frames 9042 --boot-probe-interval 8826`, it also
+matches both captures at 8,826 and 9,042 byte for byte. The final
+CPU, hardware and output fingerprints are `0xF5A00A963233E1C3`,
+`0x7868B0A4C5042502` and `0xB768221D07932C04`. It reports nonzero
+PCM and no unsupported feature. The Release solution build passed
+with zero warnings. Engine diagnostics passed 1,674 cases with
+seven optional skips.
+
+The [yellow-key continuation](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-yellow-keys-continuation.json)
+replaces the inputs from field 9,006 onward. Append its 19 events
+to the first 184 red-lock events. P.P. Hammer jumps the gap beyond the
+open lock and crawls under the stone to collect the first yellow key by
+field 9,130. The remaining potion boost reaches the ledges below the
+second key, which is in inventory at field 9,259. The `1667da7` Release
+run matches both bitmaps and Chip RAM with `--frames 9259` and
+`--boot-probe-interval 9130`. Final fingerprints are `0x7042F014B4E37349`
+for CPU, `0x1B1DEA52B63149CE` for hardware and `0x5450C40350F70D79`
+for output. The treasure counter still reads 21.
+
+
+A separate replay used the first 69 events through field 6,242.
+The unstepped and stepped runs with the same runner binary match
+the bitmap, Chip RAM and machine-state files at 6,113 and 6,242.
+Stock `30bca13` first differs from that control at the 6,113 capture
+in two Chip RAM bytes, at `$3318D` and `$3321D`, with the bitmap and
+board cycle equal. Stock `7a3ebe9` and a `667fdb9` diagnostic build
+with the earlier READY delay both reproduce the stepped Chip RAM.
+The earlier-delay diagnostic and `7a3ebe9` still have different floppy
+bit positions. All variants match Chip RAM again at 6,242. The
+room exit and physical A500 timing remain unverified.
+
+
+#### Kickstart timing with Copper68k 1.5.17
+
+Changing only the Copper68k package from 1.5.16 to 1.5.17 in a paired
+PAL A500 replay reproduces the difference from the earlier record.
+The 1.5.16 replay matches all 26 older captures and the final
+fingerprints. With 1.5.17, the only different capture is field 2,700,
+where the intro hammer impact is in a different animation phase. The
+gameplay captures from Trap Dance, including field 5,700 and the
+recovery from the trap, match the older replay.
+
+The first timing difference occurs in field 17, before the game
+starts. Kickstart 1.3 writes the slow RAM clear loop's longword as
+two words with `MOVE.L D2,(A0)+` at `$FC060E`. When refresh delays
+the second write, 1.5.17 fetches the fall-through word at `$FC0612`
+in the MOVE's refill phase. Version 1.5.16 defers that read to the
+following `DBF`. The taken branch takes 10 CPU clocks in this slot
+with 1.5.17 and 12 with 1.5.16.
+[Copper68k refill correction](https://github.com/ilehtoranta/CopperMod/commit/dcf353c266c07e1dc775c67f1d0a5ca3d9e7006d)
+
+WinUAE 6.1 beta 24 also fetches `$FC0612` after the low-word write,
+before the two taken-branch refills. In a refresh-aligned sample
+of the same loop clearing Chip RAM in WinUAE, the next destination
+write falls one CCK later than the 1.5.17 result in CopperScreen
+and one CCK earlier than the 1.5.16 result.
+[WinUAE cycle-exact MOVE.L implementation](https://github.com/tonioni/WinUAE/blob/3d21f8548e44d2d0336f8dde2eb21cac2e097d1c/cpuemu_13.cpp#L19300-L19351)
+
+A local Copper68k trial makes the longword store retire at the
+final refill's transfer edge. The following branch can advance
+once that bus phase has completed. Standalone ROM loops match
+WinUAE across 430 samples writing Chip RAM or slow RAM, including
+refresh-delayed low words. Comparison aligns the refresh strobes
+and accounts for the one-CCK ROM trace timestamp offset measured
+without contention. The Chip RAM instruction-fetch control
+matches 182 samples and retains the earlier native trace.
+The full Copper68k candidate suite passed 5,773 tests with
+109 skipped. The corresponding engine diagnostics passed 1,655
+tests with seven optional tests skipped.
+
+The trial completes the 7,500-field P.P. Hammer replay with all
+26 bitmaps matching 1.5.17. RoboCop 3 with the dongle fitted
+reaches the pursuit through field 16,800 and responds to the
+suspect and cockpit camera inputs. The unplugged control shows
+Access Denied at field 3,000. Both original titles run without
+an unsupported-feature report. Production integration awaits
+a published Copper68k package carrying the change.
+
+Copper68k 1.5.19 reproduces five of the six focused MOVE.L failures.
+The same correction rebased to that release passes all 527 selected CPU
+tests and 1,655 engine diagnostics, with seven optional engine cases
+skipped. Its three synthetic bus captures match all 430 ROM and 182
+Chip-code observations. The 17,539-record native Chip-code trace also
+matches. The local package `1.5.20-move-irc-tail-trial.1` reproduces all
+26 P.P. Hammer and 35 fitted RoboCop 3 gameplay captures and the final
+fingerprints of the earlier trial. The unplugged RoboCop control again
+shows Access Denied.
+
+The full .NET 11 CPU suite on the rebased local trial at `90ff01d`
+passed 5,811 tests with 109 skips.
+
+The Windows x64 desktop suite passed all 324 disk-image and file-viewer
+cases with the published packages and again with the trial CPU. The
+private filesystem service package preserved the published 0.5.0-dev.15
+assembly byte for byte and declared an exact dependency on the trial CPU.
+The production package pins remain at their published versions.
+
+#### Low crawl in Trap Dance
+
+The [209-input replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-low-crawl-v1.json)
+takes the original SPS 2809 release through the red-lock route and
+crawls beneath the low ceiling toward the lower shaft. Use the same
+PAL A500 with `--frames 9405 --boot-probe <directory>` and
+`--boot-probe-interval 9006 --boot-probe-extended`.
+
+The `443e570` and `b9cd777` Release runners with Copper68k 1.5.20
+match all three framebuffers, Chip RAM, Slow RAM and PCM captures.
+The field 9,405 bitmap also matches the earlier Copper68k 1.5.19
+stepped run. The two Release runs finish at cycle 1,336,289,108 with
+CPU, hardware and output fingerprints `0xC2E49BE8A210452F`,
+`0xA4F14984E35499F2` and `0xD3DC32E9A0F9124F`.
+
+Stock cycle-exact WinUAE 6.1 beta 24 cold-booted the same SPS 2809
+image and replayed the same field-numbered inputs. The reference
+adapter converts the 209 input entries to 250 raw key and joystick
+transitions using WinUAE's direction codes. At reference field 9,406,
+the player stands at the lower shaft with two yellow keys, five lives,
+40 points and 21 treasures still to collect.
+[WinUAE debugger input mapping](https://github.com/tonioni/WinUAE/blob/master/gdb_monitor.cpp#L697-L715)
+
+All 128,000 active display RGB samples match CopperScreen field 9,405,
+including the playfield, player sprite, inventory, scoreboard and timer.
+Compare native x=258–897 and y=54–253 with reference coordinates
+`x - 184` and `2 * y - 52`. The reference PNG SHA-256 is
+`E0085DEFD691374456287EA6E8E400758217F3D9C4AB9A99544E59391EF68602`.
+The reference configuration, raw inputs and captures are in
+`artifacts/challenging-games/pp-hammer/trap-dance-low-crawl-reference-b24-remapped/`.
+
+#### Lower trap loop
+
+A first continuation dropped into the narrow shaft. Both emulators
+showed the loss-of-energy death message at its base. Starting the
+jump closer to the lip cleared the gap. The player crawled past the
+raised stone, jumped the pressure spikes, and dropped down the far
+shaft onto the safe side of the lower trap.
+
+The `b9cd777` Release runner with Copper68k 1.5.20 matches all
+128,000 active RGB samples at the safe landing. Compare CopperScreen
+field 10,059 with WinUAE `frame-021.png` using the same coordinate
+map as the low crawl. At the approach to the fires below the return
+ladder, CopperScreen field 10,347 and WinUAE `frame-028.png` match
+127,758 of 128,000 samples. The other 242 samples lie within the
+animated flame at reference x=248–279 and y=290–320.
+
+Both engines jumped past the fires, grabbed the hanging ladder and
+climbed back to the upper passage with five lives, both yellow keys
+and 21 treasures still to collect. CopperScreen field 10,512 matches
+127,532 of 128,000 samples from WinUAE `frame-031.png`. The other
+468 samples are within the player's animation at the ladder top.
+
+A frame-boundary scan from the same ladder checkpoint reproduces
+both poses in WinUAE 6.1 beta 24. Queue Up immediately and hold it for
+32 fields. At local frame 47 the reference matches all 128,000 RGB
+samples of CopperScreen field 10,512. Delay the same hold by one
+field and frame 47 reproduces the original WinUAE PNG byte for byte.
+The 468-pixel difference follows the start of the ladder input.
+
+Across local frames 21–65, 17 reference captures match the native
+field selected by the board-cycle offset at the safe landing.
+Another 12 match the preceding native field. The scan leaves the
+other 16 capture pairs unresolved. The temporary capture runner's
+bitmap, Chip RAM, Slow RAM and PCM at fields 10,059 and 10,512
+match the stock captures byte for byte. The scan, both reference input
+variants and the comparison are in
+`artifacts/challenging-games/pp-hammer/trap-dance-ladder-animation/`.
+
+Run the [262-input lower-loop replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-lower-loop-v1.json)
+with `--frames 10512 --boot-probe <directory> --boot-probe-interval 10059
+--boot-probe-extended` and the same PAL A500 and original disk.
+The `b9cd777` replay's final CPU, hardware and output fingerprints are
+`0x46FB24C4B92DCBF8`, `0x03E5F472597C6F22` and
+`0x3A41C6D2D3BA6ADD`. No unsupported feature was reported. The reference
+controls and captures are in `lower-shaft-continuation/` in the
+reference directory above. The CopperScreen captures and comparisons
+are in `artifacts/challenging-games/pp-hammer/trap-dance-lower-loop-release-1520/`.
+The room exit remains unverified.
 
 ### Four-plane chipset contention
 
@@ -1153,6 +2143,79 @@ excluding lemming rows 196–236 and cursor rectangles x=358–396 and
 678–697 at y=276–310. All 38 differences fall within the statue's face
 at x=336–351 and y=164–170.
 
+#### Egyptian level 1 rescue after the CIA timer reload change
+
+The v1 replay on `e2b8789` reaches the temple and leaves the scout on
+the upper floor at field 14,750. The
+[v2 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level1-v2.json)
+retimes the scout's selection and downward cut. Use the same four disks,
+`--frames 14848`, `--boot-probe <directory>` and
+`--boot-probe-interval 5500`.
+
+The unmodified `edb8cf2` Release runner completed all 26 inputs and
+saved all 20 lemmings. Its result BMP at field 14,848 has the same
+SHA-256 as the v1 rescue on `147a9da`. The CPU, hardware and output
+fingerprints were `0x1EF8A9B7881DA23D`, `0xECBA4448B41469BE` and
+`0xEF7055193CE595A3`, respectively. The runner reported no unsupported
+feature.
+
+#### Egyptian level 1 rescue on the later AGA build
+
+On `c6d8023`, the historical level 2 v3 recording still shows the
+first temple's upper floor intact at field 29,223. The first field
+and the field-5,500 bitmap match the `2fa175b` replay, but the floppy
+transfer state already differs at 5,500. At field 12,607 the selected
+spade carrier is about 40 display pixels farther right. The
+[retimed level 1 v3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level1-v3.json)
+adjusts the cursor and the two clicks that select and confirm the
+downward cut. Run the 26 inputs with the same four disks,
+`--frames 14848`, `--boot-probe <directory>` and
+`--boot-probe-interval 5500`.
+
+The unmodified `0ed4c47` Release runner with Copper68k 1.5.18 saved all
+20 lemmings. The results bitmap at field 14,848 matched the earlier
+result byte for byte with SHA-256
+`787E1107C6C641901416BA1380A30E7B79517F3886EEFEFF322845D9F24D7B1D`.
+The CPU, hardware and output fingerprints were `0x654AA9C142A04C3D`,
+`0x5C170F10A61A89BE` and `0x5867E3DFDC18BF35`. The final field had
+nonzero audio and the runner reported no unsupported features.
+
+Stock WinUAE 6.1 beta 24 booted the same SPS 0625 release on PAL A1200
+and saved all 20 in normal mode after the Egyptian volume was mounted
+in DF0. The results screen matches CopperScreen field 14,848 at all
+163,840 sampled RGB pixels across WinUAE columns 58–697 and even rows
+34–544. The WinUAE screenshot SHA-256 is
+`9B94CB3CA733CD6B8841C315803FFEDE47321054F914C8FF85998DDAF14E4F5C`.
+
+#### Egyptian startup after the drive READY change
+
+With the same four IPFs, Copper68k 1.5.19 and the recorded Egyptian
+inputs, `667fdb9` draws the first temple at field 11,000. The
+`7a3ebe9` capture at that field is black during the transition.
+At field 5,500 the two bitmaps match and Chip RAM already differs.
+
+A diagnostic build keeps the new floppy code and restores only the
+previous half-second motor-to-READY duration. Its bitmaps, Chip RAM and
+board cycle counts match `7a3ebe9` at fields 1, 5,500 and 11,000. This
+isolates the startup shift to the READY duration in this PAL A1200
+replay.
+
+On the current 5,872-line delay, the earlier inputs leave the upper
+floor intact at field 14,848. The
+[retimed level 1 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level1-v4.json)
+selects the spade carrier at field 14,937 and confirms the downward
+cut at 14,961. The unmodified `7118ed0` Release runner used all 37
+inputs and saved all 20 at field 16,945. The results bitmap and
+Chip RAM match the stepped run byte for byte. The results bitmap
+also matches the earlier level 1 rescues. The CPU, hardware and output
+fingerprints are `0x9F1DB6E43BE00013`, `0x0A90BBCF3D1F901A`
+and `0x8E7AA312663769AE`. Use `--frames 16945` with the boot probe.
+
+The Release runner from `1667da7` repeats the 37-input rescue on the
+same four disks, with all 20 saved. At fields 1 and 16,945 both
+bitmaps and Chip RAM match `7118ed0`. The board cycle and all three
+final fingerprints also match after the OCS final disk slot change.
+
 ### Egyptian level 2 and scrolling
 
 A replay on CopperScreen `2b47027` used the spade twice on the opening
@@ -1221,7 +2284,7 @@ A separate boot of the original SPS 0625 disks solved Egyptian level 2 on
 PAL A1200 with Kickstart 39.106, 2 MiB Chip RAM, no Slow RAM and DF0–DF3 in
 release order. The scout used both swimmer tools, built both eight-brick
 bridges, jumped past the creature over the upper pool and opened the
-prison cell with the spade. After releasing the blocker, all 20 Lemmings
+prison cell with the spade. After releasing the blocker, 20 Lemmings
 reached the exit. The results screen at field 30,005 offered Play Next
 Level. The same interactive run selected it and loaded Egyptian level 3
 by field 32,995.
@@ -1234,6 +2297,33 @@ The CPU, hardware and output fingerprints are `0x0354C0399C833840`,
 unsupported feature. Run the input script through field 30,005 with
 the extended boot probe to capture the results.
 [Egyptian level 2 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v1.json)
+
+On `147a9da`, the retimed route built both bridges and opened the cell.
+Each completed bridge matched all 512 sampled RGB pixels from the
+corresponding WinUAE capture. The first attempt saved 10. Repeating Jump
+as the group crossed under the creature on the upper bridge saved 20.
+
+The unmodified `147a9da` Release runner reproduced the same results
+bitmap at field 29,094, with the SHA-256 given above. The CPU, hardware
+and output fingerprints were `0xCA26CFC8BED214BA`,
+`0x7F6EC1466E7954BE` and `0x911AC1EAE807DBEF`. The runner reported no
+unsupported features. Use the same PAL A1200 configuration and run the
+697-input workload through field 29,094 with the extended boot probe.
+This replay predates the CIA timer reload change in `e2b8789`.
+[Retimed Egyptian level 2 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v2.json)
+
+On `edb8cf2` after the CIA reload change, the retimed scout built
+both bridges and opened the cell. Each bridge again matched all 512
+sampled WinUAE surface pixels. The adjacent sampled walls matched all
+24,320 pixels below the upper pool and all 8,128 pixels
+above the lower pool.
+
+The unmodified `2fa175b` Release runner saved 20 with the 688-input
+workload at field 29,223 and reproduced the same results bitmap. The CPU,
+hardware and output fingerprints were `0x3BC9BE782DA2446C`,
+`0x3003CE8C61070A12` and `0xE0C7FD2CD747496C`. The runner reported no
+unsupported features.
+[Post-CIA Egyptian level 2 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v3.json)
 
 WinUAE 6.1 beta 23 independently crossed the upper pool, collected eight
 bricks and built the horizontal bridge from the right bank. The completed
@@ -1267,8 +2357,157 @@ The aperture matched 889 of 945 samples at CopperScreen field 22,847
 across reference columns 90–152 and even rows 280–308. The 56 differences
 are all on the CopperScreen cursor at x=138, y=296. The lower bridge
 still matched all 512 samples after the excavation. WinUAE reached the
-results screen and counted three rescues in learner mode. A matched
-normal-mode replay saving all 20 remains open.
+results screen and counted three rescues in learner mode.
+
+Stock WinUAE 6.1 beta 24 resumed the saved level 2 chute checkpoint
+with the four original SPS 0625 disks on the same PAL A1200
+configuration. The scout descended the lower stairs, set down the
+first bag of bricks, used the second swimmer and built the
+eight-brick bridge from the left bank.
+
+Against post-CIA CopperScreen field 22,104, all 512 bridge samples
+and all 8,128 samples from the static wall above the pool matched.
+The full playfield matched 101,826 of 102,400 RGB samples using the
+same alignment. All 512 bridge samples changed between the WinUAE
+captures before and after construction. The WinUAE capture SHA-256
+values are `7D6E7CBD34E26FA646C3CC30CE62D560551928619DA81B4131492E1469BFDB94`
+before construction and `682676086FFC71C5305651464001C8B13C2163106207190E80AC0536279BA2BB`
+after construction. The CopperScreen BMP SHA-256 is
+`E25380B61D037F7E5F28D4269BFD8188B5B865E5D888A5A2DBF1B03CF8E2C97C`.
+
+A stock cycle-exact WinUAE 6.1 beta 24 normal-mode replay continued
+from the far bank. The brick carrier walked into the shaft, descended
+the colored steps and reached the lower pool. Compare WinUAE `frame-014.png`
+and `frame-032.png` with CopperScreen fields 19,480 and 20,130.
+The shared terrain and stairs match all 10,937 samples in these regions.
+
+| Region | WinUAE bounds | Matching RGB samples |
+| --- | --- | ---: |
+| Far-bank gold terrain | x=525–600, y=220–286 | 2,584 of 2,584 |
+| Far-bank shaft and wall | x=617–712, y=221–294 | 3,552 of 3,552 |
+| Upper colored steps | x=530–670, y=194–246 | 3,807 of 3,807 |
+| Lower colored steps | x=374–444, y=248–274 | 994 of 994 |
+
+Sample every column and even row. The raw CopperScreen coordinates
+are `2 * (x - 16) + 400` and `(y - 2) / 2 + 27`. The scout and
+creature are at different gameplay phases.
+
+A further normal-mode WinUAE run replayed from the right-bank checkpoint.
+The scout set down the eight-brick bag, picked up the swimmer and crossed
+the lower pool. Reference frame 1,350 shows the scout swimming onto the
+left bank. Frame 1,460 shows the scout ashore beside the second bag.
+The capture SHA-256 values are
+`A2D04229BA6EDDDC401F572A0B11B365C15370520B795EF3FBBBBFD844FB2FD0`
+and `8FF1E0B9DC6FC1E9710F097712903752A55AF1BC663511E59CB292451CDCA010`.
+The checkpoint and timed inputs are in
+`artifacts/challenging-games/lemmings-3/next-stage/egyptian-reference-b24-gdb-far-bank/lower-pool-ring-pickup/`.
+
+The normal-mode continuation collected the second bag, built the
+eight-brick bridge from the left bank and crossed it in both directions.
+WinUAE frame 1,504 matches all 512 bridge-surface samples and all
+8,128 samples from the wall above the pool in CopperScreen field
+21,975. The full playfield matches 101,332 of 102,400 RGB samples.
+All 512 bridge samples changed between WinUAE frames 869 and 1,504.
+Use the same transform with WinUAE columns 394–521 and even rows
+312–318 for the bridge, and columns 206–713 and even rows 168–198
+for the wall.
+
+The scout used the spade to open the cell in the same run. The
+prisoner was walking outside the cell by WinUAE frame 2,448.
+At frame 2,530, after moving the reference cursor away, 888 of 945
+aperture samples match CopperScreen field 22,847. The 57 differences
+are confined to x=140–168 and y=284–310 around the CopperScreen
+cursor. The aperture uses x=106–168 and even rows 282–310.
+The bridge and cell captures, comparison and input records are in
+`artifacts/challenging-games/lemmings-3/next-stage/egyptian-reference-b24-gdb-far-bank/`.
+That run left the upper pool unbridged and reached the normal-mode results
+screen at WinUAE frame 7,241 with three rescues. The capture is
+`normal-mode-cell-open/frame-041.png` beneath the same directory. Its
+SHA-256 is `3CDDA03C51DF4A90271E80EE5C959B615818572130EFD4D190FD4EA3DE75EBAA`.
+
+In a separate stock beta 24 run from the upper right-bank checkpoint,
+leaving the blocker at the upper pool's left lip produced a seven-brick
+bridge. All 448 samples across those seven bricks matched CopperScreen
+field 19,044. With the blocker repositioned farther left before the
+build command, the carrier placed all eight bricks. At WinUAE frame
+842, all 512 bridge samples match CopperScreen across reference columns
+314–441 and even rows 204–210 using the same transform. All 512 had
+changed since the build-direction prompt at frame 201. The carrier
+then jumped past the creature and reached the right bank at frame 979.
+After a checkpoint resume, the same scout crossed the lower pool with
+the second swimmer and laid the eight-brick lower bridge. At frame 2,792
+of the resumed run, all 512 lower bridge samples and all 8,128 samples
+from the wall above match CopperScreen field 21,975. All 512 bridge
+samples changed between the build-direction prompt and completion.
+The scout opened the cell in the same run. The prisoner and scout
+were outside the aperture at frame 3,976.
+At frame 9,517, the WinUAE results screen reported 21 saved and
+offered Play Next Level. This matches all 128,000 RGB samples
+from CopperScreen's 21-rescue v4 result at field 33,086, across
+reference columns 74–713 and even rows 88–486. The older 20-rescue
+path at field 30,005 differs only in the rescue count and rating.
+The WinUAE PNG SHA-256 is
+`0669105177BFDAB756B71CA186976A562C15EA4E574D05838CEC8445869BFDD0`.
+The reference checkpoint, timed inputs and per-brick comparisons are
+in `normal-upper-bridge-b24/` beneath the same evidence directory.
+
+#### Egyptian level 2 rescue after the EC020 timing update
+
+Cold-boot probes without gameplay input reproduce the older CPU and
+Chip RAM state through field 120 on `93aaf9f` with Copper68k 1.5.16.
+The first different sample on `c6bb6c0` with 1.5.17 is field 75.
+The floppy state still matches at field 100 and differs at field 105.
+Using the old EC020 address-wrap behavior on `c6bb6c0` produces the
+same new boot samples.
+
+In a bounded scalar trace, the first change after field 70 is
+`SUB.L D0,($1C,A0)` at Kickstart PC `$F81CD6`. It starts at board
+cycle 9,969,420 on both builds. The previous timing completes it
+at 9,969,437 and the updated timing completes it at 9,969,432.
+Copper68k's displacement arithmetic correction accounts for the
+operand read and posted write in this instruction.
+[MC68020/MC68EC020 User's Manual, §§8.2.1 and 8.2.8](https://www.nxp.com/docs/en/data-sheet/MC68020UM.pdf)
+
+The [retimed level 2 v4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v4.json)
+uses the same PAL A1200 and four original SPS 0625 disks. It keeps the
+recorded level restarts and confirms the horizontal build direction
+once the scout reaches the edge. Run the 745 inputs through field
+33,086 with `--boot-probe <directory> --boot-probe-interval 5500`.
+
+In the stepped run, the bridge surfaces at fields 22,907 and 25,967
+match all 512 samples each from the WinUAE beta 23 upper bridge and
+beta 24 lower bridge. The corresponding wall regions match all 24,320
+and 8,128 samples. The full playfields match 101,030 and 101,970 of
+102,400 samples, respectively.
+
+The unmodified `0ed4c47` Release runner with Copper68k 1.5.18
+saved all 21 and reproduced the stepped result at field 33,086.
+The bitmap and Chip RAM match at all eight saved checkpoints.
+The results bitmap SHA-256 is
+`38FEA5EFC20009DADA87CB816CDDB96EAECFDEDD2AA2F01426DC1E03D3DB8BFB`.
+The CPU, hardware and output fingerprints are `0xA56360CFB12197CA`,
+`0xF00E6040980C1F1E` and `0xAEC65B3B68DD2120`. The final field
+has nonzero audio and the runner reports no unsupported features.
+The Release solution built successfully, and the separate engine
+diagnostic suite passed 1,655 tests with seven optional tests skipped.
+
+The [level 2 v5 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v5.json)
+continues from the retimed level 1 rescue after the floppy READY change.
+The upper and lower bridge captures at fields 25,004 and 28,064 match
+the corresponding v4 bitmaps byte for byte. The unmodified `30bca13`
+Release runner with Copper68k 1.5.19 saves all 21 using 756 inputs.
+Run through field 35,183 with `--boot-probe <directory>` and
+`--boot-probe-interval 5500`. All eight shared bitmap and Chip RAM
+checkpoints match the stepped run. The final result bitmap matches v4.
+The CPU, hardware and output fingerprints are `0x4A4FF4BC3D8CECDC`,
+`0xEF6C4F9B3B94E172` and `0x7B47BC679727741C`, and the runner reports
+no unsupported features.
+
+The `b9cd777` Release runner with Copper68k 1.5.20 ran the same v5
+input through field 35,183. It again saved 21, with the same result
+bitmap, CPU fingerprint and hardware fingerprint. The output
+fingerprint was `0xD181917D5DD10635`; the runner reported no
+unsupported features.
 
 ### Egyptian level 3 rescue
 
@@ -1293,8 +2532,79 @@ results bitmap byte for byte at field 42,775. The SHA-256 is
 The CPU, hardware and output fingerprints are `0xA4A912D355E0E3F0`,
 `0x71B7E52E726755D2` and `0x9C234A7A30F27FDF`. The runner reported no
 unsupported features. Capture field 42,775 through the extended boot
-probe. WinUAE level 3 gameplay remains to be compared.
+probe.
 [Egyptian level 3 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v1.json)
+
+Stock WinUAE 6.1 beta 24 continued from the 21-rescue level 2 result
+into Egyptian level 3. At WinUAE frame 1,944, the opening playfield
+matches 100,700 of 102,400 RGB samples from CopperScreen field 35,100.
+All 7,316 central-wall samples and all 5,985 samples from the right
+column match. The characters and their cursor positions differ.
+The scout cut two tiles through the right platform, collected the
+shimmier and traversed the underside of the exit ledge. WinUAE
+frame 4,772 matches CopperScreen field 37,053 on all 256 samples
+from the cut shaft at columns 538–553 and even rows 312–342,
+and on 100,966 of 102,400 samples across the full playfield.
+After the scout jumped past the gate, the four-brick bridge reached
+the opposite wall. A capture at frame 575 after the checkpoint resume
+matches CopperScreen field 38,000 on 248 of 256 bridge samples.
+The remaining eight samples overlap the CopperScreen cursor.
+After both blockers were released, the WinUAE results at frame 2,673
+reported 21 saved. They match all 128,000 RGB samples of CopperScreen's
+21-rescue result at field 40,518, using reference columns 74–713 and
+even rows 88–486. The WinUAE results PNG SHA-256 is
+`405B08872905C3BC28FF487753600D6862A5ED2D608C8FDA39D789F521C65FAA`.
+The reference checkpoint and comparison are in
+`egyptian-reference-b24-gdb-far-bank/normal-upper-bridge-b24/`
+beside the level 2 WinUAE captures and input records.
+
+The retimed run after the CIA reload change again used two blockers,
+the shimmier and the four-brick bridge. In the stepped `edb8cf2` run,
+the bridge reached the exit at field 35,513 and the result at 38,031
+showed all 20 rescued.
+
+The unmodified `2fa175b` Release runner completed the same 796-input
+workload and reproduced the original result bitmap byte for byte at
+field 38,031. Its CPU, hardware and output fingerprints were
+`0xA641AEE07CA146E0`, `0xFD3153F73B353B72` and
+`0x027B73A2AC9CC001`. It reported no unsupported features.
+[Retimed Egyptian level 3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v2.json)
+
+The [level 3 v3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v3.json)
+continues from the current level 2 rescue with 21 lemmings. Run the
+849 inputs through field 40,518 with
+`--boot-probe <directory> --boot-probe-interval 5500`. After the
+recorded level restart, the playfield at fields 35,523, 37,053 and
+38,000 matches all 102,400 sampled pixels at historical fields
+33,036, 34,566 and 35,513. The completed bridge matches all 256
+samples across columns 426–489 and even rows 198–204. The HUD
+animation differs at the latter two checkpoints.
+
+The unmodified `0ed4c47` Release runner with Copper68k 1.5.18 saved
+all 21 and matched the stepped run's bitmap and Chip RAM at all nine
+checkpoints. The level 3 results bitmap SHA-256 is
+`9985A9175D128EACA3E09C284691ABE1BB57DEEBDA7F353E5B1BF69ABFE6F88B`.
+The CPU, hardware and output fingerprints were
+`0xF9BDF58D66E9B42E`, `0x2D6C9F34ECB0643E` and
+`0x8BA31FD0227B0293`. The final field had nonzero audio and the
+runner reported no unsupported features. The stepped continuation
+entered Egyptian level 4 at field 42,650. The Release solution built
+successfully, and separate engine diagnostics passed 1,655 tests
+with seven optional skips.
+
+The [level 3 v4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v4.json)
+continues after the floppy READY change. The adjusted jump clears the
+exit lip and the scout builds the four-brick bridge. The first attempt
+saves 20. On the retry, turning the last blocker toward the bridge
+after releasing him brings the rescue count to 21. The result retains
+the earlier 20-rescue score in its sidebar.
+
+The unmodified `30bca13` Release runner with Copper68k 1.5.19 replays
+1,365 inputs through field 63,340. All seven shared bitmap and Chip RAM
+checkpoints match the stepped run. Use `--boot-probe <directory>` and
+`--boot-probe-interval 11000`. The CPU, hardware and output fingerprints
+are `0x93399BF56BC991BA`, `0xBD410A050C9DE05E` and `0xCE4E022E7FD454A5`.
+The runner reports no unsupported features.
 
 ### Egyptian level 4 rescue
 
@@ -1322,6 +2632,61 @@ The CPU, hardware and output fingerprints are `0x5C8B961D7AF3B65F`,
 unsupported feature. The replay includes practice restarts and ends at
 the level 4 results. An independent WinUAE level 4 rescue remains open.
 [Egyptian level 4 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v1.json)
+
+The retimed replay after the CIA reload and OCS timing changes used
+the same two-scout route. The first scout picked up the suckers at
+field 50,622 and climbed the wall at field 50,772. He built the exit
+staircase with eight bricks. The exit opened by field 52,227, and
+repeated jumps over the yellow post brought the group to the exit.
+
+The unmodified Release runner from `2fa175b` replayed all 1,599 inputs
+and saved all 20 lemmings at field 54,576. The results bitmap matches
+the historical field 54,814 bitmap byte for byte. The CPU, hardware
+and output fingerprints are `0xA41A813C3528E6F7`, `0x2A6D9B48090C48BE`
+and `0x6E3575867E2C031A`. The runner reported no unsupported features.
+Use `--frames 54576` and `--boot-probe` to capture the result. The
+stepped continuation entered Egyptian level 5 at field 57,456.
+[Retimed Egyptian level 4 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v2.json)
+
+The next retiming starts from the 21-lemming level 3 rescue. The scout
+entered the exit by field 49,305. Releasing the blocker west of the
+yellow post allowed the rest of the group to jump over it. All of them
+were east of the post at field 51,290. Releasing the blocker at the
+platform edge sent the group down onto the staircase by field 51,590.
+
+The unmodified Release runner from `0ed4c47` with Copper68k 1.5.18
+replayed all 1,404 inputs and saved 21 lemmings at field 52,410. All
+11 shared bitmap and Chip RAM checkpoints match the stepped run. The
+results bitmap SHA-256 is
+`C82FA72C27D23E70A6229BAE9CEEDD070DF1BA4C3CD98905BDF9956BAC1730DD`.
+The CPU, hardware and output fingerprints are `0xA31550B290BED1E7`,
+`0x2DF90C971F8FF31E` and `0xB32BA3B2ADBF6BE8`. The runner reported no
+unsupported feature. Use `--frames 52410` and `--boot-probe` to capture
+the result. The stepped run continued into level 5 at field 54,492.
+[21-lemming Egyptian level 4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v3.json)
+
+The unmodified `7a3ebe9` Release runner with Copper68k 1.5.19
+reproduced all 11 bitmap and Chip RAM checkpoints and the final
+fingerprints.
+
+The retimed replay after the drive READY change repeats the umbrella
+descent, sucker transfer and staircase, then sends both groups over the
+yellow post to the exit. The unmodified Release runner from `30bca13`
+with Copper68k 1.5.19 boots the four original disks and replays 1,656
+inputs. The results at field 71,659 show all 21 lemmings saved and
+match the earlier field 52,410 results bitmap byte for byte.
+
+Across two runs from boot, all eight shared bitmap and Chip RAM
+checkpoints match the stepped run. The first run matched fields 1,
+11,000, 22,000, 33,000, 44,000, 55,000 and 66,000 before running out
+of disk space during its final bitmap write. The retry wrote the
+complete results bitmap and Chip RAM. The final Chip RAM SHA-256 is
+`48867CBACD2A4899AB6E6FC2E264A03A3FF12B59592C82F747AFACA4E349E68D`.
+The CPU, hardware and output fingerprints are `0x71834FD78753F025`,
+`0x55D5345F280C0332` and `0x3DD477EA6A5A5D14`. The runner reported no
+unsupported features. Use `--frames 71659 --boot-probe-interval 71659`
+with the boot probe to capture the result.
+[Level 4 replay after the floppy READY change](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v4.json)
 
 ### Egyptian level 5 rescue
 
@@ -1355,6 +2720,47 @@ Independent WinUAE gameplay at this level remains unverified.
 [Egyptian level 5 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v1.json)
 
 
+The retimed replay after the CIA reload and OCS timing changes repeats
+the umbrella descent, the transfer of the sucker bag and the bridge to
+the exit. The unmodified Release runner from `2fa175b` replayed all
+1,848 inputs and saved all 20 lemmings at field 71,761. The result
+matches the historical field 72,351 bitmap byte for byte. The CPU,
+hardware and output fingerprints are `0x49C3ABC5B4D2BEF6`,
+`0x00085C3B3D1B4E1A` and `0xEDAFAF9DE14AC0D0`. The runner reported
+no unsupported features. Use `--frames 71761` and `--boot-probe`
+to capture the result. The stepped continuation opened Egyptian level
+6 at field 73,991.
+[Retimed Egyptian level 5 rescue replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v2.json)
+
+The next retiming begins with 21 lemmings. Its stepped run joins the
+upper ledges with eight bricks at field 59,624. The bridge and lower
+scenery match 512 and 59,520 sampled RGB values, respectively, from
+the earlier replay. The results at field 61,024 show 20 saved and one
+loss. The unmodified `7a3ebe9` Release runner with Copper68k 1.5.19
+replayed all 1,504 inputs and matched all 13 shared bitmap and Chip RAM
+checkpoints. Its CPU, hardware and output fingerprints are
+`0x3B7CF0E5F38F77D8`, `0x4592582ACF89463E` and
+`0xB3F969C4102B54BF`. The runner reported no unsupported feature.
+Use `--frames 61024 --boot-probe-interval 5500` with the boot probe.
+[Egyptian level 5 replay verified on Copper68k 1.5.19](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v3.json)
+
+The [level 5 v4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v4.json)
+continues the level 4 rescue after the floppy READY change. The bridge
+joins the upper ledges and the group is crossing at field 103,930. The
+results screen at field 104,832 records 15 saved before time expires.
+The stepped continuation reaches Egyptian level 6 at field 109,007.
+
+The unmodified `d26bcb0` Release runner with Copper68k 1.5.19 replayed
+all 2,083 inputs and matched the stepped bitmap and Chip RAM at field
+104,832 byte for byte. The bitmap SHA-256 is
+`9CCE928AD151F739E7A771A53D917207F3EF7C08AB8627B051A3DD13CCCBA907`.
+The Chip RAM SHA-256 is
+`7400411D06424FA90F81DAA7F5EF8F80889D332A05B115F29886F1F236B6C2FF`.
+The CPU, hardware and output fingerprints are `0x8D1E79AA0DCD8E18`,
+`0xFF3264D00FCB8BBE` and `0xB50D0F40ECA681C6`. Use
+`--frames 104832 --boot-probe-interval 104832` with the boot probe.
+The runner reported no unsupported feature.
+
 ### Egyptian level 6 rescue
 
 The original SPS 0625 disks save all 21 lemmings in normal mode on the
@@ -1387,6 +2793,201 @@ The CPU, hardware and output fingerprints are `0x68043CE16DF16B34`,
 `0x8ADD673D9033B53E` and `0x405D2BD5E3BAFE55`, respectively. Independent WinUAE
 gameplay at this level remains unverified.
 
+The [retimed level 6 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level6-v2.json)
+uses 2,069 recorded inputs and the same PAL A1200 and original four disks.
+The mole opened both descending passages, and the spade carrier cut the
+prison roof and floor. The results screen reports 20 of 21 lemmings saved.
+The stepped continuation opened level 7 through Play Next Level.
+
+Run the input script from boot with `--frames 98733`,
+`--boot-probe <directory>`, and `--boot-probe-interval 19000`.
+The unmodified Release runner from `2fa175b` matched the stepped results
+bitmap byte for byte, with SHA-256
+`C225EF2BE24698140A47F394EF565E14FEE909D3EBDF323C942BF019B0C5F185`.
+The CPU, hardware and output fingerprints were `0xAC7B1352785F92FE`,
+`0x5F79A70E7F20640A` and `0x8212C80BC86EE2F9`. The final field had
+nonzero audio and reported no unsupported feature.
+
+The [level 6 v3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level6-v3.json)
+saves all 21 on the unmodified `7a3ebe9` Release runner with Copper68k
+1.5.19, before the floppy READY change. The four-brick stack is visible
+at field 81,523, both mole tunnels are open at 82,522, and the spade
+carrier opens the floor at 85,105. Run the 1,750 recorded inputs through
+field 87,150 with `--boot-probe <directory> --boot-probe-interval 11000`.
+All nine shared bitmap and Chip RAM checkpoints match the stepped run.
+The results bitmap matches the original 21-lemming rescue. The CPU,
+hardware and output fingerprints are `0x8F38069926BE66AC`,
+`0x35DAE1A360E675DE` and `0x8F45E4020841AE62`. The runner reports no
+unsupported features.
+
+The [level 6 v4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level6-v4.json)
+continues the 2,083-event level 5 v4 route after the floppy READY
+change. The scout redirects the mole and the spade carrier reaches
+the prison. The results at field 126,557 show 16 saved and all
+lemmings accounted for. Play Next Level opens Egyptian level 7 in
+the stepped continuation by field 129,927.
+
+Run the 2,247-event script from boot with the original four SPS 0625
+disks, `--frames 126557`, `--boot-probe <directory>` and
+`--boot-probe-interval 124847`. The unmodified `d26bcb0` Release
+runner matches the stepped bitmap and Chip RAM at fields 124,847
+and 126,557. The results bitmap hash is
+`FFBB322EBAB4A2D11FBCF5F8C3CD90DF43A071E6342EEAEA88CA3D810AEA12FF`
+and the Chip RAM hash is
+`E0629AFF1FF54C12A764E275BDA6EED132B69826518DBE728A3099B43489F272`.
+The CPU, hardware and output fingerprints are `0x7D47FCDA98EBE59E`,
+`0xF25A486F89E9790A` and `0x71E2FB9BFC92D967`. The final field
+has nonzero audio and reports no unsupported feature.
+
+### Egyptian level 7 rescue
+
+The original SPS 0625 disks save all 21 lemmings in normal mode on the
+same PAL A1200. The scout cuts through the first wall, jumps the pit,
+and collects the two sucker pickups. The second pickup gives him
+enough charges to reach the upper ledge and collect the shimmier.
+He crosses the ceiling to the two brick boxes and builds a bridge
+to the exit stairs. He then retrieves the spade and cuts the pit's
+left lip from below so the waiting group can climb out.
+
+| CopperScreen field | Observed checkpoint |
+| ---: | --- |
+| 106,598 | The scout has climbed the wall and collected the shimmier. |
+| 109,293 | The scout is traveling left beneath the ceiling. |
+| 109,617 | The scout has collected both brick boxes. |
+| 110,174 | The brick bridge connects to the yellow exit stairs. |
+| 110,739 | The scout has jumped back over the pit and recovered the spade. |
+| 111,538 | The scout and the first followers climb out of the pit. |
+| 112,543 | The result shows all 21 saved. |
+
+Use the [Egyptian level 7 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level7-v1.json)
+with the four original disks, `--frames 112543`, `--boot-probe <directory>`
+and `--boot-probe-interval 5500`. This replay uses 1,972 inputs and
+includes practice restarts. The unmodified Release runner from
+`1c47340` completed all 112,543 fields with no unsupported feature and
+reproduced the interactive result byte for byte. Its BMP SHA-256 is
+`DD49E4DE9A8F81E2D59910A1D02F8426B098DCD433C4EB62A279B4E7801C07CF`.
+The CPU, hardware and output fingerprints were `0x16DDC21D5600FDE1`,
+`0x25FCAE8A342C5672` and `0x48CA72024ACC2009`, respectively.
+
+After the floppy timing change, the same inputs miss the first stage's
+rescue. The independent WinUAE level 7 comparison remains open.
+
+The [retimed level 7 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level7-v2.json)
+follows the 20-survivor level 6 route with the same original disks and PAL
+A1200. The scout opens the first wall, crosses the ceiling, builds the
+bridge and frees the group from the pit. The results screen reports all
+20 lemmings accounted for. The stepped continuation opens level 8.
+
+Use the 2,238-input script from boot with `--frames 108929`,
+`--boot-probe <directory>`, and `--boot-probe-interval 18000`. The unmodified
+Release runner from `2fa175b` reproduces the results bitmap byte for byte,
+with SHA-256
+`2F5E1E095CCBDAA54DB84F2DA136975179310A6DC1A80C42D4356B5431547E70`.
+The CPU, hardware and output fingerprints are `0x711BE9CFBC850C6D`,
+`0x9B0B377224E550DA` and `0x2F75CD9BED38D393`. The final field had
+nonzero audio and reported no unsupported feature.
+
+The [level 7 v3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level7-v3.json)
+continues from the 21-lemming level 6 rescue on `7a3ebe9` with
+Copper68k 1.5.19, before the floppy READY change. The scout reaches the
+shimmier ledge at field 103,506 and connects the bridge to the exit
+stairs at 107,082. The final results show all 21 saved and match the
+original 21-lemming bitmap.
+
+Run the 2,143 inputs from boot through field 109,451 with
+`--boot-probe <directory>` and `--boot-probe-interval 11000`. The
+unmodified Release runner matches the stepped bitmap and Chip RAM at
+all 11 shared checkpoints. Its CPU, hardware and output fingerprints
+are `0x6C92B878D8687519`, `0x02F31B80A6ACA5B2` and
+`0x0C3C2BCB6A5D9B2A`. The runner reports no unsupported features.
+
+The [level 7 v4 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level7-v4.json)
+continues from the 16-lemming Level 6 rescue after the floppy READY
+change. The scout connects the bridge to the exit stairs at field
+157,186 and returns to the pit with five spade charges at 157,996.
+One up-left cut opens the pit lip. The group is walking out by
+field 158,336, and the results at 159,556 show all 16 saved. The
+stepped continuation opens Level 8 at field 164,970.
+
+Run the 2,992 inputs with the four original disks on the same PAL A1200
+with `--frames 159556`, `--boot-probe <directory>` and
+`--boot-probe-interval 158336`. The replay includes practice restarts.
+The unmodified `1667da7` Release runner with Copper68k 1.5.19
+also ran the 2,972-input bridge prefix. Its bitmaps and Chip RAM at
+fields 126,557 and 157,996 match the stepped captures byte for byte.
+The same Release runner matched the bitmap and Chip RAM at fields
+158,336 and 159,556 in the full rescue replay. The final bitmap SHA-256
+is `6E17E51A68AEC096A3720AC7F86E403962B9D441DBC9F677A06D62F1C667AAB5`.
+The run ended at cycle 22,673,132,114 with real PCM and no unsupported
+features. Its CPU, hardware and output fingerprints are
+`0x33F4B7A2AC0FD06B`, `0xFD59095E59AE1F7E` and `0x646423BB89D73AFE`.
+
+The Release runner from `443e570` with published Copper68k 1.5.20 also
+saved all 16 using the same inputs. Both field 158,336 and field 159,556
+matched the earlier bitmaps and Chip RAM byte for byte. The final cycle
+count and all three fingerprints matched as well. The run produced real
+PCM and reported no unsupported features.
+
+### Egyptian level 8 completion
+
+On the same PAL A1200 and original SPS 0625 disks, the scout leaves
+the starting ledge, crosses the ceiling with the shimmier and
+collects 16 bricks. He builds a short staircase, survives the drop to
+the lower ledge, discards the bricks and collects three hadokens.
+He defeats the Potato Beast on the bottom floor. The group follows
+through the opened passage and 12 of the 21 lemmings reach the exit.
+
+| CopperScreen field | Observed checkpoint |
+| ---: | --- |
+| 119,639 | The scout has 16 bricks on the gold ledge. |
+| 120,826 | The scout has reached the hadoken platform. |
+| 121,251 | A hadoken hits the Potato Beast. |
+| 123,015 | The released group descends through the opening. |
+| 124,293 | The result shows 12 saved. |
+| 127,433 | The stepped continuation has entered level 9. |
+
+The unmodified `1c47340` Release runner completed the 2,137-input
+[replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level8-v1.json)
+through field 124,293 and matched the stepped results bitmap byte for
+byte. Its SHA-256 is
+`1DAF446700918777AA65556B02D3040CD179E85769DB38B8645B84F7041C60D5`.
+The CPU, hardware and output fingerprints were `0x0BC1BE91B8329CC7`,
+`0x8D10EDAD0037382A` and `0xC551C79F0B03E647`. The runner reported
+no unsupported features. Use `--frames 124293` with `--boot-probe`.
+
+The unmodified `1667da7` Release runner with Copper68k 1.5.19 cold-booted
+the [3,411-input continuation](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level8-v2.json)
+of the 2,992-input Level 7 rescue. This playthrough saved seven before
+time expired at field 199,282. The game accepted Play Next Level, and
+Level 9 gameplay was visible at field 202,763. Both BMPs and both Chip
+RAM snapshots matched the stepped run byte for byte. Use
+`--frames 202763 --boot-probe <directory> --boot-probe-interval 199282`.
+
+The Level 9 entry BMP SHA-256 is
+`953F9112077D4CAE87EE572302210EC9FA89679B2DCEA5F52666BA483E9DF954`.
+The run ended at board cycle 28,812,933,235 with nonzero PCM and no
+unsupported feature. Its CPU, hardware and output fingerprints are
+`0xCA78ABB039B59E04`, `0xB3A4F6BA7AC4E332` and `0x796BCCC584A44A8D`.
+
+The unmodified `443e570` Release runner with Copper68k 1.5.20 cold-booted
+the same route and continued through Level 9. The results screen at
+field 223,081 reports nine saved and offers Play Next Level. The final
+capture at field 226,581 shows Level 10 gameplay. Both full bitmaps
+and both Chip RAM captures match the stepped playthrough byte for byte.
+The Level 9 result and Level 10 bitmap SHA-256 values are
+`999A444D7B50F79A62D3BDC4D1BEE01C60E3ADA1406E4B9E31856BA3675682B9`
+and `7CFBD91997A461BB4F182EC4AC91809E9C0FC992EB9E06B317AE6E71DF47EBBB`.
+
+Append the [288-event Level 9 continuation](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level9-continuation-v1.json)
+to the 3,411 inputs above, retaining the original field numbers and
+event order. Run the resulting JSON on the same PAL A1200 through
+`--frames 226581 --boot-probe-interval 223081` with `--boot-probe`.
+The end cycle is 32,197,518,671 and the CPU, hardware and output
+fingerprints are `0x908814C0455B476C`, `0x3288419861129D9B` and
+`0x9366D705AD484813`. The runner reports nonzero PCM and no
+unsupported feature. The Level 8 and Level 9 replays still need
+independent WinUAE comparisons.
+
 ## RoboCop 3
 
 The initial 2,100-field CopperScreen replay of SPS 0805 reached the expected
@@ -1404,6 +3005,64 @@ counter bit on the rising latch transition. The affected JOY1DAT readback
 uses bits 8 and 0. Focused tests cover the output-direction requirement,
 repeated writes, two pulses, unplugged behavior and the other port.
 [WinUAE dongle model](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/dongle.cpp#L151-L201)
+
+The [controller-port boot probe](../../scripts/probes/new-robocop3-controller-pulse.ps1)
+creates an ADF that records actual guest bus reads of both controller
+ports following nine CIA-A latch and direction conditions. Run it on
+a PAL A500 with Kickstart 1.3 through field 460, with and without the
+dongle. With `--boot-probe-interval 460`, examine Chip RAM at `$25300`
+for the `$CAFE` header, nine pairs of JOY1DAT and JOY0DAT words, and
+the `$ACED` completion word.
+
+Add `-Display` when generating the ADF to show nine bands between
+cyan and magenta markers. Each band shows JOY1DAT bit 8 relative to
+the first sample. Red indicates the same value and green indicates
+a change. The four runs below used the same generated ADF, with
+SHA-256 `545D3A5AAC458B07A34D73F746F769962F574877D785419D8920A6C2B9DB4A24`.
+
+| PAL A500 boot probe | Dongle fitted | Dongle unplugged |
+| --- | --- | --- |
+| CopperScreen `7a3ebe9` with Copper68k 1.5.19 | `0 0 0 0 1 1 1 0 0` | `0 0 0 0 0 0 0 0 0` |
+| WinUAE 6.1 beta 24 | `0 1 1 1 0 0 0 1 1` | `0 0 0 0 0 0 0 0 0` |
+
+Both fitted runs toggle at each of the two driven rising edges. A
+direction change with the latch low, a repeated high write, and falling
+edges leave the sampled bit steady. The only difference in transitions
+is the second sample, immediately after a rising PRA latch write with
+PA7 set as input. WinUAE increments its vertical counter on that write.
+CopperScreen requires PA7 to be an output. The CopperScreen screen
+readings match the recorded Chip RAM words, and its JOY0DAT stays steady
+with and without the dongle. The physical dongle's input-mode response
+and electrical timing remain unverified.
+[WinUAE CIA write path](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/cia.cpp#L2016-L2026)
+
+With `-DirectionRelease`, the probe adds a PRA readback word after
+each JOY1DAT and JOY0DAT pair and samples after 16 NOPs. It separates
+a direction change that releases a low output from a PRA high write
+while PA7 is already an input. The end marker moves to `$25338`. The
+nine display bands still show JOY1DAT bit 8 relative to the first
+sample. The generated disk with `-Display -DirectionRelease` has SHA-256
+`DE8A12F24A2710DB47ABFB7F2709FEBB569B29872E7BA4E307CA5B5CFD321F36`.
+
+CopperScreen `30bca13` with Copper68k 1.5.19 completed both runs
+with the same Kickstart 1.3 ROM and boot-probe settings.
+
+| PAL A500 direction-release probe | Nine samples |
+| --- | --- |
+| CopperScreen CIA-A PRA bit 7, fitted and unplugged | `0 1 1 1 0 1 1 1 0` |
+| CopperScreen relative JOY1DAT bit 8, fitted | `0 0 0 0 0 1 1 1 1` |
+| CopperScreen relative JOY1DAT bit 8, unplugged | `0 0 0 0 0 0 0 0 0` |
+| WinUAE 6.1 beta 24 relative JOY1DAT bit 8, fitted | `0 0 1 1 1 0 0 0 0` |
+
+Both fitted counter traces stay steady when DDRA releases the low
+output. CopperScreen's CIA readback rises at that point and stays
+high across the input-mode latch writes. The WinUAE counter toggles
+on the input-mode high write. Both fitted counters toggle on the
+driven rising edge. The 8520 specification describes the port's
+passive pull-ups. The dongle's response to a direction-only release
+on a physical A500 remains unverified.
+[Commodore 8520 pin behavior](https://www.devili.iki.fi/Computers/Commodore/C1581/Service_Manual/Page_07.html)
+[WinUAE rising-latch change](https://github.com/tonioni/WinUAE/commit/2686fcfd84674707f5553ed8c1bedf5daaf6c620)
 
 With the accessory enabled, the PAL A500 replay passed protection and
 entered English Movie Adventure, including the Delta City introduction
@@ -1453,6 +3112,37 @@ The Release replay completed 11,525 fields with CPU fingerprint
 `0xF8A298BB399D8448`, hardware `0x9AE3C0F9EA81CDCC` and output
 `0x92C1DCD5B222DA8B`. It reported no unsupported features.
 
+The unmodified Release runner from `7a3ebe9` with Copper68k 1.5.19
+replayed the same inputs and entered the flight HUD at field 10,500
+and the external camera at 10,625. Both captures match all 13,440
+lower-HUD and 4,941 score and efficiency samples from the retained
+WinUAE flight capture. The full run matches 81 of 94 bitmaps from the
+earlier CIA-corrected replay. The flight scene differs at fixed fields
+and the trial objective remains unverified. The run reached field
+11,525 with no unsupported features. The CPU, hardware and output
+fingerprints are `0x3ED66F98D51C3EBE`, `0x4F7BE3DC682B7D10` and
+`0x38E7CC4967212B51`.
+
+The first bitmap difference from the earlier CIA-corrected replay
+is the Game Options fade at field 4,250. The text occupies the same
+pixels and 1,608 of those pixels differ in color. A field-by-field
+capture reproduces the earlier bitmap byte for byte on the next
+field with Copper68k 1.5.19.
+
+The floppy change `667fdb9` retains the original-disk gyropack entry
+with Copper68k 1.5.19. The field 10,500 capture matches all 18,381
+sampled WinUAE HUD pixels. The unplugged control displays Access Denied
+at field 3,000. Both runs reached their requested fields without an
+unsupported feature report. The separate engine diagnostics passed
+1,661 tests with seven optional skips.
+
+The unmodified `30bca13` Release runner includes the OCS Denise
+display-window change `960bebf`. All 25 fitted and seven unplugged
+bitmaps and Chip RAM captures match the floppy-timing replays. The
+field 10,500 flight capture again matches all 18,381 sampled WinUAE
+HUD pixels. The production solution builds with zero warnings, and
+the separate engine diagnostics pass 1,666 tests with seven optional
+skips.
 
 ### Movie Adventure pursuit
 
@@ -1483,6 +3173,299 @@ reporting an unsupported feature. CPU, hardware and output
 fingerprints are `0x17CBE0F25A39A641`, `0xBD4A029289E0FCC1` and
 `0x779A90B19138A602`, respectively. The replay covers the pursuit
 opening and camera controls.
+
+The [extended pursuit replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/robocop3-sps0805-movie-chase-v2.json)
+uses 70 inputs through field 18,293 on `30bca13` with Copper68k 1.5.19.
+With the same PAL A500 setup and fitted dongle, the original disks
+reach the suspect view at field 16,000, the cockpit at 16,500, and
+the F9 camera after further steering and throttle inputs at 18,293.
+The final camera shows 87% efficiency and a zero score. The pursuit
+objective remains unverified. The Release run reports no unsupported
+features and ends with CPU `0x8D0F549FDC0C9E7F`, hardware
+`0x69CB6BB3855CBF41` and output `0xC3B7024B5171658B`.
+
+### Retention after CIA and OCS timing changes
+
+The unmodified Release runner at `2fa175b` completed the same 16,800-field
+Movie Adventure workload on the original SPS 0805 disks. With the dongle
+fitted, it passed protection, showed the suspect van under F8 at field
+16,000 and returned to the cockpit under F1 at field 16,500. The
+unplugged control showed Access Denied at field 3,000.
+
+Of the 35 paired captures against `6f60ced`, 31 BMPs match byte for byte,
+including the Delta City introduction at field 4,500 and the suspect van
+at field 16,000. The turret and pursuit captures at fields 12,500,
+15,500, 16,500 and 16,800 differ in 2,804, 1,112, 10,760 and 4,078 RGB
+pixels respectively, out of 284,204 pixels per capture. The unplugged
+comparison differs by 28 RGB pixels on the last two rendered text rows.
+Later objectives and physical dongle timing remain unverified.
+
+The timing boundary replay used the same pinned Copper68k 1.5.16 binary.
+On `147a9da`, all 35 captures and all three terminal fingerprints match
+`6f60ced`. At the CIA reload change `e2b8789`, the game instead shows
+Guru Meditation `#00000004.00C01570`. The same alert persists on
+`edb8cf2`, both with the dongle fitted and with it unplugged. Its first
+differing bitmap in the 500-field samples is field 1,000.
+
+The OCS external-sync resume change in `3bffc78` restores boot and the
+field 4,500 Delta City bitmap. The same commit extends an optional CIA
+bus lookahead that Copper68k 1.5.16 does not expose. Applying that
+lookahead change alone to `edb8cf2` reproduces the Guru bitmap and the
+CPU, hardware and output fingerprints at field 4,500. The OCS resume
+change preserves the remaining horizontal cycles before the vertical
+strobe and their phase relative to the CIA E-clock.
+
+The replay completed without an unsupported feature report. Its CPU,
+hardware and output fingerprints were `0x3E2A6239F5C364CD`,
+`0x7690763AA7709B18` and `0xFAD351F2048581C1`. The Release solution
+built with the retained local FileSystem Service feed. The separate
+engine diagnostics passed 1,629 tests with seven optional skips.
+
+### Postincrement EOR prefetch during boot
+
+The original SPS 0805 disks reach Guru `0000000B.00C01570` before
+the protection check on the PAL A500 with Copper68k 1.5.19.
+The result repeats with the dongle fitted and unplugged, and with
+scalar CPU execution. The predecessor of the short-field boot change
+`49592d8` reaches the title with the same ROM and disk images.
+
+The two startup variants produce identical decompressed code at
+field 416. In the short-field run, a Chip RAM wait changes the
+prefetch phase. The word-sized postincrement EOR at `$8D6C` writes
+`$62B1` to `$8D6E` before the successor refill. Executing that
+replacement word takes the guest away from the expected instruction
+sequence and eventually into the line-F exception. Controls that keep
+or discard the last disk DMA word both reproduce the failure.
+
+The [68000 EOR prefetch probe](../../scripts/generate-68000-eor-prefetch-probe.ps1)
+boots on the same PAL A500. It modifies a word that the 68000 is
+about to execute and records D0 and the modified RAM word at chip
+address `$70000`. Generate the disk with
+`./scripts/generate-68000-eor-prefetch-probe.ps1 -Path eor-prefetch.adf`.
+Stock WinUAE 6.1 beta 24 and a local Copper68k
+build with prefetch between the operand read and write return
+`$3E00, $7071` in all eight cases. Copper68k 1.5.19 returns
+`$0071, $7071`. The last word is the completion marker `$600D`.
+
+The development package `1.5.20-dev.robocop-eor.1`, built from
+1.5.19 with the EOR change, reaches the Movie Adventure pursuit at
+field 18,293 with the fitted dongle and shows Access Denied at
+field 3,000 with it unplugged. It uses the original 70-input script
+and PAL A500 configuration above.
+
+The [Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/1b1bcc82c1b41def44fb1124ee176873b2945cab)
+also reached the pursuit at field 18,293 using the development package
+`1.5.20-dev.robocop-eor.2`. The unplugged control showed Access Denied
+at field 3,000. The full Copper68k Release suite at the correction
+commit passed 5,948 tests and skipped 109. CopperScreen engine
+diagnostics passed 1,673 tests and skipped seven optional native tests.
+The P.P. Hammer ladder replay matched all three retained bitmaps.
+
+The Windows x64 Release solution at `2e71df0` built with zero warnings
+using the published dependencies and using the trial CPU package with
+`CopperStart.FileSystem.Service 0.5.0-dev.16-robocop-eor.2`. This
+private service package updates the exact CPU dependency in its metadata.
+Its service assembly matches published `0.5.0-dev.15` byte for byte,
+including the embedded ROM. Both builds passed the same 324 desktop
+disk-image and file-viewer tests and 186 CopperDisk tests.
+
+### Published Copper68k 1.5.20
+
+CopperScreen `443e570` built the Release runner with the published
+Copper68k 1.5.20 package and locked restore. The same PAL A500, original
+SPS 0805 disks and 70-input workload entered Movie Adventure pursuit
+with the dongle fitted. The F9 camera showed 57% efficiency and zero
+score at field 18,293. The run ended at cycle 2,599,291,496 with real
+PCM and no unsupported features. The CPU, hardware and output
+fingerprints were `0xEEA3773C53746FE7`, `0x586CE3B825501133` and
+`0xE24AF6EB43796195`.
+
+Six of the eight fitted captures matched the earlier `robocop-eor.2`
+bitmaps. The pursuit captures at fields 18,000 and 18,293 differed.
+The unplugged control showed Access Denied at field 3,000, with both
+recorded bitmaps and Chip RAM images matching the previous control.
+The pursuit objective and physical A500 timing remain unverified.
+
+Engine diagnostics passed 1,674 tests and skipped seven optional
+native tests. The full solution restore could not resolve the locked
+`CopperStart.FileSystem.Service` 0.5.0-dev.16 package from the
+available feeds.
+
+### OCS disk completion and pursuit timing
+
+Two Release runs used the same ROM, SPS 0805 disks, 70 inputs and
+Copper68k 1.5.20. The control replaced only the engine assembly, built
+from `443e570` with `LightweightDiskDma.cs` from the parent of `1667da7`.
+At field 18,293 the control matches the earlier `robocop-eor.2`
+pursuit bitmap, Chip RAM and all three fingerprints exactly. The
+unmodified engine reproduces the published-package capture. Both runs
+reached the pursuit with real PCM and no unsupported features.
+
+The first difference in per-field Chip RAM hashes is at field 3,287.
+During the DF0 track 100 read, both variants write `$4952` to `$7474`.
+At cycle 466,848,050, line 179 and CCK 12, the current engine latches
+DSKBLK and discards the queued `$5445`. RAM at `$7476` retains `$2529`.
+The control writes `$5445` there and latches DSKBLK 454 CPU cycles
+later, at CCK 12 on the next line. The trace builds match their paired
+Release bitmap and Chip RAM captures at field 3,500.
+
+Stock cycle-exact WinUAE 6.1 beta 24 also ran this loader. Its track 100
+read requested `$1BFF` words into `$3C7A` and logged `$7476` at
+completion. The reference did not use the same starting disk phase.
+The [WinUAE disk output path](https://github.com/tonioni/WinUAE/blob/bc946ffbb74b1217e023fd7c2d6246bfd6e2de12/custom.cpp#L11694-L11710)
+can log completion before the pointer increment for the current DMA
+slot. A later run captured the actual Chip RAM writes through the
+[WinUAE debugger's disk DMA watchpoints](https://github.com/tonioni/WinUAE/blob/bc946ffbb74b1217e023fd7c2d6246bfd6e2de12/custom.cpp#L5218-L5243).
+Separate watchpoints on CPU writes to DSKLEN delimit each read. Both
+reads requested 7,167 words at `$3C7A` and logged completion at `$7476`.
+
+| DF0 track | WinUAE start and completion fields | Last accepted RAM word | RAM at `$7476` after the read |
+| ---: | --- | --- | --- |
+| 99 | 3,384–3,396 | `$4915` at `$7476` | `$4915` |
+| 100 | 3,411–3,424 | `$5114` at `$7474` | `$4915` |
+
+The track 100 read completed without overwriting the word from
+track 99. CopperScreen's track 100 trace also ends at `$7474`.
+The two runs start the read at different disk phases, so this confirms
+the accepted address boundary for the observed reads. Comparison of DSKBLK
+timing at the same serial alignment remains open. The watchpoint log SHA-256
+is `084D8C0D93D5A28D6822E5622D6F4908AAD58A9A79D7535B9C53076FDD9A4ED5`.
+
+Another stock run broke on the `$7474` DMA write during track 100.
+At the next debugger stop, line 192 H19 of field 3,424, INTREQR bit 1
+was clear. Instruction stepping found it clear at H88 and set at H96.
+The earlier word `$1492` at `$7476` survived through H168 with no
+additional watched DMA writes. This sequence matches the empty-FIFO
+serial completion path. Its starting disk phase differs from the
+CopperScreen OUTC completion. The instruction-step log SHA-256 is
+`5A8DB97C8A3533A42B5B2AE6A6DC6C39E11A256A45255BD804F6DEEA0B31EFAD`.
+[WinUAE empty-FIFO completion](https://github.com/tonioni/WinUAE/blob/bc946ffbb74b1217e023fd7c2d6246bfd6e2de12/disk.cpp#L4082-L4105).
+
+The `b9cd777` Release runner repeated the fitted-dongle pursuit after
+the Paula audio reload change. All eight sampled bitmaps, Chip RAM,
+Slow RAM and PCM captures match `443e570`, including field 18,293.
+The final board cycle, CPU and hardware fingerprints match. The
+combined video and audio fingerprint across the full replay changes
+from `0xE24AF6EB43796195` to `0x18A743D52C07765D`.
+
+The field-by-field diagnostic identifies the change in PCM. All 18,293
+complete framebuffers match. PCM differs in 35 fields between 16,080
+and 17,587. The field-end cycle differs at 16,080, 17,443, 17,576 and
+17,578. The final pursuit frame and its PCM match. The diagnostic uses
+one runner and swaps only the engine assembly. Its full-frame SHA-256
+records are retained under `artifacts/paula-output-field-probe/buffered/`.
+
+A separate capture at the first differing field, 16,080, matched the
+full framebuffer and Slow RAM. Chip RAM differs. Of the 961 stereo
+sample pairs, 691 differ in the right channel. All left-channel
+samples match, and the largest right-channel delta is 368 in signed
+16-bit PCM units.
+
+Bounded Paula tracing reproduces both original field-hash logs through
+field 16,080. The first traced state difference is channel 2 accepting
+its final word, `$0000` from `$032810`, at board cycle 2,284,714,910.
+The corrected engine reloads `$05ACA6` and arms the delayed audio
+interrupt at that slot. Both engines still read `$0000` from
+`$05ACA6` on the next channel 2 transfer. They latch the loop
+interrupt at cycles 2,284,716,206 and 2,284,717,726 on `b9cd777`
+and `443e570`, respectively.
+
+The guest disables channel 1 DMA 1,522 cycles earlier on `b9cd777`.
+This removes two channel 1 reads, including the `$FFFD` word from
+`$05C236`, and an earlier channel 2 disable removes another
+`$0000` read. All 830 channel 3 reads match over the trace window.
+The PCM first differs at zero-based pair 270 in field 16,080, on
+the right output that mixes channels 1 and 2. The game-specific
+interrupt observation still needs a phase-aligned WinUAE trace.
+The instrumentation and logs are in
+`artifacts/paula-output-field-probe/robocop-paula-slot-causality/`.
+
+The CPU trace reproduces both field-hash logs and links this earlier
+request to the guest's DMA writes. Both runs enter the level 4
+handler from `$019D3C` 20 board cycles after latching the loop
+request. At entry the CPU-visible request mask is `$07C0` and
+INTENA is `$4228`, so channel 2 is the only enabled source.
+The handler reads INTREQR at `$03455A` and disables channel 1
+at `$0345E6`. In the old run it handles a second channel 1
+request before disabling channel 2 at `$03462A`. The CPU
+dispatch, register reads and writes are retained in
+`artifacts/paula-output-field-probe/robocop-paula-cpu-interrupt/`.
+
+Stock cycle-exact WinUAE 6.1 beta 24 resumed the saved Delta City scene,
+entered the pursuit and played the F8, throttle and F9 inputs. Before
+the inputs, all 336 sampled Chip RAM bytes match CopperScreen field
+16,080 across the handler and the three sample windows. Over reference
+fields 12,177–12,548, the watches record 458 events with no evictions.
+WinUAE reads channel 2 word `$0000` at `$05ACA6` 19 times. Channel 1
+reads each of `$05C232`, `$05C234` and `$05C236` 11 times, returning
+`$0001`, `$0000` and `$FFFD`, respectively.
+
+The reference shows the explosion with 99% efficiency. The CopperScreen
+capture shows a different pursuit phase at 94%. The reference INTREQR
+watch records PC `$02950A`, and its matched DMA disables come from
+`$C602DE`. The CopperScreen audio interrupt trace reads INTREQR
+from the handler at `$03455A`. The checkpoint, watches and byte-window
+comparison are in
+`artifacts/challenging-games/robocop-3/winuae-beta24-pursuit-audio/camera-throttle/`.
+[WinUAE GDB watchpoint documentation](https://github.com/tonioni/WinUAE/blob/master/README_unix.md#gdb-debugging)
+
+The retimed reference start restores the Officer Lewis briefing.
+All 128,000 cockpit pixels match CopperScreen field 15,750, sampled
+at native x=258–897 and y=44–243 with WinUAE coordinates
+`x - 184` and `2 * y - 51`. The same camera and throttle inputs
+then bring both engines to the 94% efficiency crash. The smoke
+and explosion captures have different animation phases.
+
+WinUAE reads the channel 2 final word at `$032810` and the reloaded
+word at `$05ACA6`, both `$0000`. The handler at `$03455A` reads
+INTREQR values `$07C0`, `$0740` and `$0640` once each. It clears
+channel 1 DMA at `$0345E6` between the second and third reads, and
+then clears channel 2 DMA at `$03462A` and acknowledges its request
+at `$03463A`. The corrected CopperScreen trace has the same sequence.
+The earlier CopperScreen engine handled `$0740` twice in this passage.
+
+The same reference inputs reproduce the sequence with individual
+watchpoint stops in WinUAE field 331. The last three measured intervals,
+starting at the channel 1 DMA disable, are 188, 182 and 40 CPU cycles
+in both traces. The first two CPU-only intervals differ by two and
+four cycles. WinUAE exposes debugger stop cycles, and CopperScreen
+records bus-access cycles. The physical DMA-output intervals remain
+unverified by these stop timings. The checkpoint alignment, logged
+accesses and stop positions are in
+`artifacts/challenging-games/robocop-3/winuae-beta24-pursuit-audio/`.
+
+#### Channel 2 loop interrupt probe
+
+The [bootable probe](../../scripts/generate-paula-paired-irq-probe.ps1)
+enables channels 1 and 2 and enables only the channel 2 interrupt.
+The level 4 handler acknowledges the startup request. At the next
+request it disables channel 1 DMA, then stops and masks channel 2.
+Generate a boot disk with `-Path <file.adf>` and choose
+`-Channel2Length 1` or `-Channel2Length 3`. Boot on PAL OCS with
+Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. In CopperScreen,
+run through field 350 with the extended boot probe. The 18-byte result
+at `$70000` starts with `$5041` and ends with `$600D`.
+
+Stock cycle-exact WinUAE 6.1 beta 24 and both CopperScreen builds read
+INTREQR `$0320` on each entry and sample VHPOSR `$6653` in the startup
+handler. Their raster samples before enabling DMA differ. The later
+measurements are shown below. The final column compares the complete
+ordered address and word sequence for the two sample buffers.
+
+| AUD2 words | Engine | Loop handler VHPOSR | VHPOSR after channel 1 DMA off | DMA reads against WinUAE |
+| ---: | --- | --- | --- | --- |
+| 1 | WinUAE and both CopperScreen builds | `$6A67` | `$6A7F` | All five match |
+| 3 | WinUAE and `b9cd777` | `$6D7A` | `$6D92` | All eight match |
+| 3 | `443e570` | `$708D` | `$70A5` | Two additional reads |
+
+The old three-word loop reaches the handler 1,400 board cycles later.
+Before shutdown it also reads `$7F80` at `$061000` for channel 2 and
+`$1005` at `$06000A` for channel 1. The corrected engine and WinUAE
+both finish channel 2's block at `$061004` and stop channel 1 after
+`$060008`. Instrumented CopperScreen runs reproduce the uninstrumented
+field hashes and final Chip RAM. The probe verifies this DMA and guest
+interrupt sequence independently of the scene timing. Evidence is
+under `artifacts/paula-output-field-probe/paired-channel-irq-fixture/`.
 
 ## Secondary compatibility checks
 

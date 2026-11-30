@@ -1,6 +1,38 @@
 # CPU support and Copper68k package scope
 
-CopperScreen pins Copper68k 1.5.15 from NuGet.org. MOVES operands use their selected address space,
+CopperScreen pins Copper68k 1.5.20 from NuGet.org. The filesystem service accepts
+Copper68k 1.x from 1.5.19 onward. The application locks its tested CPU version
+for builds and replays.
+
+The 68040 records the starting address of a split operand and retains pending
+writeback data when a translated MOVE.L or MOVE16 write fails on the bus.
+The 68060 distinguishes physical read and write failures and records the
+MOVE16 line transfer. Both models check write permission before a locked
+CAS operand read and identify locked faults in the frame.
+
+Compiled 68040 longword data
+accesses retain the full address, and an aligned timed subroutine push uses one
+longword transfer. On a 68040, a translation fault on the second page of a split
+operand sets the format-7 MA bit. The CD32 bus groups the wrapped Chip RAM byte
+lanes of an EC020 operand in the same transfer. For an odd non-cacheable 68040
+longword, the AGA bridge uses byte, word, and byte transfers in address order.
+
+The 68040 JIT preserves the absolute JSR target and saves the decremented base
+register in predecrement MOVEM. The interpreter runs from logical PCs that would
+alias a different address in the JIT trace index. Access-error frames preserve
+the original operand size and the MOVES address space. The 68040 distinguishes a
+physical bus rejection from a translation fault. The 68060 retains the original
+address and indicates a later faulting transfer on a split operand.
+
+The 68040 JIT decodes signed 32-bit relative branch displacements. The
+interpreter handles an instruction when its relative branch target or next PC
+would alias a different address in the trace index. For a translated operand
+that crosses a page boundary, the 68040 repeats the first page's partial
+access. The bus model issues the repeat before the second page and uses
+the repeated read's value. Successful CAS2 writes destination 2 before
+destination 1.
+
+MOVES operands use their selected address space,
 memory bit fields use sized transfers, and MOVE16 starts each burst at the
 addressed longword within the line. On 68000/68010, arithmetic
 and logical longword writeback stores the low word first. The 68010 clears

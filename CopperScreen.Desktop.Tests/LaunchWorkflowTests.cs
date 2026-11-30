@@ -98,7 +98,7 @@ public sealed partial class LaunchWorkflowTests
             Assert.Equal(0, dialog.GetLogicalDescendants().OfType<ComboBox>().Single(c => AutomationProperties.GetName(c) == "Fast RAM").SelectedIndex);
             var buttons = dialog.GetLogicalDescendants().OfType<Button>().ToArray();
             Click(buttons.Single(b => Equals(b.Content, "Start CD32")));
-            Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Choose a CD32 Kickstart ROM.");
+            Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Choose a CD32 ROM.");
             Click(buttons.Single(b => Equals(b.Content, "Cancel")));
             await Until(() => !dialog.IsVisible);
             Assert.Equal(originalModel, model.SelectedIndex);
@@ -160,7 +160,7 @@ public sealed partial class LaunchWorkflowTests
     [Fact]
     public void WrongRomCannotCreateWorkspaceOrAlterAnExistingWorkspace()
     {
-        var path = Path.Combine(_root, "wrong.rom"); File.WriteAllBytes(path, new byte[524288]);
+        var path = Path.Combine(_root, "wrong.rom"); File.WriteAllBytes(path, new byte[20]);
         var draft = new CopperScreenSettingsDraft { KickstartSource = CopperScreenKickstartSource.CopperStart, KickstartRomPath = path };
         Assert.Throws<InvalidOperationException>(() => CopperScreenLaunchWorkflow.Workspace(draft, _root, "personal", "missing.adf"));
         Assert.Empty(CopperScreenLaunchWorkflow.Workspaces(_root));

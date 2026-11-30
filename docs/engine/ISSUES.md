@@ -25,6 +25,14 @@ Published Copper68k 1.5.15 removes two multi-field gaps and reduces the
 longest later gap to two fields. WinUAE's area-averaged reference accounts
 for most of the quiet-cue peak difference. Later gaps, small stereo
 differences and full decoder timing parity remain open.
+
+**Alien 3 tick 2526 is deferred.** The
+[stock NTSC stereo regression check](CD32.md#stock-ntsc-stereo-regression-check)
+retains four near-silent samples per channel at tick 2526, clear windows
+at 2529, 2532 and 2535, and zero early samples. Reopen with a repeatable
+physical NTSC CD32 onset capture or a hardware-backed test that explains
+the missed Paula fetch.
+
 The [CD buffer and task trace](CD32.md#first-cd-buffer-return-and-late-read-wakeup)
 places both first buffer returns after LBA 416 around movie tick 50.
 An Akiko response during an Exec task switch delays the later LBA 2081
@@ -221,7 +229,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-NATIVE-006 | Alien Breed Special Edition '92 / black boot | CPU byte alignment corrected; bounded disk loading and opening play verified | Received WORDSYNC aligns DSKBYTR bytes without DMA. The [original correction](DISK_BYTE_WORDSYNC_2026-09-24.md) retains its 716-test and boot/menu evidence; [combined throughput](NATIVE_CORRECTIONS_VALIDATION_2026-09-25.md) remains valid with the lores gate unmet. The [SE92 continuation](COPPERSTART_ALIEN_BREED_SE92_2026-10-18.md) adds 22,000-field native/CopperStart opening movement/firing, complete normal/scalar parity and independent idle controls using a fresh Overdrive-corrected ROM. Later levels and physical coincident edges remain unverified. The [original failure](NATIVE_CORPUS_2026-09-21_BATCH2.md) is retained. |
 | LWA-NATIVE-007 | Desert Dream / late execution failure | Live area-pointer correction; main and hidden endings verified | Pointer writes reach the running area blit, preventing the wrapped-zero clear of vector $78. Normal/scalar 72,000-field main replays match all 288 files; the 30,000-field hidden sequence matches all 120 files through final greetings. See [correction](DESERT_DREAM_LIVE_POINTERS_2026-09-25.md) and [follow-up validation](NATIVE_CORRECTIONS_VALIDATION_2026-09-25.md). Active restart and exact hardware timing remain unverified; combined throughput is valid with the lores gate unmet. |
 | LWA-NATIVE-016 | Desert Dream / gaps in the opening spaceship | Corrected in the pinned CopperStart Mini ROM and verified in the local Windows x64 bundle | The previous Mini ROM handed off with `BLTAFWM` and `BLTALWM` at `$0000`, reproducing the fault on PAL OCS with a 68000, including scalar execution. The fixed ROM sets both masks to `$FFFF` before enabling blitter DMA. A 3,800-field cold boot of the original Disk A through the extracted Windows x64 bundle matched the verified standalone ROM replay pixel-for-pixel at fields 3,000, 3,075, 3,150 and 3,225. |
-| LWA-BLITTER-001 | Active blitter reprogramming | Area pointer, modulo, minterm, source-latch, shift, channel-enable and direction corrections verified in bounded cases. Remaining edges OPEN | CPU/Copper pointer-half writes reach an active area blit. [Pointer writeback](CHALLENGING_GAMES.md#pointer-writeback-during-an-accepted-area-transfer) uses the accepted area DMA address. [Modulo](CHALLENGING_GAMES.md#active-area-blitter-modulo-writes), [minterm](CHALLENGING_GAMES.md#live-area-minterms-and-fill-carry), [data](CHALLENGING_GAMES.md#manual-area-data-writes), [shift](CHALLENGING_GAMES.md#live-area-shifts-and-fill-carry), [A enable](CHALLENGING_GAMES.md#live-a-source-enable), [B, C and D enables](CHALLENGING_GAMES.md#live-b-c-and-d-channel-changes) and [direction changes](CHALLENGING_GAMES.md#active-area-direction-changes) cover later transfers after register writes. Specific Copper pointer conflicts, remaining source-only schedules, active BLTCON1 mode changes and BLTSIZE writes while transfers are still pending need discriminating hardware evidence. See also [the area pointer tests](DESERT_DREAM_LIVE_POINTERS_2026-09-25.md). |
+| LWA-BLITTER-001 | Active blitter reprogramming | Area pointer, modulo, minterm, source-latch, shift, channel-enable, direction and Alice A+D size corrections verified in bounded cases. Remaining edges OPEN | CPU/Copper pointer-half writes reach an active area blit. [Pointer writeback](CHALLENGING_GAMES.md#pointer-writeback-during-an-accepted-area-transfer) uses the accepted area DMA address. [Modulo](CHALLENGING_GAMES.md#active-area-blitter-modulo-writes), [minterm](CHALLENGING_GAMES.md#live-area-minterms-and-fill-carry), [data](CHALLENGING_GAMES.md#manual-area-data-writes), [shift](CHALLENGING_GAMES.md#live-area-shifts-and-fill-carry), [A enable](CHALLENGING_GAMES.md#live-a-source-enable), [B, C and D enables](CHALLENGING_GAMES.md#live-b-c-and-d-channel-changes) and [direction changes](CHALLENGING_GAMES.md#active-area-direction-changes) cover later transfers after register writes. [Alice size writes](CHALLENGING_GAMES.md#alice-area-copy-size-writes) cover a Copper BLTSIZE write during an active A+D copy. Specific Copper pointer conflicts, remaining source-only schedules, active BLTCON1 mode changes and other active size writes need discriminating hardware evidence. See also [the area pointer tests](DESERT_DREAM_LIVE_POINTERS_2026-09-25.md). |
 | LWA-BLITTER-002 | Alice area blitter completion and final D | Destination pipeline and arbitration covered by focused probes | Source reads lead destination writes, BUSY and the final D drain are separate, and the CPU request observing Alice's interrupt yields to the final write. Absolute Copper start timing, live in-game reprogramming and physical signal measurements remain OPEN. See [Zool 2 investigation](CHALLENGING_GAMES.md#area-blitter-pipeline). |
 | LWA-DISK-014 | Live WORDSYNC changes / IPF boot blockers | Running reads and initial wait implemented; physical edges OPEN | Established reads preserve partial/FIFO/accepted words on toggles. Initial-wait toggles retain the latched start gate and input word phase; only live-enabled received matches realign it. See [initial-wait semantics and validation](DISK_INITIAL_WORDSYNC.md). Superfrog, F17 Challenge and Overdrive passed their former boot stops in the earlier [running-read correction](DISK_LIVE_WORDSYNC.md); no additional compatibility gain or physical coincident-edge verification is claimed. |
 | LWA-NATIVE-008 | Desert Strike / disk-2 drive-range stop | End-stop correction implemented; bounded coastal flight and weapon use verified | WinUAE reproduces the stale guest track cache but continues after over-seeking. Lightweight clamps at its existing drive limit without stopping execution or patching guest memory. See [the original correction](DESERT_STRIKE_END_STOP_2026-09-24.md) and [October 19 takeoff/flight/landing](COPPERSTART_DESERT_STRIKE_2026-10-19.md). The [October 23 follow-up](COPPERSTART_DESERT_STRIKE_2026-10-23.md) uses the later rebuilt ROM and frozen Nitro-qualified runtime for coastal flight, turning, chain-gun/Hydra use and map/status/mission interaction through 38000 fields. No new correction; enemy destruction, rescue and objective/campaign completion remain unverified. The [original failure](NATIVE_CORPUS_2026-09-21_BATCH2.md) remains historical evidence. |
@@ -230,8 +238,8 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-NATIVE-015 | Major Motion / Kickstart 3.1 graphics | OPEN; clean CopperStart/Kickstart 1.3 gameplay verified | The same supplied ADF has corrupt title/attract graphics with Kickstart 3.1 through a 36000-field no-input diagnostic. Cause is not assigned to game, ROM or engine. CopperStart and Kickstart 1.3 separately pass bounded driving/fire, pause, abort/restart and sound-toggle replays; CopperStart loading is much slower. See [evidence and limits](COPPERSTART_MAJOR_MOTION_2026-10-23.md). |
 | LWA-BUS-001 | OCS undriven custom-register reads | DENISEID bounded digital model; physical edges OPEN | Previous-CCK DMA data / idle pull-ups implemented for absent `$DFF07C`. Electrical decay, refresh/dummy cycles, coincident edges and other write-only register read side effects are not certified. See [evidence boundary](TOWER_ASSAULT_INVESTIGATION.md#hardware-evidence-and-model-boundary). |
 | LWA-RUNNER-001 | Scripted ZIP-entry media paths on Windows | Corrected 2026-09-26 | Resolve the host archive path separately while preserving `#/` and the entry. Four discriminating tests and the six-title [native regression suite](NATIVE_REGRESSION.md) verify direct ZIP-entry swaps. The [original reproduction](NATIVE_CORPUS_2026-09-21.md#runner-scripted-zip-entry-paths-on-windows) remains historical evidence. |
-| LWA-DISK-001 | Request sampling / slots | Unverified; OPEN | Capture FIFO arrivals around eligible slots. |
-| LWA-DISK-002 | Final word / completion IRQ | Unverified; OPEN | Tie RAM visibility, countdown and interrupt to a hardware-backed timeline. |
+| LWA-DISK-001 | Request sampling / slots | OCS read grant positions measured; coincident edges OPEN | Stable read occupancies of one, two and three request the last one, two and three slots on the line. Six phase cases cover deferred arrivals and exact grants. Capture FIFO arrivals coincident with the H1 sample and DMA enables on hardware. ECS and write request sampling remain open. See [Paula bus capture](https://www.techtravels.org/2026/08/from-flux-to-filenames-335ms-inside-paula/). |
+| LWA-DISK-002 | Final word / completion IRQ | OCS final disk slot verified against WinUAE | Knin Peaks confirms the early completion case. Physical interrupt propagation and ECS slot timing remain open. |
 | LWA-DISK-003 | Cancel / rearm | Unverified; OPEN | Check accepted transfers across cancellation/disable/rearm. |
 | LWA-DISK-004 | Non-WORDSYNC alignment | Unverified; OPEN | Vary start strobe across all bit positions. |
 | LWA-DISK-005 | Partial words / drive transitions | Unverified; OPEN | Investigate a transition-related read failure. |
@@ -247,7 +255,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-CPU-008 | MMU/fault continuation and physical CPU conformance | OPEN: translation implemented; recovery incomplete | 040/060 three-level paging, 4/8 KiB pages, permissions, timed U/M updates, PFLUSH/PTEST/PLPA and translated fault stacks are implemented. Complete 010 internal format-8 restart, 040 format-7 writeback/continuation, partial operand recovery, 030 PMMU, external 68881/68882 and physical cache/pipeline timing remain open. General-purpose virtual-memory OS operation is not qualified. See [scope and tests](CPU_SUPPORT.md). |
 | LWA-CPU-010 | Detroit AGA intro exit | Fixed in published Copper68k `1.5.4` | Mainline's general logical handler supports the reached `$0A18` postincrement EORI form. The qualified candidate and stable review package each repeat 34,000 fields in normal/scalar modes with all 1,027 captures and final fingerprints matching, completing January 1908 into February with the report/back-button interaction inspected. No guest/media patch or unsupported bypass was used. Saves, later gameplay and physical CPU timing remain unverified. See the [stable release and exact-package checks](COPPER68K_1_5_4_RELEASE_2026-10-22.md), the historical [candidate qualification](COPPER68K_QUALIFIED_CANDIDATE_2026-10-11.md), [dedicated correction](DETROIT_AGA_FIX_2026-10-08.md) and [original failure](DETROIT_AGA_2026-10-08.md). |
 | LWA-CPU-009 | JIT breadth and native performance qualification | OPEN: optional 040 JIT integrated | Compiled execution, immutable snapshots, CPU/DMA/hardfile/map invalidation and interrupt/device boundaries are integrated and checked; native Kickstart loads original guest code that executes compiled instructions. MMU/TT uses the interpreter. Broad native gameplay parity, host-throughput acceptance and JIT on other CPU models remain open. See [scope and tests](CPU_SUPPORT.md). |
-| LWA-CPU-CAS2 | 68040 failed CAS2.L | Physical read order open | With distinct operand addresses A and B, Copper68k reads A, reads B, then writes the saved value at A. The [programmer’s manual, p. 4-68](https://www.nxp.com/docs/en/reference-manual/M68000PRM.pdf) identifies destination 1 as the writeback target. The [68040 user’s manual, §7.4.5](https://www.nxp.com/docs/en/reference-manual/MC68040UM.pdf) identifies the second operand read. A physical address/RW trace with distinct operands would distinguish reversed reads from a different writeback target. |
+| LWA-CPU-CAS2 | CAS2 operand order | Reference behavior reproduced, physical trace open | Copper68k 1.5.19 writes destination 2 before destination 1 on a match, following WinUAE and Motorola's 68060 integer support routine. On a 68040 mismatch, Motorola identifies destination 1 as the writeback target and says it was read second. Copper68k reads destination 2 first on the 68040 and the regression tests check both outcomes. [WinUAE generator](https://github.com/tonioni/WinUAE/blob/2654722122bad6374e9aacfe3555c138723b0493/gencpu.cpp#L8714-L8746) · [Motorola 68060 integer support routine](https://cos.googlesource.com/third_party/kernel/%2B/refs/heads/main-R125-cos-6.12/arch/m68k/ifpsp060/src/isp.S#3347) · [Programmer’s reference, p. 4-68](https://www.nxp.com/docs/en/reference-manual/M68000PRM.pdf) · [MC68040 user’s manual, §7.4.5](https://www.nxp.com/docs/en/reference-manual/MC68040UM.pdf). |
 | LWA-CPU-005 | 68040 / Lotus III disk-two prompt | Uncached instruction-fetch defects corrected; original replay passes; full 040 timing OPEN | Aligned longword fetches and a half-line holding register replace per-word fetches; integer fallback uses the same frontend. The original field-6,500 press is consumed and the unchanged replay reaches a driving demo; all 95 normal/scalar captures match. See [correction and limits](LOTUS_III_040_FETCH_2026-09-27.md). The [earlier failed replay and phase variant](LOTUS_III_040_INVESTIGATION_2026-09-27.md) remain historical evidence. Speculative prefetch, pipeline overlap and physical timing remain unverified. |
 | LWA-CPU-006 | 4th Dimension / Kick Off 3 native A1200 startup | Fixed in Copper68k 1.5.3 | CopperMod PR #19 implements the initial CMP/MOVE blockers and further reached MOVE, EOR, ADDI, OR, byte ADDQ and byte immediate ASL forms. 4th Dimension reaches effects with audio; both 12,000-field modes match all 151 captures. Kick Off 3 loads disk 2 and accepts joystick selection into Practice options; both 15,000-field modes match all 367 captures. Football gameplay and continuous visual stability remain unverified. The Copper68k 1.5.3 release retains these corrections. See [correction and identities](AGA_ADDITIONAL_MEDIA_FIXES_2026-10-03.md); the [eight original failures](AGA_ADDITIONAL_MEDIA_2026-10-03.json) remain historical evidence. No guest/media patch or unsupported continuation was used. |
 | LWA-CPU-007 | Brian the Lion native installation / level entry | Reached blockers fixed in Copper68k 1.5.3 | CopperMod PR #19 implements sixteen reached operand families and corrects byte/word absolute MOVE decoding. The supplied native unpacker installs the hard-disk rip; both corrected 15,000-field runs reach the jungle level with all 367 captures matching. A control confirms input-dependent guest position state, but visible movement, sound and later gameplay remain unverified. The Copper68k 1.5.3 release retains these CPU fixes. See [identities, original failures and limits](BRIAN_THE_LION_2026-10-03.md). |
@@ -360,6 +368,405 @@ diverge from the historical Lotus III baseline at the field-1,000 Chip
 RAM capture. Physical timing and general active blitter behavior
 outside the exercised paths require further evidence.
 
+Later runs with Copper68k 1.5.19 exposed a left-edge difference in the
+credits. The same 211 native captures match byte for byte before and
+after the floppy timing change. With `DIWSTOP=$22C7`, the WinUAE DMA
+trace shows an OCS horizontal-window stop at Denise count `$1C7`
+before rollover. CopperScreen now includes `$1C6` and `$1C7` in the
+rollover decision beyond the rendered raster. A stop written after
+its comparison point leaves the window open across that rollover.
+Focused tests cover the last rendered count, both tail counts, the
+first unreachable count and the late write.
+
+The corrected replay with Copper68k 1.5.19 reaches the active credits
+loop at 38,028 fields with live PCM. All 161 credits captures, all
+216 scene-window captures and all 31 distinct terrain images match
+WinUAE pixel for pixel. The common offset for the credits and scene
+windows is zero fields in this replay. The Hardwired control also
+completes 42,000 fields with identical tracker records, all 149
+screenshots and the overlapping PCM window.
+
+The unmodified `60eb72d` Release engine with the published Copper68k
+1.5.20 package completes 38,028 consecutive fields and reaches the
+active credits loop with live PCM and level-three and level-four
+vectors `$034522` and `$FC0D6C`. The 56 terrain requests, including
+31 distinct images, all 161 credits captures and all 216 requests in
+the eight scene windows match WinUAE at the same field. All 166
+focused Copper and blitter diagnostics pass.
+
+The opening recording keeps its alignment to within three stereo
+sample frames across the measured 120 seconds after first sound.
+The eight WinUAE scene clips correlate with the native soundtrack
+in each window. The native offset measured from the clip end is
+974–975 stereo samples in the six earlier clips and 13 in the two
+credits clips. A single continuous WinUAE recording from fields
+23,050 through 24,100 confirms that the relative lag decreases by
+962 stereo samples (20.04 ms) across the quiet passage.
+
+The register traces already differ at the guest writes. The player
+clears the channel 0 DMA bit at `$0294C0` on field 23,565 in WinUAE
+and 23,567 in Lightweight. The all-channel clear at `$02900A` occurs
+on field 23,577 in WinUAE and 23,578 in Lightweight. The diagnostic run's
+field trackers match the Release run through field 24,106. The cause
+of the differing guest write timing is open. The images, PCM,
+register traces and comparison scripts are retained under
+`artifacts/demo-accuracy/rampage/main-60eb72d-endurance/`.
+
+The `8891b3c` replay reaches field 23,585 with audio and no
+unsupported features. All 849 CPU audio-register writes in the
+two retained trace windows match the earlier native run by
+field, raster, CCK, instruction address, register and value.
+The channel-0 and all-channel DMA clears still land on native
+fields 23,567 and 23,578. The player's DMA-enable handler
+reads CIA-B ICR and writes CRA before updating DMACON at
+`$0293B6`.
+
+The preceding backward copy loop exits at guest PC `$028488`
+in WinUAE field 23,570 and CopperScreen field 23,571. Both runs
+then publish the same `$028DE8` initialization callback at
+`$028AAC` in those fields. Seven fields later each installs the
+same level-six vector, programs CIA-B Timer A for one-shot mode
+with latch `$0180`, reads ICR and clears all four Paula DMA
+channels. The one-field difference is already present at the
+copy loop's exit. Its source remains open.
+
+The final copy iteration through the return fetch has the same
+106 ordered CPU transfers and costs 247 CCK in both runs.
+Forty-six transfers occur in different relative slots.
+The guest publishes the initialization callback 75 CCK
+after the return fetch in WinUAE and 76 CCK after it in CopperScreen.
+The preceding copy work already differs in how many 64-byte
+iterations each engine completes per field.
+
+At field 23,549 both runs issue the same 45 CPU BLTSIZE writes.
+The level-one handler fetches its return at raster 301 CCK 73
+in WinUAE and CCK 72 in CopperScreen. Both then fetch 14 copy
+iterations. In fields 23,550 and 23,551, WinUAE skips the two
+scroller blits at PCs `$03B136` and `$03B16A`. CopperScreen
+first skips those writes at field 23,552. WinUAE fetches 50
+copy iterations across the two earlier fields and CopperScreen
+fetches 27. The sampled WinUAE slots at rasters 297–312 contain
+726 blitter transfers in field 23,549 and zero in field 23,550.
+The extra copy work coincides with a change in what the guest
+requests from the blitter.
+
+All 32 ordered CPU BLTSIZE sequences from WinUAE fields
+23,541–23,572 agree with the native sequences two field labels
+later. Matching the guest script counter pairs all 3,765
+scroller-state checkpoints, from before initialization through
+the copy window. The text pointer, countdowns and coordinates
+agree in every pair. The WinUAE state is sampled before the
+field's watched handler and the native state after the field,
+so matching the snapshots uses the adjacent native field
+label. The remaining phase difference is already visible in
+the script counter before the scroller initializes.
+
+A cold replay at `410e7a4` traced copy-loop entry and return,
+then the guest's reset of the script counter to zero. The
+guest takes the same branches and sets the next script pointer
+to `$0369FE` in both emulators. Calibrating the field labels
+with WinUAE's saved CPU clock and beam registers places the
+three corresponding events within about 1,100 CPU clocks.
+The entry-to-return interval
+is 246,676 CPU clocks in CopperScreen and about 246,942 in
+WinUAE. Both engines issue the two reset writes four CPU
+clocks apart. The reference slot clocks are reconstructed
+from the preceding PAL field and the DMA trace.
+
+Near the later soundtrack transition, a WinUAE saved state and
+a native instruction fetch with the same copy-loop registers
+place CopperScreen about 8,200 CPU clocks ahead at that point.
+The scheduler traces, WinUAE saved states and comparison scripts
+are retained under `artifacts/demo-accuracy/rampage/script-start-410e7a4/`.
+
+Fresh traces at `f559915` match all four sampled sequences of
+guest audio and DMA-control writes through script count `$5A3E`.
+At `$5A3F`, a WinUAE memory watch places the player's `$0DBA`
+read before the backward copy overwrites that music pattern row.
+CopperScreen has copied the row by the end of field 23,569. The
+following handler reads `$00` from it and takes the nonnegative
+branch at `$0290CE`. WinUAE reads the preceding `$80` and takes
+the negative-byte path. The guest writes and row pointers diverge
+before the next song is initialized.
+
+The 140,000-byte copy enters at WinUAE watch field 23,479 and
+native field 23,481. With the two labels aligned, CopperScreen
+fetches the iteration entry once more in the first field and 20
+more times cumulatively by WinUAE watch field 23,549. Saved
+destination pointers confirm that the lead grows across the copy.
+The two engines typically fetch 27 iterations per field in the
+early steady interval, with CopperScreen periodically reaching 28.
+The CPU and DMA slot difference behind that gain remains open.
+The copy entry traces and saved states are retained under
+`artifacts/demo-accuracy/rampage/copy-entry-23550/`.
+
+Paired DMA traces place the first handler's `RTE` fetch at
+raster 281, CCK 13 in WinUAE and raster 280, CCK 114 in
+CopperScreen. The copy entry is 203 CCK earlier relative to the
+native beam. In the steady field twelve fields later, both engines
+fetch `RTE` at raster 289, CCK 202. Their first copy iterations
+resume at CCK 158 and 156 of raster 290, respectively. The sampled
+uncontended iterations span 189–191 CCK in both engines. The
+existing byte and word predecrement corrections in the local
+Copper68k development package reproduce all 16,315 native trace
+records in those windows and the same `$0DBA` read at `$5A3F`.
+
+An independent slow-to-Chip RAM copy reproduces the prefetch-order
+difference with both Copper and bitplane DMA active. The no-DMA
+and bitplane-only runs match all 695 CPU transfers in order and
+all 256 destination words. With both DMA channels active, all 128
+destination words match. In the variant that saves registers
+before the copy, WinUAE refills before the first `MOVEA.L` source
+read. CopperScreen refills after that read. The traces and
+standalone fixtures are under
+`artifacts/demo-accuracy/rampage/copy-bus-slot-23479/`.
+
+The fixture also isolates a two-CPU-clock error before the first
+operand read of `MOVEA.L -(An),Am` in Copper68k 1.5.20. Moving
+the address formation clocks ahead of the read aligns the no-DMA
+fixture's first operand at raster 96, CCK 59 and matches the full
+1,529-CCK interval. The control with a register save and three
+bitplanes also matches its 855-CCK interval. Under Copper and
+bitplane contention, the traces still differ in prefetch order.
+WinUAE refills `$031108` during `SUBQ.W` before the first source
+read. CopperScreen refills it during `MOVEA.L`, after reading both
+words. Later in the same iteration, CopperScreen can fetch the
+successor before the `MOVEM.L` stores, and WinUAE fetches it after
+the final store.
+[MC68000 User's Manual, Table 8-1](https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf)
+
+Copper68k main contains the address-formation correction.
+CopperScreen currently resolves the published 1.5.20 package.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/776818ecb9277aae90adc53a94f3f59f19fef7b1)
+
+The native PCM also shows constant levels that change with
+volume writes during the quiet interval, with audio DMA off.
+The waveform becomes dynamic again at native field 23,584.
+The WinUAE WAV stays at zero until its waveform restarts. The
+CPU trace, Chip RAM snapshots and PCM analysis are retained
+under `artifacts/demo-accuracy/rampage/audio-player-23568/`.
+
+The `MOVEA.L` candidate reads the original `$80` at `$0DBA` at
+script count `$5A3F`, agreeing with WinUAE. The ordered audio
+writes now agree for WinUAE watch fields 23,565–23,569. The first
+remaining mismatch is the length written to `AUD0LEN` at PC
+`$0294CC` in WinUAE watch field 23,570 and native field 23,572.
+WinUAE writes `$0689` to Paula before the foreground track
+initializer at `$028E30` writes `$0536` to the sample table at
+`$02A7BA`. In CopperScreen the preceding field's copy has already
+returned, and the initializer updates the table before the player
+reads it. The watch logs are retained under
+`artifacts/demo-accuracy/rampage/aud0len-23570/`. The
+24,110-field PCM replay still measures a 962-sample lag change
+across the quiet interval. All 7,691 differences from the previous
+native capture in the PCM comparison window fall within the
+held-level interval.
+
+The candidate completes all 38,028 fields with live PCM and an
+RGB match to the retained native credits frame. All 547 focused
+CPU tests and 1,676 engine diagnostics pass, with seven optional
+engine cases skipped. The production solution builds after staging
+the exact filesystem service package from its release archive.
+The candidate replays and comparisons are retained under
+`artifacts/demo-accuracy/rampage/copy-bus-slot-23479/movea-candidate/`.
+
+The MC68000 predecrement `MOVEM.L` fix makes the final queue
+refill follow the register writes even when those writes cross the
+nominal retirement cycle. The next `SUBQ.W` then fetches `$031108`
+before `MOVEA.L` reads the source. The later `MOVEM.L` writes all
+16 words before fetching `$03111C`, in the same order as WinUAE.
+[WinUAE cycle-exact MOVEM generator](https://github.com/tonioni/WinUAE/blob/6030/gencpu.cpp#L4641-L4746)
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/b1b852c4d68c0447574b9c41a669449681e9009c)
+
+All five standalone fixtures match the observed WinUAE CPU transfer
+sequences, including all 361 transfers captured in the control with
+a register save and both DMA channels. The three-bitplane control
+and the Copper plus three-bitplane control without the register
+save match every bus slot across 695 and 351 transfers, respectively.
+Three other fixtures retain slot offsets. The no-DMA copy spans
+1,530 CCK in CopperScreen and 1,529 in WinUAE. The candidate passes
+550 focused CPU tests and 1,676 engine diagnostics, with seven
+optional engine tests skipped. Comparison scripts and traces are
+retained under `artifacts/demo-accuracy/rampage/copy-bus-slot-23479/`.
+
+The local `MOVEM.L` candidate completes all 38,028 fields with
+nonzero PCM and matches all 908 × 313 credits pixels from the
+`MOVEA.L` candidate. The copy still begins at native field 23,481,
+raster 282, CCK 10. The player still reads `$80` at script `$5A3F`.
+The foreground initializer writes `$0536` to `$02A7BA` at raster
+308, CCK 15 of native field 23,571, and Paula receives `$0536` at
+raster 2, CCK 118 of the next field. The `AUD0LEN` race against
+the WinUAE write of `$0689` remains open. This replay used a local
+development package. The production build resolves Copper68k 1.5.20.
+
+The wider cold WinUAE trace reproduces all 922 CPU slots in the
+earlier copy-entry capture. At script `$59E6`, CopperScreen reads
+the level-one vector and increments the script counter four CCK
+ahead. Both Copper lists request the interrupt at raster 0, CCK 5.
+The stacked return PC already differs when the interrupt arrives.
+The first change to the offset within the handler is the high-word read of
+`TST.L -(A1)` at `$028D5E`. It requests its source two CPU clocks
+early. The gap grows to 126 CCK at the handler's `RTE` and 203 CCK
+at the copy entry. The probe uses the same one-drive PAL configuration
+and ADF SHA-256 `470DF16CF52DC7B028E850CAF7F2EE7C1992C764EF821F31DEEE9BA1CBC6C08E`.
+
+In the control at script `$59E4`, the vector and script count
+transfers occupy the same slots. An `ADD.W D0,(A0)` at `$02907C`
+reads `$029070` at raster 1, CCK 37 in both engines. WinUAE refills
+`$029080` before writing `$029070`. CopperScreen reverses the two
+transfers. The regression checks a following immediate operand that
+is overwritten by the add. Both dispatch tables and the scalar
+interpreter preserve the prefetched value after the correction, with
+zero and ten wait clocks on the operand read.
+[WinUAE cycle-exact arithmetic generator](https://github.com/tonioni/WinUAE/blob/6030/gencpu.cpp#L5611-L5681)
+
+The `TST.L` correction moves address formation ahead of the high-word
+request and keeps the existing low-word and IPL phases. Without it,
+the request occurs at CPU clock 16 instead of 18 in all three
+interpreter paths. The regression verifies that the low-word read and
+subsequent fetch each follow four CPU clocks apart. The bus traces
+for both fields are under
+`artifacts/demo-accuracy/rampage/copy-handler-23479/`.
+
+The standalone A500 fixture isolates both operations. The baseline
+uses the updated immediate value `$0005` after `ADD.W` and reads the
+first `TST.L` word two CCK after the queued opcode fetch. The candidate
+uses the prefetched `$0004` and waits three CCK, matching the WinUAE
+result and all 30 recorded transfer identities. The fixture and
+comparison are under `copy-handler-23479/operand-fixture/`.
+
+The local package with both corrections completes 38,028 fields
+with nonzero PCM and a byte-identical credits BMP. The first copy
+entry moves 16 CCK later to native raster 282, CCK 26, which is
+187 CCK ahead of WinUAE. The sample length mismatch persists.
+The player writes `$0536` to `AUD0LEN` at native field 23,572,
+raster 2, CCK 110. The reference still writes `$0689`.
+The candidate passes 559 focused CPU tests and 1,676 engine
+diagnostics, with seven optional cases skipped. The production
+Release build passes with the published Copper68k 1.5.20 package.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/c44648f742abc14e098796df7d9533cfec51d12c)
+
+Under contention, `MULU.W (4,A0),D3` at `$03F63E` could fetch
+`$03F644` before reading `$03F08A` when the instruction started
+without its displacement in the queue. The corrected MC68000
+sequence reads the operand first and matches all six observed
+WinUAE transfers. All 9,584 CPU access types and addresses match
+in order from the script update through the interrupt return
+fetch. The bus phase offsets and the read from `$DFF066` still
+differ in the capture. [Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/ba23d5e1bed62475f99b5fa640d7e5b046395aa4)
+
+The local development package completes all 38,028 Rampage
+fields with nonzero PCM, a byte-identical credits BMP, and the
+same final CPU and hardware checksums as the preceding candidate.
+The copy starts 187 CCK early. The later `AUD0LEN` write of
+`$0536` still differs from WinUAE's `$0689`. The candidate passes
+579 focused CPU tests and 1,676 engine diagnostics, with seven
+optional engine tests skipped. The production Release build
+uses the published Copper68k 1.5.20 package.
+
+The paired Hardwired replays use the same PAL A500, ROM, disks,
+media changes, and engine build. Both complete all 42,000 fields
+with the same per-field CPU clock, PC, and audio sample count.
+PCM, the captured disk and instruction traces, Paula state, and
+seven scene captures match exactly. Comparisons are retained under
+`artifacts/demo-accuracy/rampage/copy-handler-23479/mulu-candidate/`
+and `artifacts/demo-accuracy/rampage/copy-handler-23479/hardwired-mulu-control/`.
+
+The per-field copy trace records 22 more loop-entry fetches in
+CopperScreen by the end of aligned fields 23,568 and 23,570.
+The native counts include four repeated destination pointers.
+CopperScreen fetches the return instruction at field 23,571,
+raster 305, CCK 54. The WinUAE return belongs to the next aligned
+field. In the 23,491 and 23,493 comparison window, measured
+loop spans in both runs range from 189 to 195 CCK. CopperScreen
+fetches the interrupt return instruction 88 CCK earlier and the
+first copy-loop instruction 14 CCK later. The progress trace is
+retained in `copy-handler-23479/mulu-copy-progress/`.
+
+The paired DMA window for those fields shows 77 CCK from the
+WinUAE RTE fetch to the restored PC fetch and 142 CCK in
+CopperScreen. The complete return-to-loop window contains 42
+observed bitplane slots in CopperScreen and nine in WinUAE.
+The stacked PC resumes CopperScreen at the `MOVEM.L` at `$028456`.
+WinUAE resumes at `$02845A` after that store. The first subsequent
+loop fetch takes 143 CCK from the resumed PC in CopperScreen and
+106 CCK in WinUAE. The aligned
+bus comparison is in `copy-handler-23479/mulu-copy-resumption/`.
+
+The first copy-count lead reappears in WinUAE field 23481
+and CopperScreen field 23483. Both take 196 CCK from the RTE
+opcode fetch to the resumed opcode fetch. WinUAE resumes at
+`$02845A` and runs the second half of a copy iteration.
+CopperScreen resumes at the `DBRA` at `$02846E`. All 30 full
+iterations observed in both captures have identical ordered
+CPU transfer addresses and values. The first common iteration
+starts 237 CCK earlier in CopperScreen. The lead settles at
+128–132 CCK after the first six common iterations. In the
+preceding field, the first four common iterations start one
+raster earlier in CopperScreen and take exactly the same
+number of CCK. The captures use the same guest script counter
+to align the two field numbers.
+
+The first field with a copy-count lead has 42 CPU writes to
+`BLTSIZE` in the same order with the same values. The second
+blit starts and ends in the same CCK in both traces. The first
+CPU timing difference after that blit is the replacement
+prefetch of the indexed `LEA` at `$03F5C4`. WinUAE fetches
+`$03F5C8` at raster 81, CCK 103. CopperScreen fetches it
+at CCK 101. The third `BLTSIZE` write follows two CCK earlier
+in CopperScreen. The slot and instruction comparisons are
+in `copy-handler-23479/mulu-copy-first-drift/`.
+
+The [Copper68k indexed LEA correction](https://github.com/ilehtoranta/CopperMod/commit/58b88ece3fcf6c1861d038c147de04e0c2b49a31)
+places two internal 68000 clocks before each of the two refills
+and lets each previous transfer retire before the next delay.
+The address register and PC-relative forms retain 12 clocks
+without contention. The fixture checks both refills with chip
+bus timing and with early instruction-word publication, including
+an injected 12-clock wait.
+
+With the corrected development package the first copy-loop
+fetch in the sampled field matches WinUAE at raster 283, CCK 209.
+CopperScreen records 31 loop-entry fetches in the sampled window
+and WinUAE records 30. The final blit begins and ends in the same
+slots. At the aligned soundtrack switch, CopperScreen writes
+`AUD0LEN=$0689` on field 23572, then writes `$0536` to the
+track table at `$02A7BA` later in that field. WinUAE records
+the same values in the same order on its field 23570.
+The prior build updates the table the preceding field and
+writes `AUD0LEN=$0536` at the switch. The corrected replay
+completes 38,028 fields with real PCM, the same credits image
+as the prior build, and no unsupported feature flags.
+Captures are in `copy-handler-23479/lea-bus-tail-candidate/`.
+
+The paired Hardwired replay reaches `$03D308` at field 42,000
+with the same final image and 40,382,634 captured samples per
+channel on both builds. Five of seven sampled images are byte
+identical. Fields 19,902 and 38,700 and the full PCM differ
+from the previous build. The paired evidence is in
+`copy-handler-23479/hardwired-lea-bus-tail-candidate/` and
+`copy-handler-23479/hardwired-mulu-control/candidate/`.
+
+Starting a stopped CIA one-shot by writing the high latch byte
+now fills the E-clock input pipeline used by a force-load start.
+With latch `$0004`, the boot fixture measures 80 CPU clocks from
+the accepted start write to IRQ for timers A and B on each CIA
+in WinUAE. The previous high-byte path took 44 clocks in all
+four cases. The corrected high-byte path and the force-load
+control both take 80 clocks in all four cases. The two timer
+regressions fail on the old engine and pass with the fix.
+[WinUAE 6.0.3 high-latch timing](https://github.com/tonioni/WinUAE/blob/6030/cia.cpp#L1522-L1564)
+
+In Rampage the corrected CIA-B Timer A asserts IRQ 3,880 CPU
+clocks after the high-byte write in the sampled transition,
+matching the WinUAE interval for latch `$0180`. The Release
+replay reaches the credits at field 38,028. All 838 native
+images match the previous run byte for byte, including all
+433 same-field WinUAE comparisons in the aligned viewport.
+The soundtrack lag still changes by 962 stereo samples
+across the quiet passage. The Lightweight diagnostics pass
+1,676 tests with seven optional skips.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
@@ -388,6 +795,36 @@ fields. Both runs visit all 128 grid angles and return to the Cool
 Fridge selector after a mouse click. The selector animation runs at a
 different phase in those captures. Physical bus measurements, active
 line register changes and other channel combinations remain open.
+
+On main with Copper68k 1.5.19, the grid vector first appears at
+native field 3,079 and WinUAE field 3,098. With the exit click aligned
+to the end of the grid, all 451 consecutive images and all 233
+extended grid samples still match.
+The native grid covers all 128 angles in 1,666 fields and returns to
+the selector. The image capture offset in this replay is 20 fields.
+
+On `ef77b1e` with Copper68k 1.5.20, the native grid vector first
+appears on field 3,088. The exit click was moved from field 4,744 to
+4,753 to keep the same grid phase. The replay visits all 128 angles
+over 1,666 fields and returns to the selector. All 451 consecutive
+grid captures and 233 extended grid samples match WinUAE at a fixed
+11-field offset. The selector and transition samples still differ
+at that offset.
+
+Both line-mode fixtures match all 36 destination words in the
+retained WinUAE dumps. All 121 focused blitter diagnostics pass.
+The replay and fixture logs are retained under
+`artifacts/demo-accuracy/flexible-zoom/main-ef77b1e/`.
+
+The indexed `LEA` development package replays the same disk through
+field 4,889 and returns to the selector. The grid begins at field
+3,090, advances once per field and visits all 128 angles. All 451
+consecutive grid images and 233 extended samples match WinUAE at
+a nine-field capture offset. The replay keeps the published-package
+exit input at field 4,753, two grid fields earlier than the preceding
+qualification. Selector and transition images still differ at the
+grid offset. The evidence is in
+`artifacts/demo-accuracy/flexible-zoom/lea-bus-tail-candidate/`.
 
 ### Made in Croatia on PAL OCS
 
@@ -427,23 +864,108 @@ CopperScreen retains its published package pin. Animated captures still
 differ at some fixed field numbers. Full-frame phase and physical
 signal measurements remain open.
 
+Replaying the same fixture on main with Copper68k 1.5.19 matches
+all thirteen WinUAE return PCs on both the MC68000 and MC68010.
+
+With the index-aligned ADF and Copper68k 1.5.19, the default-drive
+MC68010 replay can take VBlank while the drawing routine uses A7
+as a data pointer. The handler overwrites the drawing table and
+a subsequent odd-address word read halts the CPU. Two WinUAE
+controls pass the affected scene with initial spindle positions of
+zero and 73,628 cells.
+
+[The Copper68k correction](https://github.com/ilehtoranta/CopperMod/commit/7f4c07eed0f1b0ba108a87f2e93546d17ecbf1c4)
+applies the MC68010's 40-cycle unsigned multiply and its 40- or
+42-cycle signed multiply, before effective-address cost. The
+corrected local package reaches field 34,000 under default drive
+conditions. Both title cards and all fourteen ending captures
+match WinUAE. A repeat with the saved WinUAE configuration confirming
+only DF0 fitted also reaches `$030CAA` at field 34,000 on the MC68010
+and matches all sixteen sampled title and ending images. All 6,674
+sampled starfield border positions are
+visible, with color differences where stars overlap the edges.
+This replay was qualified while the shipped package was 1.5.19. The
+CopperStart filesystem service accepted only 1.5.19 at the time.
+
+On `d9c2b6b` with published Copper68k 1.5.20, both CPU profiles
+complete 34,000 fields with one drive and the default spindle position.
+The MC68010 continues past the earlier halt and reaches the WinUAE
+checkpoint PC `$0308AC` on field 7,500. Both runs end at `$030CAA`
+with audio DMA and interrupt enables cleared. Each matches both title
+cards and all fourteen ending captures against its corresponding
+WinUAE CPU profile. All sampled starfield border positions are visible
+on both profiles, with color differences where sprites overlap.
+An MC68010 control using the 73,628-cell WinUAE parked spindle
+position also reaches the ending and matches the same sixteen images.
+
+The extended IPL fixture matches all thirteen WinUAE return PCs on
+each CPU. All four engine interrupt-sampling tests and 573 selected
+CPU tests at the Copper68k 1.5.20 tag pass. The engine diagnostics
+report 1,674 passed and seven optional native tests skipped. All 186
+CopperDisk tests pass. The production solution restore could not
+resolve CopperStart.FileSystem.Service 0.5.0-dev.16 from the configured
+package source. The standalone Release runner builds and runs with
+the published CPU package.
+
+The same-field image totals are 29 of 136 on MC68000 and 19 of 136
+on MC68010. A dense MC68000 replay finds exact matches for WinUAE
+fields 250, 500, 1,750 and 3,500 at native fields 247, 499, 1,748
+and 3,481 respectively. The sampled animation has a varying phase
+difference. Physical IPL sampling and full audio/video alignment
+remain open. See the replay and fixture captures under
+`artifacts/demo-accuracy/made-in-croatia/main-d9c2b6b-*/` and the
+comparison results under `artifacts/demo-accuracy/made-in-croatia/main-d9c2b6b/`.
+
 ## Disk assumptions
 
 ### LWA-DISK-001 — Request sampling and slot ordering
 
-A ready FIFO word uses the next eligible address input at internal H7/H9/HB,
-with RAM output one CCK later at H8/HA/HC. These coordinates do not establish
-hardware request-sampling delay or ordering for FIFO occupancy 1–3. The impact is
-contention and memory visibility relative to CPU/Copper/blitter/display. Close
-with arrival-before/on/after-boundary expectations and focused phase checks.
+The OCS read model samples queued requests at H1. Stable FIFO occupancy of one,
+two or three uses H11, H9/H11 or H7/H9/H11 (decimal). RAM output follows each
+accepted address by one CCK. The PAL A500 bus capture supports this slot order
+for stable occupancies. Hardware checks of arrivals coincident with H1 and of
+DMA-enable edges remain open, along with ECS reads and write request sampling.
 
 ### LWA-DISK-002 — Final word, length and completion interrupt
 
-The read model decrements length at RAM output and latches DSKBLK on final output,
-with provisional immediate CPU visibility. Serial/FIFO/RAM attribution, actual
-IRQ delay and the documented last-read-word quirk need bounded evidence. Revisit
-final-word corruption or completion polling; close with a short-transfer timeline
-including the final serial bit, accepted bus phase, RAM data, count and IRQ.
+The read model normally decrements length at RAM output. When the final serial
+word arrives to an empty receive FIFO with no earlier word pending, it ends the
+transfer without queuing that word and latches DSKBLK at serial completion.
+The Interference track-149 replay verifies that the final word is omitted in
+CopperScreen and WinUAE. The captures exercise different serial and FIFO phases.
+
+On OCS, OUTC can also complete a read when the last serial word is still
+queued in Paula. It arrived after the line request sample. The granted word
+writes to RAM, the remaining FIFO word is discarded, and DSKBLK is latched
+on that output. The tests place the late arrival on both sides of address
+acceptance and exercise the same boundary with the slow serial receiver.
+[Commodore hardware manual, disk DMA](https://www.theflatnet.de/pub/cbm/amiga/AmigaDevDocs/hard_8.html)
+and [WinUAE 6.0.3 final-slot completion](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/disk.cpp#L3729-L3754).
+
+Knin Peaks exposes this case in its 542-word read loop. On the first
+track-98 attempt, the old model waits until the first sync of sector 4
+has passed before raising DSKBLK. The rearmed read discards the second
+sync as its initial match. The raw buffer contains sector 4's data but
+its missing sync keeps the guest scanner from finding the sector.
+An offline decode recovers all eleven sectors and validates their
+checksums after restoring the marker alone.
+The corrected PAL OCS replay reads all eleven sectors on the first
+attempt. Across tracks 95–119, the loader issues 275 reads, down
+from 418 and equal to WinUAE. All 163,840 visible menu pixels match
+the reference. The production replay enters the F3 end part. The
+6,500 and 10,000 field images match all 201,072 compared pixels,
+while some intervening animated frames differ at the sampled indices.
+The production solution builds and the engine suite passes 1,674
+tests with seven optional native skips. Media provenance, raw buffers
+and captures are retained locally under `artifacts/demo-accuracy/knin-peaks/`.
+
+The production Interference regression replay returns to the silent
+disk intro at field 36,000. All six sampled late checkpoints from
+22,000 through 24,500 match WinUAE. The final intro retains the
+previously observed animation phase difference. The replay is retained
+locally under `artifacts/demo-accuracy/interference/ocs-disk-early-completion-36000/`.
+
+Physical interrupt propagation and ECS final-slot timing remain open.
 
 ### LWA-DISK-003 — Cancellation and rearming
 
@@ -646,6 +1168,30 @@ resume change gives the reference CIA phase and makes 3,800 exact.
 That replay instead differs at 1,693 and 11,709. All active ready-word
 samples agree in both captures. Both exit at field 32,190.
 
+The OCS external-sync trace places the hold at reported H0, before
+the next vertical strobe. The local clock change resumes from that
+point and retires the remaining four internal CCKs of the line.
+Repeating the whole line changed the E-clock phase relative to the
+beam. In the phase-matched replay, field 3,800 agrees pixel for pixel.
+Field 11,709 differs by four pixels on one line. At line 60, the
+`CLR.W` read of COPJMP1 and the next prefetch agree with WinUAE.
+A bitplane output claims the next free CPU slot in Lightweight.
+The write strobe takes three wait CCKs instead of one, and the
+Copper's COLOR02 write reaches the display one CCK late.
+
+The startup copy still misses an E-clock edge in Kickstart's interrupt
+handler. A diagnostic VPA change lets the CIA access after the ROM
+prefetch catch that edge and advances the end of the copy by 732 CPU
+clocks. Supplying the reference track in that diagnostic advances
+copy completion by another 20,072 clocks. The interrupt-vector write
+and the field 1,693 RGB hash are identical with and without the buffer
+substitution. The `$030000` entry fetch is already on a different
+raster line. From that fetch to the vector write, only six CPU clocks
+separate the two elapsed times. Across 1,052 matching stores in the
+traced tail of the depacker, Lightweight takes 894 additional CPU
+clocks. The full counts use the CPU development
+package built from `149c465` and the recorded ADF insertion cell.
+
 In the primary unpacker, `ADDX.L D2,D2` at `$C078D2` can leave only
 six or eight CPU clocks between the refill and the taken DBF target.
 The WinUAE trace has a minimum of ten clocks at that point. A trial
@@ -757,6 +1303,308 @@ WAIT two CCKs later to match that enable point. The main replay reaches the
 credits and returns to the boot intro. All eight sampled credits frames
 match WinUAE pixel for pixel. The hidden scene enters and the same joystick
 inputs move and turn the camera in both emulators.
+
+The repeat on CopperScreen `5adff37` with Copper68k 1.5.19 ends
+at the silent disk intro after 36,000 fields. The initial reference
+profile kept an empty DF1 fitted because WinUAE's A500 quickstart
+retained its drive type. The effective configuration in the saved
+state reports two drives. Explicit `floppy1type=-1`, `floppy2type=-1`
+and `floppy3type=-1` produce the intended single-drive reference.
+
+The loader starts 132 DMA reads with identical track and request-length
+sequences. With DF1 fitted, the reference probes the empty drive
+after its second track-80 read, delaying the first track-82 read
+by 52 fields. The level-three music handler starts at fields 4,809
+and 4,811 on CopperScreen and WinUAE with one drive. Fitting an
+empty DF1 moves those fields to 4,861 and 4,864. This accounts for
+the earlier comparison's one-second offset. The remaining startup
+alignment varies by a few fields.
+
+The one-drive reference completes 36,000 fields and matches all
+eight sampled credits images. Both runs return to the disk intro
+with different animation phases at the final checkpoint. With
+one drive fitted, the spacecraft capture matches all 968 sprite
+transfers in each of two consecutive fields, and the skull capture
+matches all 3,132 transfers. Both comparisons use the same two-field
+offset as the music handler and include raster, register, address
+and data.
+
+With the matched one-drive profile, the reference stereo RMS envelope
+lags by 25.0 ms in 13 windows from fields 5,500 through 23,500.
+The last window measures 33.3 ms. Normalized correlations range
+from 0.968 to 1.000. These are envelope measurements at 8.33 ms
+resolution. They leave the exact startup and sample phases open.
+
+A diagnostic replay starts DF0 at the 73,628th cell measured in
+the single-drive WinUAE savestate. CopperScreen then installs the
+music handler at the same field as WinUAE and the reference audio
+leads by 33.3 ms across all 14 sampled windows. The default drive
+position gives the smaller envelope offset. Both comparisons show
+a nearly constant soundtrack offset after loading.
+
+A repeat on CopperScreen `2e71df0` measures 48 kHz stereo PCM through
+field 24,760. In 13 of 14 one-second windows, the reference waveform
+lags the default spindle run by 1,162–1,164 samples (24.21–24.25 ms).
+It leads the 73,628-cell diagnostic run by 1,720–1,722 samples
+(35.83–35.88 ms). The field-20,000 window correlates more weakly and
+shifts by about 0.6 ms from each range. These PCM offsets use the
+reference's field-4,700 recording callback as their time origin.
+
+The cold one-drive bus traces agree on all 165 ordered Paula transfers
+in the first playback field, comparing raster, channel, address and word
+from lines 3 through 308. Both native runs begin with three discarded
+zero-address reads on line 18. WinUAE shows the same three reads. The
+first nonzero word is AUD0 data `D5DF` from `$00DCBE` on line 24.
+Changing only the native parked position moves playback from field
+4,897 to 4,900 and moves the last disk completion from field 4,039 to
+4,041. WinUAE's first playback field is recorded by Lua callback 4,899.
+The initial transfer sequence agrees while the cold-start phase remains
+input-dependent. The exact remaining startup discrepancy is open.
+The capture and comparison scripts are retained locally under
+`artifacts/demo-accuracy/interference/current-2e71df0-waveform/`.
+
+The last track-149 read requests 7,358 words at `$2064` in both
+emulators. The WinUAE completion message reports `$59DC` before the
+same-slot RAM write. Its DMA trace and RAM samples verify that the read
+writes through `$59DC` and leaves `$59DE` at the previous track's
+`912A`. Both native spindle starts also write through `$59DC` and
+leave their previous word at `$59DE`. The final read writes 7,357
+words in all three captures. WinUAE's penultimate read is a control in
+which the completion message reports `$59DE` and the RAM write at
+that address takes place in the logged slot. The traces expose
+different final-word timing without an additional lost RAM transfer
+in the last read. See
+[WinUAE 6.0.3 DMA output ordering](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/custom.cpp#L5194-L5207).
+
+Aligned to the final read completion, WinUAE's saved clock and the
+observed disk and DMACON raster positions put audio enable about
+5.72 ms after the default native run's corresponding interval and
+2.92 ms before the parked-position run's interval. Cold startup
+therefore contributes most of the offsets observed in the PCM captures.
+The remaining post-load interval differences are open.
+The later Knin Peaks replay qualifies the OCS late-arrival case under
+[LWA-DISK-002](#lwa-disk-002--final-word-length-and-completion-interrupt).
+The disk traces, RAM probes and clock comparison are retained locally
+under `artifacts/demo-accuracy/interference/current-9104c97-disk-tail/`.
+
+On `799b343` with Copper68k 1.5.20, the one-drive main replay returns
+to the silent disk intro at field 36,000. Eight credits images and
+four other sampled main-route images match WinUAE at the same field.
+The hidden input replay reaches the interactive scene and runs through
+field 29,500 with audio active. Both runs complete without an
+unsupported-feature stop. The final intro and later animated hidden
+captures differ at the same field.
+
+Dense visual comparisons match the spacecraft and skull images at
+native fields 7,993 and 13,191, 59 fields ahead of these WinUAE image
+captures. Hidden-route fields 19,000 and 20,000 match native fields
+18,945 and 19,942. Within the 401-field searches around the reference
+intro at field 36,000 and the hidden scene at field 29,500, the best
+native images differ by 45,334 and 2,502 pixels respectively.
+
+The spacecraft and skull traces match all 968 and 3,132 transfers
+respectively by raster, destination register, address and word. The
+aligned native fields are 7,998 and 13,196 against WinUAE fields 8,052
+and 13,250. WinUAE's debug hpos is three units above the native CCK
+label on every matched transfer. All 270 shared output and state
+files from the diagnostic run match the Release run. The 237 focused
+sprite tests pass.
+
+The default native soundtrack first produces PCM on field 4,898.
+In thirteen of fourteen one-second windows, the WinUAE waveform is
+200–203 samples later (4.17–4.23 ms) using the same recording origin
+as above. The shorter windows around field 20,000 show a transient
+waveform difference that is strongest on the left channel and also
+appears in the prior native build after accounting for phase. The
+matching lag returns to its earlier range after the passage.
+
+The guest audio and DMA-control trace from fields 19,852 to 20,157
+contains the same 6,213 writes in both emulators by register, word and
+PC. The DMACON writes at `$03259C` and `$032192` are one field
+earlier in Lightweight. They set graphics DMA enables and contain no
+audio channel bits. All AUDx and ADKCON writes match by field and
+order. The diagnostic PCM exactly matches the Release prefix.
+The remaining differences in bus and sample timing are open. See
+`artifacts/demo-accuracy/interference/main-799b343/` for the
+reference and native comparisons.
+
+The follow-up captured accepted Paula reads through the same passage.
+Before the mismatch, all 555 reads in one aligned field match by
+raster, channel, address and word. Around field 20,040, the matched
+left-channel reads have different raster offsets on channels 0 and 3.
+The first differing restart addresses reproduce in a short PAL OCS
+boot fixture.
+
+The last read of a DMA block now uses the current pointer and loads
+AUDxLC for the next transfer. Paula reloads its length for the next
+block. Previously, updating AUDxLC between those two reads could
+change the address of the first read after the write. It could also
+leave the wrong address for the discarded read when DMA next starts.
+The one-word loop and the one-to-two-word loop each match all 23
+captured WinUAE reads, including both reloads. The focused engine
+test checks the old-word read, the pointer reload and the next word.
+[Commodore audio state machine](https://amigadev.elowar.com/read/ADCD_2.1/Hardware_Manual_guide/node00F2.html)
+[WinUAE cycle-exact pointer update](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/custom.cpp#L11663-L11676).
+
+The corrected Interference run completes 36,000 fields and preserves
+all 145 baseline images. All 24,760 fields of PCM match the baseline
+byte for byte. The corrected per-channel address sequences match
+WinUAE from field 19,868 through 19,901. The first
+remaining differences on all four channels appear at the next sample
+retrigger, at field 19,902. The audible transient remains open.
+
+At that retrigger, the guest writes `DMACON=$800F` at raster 18, CCK
+160 in WinUAE and raster 27, CCK 154 in Lightweight. Both traces show
+300 bitplane fetches across rasters 2–43 in each field from 19,900
+through 19,903. The blitter transfers in that window alternate between
+fields, with the two runs on opposite fields. Four consecutive batches
+of 68, 46, 36 and 29 blits match in order by size, control words and
+guest-programmed pointers. Lightweight starts each batch one field earlier.
+
+The drawing routine also begins its raster-312 polling one field
+earlier in Lightweight. The first observed poll is at raster 81 of
+field 19,895 in Lightweight, and the first WinUAE poll is in field
+19,896. The guest increments its fade counter after the raster wait in
+those respective fields. The WinUAE custom-register watchpoint exposed
+the read events and PC, while its reported read values were all zero.
+Captures and comparisons are retained under
+`artifacts/demo-accuracy/interference/retrigger-8e40c9d/`.
+
+A longer trace follows three passes through the drawing scene.
+It aligns 541 ordered writes by PC, address and value to the
+vertical-blank callback pointer, fade state, and final area-blit start
+of each drawing batch. Lightweight issues 538 of these writes one
+field earlier and three setup writes two fields earlier. The first
+matched write initializes the fade counter at PC `$032020` in fields
+18,902 and 18,903 respectively. The earlier phase is already present
+in scene setup.
+
+The preceding transition matches by field, order, PC and value for
+1,074 writes to the guest's vertical-blank counter and 67 writes to
+its palette fade level. Both runs set the fade-complete flag at PC
+`$0214F2` in field 18,789. During the ensuing decompression, the
+backward copy at PC `$021874` writes bytes `01` and `00` to
+`$036EAF` and `$036EAE` in field 18,876 in Lightweight and
+18,877 in WinUAE. The trace bounds the first observed field shift
+between the end of the fade and those writes. The CPU and bus
+timing within that interval remains open. The traces and comparisons
+are retained under
+`artifacts/demo-accuracy/interference/scene-phase-effeb42/`.
+
+The next comparison observes entry to the decompressor at PC
+`$0217A8` in field 18,789 on both runs. All 38 sampled decompressed
+bytes match by PC, address and value. The sampled writes at
+`$04C000` match in field 18,811. At `$048000` the writes fall in
+fields 18,821 and 18,822, and the observed field difference persists
+through the final output bytes at `$032000`. The isolated Copper68k
+1.5.20 core matches all 202 nominal cycle checks for the sampled
+68000 instruction forms, including register-controlled shifts and
+rotates, `DBRA`, and predecrement byte copies. Chip bus grants and
+elapsed timing still require comparison under the scene's DMA load.
+[MC68000 timing tables](https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf).
+
+The first 157 CPU chip-bus transfer addresses after the fade flag
+match in order, with WinUAE 9–11 CCK later. By the write to
+`$04C003` in field 18,811, the gap has grown to 15,604 CCK, about
+4.4 ms. At raster 141, both runs show 16 CCK between two
+consecutive iterations of the predecrement byte copy, and the
+WinUAE slot trace shows five active bitplanes. The discrepancy
+accumulates during the decompression. Its hardware cause remains
+open.
+
+A standalone MC68000 fixture repeats 512 predecrement byte copies
+with bitplane DMA off and with five low-resolution bitplanes. The
+five-plane runs agree on all 3,200 bitplane fetch slots on the full
+rasters covered by the copy. Copper68k 1.5.20 requests the first
+source byte one CCK early, admitting a slot that the reference
+misses. The shared CPU correction spends the two address-formation
+clocks before the source read and keeps the required fallthrough
+fetch before the predecrement destination write across dispatch
+modes. The local development package matches WinUAE at all 503
+captured copy writes with DMA off and all 496 captured writes with
+five planes. Total elapsed times match at 6,183 and 7,515 CCK.
+The correction is on the shared Copper68k main branch. CopperScreen
+currently resolves its published 1.5.20 dependency.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/173c57b4ed0015b736715daf2cb3d26c770d199f).
+
+The development replay reaches the silent disk intro after 36,000
+fields. The eight sampled credits images match WinUAE, and 142 of
+145 images match the previous CopperScreen replay. The correction
+reduces the lead at the write to `$04C003` from 15,604 to 13,604
+CCK. Scene setup still starts one field ahead. PCM is identical
+to the previous replay from fields 19,860 through 20,140. The
+field-19,902 transient remains open. All 538 CPU behavior tests and
+1,674 engine diagnostic tests pass, with seven optional engine
+tests skipped. The desktop solution restore still requires
+`CopperStart.FileSystem.Service 0.5.0-dev.16`. The fixture, local
+package and replay comparisons are under
+`artifacts/demo-accuracy/interference/predecrement-dma-bb3fbf3/`.
+The Hardwired retry with the same development package completes
+42,000 fields at the silent ending. All 408 images, the field
+log and the tracker match the retained run. The first attempt
+stopped for disk space after capturing 144,769,024 bytes of PCM.
+That entire captured prefix matches the baseline.
+
+The word-source follow-up verifies the same two address-formation
+clocks before `MOVE.W` predecrement reads. The byte-only candidate's
+word-copy fixture ends 588 CCK early with five bitplanes. With the
+word correction, all 250 observed writes match WinUAE without
+bitplane DMA. In the five-plane run with a one-NOP start adjustment,
+all 249 observed writes and the ending marker match by raster and
+CCK. The start markers are two CCK apart. The five-plane shift
+control matches all 160 sampled writes.
+[Copper68k word-source correction](https://github.com/ilehtoranta/CopperMod/commit/4e0bae871c58dbe6b1434fbd699475089b986b08).
+
+With both corrections, the last sampled decompression writes and
+scene setup land on WinUAE's fields 18,885 and 18,903. The complete
+36,000-field replay reaches the silent intro, and all eight sampled
+credits images match WinUAE. Against the retained CopperScreen
+baseline, 101 of 145 sampled images change. At one fixed 760-sample
+alignment, the left and right waveform correlations at field 19,910
+rise to 0.997 and 0.995. The previously observed transient is absent
+in the aligned passage. A roughly 15.8 ms soundtrack delay remains.
+The first nonzero DMA word still matches the cold WinUAE capture at
+raster 24, CCK 14, with a 165-transfer match in its onset field.
+The candidate enables DMA in field 4,899 after the last disk read
+in field 4,040. Cold-start phase alignment remains open.
+
+The cold-start register trace ties the soundtrack's field shift to
+the loader's interrupt clear at PC `$C0040C`. WinUAE writes
+`INTREQ=$7FFF` at raster 312, CCK 206 of field 4,809, 21 CCK
+before the next field. The byte-only candidate clears at raster
+311, CCK 31 of that field. With the word correction, the clear
+falls at raster 14, CCK 31 of field 4,810, after VERTB has latched.
+Both runs install the same level-three handler in field 4,810.
+WinUAE handles the pending VERTB in that field, while the word
+candidate handles its first VERTB in field 4,811. The guest's music
+gate, first CIA timer start and first `DMACON=$800D` write then
+land one field later.
+
+The loader is still executing a decompression loop at the end
+of field 4,809 with the word correction. Starting from the retained
+73,628-cell parked-position sample moves the clear to field 4,811
+and the first audio enable to field 4,900. A separate WinUAE cold
+run changes only the seed from 1,795,535,325 to 1,795,535,326.
+Its final disk completion moves from field 4,039 to 4,038, and
+the loader clear, first handler and audio enable each move one
+field earlier. The startup traces and slot comparisons are under
+`artifacts/demo-accuracy/interference/cold-audio-4c0a674/`.
+
+The development package passes 541 CPU behavior tests and 1,674
+engine diagnostics, with seven optional tests skipped. The Hardwired
+control completes 42,000 fields with all 408 images, the field log
+and tracker identical to the baseline. Captures and local packages
+are under `artifacts/demo-accuracy/interference/decrunch-word-d281d76/`.
+
+The Hardwired control for the Paula pointer change completes 42,000
+fields and matches all 408 baseline images, the field trackers and PCM.
+The Release runner builds.
+The engine diagnostics report 1,674 passed and seven optional native
+tests skipped. All 186 CopperDisk tests pass. Solution restore still
+requires CopperStart.FileSystem.Service 0.5.0-dev.16, which the
+configured sources did not provide.
+The traces, fixture generators and validation logs are retained under
+`artifacts/demo-accuracy/interference/paula-slots-dc7d197/`.
 
 The reference configuration uses WinUAE 6.0.3, PAL OCS, a 68000,
 Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. The comparator behavior
@@ -880,6 +1728,573 @@ APIs and focused tests (LWA-INPUT-005). Electrical quadrature/sampling, mixed pi
 changes, physical RC/comparator timing, adapters and reset details remain unverified
 or missing. Host paddle/light-pen mapping is still absent. Add required behavior with
 explicit host-event/pin/counter evidence, without per-cycle polling or generic events.
+
+The [controller-port boot probe](CHALLENGING_GAMES.md#robocop-3) matches
+WinUAE 6.1 beta 24 on the two driven PA7 rising edges and the unplugged
+control. A rising PRA latch write with PA7 configured as input changes
+WinUAE's JOY1DAT bit 8 and leaves CopperScreen's bit steady. Confirm the
+input-mode response and transition timing on a physical dongle.
+
+### TLC Lotus II crack intro replay
+
+The bootable repack of the Two Live Crew intro runs on CopperScreen
+`1667da7` with Copper68k 1.5.19 and on WinUAE 6.0.3. Both runs use
+Kickstart 1.3, a PAL OCS 68000, 512 KiB Chip RAM, 512 KiB Slow RAM
+and one floppy drive. The repack and the archived intro executable
+retain their recorded hashes.
+
+The guest scroll index traverses all 1,184 positions, advancing every
+eight fields. Both engines complete the 9,472-field loop. WinUAE's
+observer first records scroll index 1 at field 532 and CopperScreen
+first records it at field 533. All 83 consecutive visible rasters
+from fields 960 through 1,042 match pixel for pixel once reference
+warp is disabled for the capture. Those rasters include all 18 sampled
+logo poses. This replay exercises the earlier OCS DDF phase and
+blitter destination tail corrections on the original intro code.
+
+Both runs accept a mouse press after the scroll wraps and return to
+the AmigaDOS 1.3 prompt by field 11,500. The prompt matches all 201,072
+compared pixels. Native PCM varies throughout the full scroll loop
+and settles to a constant value after the exit. Reference waveform
+alignment remains open because the reference PCM capture produced no
+WAV file. Local evidence is under
+`artifacts/demo-accuracy/tlc-lotus2/current-1667da7/`.
+
+### Hotbleeps and Eye Qlazer masked Copper WAIT replays
+
+Both titles complete 2,200 sampled fields on CopperScreen `5adff37`
+with Copper68k 1.5.19 and on WinUAE 6.0.3. The reference savestates
+confirm one PAL OCS floppy drive. The two native traces retain all
+115 captured files per title from the uninstrumented replays.
+
+Hotbleeps matches 2,928 sampled Copper reads by address and value
+in each of three consecutive native fields, including both words
+of all 26 masked WAITs. Each reference read has the same three-CCK
+offset in the trace numbering. The rendered fire matches pixel
+for pixel at fields 400, 500, 1,800 and 2,200. Other sampled fields
+have different effect colors and positions.
+
+A repeat on CopperScreen `f75f9ca` captures consecutive Hotbleeps fire
+fields 930–1,042 with WinUAE warp disabled for the reference window.
+Seventy of 113 whole rasters match at the same field number. None of
+the other 43 match another field in that window. In the first
+discriminating bus captures, the engines agree on the addresses and
+slots for 2,277 paired COLOR00 reads after the established horizontal
+trace alignment. Native field 955 differs in 65 color words and
+field 956 in 44. The CPU writes the same new values to those words.
+At `$013414` and `$01B11C`, WinUAE has written the new color when the
+Copper reads, and CopperScreen still has the previous color.
+
+The first generated-code write to `$0101F8` lands about 122,708 CPU
+clocks later against the numbered display fields in the native cold
+replay. The two sampled CPU writes to the color operands land about
+122,568 and 122,588 clocks later against the same display reference
+more than 500 fields into the effect. Starting native DF0 on the 73,628th
+cell saved in the cold WinUAE profile changes the sampled launch registers
+but produces identical native registers and images throughout the dense
+window. The captures are under
+`artifacts/demo-accuracy/hotbleeps/current-f75f9ca/`.
+[WinUAE 6.0.3 drive-state layout](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/disk.cpp#L5708-L5723).
+
+The numbered fields have different clock origins. Five WinUAE `CYCS`
+savestate records anchor the disk and generated-code traces to elapsed
+CPU clocks. On CopperScreen `320e5e9` with Copper68k 1.5.19, Kickstart
+selects the motor about 24,440 clocks later. During the first seek, WinUAE
+steps from cylinder 0 to 1 and back. CopperScreen starts this seek on
+cylinder 1 and steps directly to 0. The first native disk DMA finishes
+3,210 clocks earlier. Of the six reads, the fourth has the largest
+completion gap at 52,402 clocks later. The sixth finishes 15,244 clocks
+later. From there to the first generated-code write takes 396,760 clocks
+in CopperScreen and 430,592 in WinUAE, so the write occurs about 18,588
+elapsed clocks earlier in CopperScreen.
+
+A private diagnostic build with Copper68k development source
+`90c4c2a` moves the first native disk completion 2,222 clocks later
+and the sixth 162 clocks earlier compared with 1.5.19. Both native
+replays complete 420 fields with the same six disk reads. The cold-start
+timing and the effect's display-relative write phase remain open.
+Clock records and the comparison script are under
+`artifacts/demo-accuracy/hotbleeps/cold-read-320e5e9/`.
+[WinUAE 6.0.3 savestate clock record](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/savestate.cpp#L933-L947).
+
+The six DMA durations on Copper68k 1.5.19 differ by at most 258 CPU
+clocks. Kickstart arms the fourth read 52,378 clocks later and its DMA
+takes only 24 clocks longer. One large seek delay falls between pulses 34
+and 35 of the preceding 40-cylinder seek. The interval takes 43,940
+clocks in CopperScreen and 27,250 in the original WinUAE seed. CopperScreen
+services VERTB before writing CIA-A Timer B's high byte. The reference
+arms the timer first. Two other WinUAE seeds take 27,270 clocks in this
+interval, with vertical blank outside the interval in one seed.
+
+The released Copper68k 1.5.20 on `ccbac51` retains the difference in
+Kickstart's processing of the second read. The complete disk DMA output
+decodes all 11 track-zero payloads identically to the input ADF on both
+emulators. CopperScreen sees sync at bit position 12 of the DMA word
+throughout the read. WinUAE changes from position 14 to 11 at its gap
+bit skip. At `$FEAF24`, Kickstart issues one alignment blit with
+`BLTSIZE=$2F20` in CopperScreen and two with sizes `$0D20` and
+`$2260` in WinUAE. The guest writes different B shifts before those
+blits. [WinUAE ADF gap bit handling](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/disk.cpp#L4239-L4261).
+
+Both engines use the same last four disk slots on rasters 19 and 20 of
+the second read. They reach those slots with different word counts.
+WinUAE writes the final word at `$0059DE` in the last slot.
+CopperScreen writes `$0059DC` there and completes with its final word
+still queued. This replay compares distinct FIFO histories.
+
+An uninstrumented 2,200-field replay on `ccbac51` reproduces all 113
+dense and all 22 coarse native captures from the 1.5.19 replay exactly.
+Seventy of the 113 dense captures still match WinUAE. The word, slot,
+interrupt and raster comparisons are retained under
+`artifacts/demo-accuracy/hotbleeps/cold-read-320e5e9/`.
+
+A control on `443e570` presents both engines with the same 160 raw
+tracks in a UAE-1ADF image. Each track has 101,344 bits and the round
+trip preserves all decoded sectors. WinUAE sees a constant sync phase
+throughout the second DMA and still performs two alignment blits.
+CopperScreen initially sees sector zero first and needs one blit. In a
+diagnostic run with CopperScreen parked at cell 75,388 before startup,
+both engines arm the second read at cell 72,746 and see sector eight
+first. All 7,357 words written by CopperScreen match the same address
+and value in WinUAE's 7,358-word stream. Both engines issue two
+alignment blits with sizes `$0D20` and `$2260` and B shift 2. The
+read's angular start controls how the sectors wrap through the gap.
+WinUAE's sector-ADF gap bit skip changes the shifts used for the two
+parts of that read.
+
+With the common raw image, matching the spindle position reduces the
+fourth-read completion gap from 52,726 to 6,076 CPU clocks. The final
+read completes 1,546 clocks later in CopperScreen. The first `$38C4`
+store to `$0101F8` follows 429,050 clocks after that read, against
+428,406 in WinUAE. The next two store intervals differ by 36 and 40
+clocks. This leaves about 2,190 clocks between the corresponding
+stores in the two engines.
+
+Both engines complete the 2,200-field replay on the shared raw image.
+With matching spindle positions at the second read, 72 of 113 fire
+captures match at the same field and 74 match a field in that window.
+The later color-write phase remains open. The raw image, slot traces
+and comparison scripts are under
+`artifacts/demo-accuracy/hotbleeps/raw-media-443e570/`.
+
+Eye Qlazer matches all 411 masked WAIT fetches across 52 sampled
+rasters after the same trace alignment. From fields 900 through
+2,200, the sampled red effect occupies the same 12,792 pixel
+positions. The rest of the shared view matches throughout those
+samples. The red intensity phase varies, with a complete match
+at field 1,100.
+
+A matched one-drive Demo Mix 05 replay completes 4,000 sampled
+fields with the animated spheres and scrolling text. Five of 20
+fixed-field captures match and the native sample contains PCM.
+
+Matching the demo's BLTSIZE beam position gives 11,804 CCK in
+both engines and identical addresses and values for all 5,100
+writes. Write 39 is the first mismatch in slot timing. WinUAE's
+Paula fetches AUD1 at raster 241, CCK 16. CopperScreen services
+that channel on the next raster and uses this slot for the
+blitter. Only 1,694 demo write slots align across the entire
+clear. In a standalone two-plane probe with a Copper-selected
+start, the clear and its eight interleaved register writes
+match all 5,100 write slots, addresses and values. The probe
+completes in 13,264 CCK with the CPU stopped and audio DMA off.
+
+At `d5ded5f`, the field-2,001 difference starts before blitter
+arbitration. CopperScreen raises AUD1's request three CCK after the
+line's request sample, so it is serviced on raster 242. In WinUAE
+6.0.3 the channel raises its request three CCK before the raster-241
+sample and is serviced on that line. Comparing CopperScreen field
+2,001 with WinUAE field 1,999 matches all 31 sampled AUD1 requests
+by cycle and address and all 31 transfers by cycle, address and word.
+This comparison covers rasters 238 through 295. The instrumented
+CopperScreen replay retains all 60 sampled capture files. The WinUAE
+instrumentation retains all 14,995 decoded entries in the stock DMA dump.
+
+The offset is already present in the boot reads. Both engines complete
+17 reads and make the same 34 DSKLEN writes with the DMA enable bit
+set, in the same order.
+CopperScreen's first disk completion is at field 205 and its last is
+at 873. WinUAE completes those reads at 204 and 871. The first AUD1
+enable is at field 1,010 in CopperScreen and field 1,008 in WinUAE.
+Two additional WinUAE seeds retain the first and last disk completion
+fields and move the first AUD1 enable to 1,009. The origin of the boot
+timing difference remains open. Raw traces, seed controls and the
+comparison scripts are in
+`artifacts/demo-accuracy/demo-mix-05/main-paula-request-audit`.
+
+All three stock WinUAE seed runs already have DF0's disk-change latch
+clear in the field-3 savestate. The native baseline reports a change
+on the first selected-drive status read. Clearing the latch only in
+the diagnostic build removes a seek and advances motor assertion by
+21,570 CPU clocks. The first read still arms in field 194, against
+field 193 in WinUAE. The CIA-B drive probe also starts at different
+raster positions before the motor turns on.
+[WinUAE drive initialization](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/disk.cpp#L874-L878)
+
+A diagnostic READY interval of 5,658 lines leaves the sampled timing
+unchanged. Starting DF0 from the original reference's parked cell
+73,628 moves the final read completion from field 873 to 872 and the
+first AUD1 enable from 1,010 to 1,009. These fields stay the same when
+all three controls are combined. In that run the first read arms at
+cell 39,080 against 39,101 in the reference. The original reference
+still finishes the final read at field 871 and enables AUD1 at 1,008.
+The alternate WinUAE seeds enable it at 1,009.
+
+The reference dump also records a write to `$0059DE` on the first
+read and the next read, although the completion log reports that
+same address as the end pointer. The log can precede the final
+accepted RAM write. Transfer counts require the bus trace or a RAM
+capture. The first native baseline read writes through `$0059DC`.
+Its serial arrival phase differs from the reference, so the observed
+endpoints leave the FIFO completion rule open. The savestates, drive
+controls and terminal traces are in
+`artifacts/demo-accuracy/demo-mix-05/main-drive-startup-audit`.
+
+Kickstart's PAL OCS boot now starts with LOF clear. The first fields
+have 312 lines, and the guest's VPOSW write can select 313. WinUAE
+6.0.3 begins with LOF clear in the captured savestates and switches
+to long fields during ROM startup. ROM-free workloads retain their
+initial long field.
+[WinUAE hard reset](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/custom.cpp#L6844-L6896)
+
+Measuring from the first Kickstart instruction removes the different
+clock origins. The first CIA-B drive probe is still 8,146 CPU clocks
+earlier than the reference. The first VPOSW write that sets LOF moves
+from 60,922 clocks late to 12,592 clocks late. Motor assertion moves
+47,410 clocks earlier in CopperScreen and remains 36,226 clocks late
+at the corresponding ROM instruction. The two startup memory-clearing
+intervals also have timing differences before the first floppy probe.
+
+The Release Demo Mix 05 replay completes 4,000 fields with live PCM
+and five of 20 same-field captures pixel-exact against the retained
+WinUAE run. All 105 Release captures match the diagnostic short-field
+replay. The ROM reset regression covers the initial short field, the
+guest's selection of a long field and the next reset. In the Release
+controls, the Deformations closing card still matches WinUAE at
+fields 17,500 and 18,000. Rampage reaches the established credits at
+38,028 fields with an identical framebuffer and live PCM. ROM traces
+and Release comparisons are under
+`artifacts/demo-accuracy/demo-mix-05/main-kickstart-probe-audit`.
+
+In the two Kickstart 1.3 RAM clears, CopperScreen and WinUAE 6.0.3
+reserve the same four refresh slots per line. The CopperScreen control
+delays a contended write but shortens the interval to the next longword
+by the same two CPU clocks. The CPU can see the final ROM prefetch word
+before its physical data phase. Retiring `MOVE.L Dn,(An)+` at that early
+publication lets the next `DBRA` overlap part of the refill.
+
+The Copper68k development fix keeps the final refill's physical data
+phase as the retirement boundary for this MOVE form. The regression
+checks both halves of the longword in all three interpreter dispatch
+modes. With the candidate, the slow-RAM clear takes 2,888,706 CPU clocks
+in both emulators. The Chip RAM interval takes 2,887,720 CPU clocks in
+CopperScreen and 2,887,718 in WinUAE. The unmodified same-source control
+finished those intervals 5,090 and 5,088 clocks early.
+
+The local Copper68k `1.5.20-dev.memclear.1` replay completes 4,000 fields
+with live PCM. The visible capture at field 400 now matches WinUAE, for
+six exact matches out of 20. Deformations reaches its closing card at
+fields 17,500 and 18,000 with the same framebuffer hashes as the previous
+WinUAE-qualified replay. The CIA-B probe at `$FC4990` moves from
+8,146 clocks early to 2,106 clocks late. Motor assertion at `$FEA112`
+still occurs 37,986 clocks late. The production package pin remains
+`1.5.19`. The matched return points, word-grant traces, and replays are
+in `artifacts/demo-accuracy/demo-mix-05/main-memclear-audit`.
+[Copper68k correction](https://github.com/ilehtoranta/CopperMod/commit/d1155bcd49247a52469bc1b54e68451da7eadf07)
+
+### TLC Lotus II live channel transition
+
+An isolated ascending area blit switches from `BLTCON0=$0900`
+to `$0FE2` at five matched Copper write positions. The PAL OCS
+fixture starts each case with fresh pointers and a destination
+prefilled with `$A55A`. CopperScreen writes one extra late
+destination word in three cases and misses an early destination
+transfer in the other two before the correction. Five words
+differ in the final RAM dump, one per case.
+
+After the isolated first blit, WinUAE saves the inactive engine
+with a D signal still in its two delay latches. Clearing only
+those saved bits removes the early D write on the first startup
+slot after restore. CopperScreen now retires the live OCS area
+sequencer after its four eligible drain slots, preserving any
+D latch contents that have yet to reach the bus. A following
+area start can write the retained result through the newly
+programmed D pointer before fetching its first source.
+
+The five switch positions match WinUAE in each of the zero-result,
+nonzero-result and two-plane DMA controls. These comparisons include
+the complete sampled transfer sequences and guarded destination RAM.
+The 2,400-field intro preserves all 25 framebuffer, PCM and guest
+state snapshots compared with the preceding engine. Thirteen Chip
+RAM captures change. The reference coverage is OCS area mode with
+the sampled live channel transitions.
+
+The unmodified `d26bcb0` Release runner with Copper68k 1.5.19
+also replays the original PAL A500 game disks against the
+`30bca13` captures. All 51 paired bitmaps and Chip RAM snapshots
+match, as do all three terminal fingerprints in each run.
+P.P. Hammer reaches the Trap Dance lower corridor at field
+13,446, with six matching pairs. RoboCop 3 passes protection
+and reaches the F9 vehicle camera at field 18,293, with 38
+matching pairs. The unplugged control still shows Access Denied
+at field 3,000, with seven matching pairs. The Release solution
+build succeeds without warnings. The separate engine diagnostics
+pass 1,668 tests with seven optional skips.
+[Trap Dance replay](CHALLENGING_GAMES.md#trap-dance-part-two)
+[RoboCop 3 pursuit replay](CHALLENGING_GAMES.md#movie-adventure-pursuit)
+
+### Seeing Is Believing foreground interrupt timing
+
+The PAL OCS 68000 replays use the Anarchy disk with SHA-256
+`7EDE55E5468932A6574012203067D5098C87655F2C5015D154552413B76066A2`
+and Kickstart 1.3. CopperScreen at `fc097cc` completes 18,000 fields
+and its final message capture matches the previous native run
+pixel for pixel. The prior comparison aligned that same message
+with WinUAE 6.0.3.
+
+Matching Paula DMA addresses, words and slots pairs reference
+field 7,501 with native field 7,512. After translating the WinUAE
+slot indices to beam CCKs, both engines write INTREQ at CCK 5,
+read `$F2` at CCK 12 and fetch the first level-three handler
+instruction at CCK 38. All foreground, audio, exception stack
+and vector transfers match in this window. In 37 consecutive
+audio-aligned fields, 17 complete interrupt paths match. The
+other 20 already have a different foreground transfer sequence
+before the first exception stack write.
+
+One field earlier in the first observed divergent pair, the full raster-0
+capture matches. On rasters 1 and 4, Copper68k 1.5.19 refills
+after the index extension of `MOVE.W (d8,PC,D1.W),D7` one CCK
+early. Both one-CCK differences reproduce with matching Paula
+address, data and slot sequences. The development package
+`1.5.20-dev.croatia-68010.1` includes the existing indexed-source
+fix. It places the refill three CCK after the extension, as
+WinUAE does, and matches the captured transfers on all three
+rasters. The development runner also reaches field 18,000 and
+matches the pinned runner at all four sampled framebuffer
+checkpoints. The CopperScreen production dependency remains at
+1.5.19.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/7db608568d2bcf20f3c47f87a3796a1ab2f0a14f)
+
+In the development trace, the next difference is on raster 5.
+`OR.W D5,(A6)+` reads the operand at CCK 78 in both engines.
+WinUAE refills at CCK 80 and writes the word at CCK 82.
+Copper68k originally reverses those last two transfers. The
+postincrement OR correction matches all 50 sampled transfers
+through CCK 110, including the two corrected slots, and preserves
+all four sampled framebuffer checkpoints through field 18,000.
+[Copper68k OR correction](https://github.com/ilehtoranta/CopperMod/commit/430db87b9bd22fb40d55d4c806adfd925cb08fea)
+
+The stock replays differ at the `$19` write to CIA-B CRA at
+`$BFDE00`. Its strobe is at CCK 111 in CopperScreen and CCK 114
+in WinUAE. The next shared instruction fetch also differs by
+three CCK. This remaining discrepancy affects foreground phase
+before later interrupt entries. On raster 14 the two sampled
+CIA-B accesses differ by eight CCK, the same phase difference
+within the five-CCK E-clock period. Applying `eclockphase 6` in
+WinUAE one field before the sample aligns all three strobes and
+the instruction fetch following the first write. The control
+uses the same disk, ROM and CopperScreen build.
+
+Under that control, `BSET #0,(A6)+` on raster 5 reads the byte
+at `$005D48` at CCK 119 in both engines. WinUAE fetches `$005A56`
+at CCK 121 and writes the byte at CCK 123. The original Copper68k
+order is reversed. The correction matches the complete captured
+raster and preserves all four sampled framebuffer checkpoints
+through field 18,000. The terminal framebuffer, PCM, guest RAM
+and machine-state capture are byte-identical to the prior
+development build. [Copper68k BSET correction](https://github.com/ilehtoranta/CopperMod/commit/ec9cef53bfbb39248f84d62cc2d9252c705676a7)
+
+Two further transfer pairs differed in the sampled rasters.
+The original `AND.W D6,$6092.L` writes at CCK 208 and refills
+at CCK 210. WinUAE refills at CCK 208 and writes at CCK 210.
+The original `MOVE.W (d16,PC),$DFF096.L` refills at CCK 82 and
+writes DMACON at CCK 84. WinUAE writes at CCK 82 and refills at
+CCK 84. The CPU corrections match both sequences across scalar,
+kind-table and packed dispatch tests with a queued fetch stall.
+
+The local `1.5.20-dev.sib-bus.1` replay matches all 1,389
+captured CPU, Paula DMA and CIA transfers on the 13
+phase-aligned rasters. It reaches field 18,000 and matches the
+prior build at four sampled framebuffer checkpoints. Its terminal
+framebuffer, PCM, Chip RAM, Slow RAM and machine state are
+byte-identical to the preceding development build. The
+Lightweight diagnostic suite passes 1,668 tests with seven
+optional skips. CopperScreen's shipped dependency at the time was 1.5.19.
+[Copper68k AND and MOVE corrections](https://github.com/ilehtoranta/CopperMod/commit/de90cde856310af56d78fbd1af20c309a1d61a3f)
+
+On CopperScreen `3fdd5da`, the published Copper68k `1.5.20` and
+the local `1.5.21-dev.interference-predecrement.3` both complete
+18,000 fields with audio and no unsupported features. The
+framebuffer, PCM, Chip RAM, Slow RAM and machine-state
+captures match byte for byte at fields 1, 6,000, 12,000 and
+18,000. The four framebuffers also match the earlier
+`fc097cc` replay. The PCM, RAM and machine-state captures
+at the three later checkpoints differ from that older run.
+At field 18,000 all 201,072 pixels of the aligned 708 × 284
+WinUAE 6.0.3 viewport match the native closing message.
+
+On CopperScreen `8891b3c` the two packages produce byte-identical
+bus traces over fields 7,280–7,355, rasters 0–16. Matching the
+Paula transfer addresses, words and slots pairs WinUAE field
+7,306 with native field 7,316. The first difference on rasters
+4–16 is the CIA-B CRA write on raster 5. The native strobe is at
+CCK 113 and the stock reference strobe is at CCK 114. The ICR
+read and CRA write on raster 14 have the same one-CCK offset.
+Setting WinUAE's `eclockphase 2` at the preceding field boundary
+aligns those strobes. All 1,385 sampled CPU, Paula DMA, Copper
+INTREQ and CIA transfers then agree in slot, address and value.
+This isolates the difference to the relative E-clock phase in
+those rasters. Absolute cold-start phase remains open.
+[WinUAE 6.0.3 CIA timing](https://github.com/tonioni/WinUAE/blob/6030/cia.cpp#L2336-L2391)
+
+Across 37 consecutive Paula-aligned fields, the complete
+level-three interrupt path matches in 14 fields with the stock
+phase and in 20 with the adjusted phase. The 17 remaining
+differences start in foreground transfers before the exception
+stack writes. All 41 sampled native entries with matching
+pre-entry conditions match a reference stack and vector path
+in the phase-adjusted capture. WinUAE's debugger failed during
+the last raster of the consecutive dump. Isolated captures of
+that field supply the complete comparison window in both phases.
+The Lightweight diagnostics pass 1,674 tests with seven optional skips.
+
+### Substance progression after the polygon scene
+
+The Alliance Design and Quartex ADF with SHA-256
+`E814C8396FEA30E7AE2187A08694A124A9B40B6B915E63DB7A9E277A0E6A52C0`
+runs through field 34,000 on the PAL OCS 68000 profile in WinUAE
+6.0.3 and CopperScreen with local Copper68k
+`1.5.20-dev.sib-bus.1`. Each engine used a hands-off control and
+a run with a left-button press at field 28,020 followed by
+release at 28,026. Both hands-off runs remain in the animated
+polygon scene at 34,000. The clicked runs show *My Room Demo II*
+at 29,000 and three bands of plasma at 34,000. After removing
+WinUAE's vertical doubling and aligning the crop, all 30,086
+pixels in the static Quartex logo region match at field 29,000.
+
+At the 500-field checkpoints after the press, both engines show
+the same level-three vector sequence from `$006068` through
+`$0097E6`, `$005FEE` and `$00602E`. CopperScreen produces audio
+and reports no unsupported feature in either run. At field
+34,000 the clicked CopperScreen run samples PC `$00DB52`.
+That branch loops back to `BTST #6,$BFE001` at `$00DB4A` until
+the left button is pressed. The replay reaches this second
+input gate. The rest of the demo and the historical foreground
+INTREQR access remain open.
+
+The local ADF contains the published Substance executable.
+Following its 467 OFS data blocks with their original sequence
+and block checksums reconstructs the same 227,788 bytes as the
+scene archive. The executable SHA-256 is
+`0F96C176614B9CED7280FE564012257EDB4A1B53F7ED12351F31A013B5CB1C2C`.
+[Archived executable](https://archive.scene.org/pub/mirrors/amigascne/Groups/Q/Quartex/Quartex-Substance)
+
+Repeating the first press and applying a second press at field
+34,020 advances both emulators into the flight-simulator
+scroller. The diagnostic native replay matches all 345 files
+from the first-click run through field 34,000. It reads the
+second press at `$00DB52` on field 34,021. All 21 common
+level-three vector checkpoints from 34,000 through 44,000 agree
+with WinUAE, ending with `$006084`. Both still show the flight
+scene with a scrolling caption. CopperScreen reports live PCM
+and no unsupported feature at the endpoint.
+
+The native diagnostic records zero guest INTREQR reads through
+field 44,000. Seeing Is Believing produces INTREQR hits in the
+same build. A boot-block control records a canonical word read, a
+mirrored byte read and a mirrored read from the second word of a
+longword. This covers guest accesses outside Kickstart through the
+custom-register decoder for the replayed inputs.
+
+Three 4,000-field WinUAE trials from the field-44,000 savestate
+repeat all 20 sampled frames and level-three vectors from the
+hands-off restore. The trials inject the left button, second-port
+fire and second-port up respectively. A held-up state confirms
+the latter changes JOY1DAT from `$0000` to `$0100`. A separate
+probe reads CIA-A PRA as `$FE` with both fire inputs released,
+`$BE` with port 1 held and `$7E` with port 2 held.
+
+The restored foreground renderer runs past the end of its polygon
+list before the fire-button poll at `$BC24`. Its `A0` has passed
+the list base `$0007F3DC` by field 44,020. The saved supervisor
+stack still contains the return to `$BC24` at field 56,000, when
+`A0=$FFE7A02E`.
+
+The WinUAE savestate's CPU trace replays `$0000` for the indexed
+`MOVEM` extension at `$007EBC`, where the saved RAM word is
+`$5000`. Changing that one byte in a diagnostic copy of the
+trace lets the same fire press reach the closing message. The
+original restore remains in the flight scene. The uninterrupted
+WinUAE control matches the original save's Chip RAM and sampled
+PC at field 44,000 and remains in the normal renderer at field
+44,500. The restore controls and prefetch comparison are under
+`artifacts/demo-accuracy/substance/second-mouse-gate`.
+[WinUAE CPU trace playback](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/newcpu.cpp#L414-L495)
+
+Both cold PAL OCS runs reach the closing message with a left-button
+press at field 56,020 and release at field 56,070. CopperScreen
+reads `$BE` from CIA-A PRA in the first flight-exit test at field
+56,021. At field 56,500 both runs have level-three vector `$00600E`.
+The shared 708-by-284-pixel view differs by 118 pixels in the last
+few characters. The CopperScreen diagnostic replay uses local
+Copper68k `1.5.20-dev.memclear.1` and has live PCM. It consumes all
+three presses and reports no unsupported features. Its register trace
+contains no guest INTREQR reads through field 56,500. The historical
+foreground interrupt case remains open. The cold evidence is in
+`reference-flight-cold-56500` and `native-flight-cold-56500` under
+the same artifact directory.
+
+### Deformations blitter line drawing and closing card
+
+The PAL OCS replay at `c286cbe` uses the published Copper68k 1.5.19
+package, a 68000 and Kickstart 1.3. It completes all 18,000 fields from
+the same ADF used by WinUAE 6.0.3. Thirty of 37 sampled checkpoints
+have active PCM, and the runner reports no unsupported feature.
+The closing card at fields 17,500 and 18,000 matches WinUAE across
+all 201,072 overlapping RGB pixels at each checkpoint. The comparison
+collapses each duplicated WinUAE scanline and checks the 12 extra
+reference columns separately as a black margin.
+
+The retained WinUAE RAM fixtures agree on all 10,240 words for static
+line texture rotation (`78335e6`) and all 68 words for successive
+BLTSIZE starts (`205031b`). At fields 7,500 and 8,000, the outer 32
+columns on each side of both four-plane vector buffers are clear in
+both emulators. The vector shapes differ at those field numbers, so
+the exact animation phase remains unverified. The replays and
+comparisons are under `artifacts/demo-accuracy/deformations`, in
+`main-c286cbe-demo`, `main-c286cbe-texture` and `main-c286cbe-line-chain`.
+
+Tracing the byte difference at `$063F50` shows a descending area
+clear writing `$0000` four CPU clocks before the pinned runner's
+field-7,613 sample. WinUAE still holds `$FC00` at the aligned
+field-7,617 sample and clears the word during the next capture
+interval. The samples straddle the clear.
+
+The larger difference in the other buffer precedes that clear.
+During the line draws to `$072930`, the pinned runner supplies
+`BLTCON0=$BBCA` and `BLTCON1=$F049` for the eighth traced write.
+WinUAE and the development runner both supply `$CBCA` and `$F009`,
+with matching line error and modulo inputs. The development run
+matches the values and order of all 34 writes to the traced addresses.
+
+Across fields 7,300 through 8,200, fingerprints of both nonblank
+vector buffers pair at 51 fields with Copper68k 1.5.19 and at 199
+fields with the local development core. The development offsets are
+mostly one or two fields. A package built from `7db6085` already
+produces the same fingerprints as both development packages on
+either side of the Kickstart RAM-clear fix. The word traces and
+phase comparisons are in
+`artifacts/demo-accuracy/deformations/vector-word-reference-tail`,
+`vector-word-native-cpu-dev` and `vector-phase-cpu-candidate`.
+[Copper68k operand and prefetch correction](https://github.com/ilehtoranta/CopperMod/commit/7db608568d2bcf20f3c47f87a3796a1ab2f0a14f)
+
+Both the pinned and development runners at `e0ea63b` complete
+18,000 fields and match all 201,072 shared closing-card pixels
+at fields 17,500 and 18,000. Both produce PCM in 30 of the 37
+captured fields. The replays and comparison use
+`vector-current-pinned-18000`, `vector-current-candidate-18000`
+and `vector-current-closing-card.txt` in the same artifact directory.
 
 ## Resolved defects and implemented gaps
 
@@ -1655,6 +3070,50 @@ all 3,600 measured fields. The audio and terminal fingerprints differ. The
 historical values remain useful for their original configuration and are
 retained. The full Hardwired replay uses the combined source candidate and
 the development CPU package, whose release and package pin are separate.
+
+The follow-up combines index-aligned ADF tracks, OCS read DMA request
+sampling and insertion-time drive READY handling with an unpublished
+Copper68k timing candidate. All 393,216 hardware-derived multiply cases
+match. The candidate reaches the silent ending loop at 42,000 fields
+with both default drive behavior and recorded WinUAE spindle and READY
+inputs. Both replays match sampled closing images pixel for pixel.
+The sampled late interrupts and first matching closing images align
+with the WinUAE soundtrack within 0.14 ms under the recorded inputs.
+The default drive advances those cues by about one PAL field relative
+to the aligned soundtrack.
+
+Aligning WinUAE's CIA phase reproduces the one-field difference in the
+middle music handoff. The 562 transfers from music service entry to the
+first beam read then agree at the reference's three-CCK coordinate
+offset. The phase alignment is a diagnostic reference condition. The
+engine retains its existing CIA phase.
+
+The unmodified `4135e37` Release engine with the published Copper68k
+1.5.20 package and default drive timing completes 42,000 consecutive
+fields. The replay reaches its ending loop at `$03D308` and produces
+zero PCM through the last 101 fields. The nominal 68000 sweep checks
+cycle count, product, flags and PC for all 65,536 source words on
+`MULS.W` and `MULU.W` with register, address-indirect and immediate
+sources. All 393,216 cases match.
+
+All 68 active WinUAE ending captures with seed `1795535325` have an
+exact RGB match within the 401 captured native fields. Forty-three
+match at the same field label. The last sampled active image is at
+field 38,732 in both recordings.
+
+The calibrated continuous WinUAE recording with seed `1795535326`
+places the second-song callback within 0.07 ms of the native cue
+relative to the soundtrack. The four sampled later callbacks lead
+their reference cues by about 20.1 ms relative to the soundtrack,
+consistent with the earlier default-drive result. Waveform correlation
+falls below 0.7 in several windows around 360 seconds of audio in both
+CopperScreen builds. The independent WinUAE seed comparison shows a
+similar drop in those windows.
+
+The engine diagnostic suite passes 1,674 tests with seven optional
+tests skipped. All 186 CopperDisk tests pass. Input hashes, complete
+PCM, tracker logs and comparison scripts are retained under
+`artifacts/demo-accuracy/hardwired/main-4135e37-endurance/`.
 
 ## Storage benchmark follow-up, 2026-11-07
 

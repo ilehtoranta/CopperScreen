@@ -1,0 +1,1050 @@
+[
+  {
+    "joystickPort1": 16,
+    "frame": 2750
+  },
+  {
+    "joystickPort1": 0,
+    "frame": 2760
+  },
+  {
+    "frame": 2950,
+    "keyCode": 293
+  },
+  {
+    "frame": 2956,
+    "keyCode": 421
+  },
+  {
+    "frame": 2964,
+    "keyCode": 288
+  },
+  {
+    "frame": 2970,
+    "keyCode": 416
+  },
+  {
+    "frame": 2978,
+    "keyCode": 311
+  },
+  {
+    "frame": 2984,
+    "keyCode": 439
+  },
+  {
+    "frame": 2992,
+    "keyCode": 311
+  },
+  {
+    "frame": 2998,
+    "keyCode": 439
+  },
+  {
+    "frame": 3006,
+    "keyCode": 274
+  },
+  {
+    "frame": 3012,
+    "keyCode": 402
+  },
+  {
+    "frame": 3020,
+    "keyCode": 275
+  },
+  {
+    "frame": 3026,
+    "keyCode": 403
+  },
+  {
+    "joystickPort1": 16,
+    "frame": 3050
+  },
+  {
+    "joystickPort1": 0,
+    "frame": 3060
+  },
+  {
+    "frame": 3220,
+    "keyCode": 279
+  },
+  {
+    "frame": 3226,
+    "keyCode": 407
+  },
+  {
+    "frame": 3234,
+    "keyCode": 274
+  },
+  {
+    "frame": 3240,
+    "keyCode": 402
+  },
+  {
+    "frame": 3248,
+    "keyCode": 275
+  },
+  {
+    "frame": 3254,
+    "keyCode": 403
+  },
+  {
+    "frame": 3262,
+    "keyCode": 309
+  },
+  {
+    "frame": 3268,
+    "keyCode": 437
+  },
+  {
+    "frame": 3276,
+    "keyCode": 290
+  },
+  {
+    "frame": 3282,
+    "keyCode": 418
+  },
+  {
+    "frame": 3290,
+    "keyCode": 289
+  },
+  {
+    "frame": 3296,
+    "keyCode": 417
+  },
+  {
+    "frame": 3304,
+    "keyCode": 292
+  },
+  {
+    "frame": 3310,
+    "keyCode": 420
+  },
+  {
+    "frame": 3318,
+    "keyCode": 290
+  },
+  {
+    "frame": 3324,
+    "keyCode": 418
+  },
+  {
+    "joystickPort1": 16,
+    "frame": 3400
+  },
+  {
+    "joystickPort1": 0,
+    "frame": 3410
+  },
+  {
+    "joystickPort1": 16,
+    "frame": 3800
+  },
+  {
+    "joystickPort1": 0,
+    "frame": 3810
+  },
+  {
+    "joystickPort1": 16,
+    "frame": 4200
+  },
+  {
+    "joystickPort1": 0,
+    "frame": 4210
+  },
+  {
+    "joystickPort1": 16,
+    "frame": 4600
+  },
+  {
+    "joystickPort1": 0,
+    "frame": 4610
+  },
+  {
+    "joystickPort1": 16,
+    "frame": 5000
+  },
+  {
+    "joystickPort1": 0,
+    "frame": 5010
+  },
+  {
+    "joystickPort1": 16,
+    "frame": 5400
+  },
+  {
+    "joystickPort1": 0,
+    "frame": 5410
+  },
+  {
+    "frame": 5700,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 5754,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 5758,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 5808,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 5818,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 5822,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 5932,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 5937,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 5969,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 5992,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 5997,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 6005,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 6037,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 6053,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6058,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 6073,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6078,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 6113,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 6132,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 6140,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 6146,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 6158,
+    "joystickPort1": 10
+  },
+  {
+    "frame": 6193,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6198,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 6240,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6242,
+    "joystickPort1": 24
+  },
+  {
+    "frame": 6268,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6269,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6369,
+    "joystickPort1": 16
+  },
+  {
+    "frame": 6394,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6429,
+    "joystickPort1": 16
+  },
+  {
+    "frame": 6457,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6475,
+    "joystickPort1": 16
+  },
+  {
+    "frame": 6504,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6541,
+    "joystickPort1": 16
+  },
+  {
+    "frame": 6557,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6610,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6690,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 6744,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6748,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 6798,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 6808,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6812,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 6922,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6927,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 6959,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 6982,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 6987,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 6995,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 7027,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 7043,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7048,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 7054,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 7088,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 7107,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7115,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 7126,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 7160,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 7181,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7186,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 7220,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 7256,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7258,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 7266,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7332,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 7434,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7440,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 7545,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7553,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 7575,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 7597,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7614,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 7621,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 7661,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7666,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 7723,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7730,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 7747,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 7778,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7784,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 7800,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7817,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 7825,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 7842,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7860,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 7863,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 7884,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7916,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 7924,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7946,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 7978,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 7996,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 7999,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 8039,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 8075,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8080,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 8114,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 8138,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8144,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 8167,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8192,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 8205,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8234,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 8243,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8277,
+    "joystickPort1": 24
+  },
+  {
+    "frame": 8334,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8342,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 8376,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8381,
+    "joystickPort1": 24
+  },
+  {
+    "frame": 8440,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8448,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 8457,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8491,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8501,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 8529,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8539,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 8569,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 8585,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8593,
+    "keyCode": 336
+  },
+  {
+    "frame": 8600,
+    "keyCode": 464
+  },
+  {
+    "frame": 8603,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 8625,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 8657,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8659,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 8690,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 8707,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 8740,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8746,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 8754,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8786,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 8798,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 8806,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8826,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 8836,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8880,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 8963,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 8969,
+    "keyCode": 336
+  },
+  {
+    "frame": 8977,
+    "keyCode": 464
+  },
+  {
+    "frame": 8980,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 8998,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9006,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 9026,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9030,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 9033,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 9058,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9071,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 9080,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9096,
+    "joystickPort1": 6
+  },
+  {
+    "frame": 9125,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9130,
+    "joystickPort1": 6
+  },
+  {
+    "frame": 9150,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9155,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 9168,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 9176,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9199,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 9211,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 9221,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9241,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 9245,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9259,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 9297,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9305,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 9344,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9358,
+    "joystickPort1": 10
+  },
+  {
+    "frame": 9396,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9405,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 9410,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 9468,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9481,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 9536,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9551,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 9579,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9594,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 9618,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9628,
+    "joystickPort1": 10
+  },
+  {
+    "frame": 9673,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9686,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 9706,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9715,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 9740,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9755,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 9778,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9792,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 9815,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9832,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 9846,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9862,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 9897,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9917,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 9922,
+    "joystickPort1": 9
+  },
+  {
+    "frame": 9933,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 9997,
+    "joystickPort1": 8
+  },
+  {
+    "frame": 10000,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10059,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 10069,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10080,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 10102,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10122,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 10145,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10161,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 10172,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10178,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 10202,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10213,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 10236,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10255,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 10264,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10270,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 10287,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10308,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 10331,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10347,
+    "joystickPort1": 4
+  },
+  {
+    "frame": 10363,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10374,
+    "joystickPort1": 5
+  },
+  {
+    "frame": 10398,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 10450,
+    "joystickPort1": 0
+  },
+  {
+    "frame": 10466,
+    "joystickPort1": 1
+  },
+  {
+    "frame": 10498,
+    "joystickPort1": 0
+  }
+]

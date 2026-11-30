@@ -36,10 +36,10 @@ public sealed class LightweightBeamSyncTests
         using var m = new LightweightA500Machine();
         m.AdvanceHardwareTo(64 * 454 + 360);
         Write(m, 0x100, 2);
-        m.AdvanceHardwareTo(65 * 454 - 2);
+        m.AdvanceHardwareTo(65 * 454 - 10);
         Assert.True(m.BeamSyncRunning);
-        Assert.Equal(226, m.BeamColorClock);
-        m.AdvanceHardwareTo(65 * 454);
+        Assert.Equal(222, m.BeamColorClock);
+        m.AdvanceHardwareTo(65 * 454 - 8);
         Assert.False(m.BeamSyncRunning);
         Assert.Equal(64, m.BeamLine);
         for (var i = 0; i < 16; i++)
@@ -53,11 +53,27 @@ public sealed class LightweightBeamSyncTests
         m.WriteWord(0xDFF100, 0, ref writeCycle, M68kBusAccessKind.CpuDataWrite);
         Assert.True(m.BeamSyncRunning);
         Assert.Equal(64, m.BeamLine);
-        Assert.True(m.BeamColorClock > 0);
+        Assert.InRange(m.BeamColorClock, 223, 226);
         var nextLine = m.Cycle + 454 - m.BeamColorClock * 2;
+        m.AdvanceHardwareTo(nextLine - 2);
+        Assert.Equal(64, m.BeamLine);
         m.AdvanceHardwareTo(nextLine);
         Assert.Equal(65, m.BeamLine);
         Assert.Equal(0, m.BeamColorClock);
+    }
+
+    [Fact]
+    public void EnablingExternalSyncAfterHorizontalZeroWaitsForTheNextLine()
+    {
+        using var m = new LightweightA500Machine();
+        m.AdvanceHardwareTo(448);
+        Write(m, 0x100, 2);
+        m.AdvanceHardwareTo(454);
+        Assert.True(m.BeamSyncRunning);
+        Assert.Equal(1, m.BeamLine);
+        m.AdvanceHardwareTo(900);
+        Assert.False(m.BeamSyncRunning);
+        Assert.Equal(1, m.BeamLine);
     }
 
     [Fact]
@@ -147,7 +163,7 @@ public sealed class LightweightBeamSyncTests
         Assert.Equal(0x2000u, m.GetPaulaChannelSnapshot(channel).CurrentAddress);
         Assert.Equal(long.MaxValue, m.GetPaulaChannelSnapshot(channel).DmaInputCycle);
         Write(m, 0x100, 0);
-        var input = 1000 + 26 + 4 * channel;
+        var input = 1000 + 8 + 26 + 4 * channel;
         Assert.Equal(input, m.GetPaulaChannelSnapshot(channel).DmaInputCycle);
         m.AdvanceHardwareTo(input + 2);
         Assert.Equal(0x2002u, m.GetPaulaChannelSnapshot(channel).CurrentAddress);
@@ -165,8 +181,8 @@ public sealed class LightweightBeamSyncTests
         Assert.Equal(1000, m.Cycle);
         Write(m, 0xA4, 1);
         Write(m, 0x96, 0x8201);
-        Assert.Equal(1026, m.GetPaulaChannelSnapshot(0).DmaInputCycle);
-        m.AdvanceHardwareTo(1454);
+        Assert.Equal(1034, m.GetPaulaChannelSnapshot(0).DmaInputCycle);
+        m.AdvanceHardwareTo(1008);
         Assert.Equal(1, m.BeamLine);
         m.Reset();
         Assert.Equal(0, m.Cycle);
@@ -182,8 +198,8 @@ public sealed class LightweightBeamSyncTests
         m.AdvanceHardwareTo(1001);
         Write(m, 0x100, 0);
         Write(m, 0x96, 0x8201);
-        Assert.Equal(1026, m.GetPaulaChannelSnapshot(0).DmaInputCycle);
-        m.AdvanceHardwareTo(1454);
+        Assert.Equal(1034, m.GetPaulaChannelSnapshot(0).DmaInputCycle);
+        m.AdvanceHardwareTo(1008);
         Assert.Equal(1, m.BeamLine);
         Assert.Equal(0, m.BeamColorClock);
     }
@@ -224,9 +240,10 @@ public sealed class LightweightBeamSyncTests
     public void DiskAndSpriteSlotsRestartAtTheirBeamPhase()
     {
         using var m = new LightweightA500Machine();
-        m.AdvanceHardwareTo(25 * 454 + 400);
+        // Hold the end of line 24 so the control reload on line 25 is pending.
+        m.AdvanceHardwareTo(24 * 454 + 400);
         Write(m, 0x100, 2);
-        m.AdvanceHardwareTo(26 * 454 + 102);
+        m.AdvanceHardwareTo(25 * 454 + 102);
         Write(m, 0x120, 1); // Sprite 0 at $10000.
         Write(m, 0x122, 0);
         Write(m, 0x96, 0x8230);
@@ -239,11 +256,11 @@ public sealed class LightweightBeamSyncTests
         Assert.Equal(0x10000u, m.GetDiskPointer());
         var resume = m.Cycle;
         Write(m, 0x100, 0);
-        Assert.Equal(resume + 42, m.SpriteDmaNextCycle);
-        m.AdvanceHardwareTo(resume + 14);
+        Assert.Equal(resume + 8 + 42, m.SpriteDmaNextCycle);
+        m.AdvanceHardwareTo(resume + 8 + 14);
         Assert.Equal(0x10002u, m.GetDiskPointer());
-        m.AdvanceHardwareTo(resume + 44);
-        Assert.Equal(resume + 44, m.SpriteDmaLastOutputCycle);
+        m.AdvanceHardwareTo(resume + 8 + 44);
+        Assert.Equal(resume + 8 + 44, m.SpriteDmaLastOutputCycle);
         Assert.Equal(0, m.SpriteDmaLastChannel);
     }
 

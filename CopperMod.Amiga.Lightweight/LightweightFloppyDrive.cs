@@ -21,8 +21,8 @@ internal sealed class LightweightFloppyDrive
     internal const int StandardAdfBytes = 80 * 2 * 11 * 512;
     internal const int HighDensityAdfBytes = StandardAdfBytes * 2;
     private const int LastPreservedCylinder = 83;
-    // Chosen drive-model spin-up time, not a universal drive timing claim.
-    internal const long MotorSpinUpCycles = LightweightPaulaAudio.PalCpuFrequency / 2;
+    // A deterministic midpoint of the reference's modeled READY interval.
+    internal const long MotorSpinUpCycles = 5_872L * LightweightClock.CpuCyclesPerLine;
     private byte[]? _image;
     private byte[][]? _tracks;
     private int[]? _trackLengths;
@@ -195,7 +195,7 @@ internal sealed class LightweightFloppyDrive
                 if (!motor && NextBitCycle != long.MaxValue)
                     _parkedRevolutionCcks = ElapsedRevolutionCcks(cycle);
                 MotorOn = motor;
-                ReadyCycle = motor ? cycle + MotorSpinUpCycles : long.MaxValue;
+                ReadyCycle = motor && Mounted ? cycle + MotorSpinUpCycles : long.MaxValue;
             }
         }
 
@@ -224,6 +224,9 @@ internal sealed class LightweightFloppyDrive
     {
         if (mediaChanged)
         {
+            // A latched MOTOR request can precede insertion. READY follows
+            // the startup of the newly mounted disk.
+            ReadyCycle = MotorOn && Mounted ? cycle + MotorSpinUpCycles : long.MaxValue;
             _parkedRevolutionCcks = BitPosition = 0;
             _revolution = 0;
             _revolutionSeed = _mediaSeed;

@@ -10,6 +10,28 @@ public sealed class LightweightCiaInterruptLineTests
     [Theory]
     [InlineData(4, 14, 1)]
     [InlineData(6, 15, 2)]
+    public void HighLatchWriteStartsStoppedOneShotWithLoadDelay(int latchRegister, int control, byte cause)
+    {
+        var cia = new LightweightCia();
+        cia.Reset();
+        cia.WriteRegister(latchRegister, 4, 0, out _);
+        cia.WriteRegister(control, 0x08, 0, out _);
+        cia.WriteRegister(13, (byte)(0x80 | cause), 0, out _);
+
+        const long highWriteCycle = 6;
+        const long interruptCycle = highWriteCycle + 80;
+        cia.WriteRegister(latchRegister + 1, 0, highWriteCycle, out _);
+
+        Assert.Equal(interruptCycle, cia.GetNextActiveInterruptCycle());
+        Assert.Equal(long.MaxValue, cia.AdvanceTo(interruptCycle - 1));
+        Assert.Equal(interruptCycle, cia.AdvanceTo(interruptCycle));
+        Assert.Equal(0x80 | cause, cia.ReadRegister(13, 0xFF, interruptCycle, out _));
+        Assert.Equal(long.MaxValue, cia.GetNextActiveInterruptCycle());
+    }
+
+    [Theory]
+    [InlineData(4, 14, 1)]
+    [InlineData(6, 15, 2)]
     public void ContinuousTimerHoldsItsReloadForOneEClock(int latchRegister, int control, byte cause)
     {
         var cia = new LightweightCia();

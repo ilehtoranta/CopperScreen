@@ -69,7 +69,7 @@ public sealed class CopperStartTests : IDisposable
     [Fact]
     public void MissingWrongSizeAndAmbiguousRomsHaveRecoveryGuidance()
     {
-        Assert.Contains("512 KiB CopperStart A500", Assert.Throws<FileNotFoundException>(() => CopperScreenCopperStartRom.Read(null)).Message);
+        Assert.Contains(CopperScreenCopperStartRom.Recovery, Assert.Throws<FileNotFoundException>(() => CopperScreenCopperStartRom.Read(null)).Message);
         var path = Path.Combine(_directory, "wrong.rom");
         File.WriteAllBytes(path, new byte[20]);
         Assert.Contains("wrong size", Assert.Throws<InvalidOperationException>(() => CopperScreenCopperStartRom.Read(path)).Message);

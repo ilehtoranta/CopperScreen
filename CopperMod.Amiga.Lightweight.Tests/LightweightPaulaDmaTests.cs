@@ -232,7 +232,7 @@ public sealed class LightweightPaulaDmaTests
     }
 
     [Fact]
-    public void ReloadUsesNewLocationAndLengthAtNextAddressPhase()
+    public void LastWordReadReloadsLocationAndLengthForTheNextRequest()
     {
         using var m = new LightweightA500Machine();
         Configure(m, length: 1, period: 200);
@@ -242,10 +242,19 @@ public sealed class LightweightPaulaDmaTests
         Write(m, 0x0A2, 0x2000, 600);
         Write(m, 0x0A4, 2, 600);
         m.AdvanceHardwareTo(936);
-        Assert.Equal(0x2002u, m.GetPaulaChannelSnapshot(0).CurrentAddress);
-        Assert.Equal(1, m.GetPaulaChannelSnapshot(0).RemainingWords);
+        var last = m.GetPaulaChannelSnapshot(0);
+        Assert.Equal(0x1000u, last.PendingAddress);
+        Assert.Equal((ushort)0x1122, last.PendingData);
+        Assert.Equal(0x2000u, last.CurrentAddress);
+        Assert.Equal(2, last.RemainingWords);
         m.AdvanceHardwareTo(1284);
-        Assert.Equal((ushort)0x3344, m.GetPaulaChannelSnapshot(0).OutputLatch);
+        Assert.Equal((ushort)0x1122, m.GetPaulaChannelSnapshot(0).OutputLatch);
+        m.AdvanceHardwareTo(1390);
+        var reloaded = m.GetPaulaChannelSnapshot(0);
+        Assert.Equal(0x2000u, reloaded.PendingAddress);
+        Assert.Equal((ushort)0x3344, reloaded.PendingData);
+        Assert.Equal(0x2002u, reloaded.CurrentAddress);
+        Assert.Equal(1, reloaded.RemainingWords);
     }
 
     [Theory]
