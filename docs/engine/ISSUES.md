@@ -1084,6 +1084,31 @@ control. A rising PRA latch write with PA7 configured as input changes
 WinUAE's JOY1DAT bit 8 and leaves CopperScreen's bit steady. Confirm the
 input-mode response and transition timing on a physical dongle.
 
+### TLC Lotus II crack intro replay
+
+The bootable repack of the Two Live Crew intro runs on CopperScreen
+`1667da7` with Copper68k 1.5.19 and on WinUAE 6.0.3. Both runs use
+Kickstart 1.3, a PAL OCS 68000, 512 KiB Chip RAM, 512 KiB Slow RAM
+and one floppy drive. The repack and the archived intro executable
+retain their recorded hashes.
+
+The guest scroll index traverses all 1,184 positions, advancing every
+eight fields. Both engines complete the 9,472-field loop. WinUAE's
+observer first records scroll index 1 at field 532 and CopperScreen
+first records it at field 533. All 83 consecutive visible rasters
+from fields 960 through 1,042 match pixel for pixel once reference
+warp is disabled for the capture. Those rasters include all 18 sampled
+logo poses. This replay exercises the earlier OCS DDF phase and
+blitter destination tail corrections on the original intro code.
+
+Both runs accept a mouse press after the scroll wraps and return to
+the AmigaDOS 1.3 prompt by field 11,500. The prompt matches all 201,072
+compared pixels. Native PCM varies throughout the full scroll loop
+and settles to a constant value after the exit. Reference waveform
+alignment remains open because the reference PCM capture produced no
+WAV file. Local evidence is under
+`artifacts/demo-accuracy/tlc-lotus2/current-1667da7/`.
+
 ### Hotbleeps and Eye Qlazer masked Copper WAIT replays
 
 Both titles complete 2,200 sampled fields on CopperScreen `5adff37`
