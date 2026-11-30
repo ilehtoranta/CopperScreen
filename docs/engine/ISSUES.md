@@ -419,8 +419,36 @@ field, raster, CCK, instruction address, register and value.
 The channel-0 and all-channel DMA clears still land on native
 fields 23,567 and 23,578. The player's DMA-enable handler
 reads CIA-B ICR and writes CRA before updating DMACON at
-`$0293B6`. The timing difference that precedes those writes
-remains open.
+`$0293B6`.
+
+The preceding backward copy loop exits at guest PC `$028488`
+in WinUAE field 23,570 and CopperScreen field 23,571. Both runs
+then publish the same `$028DE8` initialization callback at
+`$028AAC` in those fields. Seven fields later each installs the
+same level-six vector, programs CIA-B Timer A for one-shot mode
+with latch `$0180`, reads ICR and clears all four Paula DMA
+channels. The one-field difference is already present at the
+copy loop's exit. Its source remains open.
+
+Starting a stopped CIA one-shot by writing the high latch byte
+now fills the E-clock input pipeline used by a force-load start.
+With latch `$0004`, the boot fixture measures 80 CPU clocks from
+the accepted start write to IRQ for timers A and B on each CIA
+in WinUAE. The previous high-byte path took 44 clocks in all
+four cases. The corrected high-byte path and the force-load
+control both take 80 clocks in all four cases. The two timer
+regressions fail on the old engine and pass with the fix.
+[WinUAE 6.0.3 high-latch timing](https://github.com/tonioni/WinUAE/blob/6030/cia.cpp#L1522-L1564)
+
+In Rampage the corrected CIA-B Timer A asserts IRQ 3,880 CPU
+clocks after the high-byte write in the sampled transition,
+matching the WinUAE interval for latch `$0180`. The Release
+replay reaches the credits at field 38,028. All 838 native
+images match the previous run byte for byte, including all
+433 same-field WinUAE comparisons in the aligned viewport.
+The soundtrack lag still changes by 962 stereo samples
+across the quiet passage. The Lightweight diagnostics pass
+1,676 tests with seven optional skips.
 
 ### Flexible Zoom on PAL OCS
 

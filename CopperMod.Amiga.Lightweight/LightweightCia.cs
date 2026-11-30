@@ -437,7 +437,8 @@ internal sealed class LightweightCia
             if (OneShot)
             {
                 Load(cycle);
-                if (!Running) _toggleHigh = true;
+                if (!Running)
+                    Start(cycle, forceLoad: true);
                 Control |= 0x01;
             }
             else if (!Running)
