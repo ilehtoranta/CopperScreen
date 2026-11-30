@@ -299,6 +299,53 @@ public sealed class LightweightA500MachineTests
         Assert.Equal(20, cycle);
     }
 
+    [Theory]
+    [InlineData(0x00BFFFFEu, false)]
+    [InlineData(0x00BFFFFEu, true)]
+    [InlineData(0x00DFFFFEu, false)]
+    [InlineData(0x00DFFFFEu, true)]
+    [InlineData(0x009FFFFEu, false)]
+    [InlineData(0x009FFFFEu, true)]
+    [InlineData(0x00BFEFFEu, false)]
+    [InlineData(0x00BFEFFEu, true)]
+    [InlineData(0x00FFFFFEu, false)]
+    [InlineData(0x00FFFFFEu, true)]
+    public void MixedBusLongwordMatchesTwoWordPhases(uint address, bool write)
+    {
+        using var scalar = new LightweightA500Machine();
+        using var combined = new LightweightA500Machine();
+        const long start = 20;
+        const uint value = 0xA55A1234;
+        var kind = write ? M68kBusAccessKind.CpuDataWrite : M68kBusAccessKind.CpuDataRead;
+        uint secondAddress = (address + 2) & 0x00FF_FFFF;
+        long wordCycle = start, longCycle = start;
+        ushort high = TransferWord(scalar, address, (ushort)(value >> 16), ref wordCycle);
+        var firstTiming = ((IM68000BusCycleTiming)scalar).GetM68000BusAccessTiming(
+            address, M68kOperandSize.Word, kind, write, start, wordCycle);
+        wordCycle = firstTiming.NextBusCycle;
+        ushort low = TransferWord(scalar, secondAddress, (ushort)(value & 0xFFFF), ref wordCycle);
+        var lastTiming = ((IM68000BusCycleTiming)scalar).GetM68000BusAccessTiming(
+            secondAddress, M68kOperandSize.Word, kind, write, firstTiming.NextBusCycle, wordCycle);
+
+        if (write)
+            combined.WriteLong(address, value, ref longCycle, kind);
+        else
+            Assert.Equal(((uint)high << 16) | low, combined.ReadLong(address, ref longCycle, kind));
+
+        var longTiming = ((IM68000BusCycleTiming)combined).GetM68000BusAccessTiming(
+            address, M68kOperandSize.Long, kind, write, start, longCycle);
+        Assert.Equal(wordCycle, longCycle);
+        Assert.Equal(scalar.Cycle, combined.Cycle);
+        Assert.Equal(lastTiming, longTiming);
+
+        ushort TransferWord(LightweightA500Machine machine, uint location, ushort data, ref long cycle)
+        {
+            if (!write) return machine.ReadWord(location, ref cycle, kind);
+            machine.WriteWord(location, data, ref cycle, kind);
+            return 0;
+        }
+    }
+
     [Fact]
     public void CpuLongwordKeepsItsSecondPhaseAcrossLineAndFieldBoundaries()
     {

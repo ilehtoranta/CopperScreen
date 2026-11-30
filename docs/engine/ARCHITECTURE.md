@@ -306,7 +306,9 @@ The clock completes the partial CCK before continuing steady CCK advancement.
 The CPU uses Copper68k's existing `IM68000BusCycleTiming` contract. An Agnus
 transfer completes after one CCK, while the next CPU address phase remains
 separated by the 68000's four-clock bus cycle. Data readiness and next-bus
-availability are distinct; longword accesses retain their two word grants.
+availability are distinct. A longword that crosses a bus boundary starts its
+second word after the first word's address phase has cleared. The second word's
+bus determines when data is ready and when the CPU can start its next transfer.
 The machine's CPU-word grant returns with the canonical clock at the data
 strobe. Agnus arbitration advances that clock; CIA and non-contended accesses
 advance before their register or memory effect. Callbacks advance to completion

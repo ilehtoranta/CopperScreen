@@ -877,11 +877,12 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         uint address, M68kOperandSize size, M68kBusAccessKind accessKind,
         bool isWrite, long requestedCycle, long completedCycle)
     {
-        if (UsesAgnusBus(address))
+        var lastAddress = size == M68kOperandSize.Long ? unchecked(address + 2) : address;
+        if (UsesAgnusBus(lastAddress))
             return new(completedCycle, completedCycle + LightweightBusArbiter.SlotCycles);
 
-        var cia = DecodeCiaSelect(address);
-        if (cia != CiaSelect.None && (size != M68kOperandSize.Byte || (cia & CiaByteLane(address)) != 0))
+        var cia = DecodeCiaSelect(lastAddress);
+        if (cia != CiaSelect.None && (size != M68kOperandSize.Byte || (cia & CiaByteLane(lastAddress)) != 0))
         {
             // CIA register effects occur at the strobe. The 68000 holds the
             // peripheral bus through the rest of the E-clock transfer.
@@ -889,8 +890,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             return new(peripheralEnd, peripheralEnd);
         }
 
-        return new(completedCycle, Math.Max(requestedCycle, completedCycle) +
-            (size == M68kOperandSize.Long ? 8 : 4));
+        // Two non-contended word phases share the completion stamp. Otherwise
+        // the first phase has already elapsed when the last word completes.
+        var clocks = size == M68kOperandSize.Long && !UsesAgnusBus(address) &&
+            DecodeCiaSelect(address) == CiaSelect.None ? 8 : 4;
+        return new(completedCycle, Math.Max(requestedCycle, completedCycle) + clocks);
     }
 
     public byte ReadByte(uint address, ref long cycle, M68kBusAccessKind accessKind)
@@ -925,11 +929,10 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         GrantCpuWord(address, cycle, out var firstWordCycle, out var firstCompletedCycle);
         var high = ReadWordAt(address, firstWordCycle);
         AdvanceHardwareTo(firstCompletedCycle);
-        var secondRequestCycle = UsesAgnusBus(address)
-            ? firstWordCycle + (2 * LightweightBusArbiter.SlotCycles)
-            : firstCompletedCycle;
-        GrantCpuWord(address + 2, secondRequestCycle, out var secondWordCycle, out var completedCycle);
-        var low = ReadWordAt(address + 2, secondWordCycle);
+        var secondAddress = unchecked(address + 2) & 0x00FF_FFFF;
+        var secondRequestCycle = GetLongwordSecondRequestCycle(address, secondAddress, firstWordCycle, firstCompletedCycle);
+        GrantCpuWord(secondAddress, secondRequestCycle, out var secondWordCycle, out var completedCycle);
+        var low = ReadWordAt(secondAddress, secondWordCycle);
         AdvanceHardwareTo(completedCycle);
         cycle = completedCycle;
         return ((uint)high << 16) | low;
@@ -973,13 +976,22 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         GrantCpuWord(address, cycle, out var firstWordCycle, out var firstCompletedCycle);
         WriteWordRaw(address, (ushort)(value >> 16), firstWordCycle);
         AdvanceHardwareTo(firstCompletedCycle);
-        var secondRequestCycle = UsesAgnusBus(address)
-            ? firstWordCycle + (2 * LightweightBusArbiter.SlotCycles)
-            : firstCompletedCycle;
-        GrantCpuWord(address + 2, secondRequestCycle, out var secondWordCycle, out var completedCycle);
-        WriteWordRaw(address + 2, (ushort)value, secondWordCycle);
+        var secondAddress = unchecked(address + 2) & 0x00FF_FFFF;
+        var secondRequestCycle = GetLongwordSecondRequestCycle(address, secondAddress, firstWordCycle, firstCompletedCycle);
+        GrantCpuWord(secondAddress, secondRequestCycle, out var secondWordCycle, out var completedCycle);
+        WriteWordRaw(secondAddress, (ushort)value, secondWordCycle);
         AdvanceHardwareTo(completedCycle);
         cycle = completedCycle;
+    }
+
+    private long GetLongwordSecondRequestCycle(uint firstAddress, uint secondAddress, long firstGrant, long firstCompletion)
+    {
+        const int wordClocks = 2 * LightweightBusArbiter.SlotCycles;
+        if (UsesAgnusBus(firstAddress)) return firstGrant + wordClocks;
+        if (DecodeCiaSelect(firstAddress) != CiaSelect.None) return firstCompletion + CiaBusTailCycles;
+        if (UsesAgnusBus(secondAddress) || DecodeCiaSelect(secondAddress) != CiaSelect.None)
+            return firstCompletion + wordClocks;
+        return firstCompletion;
     }
 
     public void ResetExternalDevices(long cycle)
