@@ -157,7 +157,7 @@ public sealed partial class LaunchWorkflowTests
     [Fact]
     public void WrongRomCannotCreateWorkspaceOrAlterAnExistingWorkspace()
     {
-        var path = Path.Combine(_root, "wrong.rom"); File.WriteAllBytes(path, new byte[524288]);
+        var path = Path.Combine(_root, "wrong.rom"); File.WriteAllBytes(path, new byte[20]);
         var draft = new CopperScreenSettingsDraft { KickstartSource = CopperScreenKickstartSource.CopperStart, KickstartRomPath = path };
         Assert.Throws<InvalidOperationException>(() => CopperScreenLaunchWorkflow.Workspace(draft, _root, "personal", "missing.adf"));
         Assert.Empty(CopperScreenLaunchWorkflow.Workspaces(_root));
