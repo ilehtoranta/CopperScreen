@@ -877,6 +877,27 @@ leads by 33.3 ms across all 14 sampled windows. The default drive
 position gives the smaller envelope offset. Both comparisons show
 a nearly constant soundtrack offset after loading.
 
+A repeat on CopperScreen `2e71df0` measures 48 kHz stereo PCM through
+field 24,760. In 13 of 14 one-second windows, the reference waveform
+lags the default spindle run by 1,162–1,164 samples (24.21–24.25 ms).
+It leads the 73,628-cell diagnostic run by 1,720–1,722 samples
+(35.83–35.88 ms). The field-20,000 window correlates more weakly and
+shifts by about 0.6 ms from each range. These PCM offsets use the
+reference's field-4,700 recording callback as their time origin.
+
+The cold one-drive bus traces agree on all 165 ordered Paula transfers
+in the first playback field, comparing raster, channel, address and word
+from lines 3 through 308. Both native runs begin with three discarded
+zero-address reads on line 18. WinUAE shows the same three reads. The
+first nonzero word is AUD0 data `D5DF` from `$00DCBE` on line 24.
+Changing only the native parked position moves playback from field
+4,897 to 4,900 and moves the last disk completion from field 4,039 to
+4,041. WinUAE's first playback field is recorded by Lua callback 4,899.
+The initial transfer sequence agrees while the cold-start phase remains
+input-dependent. The exact remaining startup discrepancy is open.
+The capture and comparison scripts are retained locally under
+`artifacts/demo-accuracy/interference/current-2e71df0-waveform/`.
+
 The reference configuration uses WinUAE 6.0.3, PAL OCS, a 68000,
 Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. The comparator behavior
 also follows Commodore's [sprite DMA description](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node00C8.html).
