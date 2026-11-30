@@ -1125,15 +1125,22 @@ through CCK 110, including the two corrected slots, and preserves
 all four sampled framebuffer checkpoints through field 18,000.
 [Copper68k OR correction](https://github.com/ilehtoranta/CopperMod/commit/430db87b9bd22fb40d55d4c806adfd925cb08fea)
 
-The next discrepancy is the `$19` write to CIA-B CRA at
+The stock replays differ at the `$19` write to CIA-B CRA at
 `$BFDE00`. Its strobe is at CCK 111 in CopperScreen and CCK 114
 in WinUAE. The next shared instruction fetch also differs by
 three CCK. This remaining discrepancy affects foreground phase
 before later interrupt entries. On raster 14 the two sampled
 CIA-B accesses differ by eight CCK, the same phase difference
-within the five-CCK E-clock period. Matching the incoming E-clock
-phase is needed to distinguish CIA synchronization from replay
-alignment.
+within the five-CCK E-clock period. Applying `eclockphase 6` in
+WinUAE one field before the sample aligns all three strobes and
+the instruction fetch following the first write. The control
+uses the same disk, ROM and CopperScreen build.
+
+Under that control, `BSET #0,(A6)+` on raster 5 reads the byte
+at `$005D48` at CCK 119 in both engines. WinUAE fetches `$005A56`
+at CCK 121 and writes the byte at CCK 123. CopperScreen writes
+at CCK 121 and refills at CCK 123. This is the next observed
+CPU transfer-order discrepancy.
 
 ## Resolved defects and implemented gaps
 
