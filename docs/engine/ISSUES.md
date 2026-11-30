@@ -500,12 +500,70 @@ The CPU and DMA slot difference behind that gain remains open.
 The copy entry traces and saved states are retained under
 `artifacts/demo-accuracy/rampage/copy-entry-23550/`.
 
+Paired DMA traces place the first handler's `RTE` fetch at
+raster 281, CCK 13 in WinUAE and raster 280, CCK 114 in
+CopperScreen. The copy entry is 203 CCK earlier relative to the
+native beam. In the steady field twelve fields later, both engines
+fetch `RTE` at raster 289, CCK 202. Their first copy iterations
+resume at CCK 158 and 156 of raster 290, respectively. The sampled
+uncontended iterations span 189–191 CCK in both engines. The
+existing byte and word predecrement corrections in the local
+Copper68k development package reproduce all 16,315 native trace
+records in those windows and the same `$0DBA` read at `$5A3F`.
+
+An independent slow-to-Chip RAM copy reproduces the prefetch-order
+difference with both Copper and bitplane DMA active. The no-DMA
+and bitplane-only runs match all 695 CPU transfers in order and
+all 256 destination words. With both DMA channels active, all 128
+destination words match. In the variant that saves registers
+before the copy, WinUAE refills before the first `MOVEA.L` source
+read. CopperScreen refills after that read. The traces and
+standalone fixtures are under
+`artifacts/demo-accuracy/rampage/copy-bus-slot-23479/`.
+
+The fixture also isolates a two-CPU-clock error before the first
+operand read of `MOVEA.L -(An),Am` in Copper68k 1.5.20. Moving
+the address formation clocks ahead of the read aligns the no-DMA
+fixture's first operand at raster 96, CCK 59 and matches the full
+1,529-CCK interval. The control with a register save and three
+bitplanes also matches its 855-CCK interval. Under Copper and
+bitplane contention, the traces still differ in prefetch order.
+WinUAE refills `$031108` during `SUBQ.W` before the first source
+read. CopperScreen refills it during `MOVEA.L`, after reading both
+words. Later in the same iteration, CopperScreen can fetch the
+successor before the `MOVEM.L` stores, and WinUAE fetches it after
+the final store.
+[MC68000 User's Manual, Table 8-1](https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf)
+
+Copper68k main contains the address-formation correction.
+CopperScreen currently resolves the published 1.5.20 package.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/776818ecb9277aae90adc53a94f3f59f19fef7b1)
+
 The native PCM also shows constant levels that change with
 volume writes during the quiet interval, with audio DMA off.
 The waveform becomes dynamic again at native field 23,584.
 The WinUAE WAV stays at zero until its waveform restarts. The
 CPU trace, Chip RAM snapshots and PCM analysis are retained
 under `artifacts/demo-accuracy/rampage/audio-player-23568/`.
+
+The `MOVEA.L` candidate reads the original `$80` at `$0DBA` at
+script count `$5A3F`, agreeing with WinUAE. The ordered audio
+writes now agree for WinUAE watch fields 23,565–23,569. The first
+remaining mismatch is the length written to `AUD0LEN` at PC
+`$0294CC` in WinUAE watch field 23,570 and native field 23,572.
+WinUAE writes `$0689` and CopperScreen writes `$0536`. The
+24,110-field PCM replay still measures a 962-sample lag change
+across the quiet interval. All 7,691 differences from the previous
+native capture in the PCM comparison window fall within the
+held-level interval.
+
+The candidate completes all 38,028 fields with live PCM and an
+RGB match to the retained native credits frame. All 547 focused
+CPU tests and 1,676 engine diagnostics pass, with seven optional
+engine cases skipped. The production solution builds after staging
+the exact filesystem service package from its release archive.
+The candidate replays and comparisons are retained under
+`artifacts/demo-accuracy/rampage/copy-bus-slot-23479/movea-candidate/`.
 
 Starting a stopped CIA one-shot by writing the high latch byte
 now fills the E-clock input pipeline used by a force-load start.
