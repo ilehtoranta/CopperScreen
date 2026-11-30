@@ -1370,8 +1370,7 @@ The [ladder replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer
 extends the route with 224 inputs from boot. It crosses the lower
 corridor, jumps onto the hanging ladder at field 13,766 and reaches
 the passage above it. Leftward input stops at the red lock by field
-13,957 with one life remaining. The locked route and room exit remain
-unverified. Use `--frames 13957` and `--boot-probe-interval 13766`
+13,957 with one life remaining. This replay ends at the lock. Use `--frames 13957` and `--boot-probe-interval 13766`
 with the same original disk and PAL A500 configuration.
 
 The unmodified Release engine from `636b401` reproduces the stepped bitmap
@@ -1380,6 +1379,42 @@ and Chip RAM at both fields. The final bitmap SHA-256 is
 The final CPU, hardware and output fingerprints are
 `0x71E2325497EBAE7B`, `0xBF6D0C1E9C8210AF` and
 `0x4D0E124E142335B8`. No unsupported feature was reported.
+
+#### Surface route and red lock
+
+The [red-lock replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-red-lock-v1.json)
+uses 186 inputs from boot with the same original SPS 2809 disk and
+PAL A500 profile. It crosses the upper gaps and climbs the hanging
+ladder at field 7,666. A falling block forms the foothold by 8,192,
+and drilling the cracked floor exposes a blue potion that is in
+inventory at 8,491. The return route uses the potion to reach the
+ladder, then uses the fallen block to jump into the red-key alcove.
+It collects the key at field 8,826 and uses F1 at 8,969. At field
+9,042 P.P. Hammer is on the far side of the opened lock with five
+lives and 21 treasures still to collect.
+[Independent level recording](https://www.youtube.com/watch?v=pY20HIjkWBk&t=50s)
+
+The `1667da7` Release runner matches the stepped bitmap and Chip RAM
+at fields 8,192 and 8,491 with the corresponding input prefix. With
+the full replay and `--frames 9042 --boot-probe-interval 8826`, it also
+matches both captures at 8,826 and 9,042 byte for byte. The final
+CPU, hardware and output fingerprints are `0xF5A00A963233E1C3`,
+`0x7868B0A4C5042502` and `0xB768221D07932C04`. It reports nonzero
+PCM and no unsupported feature. The Release solution build passed
+with zero warnings. Engine diagnostics passed 1,674 cases with
+seven optional skips.
+
+A separate replay used the first 69 events through field 6,242.
+The unstepped and stepped runs with the same runner binary match
+the bitmap, Chip RAM and machine-state files at 6,113 and 6,242.
+Stock `30bca13` first differs from that control at the 6,113 capture
+in two Chip RAM bytes, at `$3318D` and `$3321D`, with the bitmap and
+board cycle equal. Stock `7a3ebe9` and a `667fdb9` diagnostic build
+with the earlier READY delay both reproduce the stepped Chip RAM.
+The earlier-delay diagnostic and `7a3ebe9` still have different floppy
+bit positions. All variants match Chip RAM again at 6,242. The
+room exit and physical A500 timing remain unverified.
+
 
 #### Kickstart timing with Copper68k 1.5.17
 
