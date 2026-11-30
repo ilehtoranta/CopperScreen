@@ -1318,9 +1318,39 @@ Three 4,000-field WinUAE trials from the field-44,000 savestate
 repeat all 20 sampled frames and level-three vectors from the
 hands-off restore. The trials inject the left button, second-port
 fire and second-port up respectively. A held-up state confirms
-the latter changes JOY1DAT from `$0000` to `$0100`. Later
-progression and the historical foreground INTREQR case still
-require a reproduction.
+the latter changes JOY1DAT from `$0000` to `$0100`. A separate
+probe reads CIA-A PRA as `$FE` with both fire inputs released,
+`$BE` with port 1 held and `$7E` with port 2 held.
+
+The restored foreground renderer runs past the end of its polygon
+list before the fire-button poll at `$BC24`. Its `A0` has passed
+the list base `$0007F3DC` by field 44,020. The saved supervisor
+stack still contains the return to `$BC24` at field 56,000, when
+`A0=$FFE7A02E`.
+
+The WinUAE savestate's CPU trace replays `$0000` for the indexed
+`MOVEM` extension at `$007EBC`, where the saved RAM word is
+`$5000`. Changing that one byte in a diagnostic copy of the
+trace lets the same fire press reach the closing message. The
+original restore remains in the flight scene. The uninterrupted
+WinUAE control matches the original save's Chip RAM and sampled
+PC at field 44,000 and remains in the normal renderer at field
+44,500. The restore controls and prefetch comparison are under
+`artifacts/demo-accuracy/substance/second-mouse-gate`.
+[WinUAE CPU trace playback](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/newcpu.cpp#L414-L495)
+
+Both cold PAL OCS runs reach the closing message with a left-button
+press at field 56,020 and release at field 56,070. CopperScreen
+reads `$BE` from CIA-A PRA in the first flight-exit test at field
+56,021. At field 56,500 both runs have level-three vector `$00600E`.
+The shared 708-by-284-pixel view differs by 118 pixels in the last
+few characters. The CopperScreen diagnostic replay uses local
+Copper68k `1.5.20-dev.memclear.1` and has live PCM. It consumes all
+three presses and reports no unsupported features. Its register trace
+contains no guest INTREQR reads through field 56,500. The historical
+foreground interrupt case remains open. The cold evidence is in
+`reference-flight-cold-56500` and `native-flight-cold-56500` under
+the same artifact directory.
 
 ### Deformations blitter line drawing and closing card
 
