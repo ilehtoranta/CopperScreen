@@ -2775,6 +2775,32 @@ native tests. The full solution restore could not resolve the locked
 `CopperStart.FileSystem.Service` 0.5.0-dev.16 package from the
 available feeds.
 
+### OCS disk completion and pursuit timing
+
+Two Release runs used the same ROM, SPS 0805 disks, 70 inputs and
+Copper68k 1.5.20. The control replaced only the engine assembly, built
+from `443e570` with `LightweightDiskDma.cs` from the parent of `1667da7`.
+At field 18,293 the control matches the earlier `robocop-eor.2`
+pursuit bitmap, Chip RAM and all three fingerprints exactly. The
+unmodified engine reproduces the published-package capture. Both runs
+reached the pursuit with real PCM and no unsupported features.
+
+The first difference in per-field Chip RAM hashes is at field 3,287.
+During the DF0 track 100 read, both variants write `$4952` to `$7474`.
+At cycle 466,848,050, line 179 and CCK 12, the current engine latches
+DSKBLK and discards the queued `$5445`. RAM at `$7476` retains `$2529`.
+The control writes `$5445` there and latches DSKBLK 454 CPU cycles
+later, at CCK 12 on the next line. The trace builds match their paired
+Release bitmap and Chip RAM captures at field 3,500.
+
+Stock cycle-exact WinUAE 6.1 beta 24 also ran this loader. Its track 100
+read requested `$1BFF` words into `$3C7A` and logged `$7476` at
+completion. The reference did not use the same starting disk phase.
+The [WinUAE disk output path](https://github.com/tonioni/WinUAE/blob/bc946ffbb74b1217e023fd7c2d6246bfd6e2de12/custom.cpp#L11694-L11710)
+can log completion before the pointer increment for the current DMA
+slot. The log alone cannot establish the last RAM write or the track
+100 interrupt phase. Exact reference bus timing remains open.
+
 ## Secondary compatibility checks
 
 ### Sly Spy: Secret Agent
