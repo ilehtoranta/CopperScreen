@@ -1147,8 +1147,37 @@ WinUAE slot trace shows five active bitplanes. The discrepancy
 accumulates during the decompression. Its hardware cause remains
 open.
 
-The Hardwired control completes 42,000 fields and matches all 408
-baseline images, the field trackers and PCM. The Release runner builds.
+A standalone MC68000 fixture repeats 512 predecrement byte copies
+with bitplane DMA off and with five low-resolution bitplanes. The
+five-plane runs agree on all 3,200 bitplane fetch slots on the full
+rasters covered by the copy. Copper68k 1.5.20 requests the first
+source byte one CCK early, admitting a slot that the reference
+misses. The shared CPU correction spends the two address-formation
+clocks before the source read and keeps the required fallthrough
+fetch before the predecrement destination write across dispatch
+modes. The local development package matches WinUAE at all 503
+captured copy writes with DMA off and all 496 captured writes with
+five planes. Total elapsed times match at 6,183 and 7,515 CCK.
+The correction is on the shared Copper68k main branch. CopperScreen
+currently resolves its published 1.5.20 dependency.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/173c57b4ed0015b736715daf2cb3d26c770d199f).
+
+The development replay reaches the silent disk intro after 36,000
+fields. The eight sampled credits images match WinUAE, and 142 of
+145 images match the previous CopperScreen replay. The correction
+reduces the lead at the write to `$04C003` from 15,604 to 13,604
+CCK. Scene setup still starts one field ahead. PCM is identical
+to the previous replay from fields 19,860 through 20,140. The
+field-19,902 transient remains open. All 538 CPU behavior tests and
+1,674 engine diagnostic tests pass, with seven optional engine
+tests skipped. The desktop solution restore still requires
+`CopperStart.FileSystem.Service 0.5.0-dev.16`. The fixture, local
+package and replay comparisons are under
+`artifacts/demo-accuracy/interference/predecrement-dma-bb3fbf3/`.
+
+The Hardwired control for the Paula pointer change completes 42,000
+fields and matches all 408 baseline images, the field trackers and PCM.
+The Release runner builds.
 The engine diagnostics report 1,674 passed and seven optional native
 tests skipped. All 186 CopperDisk tests pass. Solution restore still
 requires CopperStart.FileSystem.Service 0.5.0-dev.16, which the
