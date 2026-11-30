@@ -1682,6 +1682,29 @@ of the VERTB latch despite recovering time during the loader.
 The full PCM, register slots, disk pairs and comparison scripts
 are under `artifacts/demo-accuracy/interference/current-lea-4fd278e/`.
 
+The first Kickstart disk arm is already late. In the Interference
+control with disk change cleared before the motor starts, the
+motor-to-arm interval is 3,773,012 CPU clocks, within 268 clocks
+of the WinUAE cold run with the same change-latch state. The
+native first arm remains in field 194. The matching intervals
+put this part of the difference before motor start. In the
+default native replay, Kickstart takes an additional STEP before
+motor start, as in the Made in Croatia boot comparison above.
+
+The arm is unchanged when the native READY deadline moves by a
+field in either direction or is moved past the arm itself.
+The ROM tests disk change at `$FEA1E4` before the arm at
+`$FEA22E`. The opening absolute-long LEA takes 12 clocks with
+its opcode and first extension word already queued, in agreement with
+[Motorola's M68000 User's Manual, Table 9-16](https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf#page=137).
+The 18-clock interval on default startup includes the empty
+queue's entry fetches. Preloading the two words before releasing
+the CPU at the earlier Kickstart reference beam leaves the first disk arm
+at the same clock as the unprimed control at that beam.
+The boot traces, drive snapshots and native probes are retained
+in the `boot-start-winuae`, `boot-ready-winuae` and
+`boot-ready-native` directories of the same capture.
+
 The Hardwired control for the Paula pointer change completes 42,000
 fields and matches all 408 baseline images, the field trackers and PCM.
 The Release runner builds.
