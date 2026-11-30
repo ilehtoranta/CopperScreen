@@ -77,14 +77,14 @@ internal sealed class LightweightClock
     private int _horizontalLimit = CpuCyclesPerLine / CpuCyclesPerColorClock;
     private long _syncStopCycle;
 
-    internal void Reset()
+    internal void Reset(bool longField)
     {
         Cycle = 0;
         Line = 0;
         ColorClock = 0;
         FrameStartCycle = 0;
         FrameNumber = 0;
-        LinesThisField = PalLongFieldLines;
+        LinesThisField = longField ? PalLongFieldLines : PalShortFieldLines;
         _cpuPhase = 0;
         _externalSync = SyncStopped = false;
         BeamCycleOffset = 0;
@@ -92,7 +92,7 @@ internal sealed class LightweightClock
         ColorClocksPerLine = 227;
         PreviousLineColorClocks = 227;
         AlternatingLines = false;
-        _longField = true;
+        _longField = longField;
         _ecsGeometry = false;
     }
 

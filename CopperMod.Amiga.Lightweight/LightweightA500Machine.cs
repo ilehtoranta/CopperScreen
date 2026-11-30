@@ -423,7 +423,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         ThrowIfDisposed();
         _autoconfig?.ResetConfiguration();
         _hdf?.Reset();
-        _clock.Reset();
+        // PAL OCS ROM startup begins with LOF clear. ROM-free workloads
+        // retain their fixed long-field timing contract.
+        _clock.Reset(longField: !_romLoaded || IsEcsAgnus);
         _chipBusLatch = 0;
         _registers.Reset();
         _a1200Io?.Reset();

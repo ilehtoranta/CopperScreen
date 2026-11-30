@@ -1093,6 +1093,32 @@ endpoints leave the FIFO completion rule open. The savestates, drive
 controls and terminal traces are in
 `artifacts/demo-accuracy/demo-mix-05/main-drive-startup-audit`.
 
+Kickstart's PAL OCS boot now starts with LOF clear. The first fields
+have 312 lines, and the guest's VPOSW write can select 313. WinUAE
+6.0.3 begins with LOF clear in the captured savestates and switches
+to long fields during ROM startup. ROM-free workloads retain their
+initial long field.
+[WinUAE hard reset](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/custom.cpp#L6844-L6896)
+
+Measuring from the first Kickstart instruction removes the different
+clock origins. The first CIA-B drive probe is still 8,146 CPU clocks
+earlier than the reference. The first VPOSW write that sets LOF moves
+from 60,922 clocks late to 12,592 clocks late. Motor assertion moves
+47,410 clocks earlier in CopperScreen and remains 36,226 clocks late
+at the corresponding ROM instruction. The two startup memory-clearing
+intervals also have timing differences before the first floppy probe.
+
+The Release Demo Mix 05 replay completes 4,000 fields with live PCM
+and five of 20 same-field captures pixel-exact against the retained
+WinUAE run. All 105 Release captures match the diagnostic short-field
+replay. The ROM reset regression covers the initial short field, the
+guest's selection of a long field and the next reset. In the Release
+controls, the Deformations closing card still matches WinUAE at
+fields 17,500 and 18,000. Rampage reaches the established credits at
+38,028 fields with an identical framebuffer and live PCM. ROM traces
+and Release comparisons are under
+`artifacts/demo-accuracy/demo-mix-05/main-kickstart-probe-audit`.
+
 ### TLC Lotus II live channel transition
 
 An isolated ascending area blit switches from `BLTCON0=$0900`

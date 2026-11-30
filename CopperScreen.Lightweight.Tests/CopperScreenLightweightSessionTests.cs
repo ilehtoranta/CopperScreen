@@ -692,7 +692,9 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
         var limit = DateTime.UtcNow.AddSeconds(5);
         while (Volatile.Read(ref audio.Submissions) == 0 && DateTime.UtcNow < limit) await Task.Delay(10);
         Assert.True(Volatile.Read(ref audio.Submissions) > 0);
-        Assert.InRange(audio.LastSampleCount, 1920, 1924);
+        // This PAL OCS ROM stays in short fields. At 48 kHz, rounding the
+        // cumulative sample clock gives 958 or 959 stereo frames per field.
+        Assert.InRange(audio.LastSampleCount, 1916, 1918);
         Assert.True((await runtime.TogglePausedAsync()).State.IsPaused);
         Assert.Equal(1, audio.DiscardCount);
         Assert.True((await runtime.EjectDiskAsync()).Success);

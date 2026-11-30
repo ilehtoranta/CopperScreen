@@ -402,6 +402,34 @@ public sealed class LightweightA500MachineTests
     }
 
     [Fact]
+    public void PalOcsRomBootStartsShortUntilVposwSelectsLong()
+    {
+        using var machine = new LightweightA500Machine();
+        var rom = new byte[0x40000];
+        BinaryPrimitives.WriteUInt32BigEndian(rom, 0x00080000);
+        BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), 0x00FC0008);
+        BinaryPrimitives.WriteUInt16BigEndian(rom.AsSpan(8), 0x60FE);
+        machine.LoadKickstart(rom);
+
+        Assert.False(machine.IsLongField);
+        Assert.Equal(LightweightClock.PalShortFieldCycles, machine.NextFrameCycle);
+        machine.AdvanceHardwareTo(LightweightClock.PalShortFieldCycles);
+        Assert.False(machine.IsLongField);
+        Assert.Equal(1, machine.CompletedFrames);
+
+        var cycle = machine.Cycle;
+        machine.WriteWord(LightweightA500Machine.CustomBase + LightweightRegisters.Vposw,
+            0x8000, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.True(machine.IsLongField);
+        Assert.Equal(LightweightClock.PalShortFieldCycles + LightweightClock.PalLongFieldCycles,
+            machine.NextFrameCycle);
+
+        machine.Reset();
+        Assert.False(machine.IsLongField);
+        Assert.Equal(LightweightClock.PalShortFieldCycles, machine.NextFrameCycle);
+    }
+
+    [Fact]
     public void VposwSelectsA312LineShortFieldWithoutInventedAlternation()
     {
         using var machine = new LightweightA500Machine();
