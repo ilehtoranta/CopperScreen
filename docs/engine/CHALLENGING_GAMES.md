@@ -2443,6 +2443,12 @@ The run ended at cycle 22,673,132,114 with real PCM and no unsupported
 features. Its CPU, hardware and output fingerprints are
 `0x33F4B7A2AC0FD06B`, `0xFD59095E59AE1F7E` and `0x646423BB89D73AFE`.
 
+The Release runner from `443e570` with published Copper68k 1.5.20 also
+saved all 16 using the same inputs. Both field 158,336 and field 159,556
+matched the earlier bitmaps and Chip RAM byte for byte. The final cycle
+count and all three fingerprints matched as well. The run produced real
+PCM and reported no unsupported features.
+
 ### Egyptian level 8 completion
 
 On the same PAL A1200 and original SPS 0625 disks, the scout leaves
