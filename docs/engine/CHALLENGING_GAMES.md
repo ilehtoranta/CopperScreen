@@ -1418,8 +1418,35 @@ Their start intervals are 204–207 color clocks in WinUAE and
 reads are typically 20 apart in the same sequence. WinUAE reports
 instruction stops rather than the individual transfer slots, so
 these observations leave the exact arbitration difference open.
-The comparison exposes an interval for a standalone A+D copy
-and CPU polling probe.
+
+The game's poll loop reads CIA-A PRA at `$BFE001` twice per iteration
+before sampling the busy bit. The corresponding program bytes agree
+in the two engines. WinUAE's gameplay saves record `CACR=$00000000`.
+[WinUAE CPU state format](https://github.com/tonioni/WinUAE/blob/master/newcpu.cpp#L7290-L7311)
+
+The [standalone polling probe](../../scripts/generate-blitter-poll-probe.ps1)
+starts eight 64-row A+D copies with the display DMA off. Its
+`-Uncached -CiaPaced` variant adds two CIA-A PRA reads and three
+NOPs to each busy poll. Boot the generated ADF with the same PAL
+A1200 profile. Chip RAM at `$040000` holds eight triples of
+big-endian words containing the beam position before the start,
+the poll count and the beam position after the last poll. The
+completion marker is `$BEEF` at `$0401FE`.
+
+All 512 copied words have the expected value in both engines for
+all four variants. The number of polls per copy is:
+
+| Variant | CopperScreen | WinUAE 6.1 beta 24 |
+| --- | ---: | ---: |
+| Default cache setting | 17–18 | 20–21 |
+| `-Uncached` | 7–8 | 6–7 |
+| `-BlitterPriority` | 2 | 2 |
+| `-Uncached -CiaPaced` | 3 | 3 |
+
+The CIA-paced probe still records different beam positions. Its
+poll counts match and the larger gap during the game's rendering
+remains open. The standalone captures are in `standalone-ad-poll/`
+under the local bus-trace evidence.
 
 The local per-field comparison and timing traces are under
 `bulberry-hill-gameplay-reference-b24-input-phase-collision-fine/`
