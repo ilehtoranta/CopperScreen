@@ -467,7 +467,10 @@ applies the MC68010's 40-cycle unsigned multiply and its 40- or
 42-cycle signed multiply, before effective-address cost. The
 corrected local package reaches field 34,000 under default drive
 conditions. Both title cards and all fourteen ending captures
-match WinUAE. All 6,674 sampled starfield border positions are
+match WinUAE. A repeat with the saved WinUAE configuration confirming
+only DF0 fitted also reaches `$030CAA` at field 34,000 on the MC68010
+and matches all sixteen sampled title and ending images. All 6,674
+sampled starfield border positions are
 visible, with color differences where stars overlap the edges.
 The shipped pin remains 1.5.19. The CopperStart filesystem service
 package has an exact dependency on that version and needs a matching
@@ -829,15 +832,35 @@ match WinUAE pixel for pixel. The hidden scene enters and the same joystick
 inputs move and turn the camera in both emulators.
 
 The repeat on CopperScreen `5adff37` with Copper68k 1.5.19 ends
-at the silent disk intro after 36,000 fields. All eight sampled
-credits frames match WinUAE. At a 55-field offset, the spacecraft
-and skull traces match all 968 and 3,132 sprite transfers,
-respectively, including addresses and values. The music interrupt
-handler appears 55 fields earlier in CopperScreen. The sampled
-stereo PCM envelopes show a 1.083-second lead through most of the
-demo and 1.092 seconds in the last window. Matching WinUAE's initial
-stationary floppy position reduces the handler offset by two fields.
-The remaining startup timing difference is open.
+at the silent disk intro after 36,000 fields. The initial reference
+profile kept an empty DF1 fitted because WinUAE's A500 quickstart
+retained its drive type. The effective configuration in the saved
+state reports two drives. Explicit `floppy1type=-1`, `floppy2type=-1`
+and `floppy3type=-1` produce the intended single-drive reference.
+
+The loader starts 132 DMA reads with identical track and request-length
+sequences. With DF1 fitted, the reference probes the empty drive
+after its second track-80 read, delaying the first track-82 read
+by 52 fields. The level-three music handler starts at fields 4,809
+and 4,811 on CopperScreen and WinUAE with one drive. Fitting an
+empty DF1 moves those fields to 4,861 and 4,864. This accounts for
+the earlier comparison's one-second offset. The remaining startup
+alignment varies by a few fields.
+
+The one-drive reference completes 36,000 fields and matches all
+eight sampled credits images. Both runs return to the disk intro
+with different animation phases at the final checkpoint. With
+one drive fitted, the spacecraft capture matches all 968 sprite
+transfers in each of two consecutive fields, and the skull capture
+matches all 3,132 transfers. Both comparisons use the same two-field
+offset as the music handler and include raster, register, address
+and data.
+
+With the matched one-drive profile, the reference stereo RMS envelope
+lags by 25.0 ms in 13 windows from fields 5,500 through 23,500.
+The last window measures 33.3 ms. Normalized correlations range
+from 0.968 to 1.000. These are envelope measurements at 8.33 ms
+resolution. They leave the exact startup and sample phases open.
 
 The reference configuration uses WinUAE 6.0.3, PAL OCS, a 68000,
 Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. The comparator behavior
