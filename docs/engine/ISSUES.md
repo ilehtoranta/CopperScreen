@@ -1138,6 +1138,15 @@ rotates, `DBRA`, and predecrement byte copies. Chip bus grants and
 elapsed timing still require comparison under the scene's DMA load.
 [MC68000 timing tables](https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf).
 
+The first 157 CPU chip-bus transfer addresses after the fade flag
+match in order, with WinUAE 9–11 CCK later. By the write to
+`$04C003` in field 18,811, the gap has grown to 15,604 CCK, about
+4.4 ms. At raster 141, both runs show 16 CCK between two
+consecutive iterations of the predecrement byte copy, and the
+WinUAE slot trace shows five active bitplanes. The discrepancy
+accumulates during the decompression. Its hardware cause remains
+open.
+
 The Hardwired control completes 42,000 fields and matches all 408
 baseline images, the field trackers and PCM. The Release runner builds.
 The engine diagnostics report 1,674 passed and seven optional native
