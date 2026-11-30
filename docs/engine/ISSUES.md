@@ -1112,8 +1112,18 @@ of each drawing batch. Lightweight issues 538 of these writes one
 field earlier and three setup writes two fields earlier. The first
 matched write initializes the fade counter at PC `$032020` in fields
 18,902 and 18,903 respectively. The earlier phase is already present
-in scene setup. The timing of the transition from the preceding
-scene remains open. The trace and comparison are retained under
+in scene setup.
+
+The preceding transition matches by field, order, PC and value for
+1,074 writes to the guest's vertical-blank counter and 67 writes to
+its palette fade level. Both runs set the fade-complete flag at PC
+`$0214F2` in field 18,789. During the ensuing decompression, the
+backward copy at PC `$021874` writes bytes `01` and `00` to
+`$036EAF` and `$036EAE` in field 18,876 in Lightweight and
+18,877 in WinUAE. The trace bounds the first observed field shift
+between the end of the fade and those writes. The CPU and bus
+timing within that interval remains open. The traces and comparisons
+are retained under
 `artifacts/demo-accuracy/interference/scene-phase-effeb42/`.
 
 The Hardwired control completes 42,000 fields and matches all 408
