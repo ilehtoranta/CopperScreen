@@ -1583,6 +1583,22 @@ stepped run. The two Release runs finish at cycle 1,336,289,108 with
 CPU, hardware and output fingerprints `0xC2E49BE8A210452F`,
 `0xA4F14984E35499F2` and `0xD3DC32E9A0F9124F`.
 
+Stock cycle-exact WinUAE 6.1 beta 24 cold-booted the same SPS 2809
+image and replayed the same field-numbered inputs. The reference
+adapter converts the 209 input entries to 250 raw key and joystick
+transitions using WinUAE's direction codes. At reference field 9,406,
+the player stands at the lower shaft with two yellow keys, five lives,
+40 points and 21 treasures still to collect.
+[WinUAE debugger input mapping](https://github.com/tonioni/WinUAE/blob/master/gdb_monitor.cpp#L697-L715)
+
+All 128,000 active display RGB samples match CopperScreen field 9,405,
+including the playfield, player sprite, inventory, scoreboard and timer.
+Compare native x=258–897 and y=54–253 with reference coordinates
+`x - 184` and `2 * y - 52`. The reference PNG SHA-256 is
+`E0085DEFD691374456287EA6E8E400758217F3D9C4AB9A99544E59391EF68602`.
+The reference configuration, raw inputs and captures are in
+`artifacts/challenging-games/pp-hammer/trap-dance-low-crawl-reference-b24-remapped/`.
+
 ### Four-plane chipset contention
 
 Another WinUAE changelog entry identifies bitplane DMA taking blitter slots
@@ -2117,6 +2133,25 @@ The capture SHA-256 values are
 and `8FF1E0B9DC6FC1E9710F097712903752A55AF1BC663511E59CB292451CDCA010`.
 The checkpoint and timed inputs are in
 `artifacts/challenging-games/lemmings-3/next-stage/egyptian-reference-b24-gdb-far-bank/lower-pool-ring-pickup/`.
+
+The normal-mode continuation collected the second bag, built the
+eight-brick bridge from the left bank and crossed it in both directions.
+WinUAE frame 1,504 matches all 512 bridge-surface samples and all
+8,128 samples from the wall above the pool in CopperScreen field
+21,975. The full playfield matches 101,332 of 102,400 RGB samples.
+All 512 bridge samples changed between WinUAE frames 869 and 1,504.
+Use the same transform with WinUAE columns 394–521 and even rows
+312–318 for the bridge, and columns 206–713 and even rows 168–198
+for the wall.
+
+The scout used the spade to open the cell in the same run. The
+prisoner was walking outside the cell by WinUAE frame 2,448.
+At frame 2,530, after moving the reference cursor away, 888 of 945
+aperture samples match CopperScreen field 22,847. The 57 differences
+are confined to x=140–168 and y=284–310 around the CopperScreen
+cursor. The aperture uses x=106–168 and even rows 282–310.
+The bridge and cell captures, comparison and input records are in
+`artifacts/challenging-games/lemmings-3/next-stage/egyptian-reference-b24-gdb-far-bank/`.
 The complete WinUAE normal-mode rescue remains unverified.
 
 #### Egyptian level 2 rescue after the EC020 timing update
