@@ -477,8 +477,59 @@ state at field 200, and in the bitmap at field 1,100. The older
 controls in Chip RAM at field 100 when run without stepping. This
 bounds the differences to early boot.
 
-The Mission 3 boss victory, the Mission 4 boss fight and physical
-A1200 output remain unverified.
+The Mission 3 boss victory and physical A1200 output remain unverified.
+
+### Mission 4 approach to Veenix
+
+The cycle-exact WinUAE 6.1 beta 24 run restored a single-player Mission 3
+opening with `FLEV17` enabled and pressed F4. The Veenix briefing was
+visible at reference field 110. At reference field 2,204, Mission 4's Get
+Ready screen matched all 32,768 scoreboard and 131,584 playfield samples
+from the `443e570` CopperScreen capture at field 19,050. Compare WinUAE
+debugger x=72–713 and even y=36–546 with CopperScreen x=`2 * (x - 16) + 400`
+and y=`(y - 2) / 2 + 27`. The reference PNG SHA-256 is
+`3B446DFC363F1ACEDBF02F466D78BD05476908D50A0238699B17A91DD38EE60D`.
+
+Repeated joystick Fire presses carried the WinUAE run past the armed
+platform at field 7,985 and the metal gantries at field 12,315. The clawed
+boss and its health meter were visible at field 15,207. Each Fire pulse
+held the button for five fields and released it for seven within each
+batch. An input-queue rejection ended the debugger session and
+WinUAE ran forward before reconnection. Resume the aimed
+passes from `mission4-boss-after-pulses.uss` at field 20,122. A 36-field
+Right press moved the player nearer the center. At field 22,322 the boss
+was exploding with an empty health meter. The terrain resumed scrolling
+and brought the large silver robot into view at field 23,228. The captures
+and input batches are under
+`artifacts/challenging-games/banshee/mission1-extended-b24/reference-mission4-b24-checkpoint/`.
+
+The cold `b9cd777` Release runner with Copper68k 1.5.20 reached the same
+Mission 4 opening at native field 19,700. Its BMP matched the `443e570`
+capture byte for byte with SHA-256
+`8BEDB9B1EAD22F8FDBBBF911F42451AAEF365BB03545CB7A4BE9311C7A22E784`.
+The native continuation appends 1,015 Fire presses on port 1 to the
+four-mission tape. The first press is at field 19,720 and they recur
+every 12 fields through field 31,888. Each release is five fields after
+its press. Use `--frames 31900 --boot-probe-interval 19700`.
+
+CopperScreen reached the clawed boss at field 31,900 with both claws
+and the boss health meter visible. After aligning the boss body against
+WinUAE field 16,576, 15,140 of 15,256 sampled pixels matched. This sample
+uses the orange and brown pixels in x=304–571 and y=54–140 of the
+642-by-256 normalized CopperScreen capture (`R > G + 12` and
+`R > B + 16`). The WinUAE body is 16 pixels left and 31 rows higher in
+that sample grid. The captures have different scores, claw positions
+and health meter levels.
+
+The native run ended at board cycle 4,532,959,208 with nonzero PCM and
+no unsupported feature. Its final CPU, hardware and output fingerprints
+are `0x723E8B2B1DE3159A`, `0x3F513123C202E8CF` and `0xEEE0140398B895C8`.
+The final BMP SHA-256 is
+`2AF8B5A1CF9A40309AC67C166C215E2DE52305C67DD6E746A1FE9EEEE7623197`.
+The native evidence is under
+`artifacts/challenging-games/banshee/mission1-extended-b24/release-b9cd777-mission4-pulsed/`.
+Defeating the clawed boss on CopperScreen and completing the mission
+remain unverified.
 
 ## Zool 2
 
