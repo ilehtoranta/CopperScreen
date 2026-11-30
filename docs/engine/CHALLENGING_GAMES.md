@@ -452,6 +452,12 @@ pixels. Chip RAM differed at 82,599 bytes, and the capture was three
 board cycles earlier. The final BMP SHA-256 is
 `3EA78E428B844163BC74D07775C63DAF77015BA9C925F0F8F2125C46F260335B`.
 
+The cold `443e570` Release replay with Copper68k 1.5.20 matches the
+`d26bcb0` replay at field 137,802. The complete bitmap, Chip RAM,
+machine snapshot and AGA display registers match byte for byte at
+board cycle 19,581,845,214. The evidence is in
+`artifacts/challenging-games/banshee/mission1-extended-b24/release-443e570-banshee-official-1520-fortress/`.
+
 Append the [916-event continuation](../../CopperMod.Amiga.Lightweight.Runner/Workloads/banshee-sps0633-mission3-fortress-continuation.json)
 to the original 16,451 inputs in order. The continuation starts at
 field 163,538. Use the original PAL A1200 setup and
@@ -1261,6 +1267,17 @@ The PAL A1200 SPS 0415 Bulberry Hill replay through field 11,861
 retained both captured bitmaps, Chip RAM dumps and machine snapshots.
 Its final CPU, hardware and output fingerprints are
 `0xAAC0A221C0F522C6`, `0x671D6E193D702A2F` and `0xA81DF9B48B1667EB`.
+
+The [130-input Bulberry Hill replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v5.json)
+also matches across the Paula change. The same diagnostic runner with
+the `443e570` and `b9cd777` Release engine assemblies matches the
+complete framebuffer, PCM and board cycle for every one of the
+11,861 PAL fields. The final bitmap, Chip RAM, machine snapshot and
+AGA display state also match the earlier PAL Alice qualification.
+Both runs finish at board cycle 1,685,377,234 with the fingerprints
+above. The SHA-256 field records are in
+`artifacts/paula-output-field-probe/buffered/zool2-pal-*/`.
+
 Sqrxz v1.2 reached the title at field 1,425 at normal disc speed on
 both CD32 profiles. PAL retained its captured state byte for byte.
 NTSC reached the title with different timing and a different phase
@@ -2950,6 +2967,25 @@ full framebuffer and Slow RAM. Chip RAM differs. Of the 961 stereo
 sample pairs, 691 differ in the right channel. All left-channel
 samples match, and the largest right-channel delta is 368 in signed
 16-bit PCM units.
+
+Bounded Paula tracing reproduces both original field-hash logs through
+field 16,080. The first traced state difference is channel 2 accepting
+its final word, `$0000` from `$032810`, at board cycle 2,284,714,910.
+The corrected engine reloads `$05ACA6` and arms the delayed audio
+interrupt at that slot. Both engines still read `$0000` from
+`$05ACA6` on the next channel 2 transfer. They latch the loop
+interrupt at cycles 2,284,716,206 and 2,284,717,726 on `b9cd777`
+and `443e570`, respectively.
+
+The guest disables channel 1 DMA 1,522 cycles earlier on `b9cd777`.
+This removes two channel 1 reads, including the `$FFFD` word from
+`$05C236`, and an earlier channel 2 disable removes another
+`$0000` read. All 830 channel 3 reads match over the trace window.
+The PCM first differs at zero-based pair 270 in field 16,080, on
+the right output that mixes channels 1 and 2. The game-specific
+interrupt observation still needs a phase-aligned WinUAE trace.
+The instrumentation and logs are in
+`artifacts/paula-output-field-probe/robocop-paula-slot-causality/`.
 
 ## Secondary compatibility checks
 
