@@ -230,7 +230,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-NATIVE-015 | Major Motion / Kickstart 3.1 graphics | OPEN; clean CopperStart/Kickstart 1.3 gameplay verified | The same supplied ADF has corrupt title/attract graphics with Kickstart 3.1 through a 36000-field no-input diagnostic. Cause is not assigned to game, ROM or engine. CopperStart and Kickstart 1.3 separately pass bounded driving/fire, pause, abort/restart and sound-toggle replays; CopperStart loading is much slower. See [evidence and limits](COPPERSTART_MAJOR_MOTION_2026-10-23.md). |
 | LWA-BUS-001 | OCS undriven custom-register reads | DENISEID bounded digital model; physical edges OPEN | Previous-CCK DMA data / idle pull-ups implemented for absent `$DFF07C`. Electrical decay, refresh/dummy cycles, coincident edges and other write-only register read side effects are not certified. See [evidence boundary](TOWER_ASSAULT_INVESTIGATION.md#hardware-evidence-and-model-boundary). |
 | LWA-RUNNER-001 | Scripted ZIP-entry media paths on Windows | Corrected 2026-09-26 | Resolve the host archive path separately while preserving `#/` and the entry. Four discriminating tests and the six-title [native regression suite](NATIVE_REGRESSION.md) verify direct ZIP-entry swaps. The [original reproduction](NATIVE_CORPUS_2026-09-21.md#runner-scripted-zip-entry-paths-on-windows) remains historical evidence. |
-| LWA-DISK-001 | Request sampling / slots | Unverified; OPEN | Capture FIFO arrivals around eligible slots. |
+| LWA-DISK-001 | Request sampling / slots | OCS read grant positions measured; coincident edges OPEN | Stable read occupancies of one, two and three request the last one, two and three slots on the line. Six phase cases cover deferred arrivals and exact grants. Capture FIFO arrivals coincident with the H1 sample and DMA enables on hardware. ECS and write request sampling remain open. See [Paula bus capture](https://www.techtravels.org/2026/08/from-flux-to-filenames-335ms-inside-paula/). |
 | LWA-DISK-002 | Final word / completion IRQ | Unverified; OPEN | Tie RAM visibility, countdown and interrupt to a hardware-backed timeline. |
 | LWA-DISK-003 | Cancel / rearm | Unverified; OPEN | Check accepted transfers across cancellation/disable/rearm. |
 | LWA-DISK-004 | Non-WORDSYNC alignment | Unverified; OPEN | Vary start strobe across all bit positions. |
@@ -431,11 +431,11 @@ signal measurements remain open.
 
 ### LWA-DISK-001 — Request sampling and slot ordering
 
-A ready FIFO word uses the next eligible address input at internal H7/H9/HB,
-with RAM output one CCK later at H8/HA/HC. These coordinates do not establish
-hardware request-sampling delay or ordering for FIFO occupancy 1–3. The impact is
-contention and memory visibility relative to CPU/Copper/blitter/display. Close
-with arrival-before/on/after-boundary expectations and focused phase checks.
+The OCS read model samples queued requests at H1. Stable FIFO occupancy of one,
+two or three uses H11, H9/H11 or H7/H9/H11 (decimal). RAM output follows each
+accepted address by one CCK. The PAL A500 bus capture supports this slot order
+for stable occupancies. Hardware checks of arrivals coincident with H1 and of
+DMA-enable edges remain open, along with ECS reads and write request sampling.
 
 ### LWA-DISK-002 — Final word, length and completion interrupt
 
@@ -1685,6 +1685,23 @@ all 3,600 measured fields. The audio and terminal fingerprints differ. The
 historical values remain useful for their original configuration and are
 retained. The full Hardwired replay uses the combined source candidate and
 the development CPU package, whose release and package pin are separate.
+
+The follow-up combines index-aligned ADF tracks, OCS read DMA request
+sampling and insertion-time drive READY handling with an unpublished
+Copper68k timing candidate. All 393,216 hardware-derived multiply cases
+match. The candidate reaches the silent ending loop at 42,000 fields
+with both default drive behavior and recorded WinUAE spindle and READY
+inputs. Both replays match sampled closing images pixel for pixel.
+The sampled late interrupts and first matching closing images align
+with the WinUAE soundtrack within 0.14 ms under the recorded inputs.
+The default drive advances those cues by about one PAL field relative
+to the aligned soundtrack.
+
+Aligning WinUAE's CIA phase reproduces the one-field difference in the
+middle music handoff. The 562 transfers from music service entry to the
+first beam read then agree at the reference's three-CCK coordinate
+offset. The phase alignment is a diagnostic reference condition. The
+engine retains its existing CIA phase.
 
 ## Storage benchmark follow-up, 2026-11-07
 

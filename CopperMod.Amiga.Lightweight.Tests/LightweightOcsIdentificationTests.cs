@@ -191,14 +191,14 @@ public sealed class LightweightOcsIdentificationTests
         machine.WriteCustomRegisterFromCopper(0x024, 0x8002, 0);
         for (var bit = 0; bit < 16; bit++) machine.ReceiveDiskBit(0xCAFE, false, 0);
         machine.WriteCustomRegisterFromCopper(0x096, 0x8210, 0);
-        // Disk address14 / output16; CPU can accept18. For the long read,
-        // the first half occupies14 and the second half follows the DMA write.
-        long cycle = longAccess ? 14 : 16;
+        // Paula requests H11 for the one queued word. The long read
+        // starts at the address phase and samples the latch after disk output.
+        long cycle = longAccess ? 22 : 24;
         if (longAccess)
             Assert.Equal(0xCAFEu, machine.ReadLong(DeniseId - 2, ref cycle, M68kBusAccessKind.CpuDataRead) & 0xFFFF);
         else
             Assert.Equal(0xCAFE, machine.ReadWord(DeniseId, ref cycle, M68kBusAccessKind.CpuDataRead));
-        Assert.Equal(20, cycle);
+        Assert.Equal(28, cycle);
         Assert.Equal(0xCAFE, machine.ReadChipWordDma(0x1000));
     }
 }

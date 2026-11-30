@@ -1,7 +1,7 @@
 namespace CopperMod.Amiga.Lightweight;
 
-// Standard-ADF DMA. FIFO/input/request timing is the bounded H6b2
-// model recorded in LIGHTWEIGHT_A500_ENGINE_PLAN, not a Paula DMAL oracle.
+// Disk serial words queue in Paula, then Agnus accepts a RAM address
+// before the following output phase transfers the word.
 internal struct LightweightDiskDma
 {
     public LightweightDiskDma() { }
@@ -12,6 +12,8 @@ internal struct LightweightDiskDma
     private bool _waitingForSync;
     private bool _pendingCounts;
     private long _inputCycle = long.MaxValue;
+    private bool _readSamplePending;
+    private int _readGrants;
     private uint _pendingAddress;
     private ushort _pendingData;
     private bool _pendingWrite;
@@ -41,7 +43,8 @@ internal struct LightweightDiskDma
         _writeShift = 0;
         _writeShiftBits = _writeBitsRemaining = 0;
         _writeCycle = long.MaxValue;
-        _inputCycle = PendingOutputCycle = NextCycle = long.MaxValue;
+        ClearInputSchedule();
+        PendingOutputCycle = NextCycle = long.MaxValue;
         LastOutputCycle = long.MinValue;
     }
 
@@ -87,7 +90,7 @@ internal struct LightweightDiskDma
         Active = Writing = _waitingForSync = _pendingCounts = false;
         Remaining = _fifoCount = 0;
         _fifo = 0;
-        _inputCycle = long.MaxValue;
+        ClearInputSchedule();
         _writeCycle = long.MaxValue;
         _writeShiftBits = _writeBitsRemaining = 0;
         NextCycle = PendingOutputCycle;
@@ -95,7 +98,11 @@ internal struct LightweightDiskDma
 
     internal void OnDmaconChanged(long cycle, LightweightA500Machine machine)
     {
-        if (!DmaEnabled(machine)) _inputCycle = _writeCycle = long.MaxValue;
+        if (!DmaEnabled(machine))
+        {
+            ClearInputSchedule();
+            _writeCycle = long.MaxValue;
+        }
         else
         {
             ScheduleInput(cycle, machine);
@@ -151,7 +158,7 @@ internal struct LightweightDiskDma
                 {
                     _fifo |= (ulong)shift << (_fifoCount * 16);
                     _fifoCount++;
-                    ScheduleInput(cycle, machine);
+                    ScheduleInput(cycle, machine, beforeReadSample: true);
                     RefreshNextCycle();
                 }
             }
@@ -192,7 +199,13 @@ internal struct LightweightDiskDma
         if (cycle == _inputCycle)
         {
             _inputCycle = long.MaxValue;
-            if (Active && DmaEnabled(machine) &&
+            if (_readSamplePending)
+            {
+                _readSamplePending = false;
+                _readGrants = _fifoCount;
+                _inputCycle = cycle + 24 - 4 * _readGrants;
+            }
+            else if (Active && DmaEnabled(machine) &&
                 (Writing ? Remaining > 0 && _fifoCount < 3 : _fifoCount != 0))
             {
                 _pendingAddress = machine.GetDiskPointer();
@@ -208,7 +221,19 @@ internal struct LightweightDiskDma
                 // Agnus accepts an address and increments its pointer here.
                 // Later register writes cannot retarget this accepted word.
                 machine.SetDiskPointerFromDma(_pendingAddress + 2);
-                if (!Writing) ScheduleInput(cycle, machine);
+                if (!Writing)
+                {
+                    if (_readGrants > 1)
+                    {
+                        _readGrants--;
+                        _inputCycle = cycle + 4;
+                    }
+                    else
+                    {
+                        _readGrants = 0;
+                        ScheduleInput(cycle, machine);
+                    }
+                }
             }
         }
         if (cycle == _writeCycle) StepWrite(cycle, machine);
@@ -220,7 +245,7 @@ internal struct LightweightDiskDma
         Active = _armed = false;
         _fifo = 0;
         _fifoCount = 0;
-        _inputCycle = long.MaxValue;
+        ClearInputSchedule();
         machine.LatchDiskBlock(cycle);
     }
 
@@ -231,16 +256,32 @@ internal struct LightweightDiskDma
     {
         _beamHeld = !machine.BeamSyncRunning;
         _beamOffset = machine.BeamCycleOffset;
-        _inputCycle = long.MaxValue;
+        ClearInputSchedule();
         if (!_beamHeld && DmaEnabled(machine)) ScheduleInput(cycle, machine);
         RefreshNextCycle();
     }
 
-    private void ScheduleInput(long cycle, LightweightA500Machine machine)
+    private void ScheduleInput(long cycle, LightweightA500Machine machine, bool beforeReadSample = false)
     {
         if (_beamHeld || !Active || _inputCycle != long.MaxValue ||
             (Writing ? Remaining == 0 || _fifoCount + (_pendingCounts ? 1 : 0) >= 3 : _fifoCount == 0)) return;
-        if (!machine.IsEcsAgnus) { _inputCycle = NextInputAfter(cycle - _beamOffset) + _beamOffset; return; }
+        if (!machine.IsEcsAgnus)
+        {
+            if (Writing)
+            {
+                _inputCycle = NextInputAfter(cycle - _beamOffset) + _beamOffset;
+                return;
+            }
+
+            // Sample the OCS disk request with the other Paula requests at H1.
+            // Paula fills the last stages first, so a lone word requests H11.
+            var lineStart = cycle - (cycle - _beamOffset) % LightweightClock.CpuCyclesPerLine;
+            var sample = lineStart + LightweightClock.CpuCyclesPerColorClock;
+            var passedSample = cycle > sample || cycle == sample && !beforeReadSample;
+            _inputCycle = passedSample ? sample + LightweightClock.CpuCyclesPerLine : sample;
+            _readSamplePending = true;
+            return;
+        }
         var line = machine.LineStartCycle;
         _inputCycle = line + 14 > cycle ? line + 14 : line + 18 > cycle ? line + 18 :
             line + 22 > cycle ? line + 22 : line + machine.LineCycles + 14;
@@ -287,6 +328,13 @@ internal struct LightweightDiskDma
         if (line + 18 > cycle) return line + 18;
         if (line + 22 > cycle) return line + 22;
         return line + LightweightClock.CpuCyclesPerLine + 14;
+    }
+
+    private void ClearInputSchedule()
+    {
+        _inputCycle = long.MaxValue;
+        _readSamplePending = false;
+        _readGrants = 0;
     }
 
     private void RefreshNextCycle() => NextCycle = Math.Min(_writeCycle, Math.Min(_inputCycle, PendingOutputCycle));

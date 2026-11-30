@@ -11,16 +11,18 @@ public sealed class AmigaDiskLoaderTests
     public void AdfTrackUsesPreviousDataBitAtSectorAndGapBoundaries(int sectorsPerTrack)
     {
         var image = new byte[80 * 2 * sectorsPerTrack * 512];
-        image[(sectorsPerTrack - 1) * 512 - 1] = 1; // Final data bit of the first encoded sector.
-        image[(sectorsPerTrack - 2) * 512 - 1] = 1; // Final data bit before the track gap.
+        image[511] = 1; // Final data bit of the first encoded sector.
+        image[sectorsPerTrack * 512 - 1] = 1; // Final data bit before the index.
         var media = AmigaDiskLoader.FromAdfBytes(image);
 
         var track = AmigaDosTrackEncoder.EncodeTrack(media, cylinder: 0, head: 0);
 
-        Assert.Equal(0xAA, track[0]);
-        Assert.Equal(0x2A, track[0x440]);
-        Assert.Equal(0x2A, track[sectorsPerTrack * 0x440]);
-        Assert.Equal(0xAA, track[sectorsPerTrack * 0x440 + 1]);
+        var gapBytes = 0x2BC * (sectorsPerTrack / 11);
+        Assert.Equal(0x2A, track[0]);
+        Assert.Equal(0xAA, track[1]);
+        Assert.Equal(0xAA, track[gapBytes]);
+        Assert.Equal(0x2A, track[gapBytes + 0x440]);
+        Assert.Equal(0xAA, track[gapBytes + 2 * 0x440]);
     }
 
     [Fact]
@@ -73,14 +75,11 @@ public sealed class AmigaDiskLoaderTests
         Assert.Equal(12_668, AmigaDosTrackEncoder.EncodedTrackByteCount);
         Assert.Equal(expectedTrackBytes, encoded.Length);
         Assert.Equal(101_344, track.BitLength);
-        Assert.Equal(0x44, encoded[4]);
-        Assert.Equal(0x89, encoded[5]);
-        Assert.Equal(0x44, encoded[expectedSectorBytes - 0x440 + 4]);
-        Assert.Equal(0x89, encoded[expectedSectorBytes - 0x440 + 5]);
-        for (var offset = expectedSectorBytes; offset < encoded.Length; offset++)
-        {
-            Assert.Equal(0xAA, encoded[offset]);
-        }
+        Assert.All(encoded[..expectedGapBytes], value => Assert.Equal(0xAA, value));
+        Assert.Equal(0x44, encoded[expectedGapBytes + 4]);
+        Assert.Equal(0x89, encoded[expectedGapBytes + 5]);
+        Assert.Equal(0x44, encoded[expectedTrackBytes - 0x440 + 4]);
+        Assert.Equal(0x89, encoded[expectedTrackBytes - 0x440 + 5]);
     }
 
     [Fact]
@@ -347,9 +346,10 @@ public sealed class AmigaDiskLoaderTests
         }
         else
         {
-            var header = ((track.ReadUInt32AtBit(0x08 * 8) & 0x55555555u) << 1) |
-                (track.ReadUInt32AtBit(0x0C * 8) & 0x55555555u);
-            Assert.Equal(0xFF00090Bu | ((uint)(trackCount - 1) << 16), header);
+            const int gap = 0x2BC;
+            var header = ((track.ReadUInt32AtBit((gap + 0x08) * 8) & 0x55555555u) << 1) |
+                (track.ReadUInt32AtBit((gap + 0x0C) * 8) & 0x55555555u);
+            Assert.Equal(0xFF00000Bu | ((uint)(trackCount - 1) << 16), header);
         }
         if ((trackCount & 1) != 0)
             Assert.Equal(AmigaDosTrackEncoder.CreateUnformattedTrack(), media.ReadTrack(trackCount / 2, 1).EncodedData.ToArray());

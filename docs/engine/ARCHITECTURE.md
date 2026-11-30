@@ -595,6 +595,13 @@ Receive samples eight/nine data bits and a stop bit, with INTREQ RBF acknowledge
 and overrun. Break forces TXD low. Half-bit qualification and interrupt propagation
 are bounded model choices, not measured UART pin timings.
 
+OCS disk reads sample the Paula FIFO at H1 when words are waiting. In decimal,
+one queued word requests H11, two request H9 and H11, and three also request H7.
+Each accepted address has its own RAM output phase one CCK later. Serial input runs
+before request sampling on the owner clock. Arrivals after the sample can
+request the following line. The [PAL A500 capture](https://www.techtravels.org/2026/08/from-flux-to-filenames-335ms-inside-paula/)
+corroborates the grant positions for stable FIFO occupancy.
+
 Disk writes use the existing three-word FIFO and fixed Agnus address/output slots
 in reverse: accept the address, then read RAM at output. Paula emits a cell every
 7 CCKs in FAST or 14 CCKs in slow mode. Serial completion, including the documented
