@@ -1033,6 +1033,21 @@ with the boot probe. The full stage exit and an independent WinUAE
 comparison of this continuation remain open.
 [Bulberry Hill gameplay replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v4.json)
 
+The next continuation passes the hanging light, collects a token beside
+the vertical column and moves into the next electrical hazard area.
+At field 11,861 the HUD shows 460 points, 6% collected and two lives.
+The unmodified `d26bcb0` Release runner with Copper68k 1.5.19 replays the
+130 inputs and matches the stepped bitmap and Chip RAM at field 11,861
+byte for byte. The bitmap SHA-256 is
+`707B9C5CEA0C180FB822D806CF4DAD6A2FDE7A1B771617EC2A229D9D20476200`
+and the Chip RAM SHA-256 is
+`4B5BE53020CDB977A940ADDC7A3BCA0CA53A150011F0E0F6C8F15687956B35B3`.
+The CPU, hardware and output fingerprints are `0xAAC0A221C0F522C6`,
+`0x671D6E193D702A2F` and `0xA81DF9B48B1667EB`. The runner reported no
+unsupported feature. Capture the checkpoint with
+`--frames 11861 --boot-probe-interval 11861` and the boot probe.
+[Bulberry Hill electrical hazard replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v5.json)
+
 ### Restarting AGA bitplane DMA inside the fetch window
 
 At the stationary Bulberry Hill start, the preceding build shifted the
