@@ -2516,8 +2516,21 @@ byte. Its SHA-256 is
 The CPU, hardware and output fingerprints were `0x0BC1BE91B8329CC7`,
 `0x8D10EDAD0037382A` and `0xC551C79F0B03E647`. The runner reported
 no unsupported features. Use `--frames 124293` with `--boot-probe`.
-A current-core replay and independent WinUAE gameplay at this level
-remain unverified.
+
+The unmodified `1667da7` Release runner with Copper68k 1.5.19 cold-booted
+the [3,411-input continuation](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level8-v2.json)
+of the 2,992-input Level 7 rescue. This playthrough saved seven before
+time expired at field 199,282. The game accepted Play Next Level, and
+Level 9 gameplay was visible at field 202,763. Both BMPs and both Chip
+RAM snapshots matched the stepped run byte for byte. Use
+`--frames 202763 --boot-probe <directory> --boot-probe-interval 199282`.
+
+The Level 9 entry BMP SHA-256 is
+`953F9112077D4CAE87EE572302210EC9FA89679B2DCEA5F52666BA483E9DF954`.
+The run ended at board cycle 28,812,933,235 with nonzero PCM and no
+unsupported feature. Its CPU, hardware and output fingerprints are
+`0xCA78ABB039B59E04`, `0xB3A4F6BA7AC4E332` and `0x796BCCC584A44A8D`.
+Level 8 gameplay remains unverified with Copper68k 1.5.20 and in WinUAE.
 
 ## RoboCop 3
 
