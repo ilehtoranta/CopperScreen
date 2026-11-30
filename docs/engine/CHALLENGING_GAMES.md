@@ -140,6 +140,13 @@ respectively. The run ended at board cycle 1,342,769,331 with nonzero PCM
 and no unsupported feature. The CPU, hardware and output fingerprints
 are `0xE523625ADE893814`, `0x223D53E1230C3C69` and `0xABA94B4B11CD6601`.
 
+The same Release runner replayed all 19,700 fields from power-on with
+`--boot-probe-interval 19050`. Mission 4's Get Ready and opening combat
+BMPs at fields 19,050 and 19,700 match `7a3ebe9` byte for byte. The
+run ended at board cycle 2,799,314,831 with nonzero PCM and no
+unsupported feature. Its CPU, hardware and output fingerprints are
+`0xF73AE720BCF37298`, `0xE2A82E09EE87EB4F` and `0xDFC65A4576914863`.
+
 ### Mission 1 twin bombers, carrier deck and storm
 
 CopperScreen `1c47340` and cycle-exact WinUAE 6.1 beta 24 both destroyed the
