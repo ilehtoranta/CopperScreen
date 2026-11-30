@@ -4,20 +4,20 @@
     "net10.0": {
       "Copper68k": {
         "type": "Direct",
-        "requested": "[1.5.18, 1.5.18]",
-        "resolved": "1.5.18",
-        "contentHash": "+cZxvvXY2NfwcixcA10iwzWIznQ0A+IjGucCBJssLUgzLUAB2PRV9MW1+59QeLdWPRQZVkhmFL0KZSkue6N89w==",
+        "requested": "[1.5.19, 1.5.19]",
+        "resolved": "1.5.19",
+        "contentHash": "9hpGtw9pRvXfeGlk5k0BCtdQuJh24LJd+2njdcQcIyPfXQh0bHxgnHaPzCFt6Cq8LqMI43m74qdsYIcPwDvlmg==",
         "dependencies": {
           "CopperFloat": "[1.0.0]"
         }
       },
       "CopperStart.FileSystem.Service": {
         "type": "Direct",
-        "requested": "[0.5.0-dev.14, 0.5.0-dev.14]",
-        "resolved": "0.5.0-dev.14",
-        "contentHash": "YsTchemMngS6YnEmIm4FZZg0jLi7g/ygdlyCUsPV08o72QXX5ZEkwia9n4KneOtm57wcM67vR1yiIc8yzXVYbw==",
+        "requested": "[0.5.0-dev.15, 0.5.0-dev.15]",
+        "resolved": "0.5.0-dev.15",
+        "contentHash": "uXP5CbQ0xBrrLHul+MdC1lDd7wxwJdZWq5ae5SCq5oXdUav7olhzAlrmGHOJyAsAcQTxbP3pzE51cujs+ntzug==",
         "dependencies": {
-          "Copper68k": "[1.5.18]"
+          "Copper68k": "[1.5.19]"
         }
       },
       "CopperFloat": {

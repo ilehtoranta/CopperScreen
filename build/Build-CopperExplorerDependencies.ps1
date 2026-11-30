@@ -14,9 +14,9 @@ try {
         dotnet pack $project -c Release -o $outputPath
         if ($LASTEXITCODE) { throw "Package build failed: $project" }
     }
-    $service = Join-Path $repo 'artifacts/packages/copperstart.filesystem.service/0.5.0-dev.14/copperstart.filesystem.service.0.5.0-dev.14.nupkg'
+    $service = Join-Path $repo 'artifacts/packages/copperstart.filesystem.service/0.5.0-dev.15/copperstart.filesystem.service.0.5.0-dev.15.nupkg'
     if (!(Test-Path -LiteralPath $service)) { throw 'The exact qualified service artifact is required; do not rebuild or substitute it.' }
-    if ((Get-FileHash -LiteralPath $service -Algorithm SHA256).Hash -ne '08586371B683B718121458D1DFAC931070A950B1E5C32CF669EFE2CCFF1D99BB') { throw 'Qualified service artifact hash mismatch.' }
+    if ((Get-FileHash -LiteralPath $service -Algorithm SHA256).Hash -ne 'DADDC241E9C01972F718866119860D0274DD87793768A5B5AFE2FCD9739125FA') { throw 'Qualified service artifact hash mismatch.' }
     Copy-Item -LiteralPath $service -Destination $outputPath -Force
     $fixtureProject = Join-Path $fixturePath 'Fixtures.csproj'
     @'
