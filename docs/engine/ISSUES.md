@@ -1758,6 +1758,18 @@ Lightweight diagnostic suite passes 1,668 tests with seven
 optional skips. CopperScreen's shipped dependency at the time was 1.5.19.
 [Copper68k AND and MOVE corrections](https://github.com/ilehtoranta/CopperMod/commit/de90cde856310af56d78fbd1af20c309a1d61a3f)
 
+On CopperScreen `3fdd5da`, the published Copper68k `1.5.20` and
+the local `1.5.21-dev.interference-predecrement.3` both complete
+18,000 fields with audio and no unsupported features. The
+framebuffer, PCM, Chip RAM, Slow RAM and machine-state
+captures match byte for byte at fields 1, 6,000, 12,000 and
+18,000. The four framebuffers also match the earlier
+`fc097cc` replay. The PCM, RAM and machine-state captures
+at the three later checkpoints differ from that older run.
+At field 18,000 all 201,072 pixels of the aligned 708 × 284
+WinUAE 6.0.3 viewport match the native closing message.
+The foreground CIA E-clock difference remains open.
+
 ### Substance progression after the polygon scene
 
 The Alliance Design and Quartex ADF with SHA-256
