@@ -1759,6 +1759,18 @@ has nonzero audio and the runner reports no unsupported features.
 The Release solution built successfully, and the separate engine
 diagnostic suite passed 1,655 tests with seven optional tests skipped.
 
+The [level 2 v5 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v5.json)
+continues from the retimed level 1 rescue after the floppy READY change.
+The upper and lower bridge captures at fields 25,004 and 28,064 match
+the corresponding v4 bitmaps byte for byte. The unmodified `30bca13`
+Release runner with Copper68k 1.5.19 saves all 21 using 756 inputs.
+Run through field 35,183 with `--boot-probe <directory>` and
+`--boot-probe-interval 5500`. All eight shared bitmap and Chip RAM
+checkpoints match the stepped run. The final result bitmap matches v4.
+The CPU, hardware and output fingerprints are `0x4A4FF4BC3D8CECDC`,
+`0xEF6C4F9B3B94E172` and `0x7B47BC679727741C`, and the runner reports
+no unsupported features.
+
 ### Egyptian level 3 rescue
 
 The original SPS 0625 disks continue from the Egyptian level 2 result
@@ -2219,6 +2231,16 @@ reporting an unsupported feature. CPU, hardware and output
 fingerprints are `0x17CBE0F25A39A641`, `0xBD4A029289E0FCC1` and
 `0x779A90B19138A602`, respectively. The replay covers the pursuit
 opening and camera controls.
+
+The [extended pursuit replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/robocop3-sps0805-movie-chase-v2.json)
+uses 70 inputs through field 18,293 on `30bca13` with Copper68k 1.5.19.
+With the same PAL A500 setup and fitted dongle, the original disks
+reach the suspect view at field 16,000, the cockpit at 16,500, and
+the F9 camera after further steering and throttle inputs at 18,293.
+The final camera shows 87% efficiency and a zero score. The pursuit
+objective remains unverified. The Release run reports no unsupported
+features and ends with CPU `0x8D0F549FDC0C9E7F`, hardware
+`0x69CB6BB3855CBF41` and output `0xC3B7024B5171658B`.
 
 ### Retention after CIA and OCS timing changes
 
