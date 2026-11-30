@@ -599,6 +599,59 @@ raster 2, CCK 118 of the next field. The `AUD0LEN` race against
 the WinUAE write of `$0689` remains open. This replay used a local
 development package. The production build resolves Copper68k 1.5.20.
 
+The wider cold WinUAE trace reproduces all 922 CPU slots in the
+earlier copy-entry capture. At script `$59E6`, CopperScreen reads
+the level-one vector and increments the script counter four CCK
+ahead. Both Copper lists request the interrupt at raster 0, CCK 5.
+The stacked return PC already differs when the interrupt arrives.
+The first change to the offset within the handler is the high-word read of
+`TST.L -(A1)` at `$028D5E`. It requests its source two CPU clocks
+early. The gap grows to 126 CCK at the handler's `RTE` and 203 CCK
+at the copy entry. The probe uses the same one-drive PAL configuration
+and ADF SHA-256 `470DF16CF52DC7B028E850CAF7F2EE7C1992C764EF821F31DEEE9BA1CBC6C08E`.
+
+In the control at script `$59E4`, the vector and script count
+transfers occupy the same slots. An `ADD.W D0,(A0)` at `$02907C`
+reads `$029070` at raster 1, CCK 37 in both engines. WinUAE refills
+`$029080` before writing `$029070`. CopperScreen reverses the two
+transfers. The regression checks a following immediate operand that
+is overwritten by the add. Both dispatch tables and the scalar
+interpreter preserve the prefetched value after the correction, with
+zero and ten wait clocks on the operand read.
+[WinUAE cycle-exact arithmetic generator](https://github.com/tonioni/WinUAE/blob/6030/gencpu.cpp#L5611-L5681)
+
+The `TST.L` correction moves address formation ahead of the high-word
+request and keeps the existing low-word and IPL phases. Without it,
+the request occurs at CPU clock 16 instead of 18 in all three
+interpreter paths. The regression verifies that the low-word read and
+subsequent fetch each follow four CPU clocks apart. The bus traces
+for both fields are under
+`artifacts/demo-accuracy/rampage/copy-handler-23479/`.
+
+The standalone A500 fixture isolates both operations. The baseline
+uses the updated immediate value `$0005` after `ADD.W` and reads the
+first `TST.L` word two CCK after the queued opcode fetch. The candidate
+uses the prefetched `$0004` and waits three CCK, matching the WinUAE
+result and all 30 recorded transfer identities. The fixture and
+comparison are under `copy-handler-23479/operand-fixture/`.
+
+The local package with both corrections completes 38,028 fields
+with nonzero PCM and a byte-identical credits BMP. The first copy
+entry moves 16 CCK later to native raster 282, CCK 26, which is
+187 CCK ahead of WinUAE. The sample length mismatch persists.
+The player writes `$0536` to `AUD0LEN` at native field 23,572,
+raster 2, CCK 110. The reference still writes `$0689`.
+The candidate passes 559 focused CPU tests and 1,676 engine
+diagnostics, with seven optional cases skipped. The production
+Release build passes with the published Copper68k 1.5.20 package.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/c44648f742abc14e098796df7d9533cfec51d12c)
+
+A later prefetch-order difference occurs at `MULU.W (4,A0),D3`
+at `$03F63E`. WinUAE reads `$03F08A` before fetching `$03F644`.
+CopperScreen can refill `$03F644` first when the instruction
+starts without its displacement in the queue. The preserved bus
+comparison is in `copy-handler-23479/mulu-order.txt`.
+
 Starting a stopped CIA one-shot by writing the high latch byte
 now fills the E-clock input pipeline used by a force-load start.
 With latch `$0004`, the boot fixture measures 80 CPU clocks from
