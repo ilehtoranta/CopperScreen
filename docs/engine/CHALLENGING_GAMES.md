@@ -2608,6 +2608,40 @@ hardware and output fingerprints were `0x3E2A6239F5C364CD`,
 built with the retained local FileSystem Service feed. The separate
 engine diagnostics passed 1,629 tests with seven optional skips.
 
+### Postincrement EOR prefetch during boot
+
+The original SPS 0805 disks reach Guru `0000000B.00C01570` before
+the protection check on the PAL A500 with Copper68k 1.5.19.
+The result repeats with the dongle fitted and unplugged, and with
+scalar CPU execution. The predecessor of the short-field boot change
+`49592d8` reaches the title with the same ROM and disk images.
+
+The two startup variants produce identical decompressed code at
+field 416. In the short-field run, a Chip RAM wait changes the
+prefetch phase. The word-sized postincrement EOR at `$8D6C` writes
+`$62B1` to `$8D6E` before the successor refill. Executing that
+replacement word takes the guest away from the expected instruction
+sequence and eventually into the line-F exception. Controls that keep
+or discard the last disk DMA word both reproduce the failure.
+
+The [68000 EOR prefetch probe](../../scripts/generate-68000-eor-prefetch-probe.ps1)
+boots on the same PAL A500. It modifies a word that the 68000 is
+about to execute and records D0 and the modified RAM word at chip
+address `$70000`. Generate the disk with
+`./scripts/generate-68000-eor-prefetch-probe.ps1 -Path eor-prefetch.adf`.
+Stock WinUAE 6.1 beta 24 and a local Copper68k
+build with prefetch between the operand read and write return
+`$3E00, $7071` in all eight cases. Copper68k 1.5.19 returns
+`$0071, $7071`. The last word is the completion marker `$600D`.
+
+The development package `1.5.20-dev.robocop-eor.1`, built from
+1.5.19 with the EOR change, reaches the Movie Adventure pursuit at
+field 18,293 with the fitted dongle and shows Access Denied at
+field 3,000 with it unplugged. It uses the original 70-input script
+and PAL A500 configuration above. The production dependency remains
+Copper68k 1.5.19. The pursuit objective and physical A500 timing
+remain unverified.
+
 ## Secondary compatibility checks
 
 ### Sly Spy: Secret Agent
