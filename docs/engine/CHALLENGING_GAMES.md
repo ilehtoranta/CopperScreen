@@ -531,7 +531,54 @@ The final BMP SHA-256 is
 `2AF8B5A1CF9A40309AC67C166C215E2DE52305C67DD6E746A1FE9EEEE7623197`.
 The native evidence is under
 `artifacts/challenging-games/banshee/mission1-extended-b24/release-b9cd777-mission4-pulsed/`.
-Defeating the clawed boss on CopperScreen remains unverified.
+
+### CopperScreen flight beyond the clawed boss
+
+The `b9cd777` Release runner repeated the input from power-on and
+continued the same Fire pulses through field 45,988. Right was held
+from field 36,968 through 37,003 while firing. Use `--frames 46000`
+with `--boot-probe-interval 6380`. The replay reproduced the field
+31,900 bitmap, Chip RAM and machine-state snapshot byte for byte.
+
+The continued replay defeated the clawed boss and showed the silver
+robot at field 38,280, with `BPLCON0` at `$7201`. WinUAE reached the
+same section at local field 563 after restoring
+`mission4-boss-final-pulses.uss`. In the normalized 642-by-256 grids,
+the WinUAE playfield is offset by 76 pixels right and four rows down.
+All 11,926 RGB samples in the rectangle around the visible robot
+(x=214–391, y=0–66) and all 9,270 samples in a floor rectangle
+(x=352–557, y=75–119) match. Across the shared playfield at x=130–565
+and y=0–251, 106,001 of 109,872 samples match. The remaining differences
+follow the player and projectile positions. The WinUAE comparison
+capture `frame-076.png` has SHA-256
+`68FF878C42825ACE63C43104357434A1D6F2974EFCE5690763E13C8101EE5FAE`.
+
+CopperScreen continued through the electrical barriers at field 44,660.
+`frame-090.png`, at WinUAE local field 125 after restoring
+`mission4-late-05.uss`, matches all 16,470 RGB samples around the
+blue laser (x=180–301, y=35–169). Align WinUAE 99 pixels right.
+At native field 46,000 the replay reached the circular installation on
+the base approach. Compare WinUAE `frame-082.png` at local field 491
+after restoring `mission4-late-06.uss`. Align it 157 pixels right and
+four rows down. The installation rectangle (x=194–317, y=8–79)
+matches all 8,928 RGB samples. The shared playfield matches 87,240
+of 89,460 samples.
+
+The native replay reported nonzero PCM and no unsupported feature
+at the last capture. The final CPU, hardware and
+output fingerprints are `0x0364EDBE50D42BE5`, `0xDBE5117F6731E0D1` and
+`0xAEF921E6ACA725A3`. The native captures and input tape are under
+`artifacts/challenging-games/banshee/mission1-extended-b24/release-b9cd777-mission4-aimed/`.
+
+The unmodified `7961cd1` runner replayed this same tape after the CIA
+one-shot startup correction `edd5d17`. All nine captured bitmaps and
+program counters match. Field 1 has the same board cycle and Chip RAM.
+The other eight captures are 40 board cycles later. Chip RAM differs
+at 201 bytes at field 6,380 and 12,676 bytes at field 46,000. The last
+capture has nonzero PCM, with CPU, hardware and output fingerprints
+`0x9989C35DE4F12F2D`, `0x87F505AB668D7D61` and `0xC85821D3F5374DE7`.
+The paired run is under
+`artifacts/challenging-games/banshee/mission1-extended-b24/release-7961cd1-mission4-aimed/`.
 
 ### Forward Command Base and timed pursuit
 
