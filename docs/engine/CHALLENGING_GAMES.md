@@ -2730,9 +2730,29 @@ using the published dependencies and using the trial CPU package with
 private service package updates the exact CPU dependency in its metadata.
 Its service assembly matches published `0.5.0-dev.15` byte for byte,
 including the embedded ROM. Both builds passed the same 324 desktop
-disk-image and file-viewer tests and 186 CopperDisk tests. The production
-pin remains Copper68k 1.5.19. The pursuit objective and physical A500
-timing remain unverified.
+disk-image and file-viewer tests and 186 CopperDisk tests.
+
+### Published Copper68k 1.5.20
+
+CopperScreen `443e570` built the Release runner with the published
+Copper68k 1.5.20 package and locked restore. The same PAL A500, original
+SPS 0805 disks and 70-input workload entered Movie Adventure pursuit
+with the dongle fitted. The F9 camera showed 57% efficiency and zero
+score at field 18,293. The run ended at cycle 2,599,291,496 with real
+PCM and no unsupported features. The CPU, hardware and output
+fingerprints were `0xEEA3773C53746FE7`, `0x586CE3B825501133` and
+`0xE24AF6EB43796195`.
+
+Six of the eight fitted captures matched the earlier `robocop-eor.2`
+bitmaps. The pursuit captures at fields 18,000 and 18,293 differed.
+The unplugged control showed Access Denied at field 3,000, with both
+recorded bitmaps and Chip RAM images matching the previous control.
+The pursuit objective and physical A500 timing remain unverified.
+
+Engine diagnostics passed 1,674 tests and skipped seven optional
+native tests. The full solution restore could not resolve the locked
+`CopperStart.FileSystem.Service` 0.5.0-dev.16 package from the
+available feeds.
 
 ## Secondary compatibility checks
 
