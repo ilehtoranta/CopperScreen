@@ -1312,6 +1312,38 @@ package. The probe and full replays are in
 `artifacts/demo-accuracy/made-in-croatia/absolute-long-ipl/` and the
 adjacent `main-absolute-ipl-demo-*` directories.
 
+The `2aa402f` indexed-destination development package on CopperScreen
+`ebb8f27` also matches all seventeen extended interrupt return PCs
+on both CPU profiles. Both one-drive cold replays complete 34,000
+fields at `$030CAA` with interrupts and audio DMA disabled. Each
+matches its two title-card captures and all fourteen ending
+captures against the corresponding WinUAE run. All 6,674 sampled
+reference starfield border pixels are visible on MC68000 and all
+6,658 on MC68010. The full fixed-field totals are 30 of 136 and 19
+of 136 respectively.
+
+The MC68000 run still installs the demo vector `$03007C` in field
+208 versus WinUAE field 207. Both share the earlier Kickstart
+transitions at fields 17 and 58. The subsequent vector change to
+`$00011C` also remains one field later, at 1,396 versus 1,395.
+All 270 sampled opening viewports match the archived native run.
+The first WinUAE viewport difference is at field 17. Of native
+fields 208–270, nine match a reference image within eight fields.
+All nine matches are at the same field.
+
+The MC68000 audio replay records 28,940,852 stereo sample frames
+through field 30,100. Its cycles and PCs match the full replay at
+all 121 shared checkpoints. Native output first becomes nonzero
+in field 208. Eight sampled WinUAE waveform windows, from fields
+500 through 30,000, estimate an end-aligned native lag of
+20.292–20.312 ms with three to eight strongly correlated segments
+per window. The field-27,500 window has one usable match at 19.854 ms.
+The approximately one-field lag persists while the sampled opening,
+title and scene images follow their own field alignment.
+
+Captures and comparisons are under
+`artifacts/demo-accuracy/made-in-croatia/candidate-2aa402f/`.
+
 ## Disk assumptions
 
 ### LWA-DISK-001 — Request sampling and slot ordering
