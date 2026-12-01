@@ -1174,6 +1174,20 @@ With the same engine source, Copper68k 1.5.22 reproduces the first
 52 CPU clocks earlier than 1.5.23 at the same PC `$03477E`.
 The early waveform difference therefore follows the CPU package.
 
+The native traces for fields 5,853–5,873 contain 438 audio and DMACON
+register writes in the same order and with the same values. Sixty-seven
+writes move between fields 5,859 and 5,863. All 12,012 Paula DMA reads
+retain the same cycle, channel, address, data and reload flags. Both
+packages also match the 272 ordered WinUAE writes in the watch trace.
+
+The two complete WinUAE bus fields align through the Copper's
+`DMACON=$82A0` write at raster 0, CCK 5. The first changed native audio
+write is `AUD0VOL=$0040` at `$0299F0`. At raster 97 it moves from CCK 61
+to CCK 67 with 1.5.23. WinUAE writes at CCK 135, leaving a 68-CCK lead
+in 1.5.23. The WinUAE debugger stopped during its third field dump. The
+first two complete fields and both native traces are retained under
+`artifacts/demo-accuracy/copper68k-1.5.23/`.
+
 Hardwired completes both disks and reaches the silent ending at field
 42,000 with PC `$03D308`. Four of seven images match the earlier
 `e2b8789` replay, including the final image. Three images and the
