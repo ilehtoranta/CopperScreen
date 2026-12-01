@@ -249,7 +249,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-DISK-010 | Receiver-window phase | Approximation; OPEN | Measure FAST changes, window completion and readback phases. |
 | LWA-DISK-013 | Preserved IPF receiver / native compatibility | Implemented bounded model; OPEN | Full Contact completes a disk-two fight replay; Beast responds to outdoor game controls after a correctly timed swap. Thunderbolt now passes protection and enters gameplay; disk-two handling remains unverified. Verify density/weak/no-flux against independent hardware traces; bounded native success is not receiver certification. |
 | LWA-CPU-001 | 68000 trace exception in pinned Copper68k | Fixed in stable pin | Stable Copper68k `1.4.1` retains the trace correction and validated locality changes. `1.4.1-trace.1` passed scalar/batched vector-9 integration and Thunderbolt protection. Source belongs to CopperMod; the current package is on NuGet.org. See [CPU_TRACE.md](CPU_TRACE.md) for package history, architecture and coverage. |
-| LWA-CPU-002 | CPU bus-transfer spacing / prefetch order | Shared CPU fixes landed. Package integration and broader ordering remain open. | The shared core fetches aligned instruction longwords for the A1200 and advances the queue before immediate MOVE stores. The [ZooL 2 EC020 follow-up](CHALLENGING_GAMES.md#ec020-fetch-order-around-the-pointer-write) verifies that order independently of custom DMA. For the 68000, the shared core also [orders JSR target fetches around return-address writes](https://github.com/ilehtoranta/CopperMod/commit/db4b6e622348228c45c1952a56d0900fbf0a3324) and [samples IPL between the operand word reads for CLR.L, NEG.L, NEGX.L and NOT.L](https://github.com/ilehtoranta/CopperMod/commit/6056949e08ad984eb6709dd72821efeef08aa8b5). CopperScreen pins Copper68k 1.5.20, which predates these fixes. See [the four-clock bus spacing correction](LOTUS_III_CPU_BUS_TIMING_2026-09-25.md) for the original discrepancies. |
+| LWA-CPU-002 | CPU bus-transfer spacing / prefetch order | Published CPU fixes integrated. Broader ordering remains open. | The shared core fetches aligned instruction longwords for the A1200 and advances the queue before immediate MOVE stores. The [ZooL 2 EC020 follow-up](CHALLENGING_GAMES.md#ec020-fetch-order-around-the-pointer-write) verifies that order independently of custom DMA. For the 68000, the shared core also [orders JSR target fetches around return-address writes](https://github.com/ilehtoranta/CopperMod/commit/db4b6e622348228c45c1952a56d0900fbf0a3324) and [samples IPL between the operand word reads for CLR.L, NEG.L, NEGX.L and NOT.L](https://github.com/ilehtoranta/CopperMod/commit/6056949e08ad984eb6709dd72821efeef08aa8b5). The Copper68k 1.5.21 pin incorporates these fixes. See [the four-clock bus spacing correction](LOTUS_III_CPU_BUS_TIMING_2026-09-25.md) for the original discrepancies. |
 | LWA-CPU-003 | Additional CPU models / pinned dependency readiness | Experimental 68EC020/68020 prerelease published; broad conformance OPEN | Copper68k `1.4.2-ocs020.52` corrects Chip RAM instruction caching and extended MOVE source decoding, with tested continuation forms. Both models complete the original 18,000-field Lotus III script through a driving demo and menus; 95 captured files match across 68020 normal/scalar and EC020 normal. The 68000 replay retains all 95 baseline files. See the [correction, release and limits](LOTUS_III_020_CACHE_2026-09-26.md), retained [lost-edge investigation](LOTUS_III_020_INVESTIGATION_2026-09-26.md) and [initial implementation](CPU_OPTIONS_IMPLEMENTATION_2026-09-26.md). Player-controlled racing, full compatibility and physical timing remain unverified. Experimental 030/040 are now available with the cache corrections and native checks in [the newer CPU record](CPU_OPTIONS_030_040_060_2026-09-27.md). 68010 and 040 JIT are now integrated through the Copper68k 1.5.3 release; 060 desktop OS validation remains open. See [current CPU support](CPU_SUPPORT.md). |
 | LWA-CPU-004 | 68060 guest FPU and OS task frames | VERIFIED for the native Kickstart 3.1 fixture | SetPatch and MuLib 46.4 enable the FPU and preserve task state across waits and preemption. Copper68k 1.5.7 fixes the double address update on the tested unimplemented `FCOS.S` postincrement and predecrement forms. See the [A1200 FPU replay](CPU_SUPPORT.md#a1200-fpu-replay-for-copper68k-157) and [earlier native frame evidence](CPU_OPTIONS_030_040_060_2026-09-27.md). |
 | LWA-CPU-008 | MMU/fault continuation and physical CPU conformance | OPEN: translation implemented; recovery incomplete | 040/060 three-level paging, 4/8 KiB pages, permissions, timed U/M updates, PFLUSH/PTEST/PLPA and translated fault stacks are implemented. Complete 010 internal format-8 restart, 040 format-7 writeback/continuation, partial operand recovery, 030 PMMU, external 68881/68882 and physical cache/pipeline timing remain open. General-purpose virtual-memory OS operation is not qualified. See [scope and tests](CPU_SUPPORT.md). |
@@ -290,7 +290,9 @@ Stack regressions cover LINK and PEA write order, UNLK and RTR state after
 rejected reads, and both target fetches on RTS and RTR. CopperScreen's
 Release build and 1,713 diagnostics passed with the local Copper68k
 1.5.21-dev.access-errors.62 package on host commit `1ce3d83`. Five
-optional diagnostics were skipped. The production pin is Copper68k 1.5.20.
+optional diagnostics were skipped. With the published Copper68k 1.5.21
+pin, the locked Release build and 1,719 diagnostics passed on host
+commit `d216000`. Five optional diagnostics were skipped.
 [Destination arithmetic](https://github.com/ilehtoranta/CopperMod/commit/c6270d1495e7a24d80e575fb2cf5485264649237)
 [Paired operands](https://github.com/ilehtoranta/CopperMod/commit/84cfa19b34d00d79e75f5fa9ffb8b33d475ce354)
 [Source arithmetic and compares](https://github.com/ilehtoranta/CopperMod/commit/6f30b418a387857aa63dab7f46d48f9879369b6b)
@@ -553,7 +555,7 @@ the final store.
 [MC68000 User's Manual, Table 8-1](https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf)
 
 Copper68k main contains the address-formation correction.
-CopperScreen currently resolves the published 1.5.20 package.
+The production build used Copper68k 1.5.20 when this comparison was recorded.
 [Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/776818ecb9277aae90adc53a94f3f59f19fef7b1)
 
 The native PCM also shows constant levels that change with
@@ -614,7 +616,7 @@ The foreground initializer writes `$0536` to `$02A7BA` at raster
 308, CCK 15 of native field 23,571, and Paula receives `$0536` at
 raster 2, CCK 118 of the next field. The `AUD0LEN` race against
 the WinUAE write of `$0689` remains open. This replay used a local
-development package. The production build resolves Copper68k 1.5.20.
+development package. The production build used Copper68k 1.5.20 when this replay was recorded.
 
 The wider cold WinUAE trace reproduces all 922 CPU slots in the
 earlier copy-entry capture. At script `$59E6`, CopperScreen reads
