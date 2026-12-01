@@ -880,6 +880,32 @@ at the foreground countdown reset. Its earlier execution on the
 native replay remains open. The PCM and cold-boot traces are in
 `artifacts/demo-accuracy/rampage/main-2079c5e-audio-transition/`.
 
+The paired cold initializer traces on `dd3bfbc` and WinUAE 6.0.3
+put the lead at the return from the preceding copy. The final
+`$028446` fetch and the `$028488` return fetch are each 303 CCK
+early in CopperScreen on field 23,572, paired with WinUAE field
+23,570. The first initializer fetch at `$028DF0` is 304 CCK early.
+That lead narrows to 229 CCK by the first fetch of the last loop at
+`$028F66`, which fills the 256-byte table at `$02A616`. The first
+249 same-field loop fetches differ by 227–229 CCK. The native run
+reaches the countdown reset before vertical blank. WinUAE resumes
+the loop after its display interrupt, at raster 290 of the next
+field, and resets the countdown there. That interruption expands
+the lead from about one scanline to nearly a field.
+
+A diagnostic control delays only the first `$028DF0` fetch by
+608 CPU clocks, placing it at WinUAE's beam position. The countdown
+store moves to native field 23,579, raster 291 CCK 61, after the
+display interrupt. The PCM through the preceding field is identical
+to the baseline. In the 24,110-field control, all six measured windows
+on each side of the quiet passage correlate at the same lag of
+1,294 stereo samples. The baseline changes from 1,294 to 333.
+The recorded copy prefetch counts first differ on paired fields
+23,498 and 23,500, with 27 in WinUAE and 29 in CopperScreen.
+The cause of the earlier copy completion remains open. The control
+and paired trace are in
+`artifacts/demo-accuracy/rampage/main-dd3bfbc-initializer/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
