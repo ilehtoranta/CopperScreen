@@ -174,6 +174,7 @@ internal sealed partial class MainWindow : Window
 	private bool _mouseGrabWaitingForCenter;
 	private bool _mouseGrabRecenterPending;
 	private IPointer? _mouseGrabPointer;
+	private bool _mouseGrabRecapturePending;
 	private Point? _mouseGrabCenterFramebufferPoint;
 	private PixelPoint? _mouseGrabCenterScreenPoint;
 	private CopperScreenDebugSnapshot? _visibleDebugSnapshot;
@@ -388,6 +389,10 @@ internal sealed partial class MainWindow : Window
 		_presenter.PointerReleased += (_, args) =>
 		{
 			UpdateMousePort(args);
+			if (_mouseGrabPointer == args.Pointer)
+			{
+				PreserveMouseGrabOnButtonRelease(args.Pointer);
+			}
 			args.Handled = true;
 			PresentFrame(catchUpAudio: false);
 		};
@@ -401,7 +406,13 @@ internal sealed partial class MainWindow : Window
 		KeyDown += OnKeyDown;
 		KeyUp += OnKeyUp;
 		_presenter.LostFocus += (_, _) => ReleaseInteractiveInput();
-		_presenter.PointerCaptureLost += (_, _) => ReleaseInteractiveInput();
+		_presenter.PointerCaptureLost += (_, args) =>
+		{
+			if (!_mouseGrabRecapturePending || _mouseGrabPointer != args.Pointer || args.Pointer.Captured != null)
+			{
+				ReleaseInteractiveInput();
+			}
+		};
 		PropertyChanged += (_, args) =>
 		{
 			if (args.Property == WindowStateProperty)
@@ -3919,12 +3930,41 @@ internal sealed partial class MainWindow : Window
 		return true;
 	}
 
+	private void PreserveMouseGrabOnButtonRelease(IPointer pointer)
+	{
+		if (_mouseGrabRecapturePending)
+		{
+			return;
+		}
+
+		// Avalonia clears mouse capture after the last button-up handler returns.
+		_mouseGrabRecapturePending = true;
+		Dispatcher.UIThread.Post(() =>
+		{
+			if (!_mouseGrabRecapturePending || _mouseGrabPointer != pointer)
+			{
+				return;
+			}
+
+			_mouseGrabRecapturePending = false;
+			if (IsActive && _presenter.IsKeyboardFocusWithin && pointer.Captured == null)
+			{
+				pointer.Capture(_presenter);
+			}
+			if (pointer.Captured != _presenter)
+			{
+				ReleaseInteractiveInput();
+			}
+		}, DispatcherPriority.Input);
+	}
+
 	private void ReleaseMouseGrab()
 	{
 		// Clear ownership before releasing capture: Avalonia may synchronously
 		// raise PointerCaptureLost and run the complete input-release path.
 		var pointer = _mouseGrabPointer;
 		_mouseGrabPointer = null;
+		_mouseGrabRecapturePending = false;
 
 		_mouseGrabActive = false;
 		UpdateShellStatus(_latestState);
@@ -3933,7 +3973,10 @@ internal sealed partial class MainWindow : Window
 		_mouseGrabCenterFramebufferPoint = null;
 		_mouseGrabCenterScreenPoint = null;
 		ResetMouseTracking();
-		pointer?.Capture(null!);
+		if (pointer?.Captured == _presenter)
+		{
+			pointer.Capture(null);
+		}
 	}
 
 	private static bool IsNearFramebufferPoint(Point left, Point right)
