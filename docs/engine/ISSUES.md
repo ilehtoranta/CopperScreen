@@ -1495,6 +1495,48 @@ The reference and captures are under
 `artifacts/demo-accuracy/interference/winuae-hidden-traversal-one-drive/`
 and `artifacts/demo-accuracy/interference/current-lea-4fd278e/`.
 
+The dense camera-entry capture finds the first same-field RGB difference
+at field 19,028. All 17 early reference images and 30 of 31 later images
+match a nearby native field. The indexed-LEA replay matches the ordered
+`BLTSIZE` values and call sites in all 91 common complete render batches.
+The local package with the JSR bus order correction matches all 92
+reference batches. Its images generally advance by two fields, leaving
+the camera phase difference open.
+
+At `$022E0E` and `$0243AE`, the demo executes `CLR.W $42(A5)`.
+The MC68000 reads BLTCON1 before clearing it. The OCS/ECS read strobe
+uses the residue from the last chipset bus transfer as a write to
+BLTCON1. CPU readback still follows the prior-DMA-slot or pull-up rule.
+[Commodore documents the write-only register read side effect](https://www.ikod.se/wp-content/uploads/2020/08/Amiga_Hardware_Reference_Manual_1989.pdf#page=270).
+
+An OCS boot-block fixture prefetches `$33FC` before reading BLTCON1.
+WinUAE 6.0.3 traces the read-induced write of `$33FC`. The guest reads
+`$FFFF` and the D-only blit writes `$AAAA` to both ascending destination
+words. The register strobe and ascending area fill are now modeled.
+The native fixture matches the readback and all three destination words
+in the read case and both explicit direction controls. The byte-lane
+fixtures use a B shift to distinguish the full `$3602` residue from
+replicating `$02`. Both reference lanes use the full word. Fixture source,
+reference logs and native captures are under
+`artifacts/demo-accuracy/interference/current-lea-4fd278e/bltcon1-read-fixture/`.
+
+With the same local JSR package, the correction reproduces the full
+BLTCON1 write sequence in 31 of 93 complete camera batches. The earlier
+path matches zero. All 123 densely sampled native images are identical
+with the correction. The unmatched WinUAE field 19,208 differs from
+the closest native image only in the 15 rows of the scrolling text.
+Shifting that band by 48 output pixels yields an exact match across all
+8,880 overlapping pixels. The scroll timing remains open.
+
+With the published Copper68k 1.5.20 package and one fitted drive, the
+corrected main route returns to the silent intro at field 36,000. The
+hidden route completes the scripted traversal through field 29,500 with
+audio active. All 1,320 BMP, Chip RAM, slow RAM, PCM and JSON checkpoint
+files match the pinned `4269d48` baseline. At the same numbered fields,
+12 of 14 main images and 20 of 118 hidden images match WinUAE. The
+Release solution builds cleanly, and 1,696 engine diagnostics pass with
+seven optional skips.
+
 The spacecraft and skull traces match all 968 and 3,132 transfers
 respectively by raster, destination register, address and word. The
 aligned native fields are 7,998 and 13,196 against WinUAE fields 8,052

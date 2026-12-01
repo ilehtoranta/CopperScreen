@@ -901,9 +901,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     {
         if (address > 0x00FF_FFFF && _acceleratorBus is { } bus)
             return bus.ReadByte(address, ref cycle, accessKind);
-        GrantCpuWord(address, cycle, out var grantedCycle, out var completedCycle, byteAccess: true);
-        var value = ReadByteAt(address, grantedCycle);
-        LatchAgaCpuData(address, value);
+        var chipTransfer = GrantCpuWord(address, cycle, out var grantedCycle, out var completedCycle, byteAccess: true);
+        var value = ReadByteAt(address, grantedCycle, chipTransfer);
         AdvanceHardwareTo(completedCycle);
         cycle = completedCycle;
         return value;
@@ -913,9 +912,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     {
         if (((address & 1) != 0 || address > 0x00FF_FFFF) && _acceleratorBus is { } bus)
             return bus.ReadWord(address, ref cycle, accessKind);
-        GrantCpuWord(address, cycle, out var grantedCycle, out var completedCycle);
+        var chipTransfer = GrantCpuWord(address, cycle, out var grantedCycle, out var completedCycle);
         var value = ReadWordAt(address, grantedCycle);
-        LatchAgaCpuData(address, value);
+        if (chipTransfer) _chipBusLatch = value;
         AdvanceHardwareTo(completedCycle);
         cycle = completedCycle;
         return value;
@@ -926,13 +925,15 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         // Public machine access uses motherboard cycles, including on a clock-multiplied 040.
         if (_acceleratorBus is { } bus)
             return bus.ReadLong(address, ref cycle, accessKind);
-        GrantCpuWord(address, cycle, out var firstWordCycle, out var firstCompletedCycle);
+        var firstChipTransfer = GrantCpuWord(address, cycle, out var firstWordCycle, out var firstCompletedCycle);
         var high = ReadWordAt(address, firstWordCycle);
+        if (firstChipTransfer && !IsAga) _chipBusLatch = high;
         AdvanceHardwareTo(firstCompletedCycle);
         var secondAddress = unchecked(address + 2) & 0x00FF_FFFF;
         var secondRequestCycle = GetLongwordSecondRequestCycle(address, secondAddress, firstWordCycle, firstCompletedCycle);
-        GrantCpuWord(secondAddress, secondRequestCycle, out var secondWordCycle, out var completedCycle);
+        var secondChipTransfer = GrantCpuWord(secondAddress, secondRequestCycle, out var secondWordCycle, out var completedCycle);
         var low = ReadWordAt(secondAddress, secondWordCycle);
+        if (secondChipTransfer && !IsAga) _chipBusLatch = low;
         AdvanceHardwareTo(completedCycle);
         cycle = completedCycle;
         return ((uint)high << 16) | low;
@@ -945,9 +946,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             bus.WriteByte(address, value, ref cycle, accessKind);
             return;
         }
-        GrantCpuWord(address, cycle, out var grantedCycle, out var completedCycle, byteAccess: true);
+        var chipTransfer = GrantCpuWord(address, cycle, out var grantedCycle, out var completedCycle, byteAccess: true);
         WriteByteRaw(address, value, grantedCycle);
-        LatchAgaCpuData(address, value);
+        if (chipTransfer) _chipBusLatch = value;
         AdvanceHardwareTo(completedCycle);
         cycle = completedCycle;
     }
@@ -959,9 +960,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             bus.WriteWord(address, value, ref cycle, accessKind);
             return;
         }
-        GrantCpuWord(address, cycle, out var grantedCycle, out var completedCycle);
+        var chipTransfer = GrantCpuWord(address, cycle, out var grantedCycle, out var completedCycle);
         WriteWordRaw(address, value, grantedCycle);
-        LatchAgaCpuData(address, value);
+        if (chipTransfer) _chipBusLatch = value;
         AdvanceHardwareTo(completedCycle);
         cycle = completedCycle;
     }
@@ -973,13 +974,15 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             bus.WriteLong(address, value, ref cycle, accessKind);
             return;
         }
-        GrantCpuWord(address, cycle, out var firstWordCycle, out var firstCompletedCycle);
+        var firstChipTransfer = GrantCpuWord(address, cycle, out var firstWordCycle, out var firstCompletedCycle);
         WriteWordRaw(address, (ushort)(value >> 16), firstWordCycle);
+        if (firstChipTransfer && !IsAga) _chipBusLatch = value >> 16;
         AdvanceHardwareTo(firstCompletedCycle);
         var secondAddress = unchecked(address + 2) & 0x00FF_FFFF;
         var secondRequestCycle = GetLongwordSecondRequestCycle(address, secondAddress, firstWordCycle, firstCompletedCycle);
-        GrantCpuWord(secondAddress, secondRequestCycle, out var secondWordCycle, out var completedCycle);
+        var secondChipTransfer = GrantCpuWord(secondAddress, secondRequestCycle, out var secondWordCycle, out var completedCycle);
         WriteWordRaw(secondAddress, (ushort)value, secondWordCycle);
+        if (secondChipTransfer && !IsAga) _chipBusLatch = (ushort)value;
         AdvanceHardwareTo(completedCycle);
         cycle = completedCycle;
     }
@@ -1052,7 +1055,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     // Keep address classification and arbitration shared by all CPU callbacks.
     [System.Runtime.CompilerServices.MethodImpl(
         System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private void GrantCpuWord(
+    private bool GrantCpuWord(
         uint address,
         long requestedCycle,
         out long grantedCycle,
@@ -1064,7 +1067,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         {
             _a1200Io.Grant(start, out grantedCycle, out completedCycle);
             AdvanceHardwareTo(grantedCycle);
-            return;
+            return false;
         }
         // Agnus regions cannot overlap either CIA byte lane. Classify the
         // common RAM/custom path before decoding the peripheral fallback.
@@ -1081,7 +1084,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                 _blitter.EndCpuRequest();
             }
             completedCycle = grantedCycle + LightweightBusArbiter.SlotCycles;
-            return;
+            return true;
         }
 
         var cia = DecodeCiaSelect(address);
@@ -1113,6 +1116,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         }
         completedCycle = grantedCycle;
         AdvanceHardwareTo(grantedCycle);
+        return false;
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1949,11 +1953,6 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private ushort ReadUndrivenCustomBus()
         => PreviousSlotHadDmaOutput() ? (ushort)_chipBusLatch : (ushort)0xFFFF;
 
-    private void LatchAgaCpuData(uint address, uint value)
-    {
-        if (IsAga && UsesAgnusBus(address)) _chipBusLatch = value;
-    }
-
     private ushort ReadWordRaw(uint address)
     {
         address &= 0x00FF_FFFFu;
@@ -2030,6 +2029,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         { var value = _a1200Io.ReadWord(address, cycle); if (_a1200Io.HasDrive) { _configuration.StorageObserver?.AtaAccess(address, 2, false, value, cycle); RefreshStorageSchedule(cycle); } return value; }
         if ((address & 0x1FE) == LightweightRegisters.Clxdat && IsCustomAddress(address))
             return _sprites.ReadCollisionData();
+        if (IsClassicBlitterControlRead(address))
+            return StrobeClassicBlitterControl(cycle);
         if (IsAgaPointerRead(address))
             return StrobeAgaPointerRead(address, cycle);
         StrobeCopperRead(address, cycle);
@@ -2056,7 +2057,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         return nextLine == _clock.LinesThisField ? 0 : nextLine;
     }
 
-    private byte ReadByteAt(uint address, long cycle)
+    private byte ReadByteAt(uint address, long cycle, bool chipTransfer)
     {
         if (IsAkikoAddress(address)) return (byte)ReadAkiko(address, 1, cycle);
         if (_hasClockedStorage && address >= 0x200000 && _hdf?.CopperHdf.TryReadCompletionByte(address, out var completion) == true)
@@ -2064,22 +2065,38 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         if (_rtc is not null && _rtc.TryReadByte(address, out var rtcValue)) return rtcValue;
         if (_a1200Io is not null && IsA1200IoAddress(address))
         { var value = _a1200Io.ReadByte(address, true, cycle); if (_a1200Io.HasDrive) { _configuration.StorageObserver?.AtaAccess(address, 1, false, value, cycle); RefreshStorageSchedule(cycle); } return value; }
+        ushort word;
         if ((address & 0x1FE) == LightweightRegisters.Clxdat && IsCustomAddress(address))
+            word = _sprites.ReadCollisionData();
+        else if (IsClassicBlitterControlRead(address))
+            word = StrobeClassicBlitterControl(cycle);
+        else if (IsAgaPointerRead(address))
+            word = StrobeAgaPointerRead(address, cycle);
+        else
         {
-            var collision = _sprites.ReadCollisionData();
-            return (address & 1) == 0 ? (byte)(collision >> 8) : (byte)collision;
+            StrobeCopperRead(address, cycle);
+            var lane = DecodeCiaSelect(address) & CiaByteLane(address);
+            if (lane != CiaSelect.None)
+                return ReadCiaRegister(lane == CiaSelect.A, CiaRegister(address), cycle);
+            word = ReadWordRaw(address & ~1u);
         }
-        if (IsAgaPointerRead(address))
-        {
-            var data = StrobeAgaPointerRead(address, cycle);
-            return (address & 1) == 0 ? (byte)(data >> 8) : (byte)data;
-        }
-        StrobeCopperRead(address, cycle);
-        var lane = DecodeCiaSelect(address) & CiaByteLane(address);
-        if (lane != CiaSelect.None)
-            return ReadCiaRegister(lane == CiaSelect.A, CiaRegister(address), cycle);
-        var word = ReadWordRaw(address & ~1u);
-        return (address & 1) == 0 ? (byte)(word >> 8) : (byte)word;
+
+        var data = (address & 1) == 0 ? word >> 8 : word;
+        if (chipTransfer) _chipBusLatch = IsAga ? (byte)data : (uint)data;
+        return (byte)data;
+    }
+
+    private bool IsClassicBlitterControlRead(uint address)
+        => (address & 0x1FE) == LightweightRegisters.Bltcon1 && !IsAga && IsCustomAddress(address);
+
+    private ushort StrobeClassicBlitterControl(long cycle)
+    {
+        // Agnus strobes the whole word for either byte lane. CPU readback
+        // follows the separate undriven-bus rule.
+        var busWord = (ushort)_chipBusLatch;
+        var readback = ReadUndrivenCustomBus();
+        WriteCpuCustomRegister(LightweightRegisters.Bltcon1, busWord, cycle);
+        return readback;
     }
 
     [System.Runtime.CompilerServices.MethodImpl(

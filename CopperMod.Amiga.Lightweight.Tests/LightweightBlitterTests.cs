@@ -13,6 +13,37 @@ public sealed class LightweightBlitterTests
         LightweightClock.CpuCyclesPerLine + (80 * LightweightClock.CpuCyclesPerColorClock);
 
     [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void ReadingBltcon1DrivesTheNextAreaBlitFromTheChipBus(int byteLane)
+    {
+        using var machine = new LightweightA500Machine();
+        ConfigureArea(machine, 0x01FF);
+        WriteRegister(machine, LightweightRegisters.Bltcon1, 0);
+        WritePointer(machine, LightweightRegisters.Bltdpth, DestinationD + 2);
+        EnableBlitter(machine, nasty: false);
+        for (uint offset = 0; offset < 6; offset += 2)
+            machine.WriteChipWordDma(DestinationD + offset, 0xA55A);
+
+        long cycle = QuietStartCycle;
+        const uint address = LightweightA500Machine.CustomBase + LightweightRegisters.Bltcon1;
+        machine.WriteWord(SourceA, 0x3602, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(0, machine.GetCustomRegister(LightweightRegisters.Bltcon1));
+        if (byteLane < 0)
+            Assert.Equal(0xFFFF, machine.ReadWord(address, ref cycle, M68kBusAccessKind.CpuDataRead));
+        else
+            Assert.Equal(0xFF, machine.ReadByte(address + (uint)byteLane, ref cycle, M68kBusAccessKind.CpuDataRead));
+
+        Assert.Equal(0x3602, machine.GetCustomRegister(LightweightRegisters.Bltcon1));
+        StartBlit(machine, 0x0042);
+        AdvanceUntilBlitterIdle(machine);
+        Assert.Equal(0xFFFF, machine.ReadChipWordDma(DestinationD));
+        Assert.Equal(0xFFFF, machine.ReadChipWordDma(DestinationD + 2));
+        Assert.Equal(0xA55A, machine.ReadChipWordDma(DestinationD + 4));
+    }
+
+    [Theory]
     [InlineData(0x0FE2, 0x0000)]
     [InlineData(0x0FF0, 0x55AA)]
     public void AreaChannelChangeCanRetainADestinationForTheNextStartup(ushort control, ushort result)
@@ -1398,11 +1429,16 @@ public sealed class LightweightBlitterTests
     }
 
     [Theory]
+    [InlineData(0x0008, 0xFFF8)]
+    [InlineData(0x000C, 0x000F)]
+    [InlineData(0x0010, 0xFFF8)]
+    [InlineData(0x0014, 0x0007)]
+    [InlineData(0x001C, 0x0007)]
     [InlineData(0x000A, 0xFFF8)]
     [InlineData(0x000E, 0x000F)]
     [InlineData(0x0012, 0xFFF8)]
     [InlineData(0x0016, 0x0007)]
-    public void DescendingFillUsesInclusiveExclusiveCarryAndIdleCPhase(
+    public void AreaFillUsesInclusiveExclusiveCarryAndIdleCPhaseInEitherDirection(
         ushort bltcon1,
         ushort expected)
     {

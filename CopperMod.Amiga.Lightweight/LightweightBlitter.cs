@@ -692,7 +692,7 @@ internal sealed class LightweightBlitter
         _descending = !_lineMode && (bltcon1 & Bltcon1Descending) != 0;
         _pendingDescending = _descending;
         _directionVisibilityCycle = long.MaxValue;
-        _fillEnabled = !_lineMode && _descending &&
+        _fillEnabled = !_lineMode &&
             (bltcon1 & (Bltcon1InclusiveFill | Bltcon1ExclusiveFill)) != 0;
         _fillExclusive = !_lineMode &&
             (bltcon1 & Bltcon1ExclusiveFill) != 0;
