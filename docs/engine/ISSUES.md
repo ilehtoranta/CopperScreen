@@ -1847,6 +1847,38 @@ animation checkpoints still differ on both routes. The focused sprite and
 interrupt-sampling diagnostics pass all 241 tests. See
 `artifacts/demo-accuracy/interference/current-lea-4fd278e/`.
 
+The `2aa402f` indexed-destination development package on CopperScreen
+`ebb8f27` completes the main route through field 36,000 at the silent
+disk intro with PC `$0016A4`. Twelve of fourteen WinUAE images match
+at the same field, including all eight credits samples. The panel
+image at field 8,000 and the final disk-intro image still differ.
+
+The sprite trace on `c492e6f` with that package preserves all 270
+shared image, audio and machine-state files from the plain run.
+Against the complete single-drive reference traces, all 968
+spacecraft transfers match at native fields 7,993 and 7,994
+against reference fields 7,995 and 7,996. All 3,132 skull-border
+transfers match at native field 13,194 against reference 13,196.
+The comparison uses raster, slot, register, address and data, with
+the reference debugger's three-CCK slot offset applied. The remaining
+single-drive panel capture has only 580 transfers and was excluded.
+
+The one-drive hidden route reaches field 29,500 with audio active
+at `$02435E` and no unsupported features. It matches 20 of 118
+same-field WinUAE captures, including field 19,000. Later animated
+samples still differ.
+
+The candidate waveform capture matches the main replay PC and cycle
+at 100 shared checkpoints. The reference waveform lags native by
+1,163–1,165 samples (24.229–24.271 ms) in all fourteen one-second
+windows. Correlations range from 0.977 to 0.999. The matched native
+control using published 1.5.22 installs the music handler at field
+4,808 and starts nonzero audio at field 4,897, as does the candidate.
+The first 4,998,740 stereo samples through field 5,200 are identical
+byte for byte. The remaining WinUAE audio offset is still open.
+
+Captures are in `artifacts/demo-accuracy/interference/candidate-2aa402f/`.
+
 Dense visual comparisons match the spacecraft and skull images at
 native fields 7,993 and 13,191, 59 fields ahead of these WinUAE image
 captures. With the original two-drive reference, hidden-route fields
