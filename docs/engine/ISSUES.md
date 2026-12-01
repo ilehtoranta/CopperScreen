@@ -1096,6 +1096,43 @@ to the first. The second pass is the next timing window to isolate.
 The published replays and archive comparison are under
 `artifacts/demo-accuracy/flexible-zoom/main-f58fbd3/`.
 
+The published 1.5.22 trace reproduces all 3,923 ordered CPU transfers
+and the 72 CCK lead. With DMA disabled, the 68000 data-register
+`MOVE.B` and `MOVE.W` to an indexed destination reach the successor
+fetch in two CCK after the extension fetch. WinUAE takes three CCK.
+The longword, displacement and indirect controls match, including
+both outcomes of the following `DBRA`. The timing bug shifts bus
+requests earlier within the instruction even when the next loop
+entry occurs at the same time.
+
+The Copper68k correction places those two CPU clocks before the
+successor refill. It passes six regression cases across the three
+interpreter dispatch modes, and the DMA-disabled native test matches
+every directed bus transfer and slot in the reference.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/2aa402f9b3104b3a9b03a08589bd084e54f1ade1)
+
+With the local development package, select at native field 1,506
+and exit at 4,764. The grid visits all 128 angles over 1,666 fields
+and returns to the selector by 4,915. All 451 consecutive grid
+images and all 233 extended samples match at the same field. All
+120 settled selector images and the three composite frames match
+one native field earlier. The first transition image still differs.
+
+The same run matches the 3,923 ordered reference address, direction
+and width tuples between the two selector starts in field 4,777.
+The interval is 10,120 CCK native and 10,157 CCK in WinUAE. Using
+the native CPU request intervals and WinUAE's recorded DMA owners
+reconstructs all 3,922 intervening grants in that capture. The
+first native blit starts eight CCK early. The remaining lead in
+this interval is explained by recorded contention. Its earlier
+origin and the first transition image remain open.
+
+The production build succeeds and the diagnostic suite passes
+1,709 tests with seven optional tests skipped. All 719 focused CPU
+tests pass. CopperScreen remains on the published 1.5.22 package.
+The tests, local package and captures are under
+`artifacts/demo-accuracy/flexible-zoom/main-ebb8f27-dma-audit/`.
+
 ### Made in Croatia on PAL OCS
 
 The original Binary ADF has SHA-256
