@@ -1879,6 +1879,22 @@ byte for byte. The remaining WinUAE audio offset is still open.
 
 Captures are in `artifacts/demo-accuracy/interference/candidate-2aa402f/`.
 
+In the dense camera comparison, the first same-field difference
+against the warped WinUAE capture occurs at field 19,026. All 17
+reference images in that early window match a nearby native field.
+Thirty of 31 later warped images match a nearby field. The one
+exception at field 19,208 matches the unwarped reference exactly.
+
+The native candidate matches all 93 distinct unwarped images three
+fields earlier, including 35 scroll images, 37 earlier interactive
+checkpoints and 21 dense ending images. The replay uses the existing
+input control that holds the scripted right turn through field
+20,326 and releases at field 20,327. The timing adjustment is in
+the replay input. The three-field lead remains open.
+The two native probes agree in CPU PC and cycle at all 43 shared
+checkpoints before their input scripts diverge. See the
+`hidden-dense-audit/` capture and comparison in the directory above.
+
 Dense visual comparisons match the spacecraft and skull images at
 native fields 7,993 and 13,191, 59 fields ahead of these WinUAE image
 captures. With the original two-drive reference, hidden-route fields
