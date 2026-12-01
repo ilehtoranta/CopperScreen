@@ -1592,9 +1592,18 @@ bitplanes in chip RAM account for the entire difference. The snapshots
 at WinUAE fields 29,486 and 29,510 and their three-field-earlier native
 counterparts contain exactly 1,251 differing lores pixels in banks
 `$06DBA0` and `$065170`, respectively. Doubling these masks reproduces the
-exact output difference in all 21 image pairs. The first guest write
-that changes the affected bitplane data is still untraced. The captures
-and comparison are under `bltcon1-read-fixture/`.
+exact output difference in all 21 image pairs. In the first affected
+line blits, the guest passes different horizontal coordinates before
+the destination write. The right-turn pulse reaches nine guest JOY1DAT
+polls in WinUAE and eight in CopperScreen. Its final camera angle at
+`$027C6C` is `$04FE` and `$0510`, respectively. The neutral controls end
+at angle zero and never set the six watched terrain words. Delaying
+only the native right release from field 20,325 to 20,327 supplies the
+ninth poll and reaches `$04FE`. The replay matches all 38 shared fields
+sampled every 250 fields from 20,250 to 29,500 and all 21 dense ending
+fields at the three-field alignment, then terminates at field 29,508
+without unsupported behavior. This is a replay input alignment. The
+captures and comparison are under `bltcon1-read-fixture/`.
 
 A local package built from CopperMod `3867e7d` preserves the order of
 986 of 991 writes sampled between the boot intro's mouse branch and
@@ -1615,7 +1624,7 @@ on the pinned package and 533,104 on `3867e7d`. The loader interval
 from that completion to the interrupt clear also runs 92,118 clocks
 shorter on the pinned package and 51,112 shorter on `3867e7d`. The
 replay traces, full PCM and comparisons are under the same fixture
-directory. The startup and ending timing remain open.
+directory. The final visual phase and the cold startup timing remain open.
 
 With the published Copper68k 1.5.20 package and one fitted drive, the
 corrected main route returns to the silent intro at field 36,000. The
