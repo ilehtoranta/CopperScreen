@@ -1067,6 +1067,25 @@ On 1.5.21, the sample occurs four CPU clocks after the pin changes. On
 1.5.20, it occurs eight clocks after the pin changes. The evidence is in
 `artifacts/demo-accuracy/made-in-croatia/main-235445a-ipl-*`.
 
+The expanded probe distinguishes which word asserts IPL for register,
+immediate and memory sources. On the MC68000, register and immediate
+sources to an absolute long destination accept an assertion from the
+first write at the four-clock setup boundary. A second-write assertion
+waits through the following instruction. On the MC68010, a memory
+source to an absolute long destination polls immediately after the
+second write and fetches both queue words afterward.
+
+CopperMod commit `0857bba` matches all seventeen WinUAE return PCs on
+each profile. The development package replays both profiles through
+field 34,000 at `$030CAA`. Both title cards and all fourteen ending
+captures match the corresponding WinUAE runs. The same-field totals
+remain 30 of 136 on MC68000 and 19 of 136 on MC68010. The focused CPU
+suite passes 720 tests, and engine diagnostics pass 1,702 with seven
+optional tests skipped. CopperScreen still pins the published 1.5.21
+package. The probe and full replays are in
+`artifacts/demo-accuracy/made-in-croatia/absolute-long-ipl/` and the
+adjacent `main-absolute-ipl-demo-*` directories.
+
 ## Disk assumptions
 
 ### LWA-DISK-001 — Request sampling and slot ordering
