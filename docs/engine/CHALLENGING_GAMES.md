@@ -1216,6 +1216,87 @@ and background region is identical. The HUD shows different health
 and time, and the player visibility differs. Both runs finish 9,400
 fields without an unsupported feature.
 
+#### Restart through BLTSIZH
+
+An Alice A+D fixture compares equivalent Copper restart writes to BLTSIZE
+and BLTSIZH at eight positions, from mid-copy through the final output.
+The destination is cleared before each field. In a second fixture,
+BLTSIZV is set to three rows before BLTSIZE starts a one-row copy.
+Cycle-exact WinUAE 6.1 beta 24 produces the same 256 words in all four
+sets. The earlier CopperScreen engine matched 194 words in the first
+BLTSIZH fixture because it deferred the new size until the old copy
+drained. Reusing the Alice restart path fixed the transfer order, but
+still matched only 230 words in the stale-height fixture because BLTSIZE
+had left the earlier vertical size in place.
+[WinUAE combined and split size handlers](https://github.com/tonioni/WinUAE/blob/3d21f8548e44d2d0336f8dde2eb21cac2e097d1c/custom.cpp#L3817-L3868)
+
+BLTSIZE now updates the existing vertical size register storage. For an
+active Copper-written Alice A+D copy, BLTSIZE and BLTSIZH schedule the
+same restart with the width and height resolved at the write. The
+corrected runner matches all 1,024 destination and guard words with
+Copper68k 1.5.21. A separate diagnostic build matches all 189 observed
+A and D transfers in the stale-height fixture in channel, address,
+value, and color clocks relative to BLTSIZH. Engine diagnostics pass
+1,706 cases with seven optional native tests skipped.
+
+The original SPS 0415 release reaches live Bulberry Hill Stage 1 gameplay
+on the corrected 1.5.21 build. The 11,300-field baseline and corrected
+replays match all 15 bitmap, Chip RAM and machine-state captures and all
+final fingerprints. The tape moves Zool left through the opening,
+collecting pickups and scrolling across the stage. The engine patch also
+reproduces the 23,305-field cold replay to the eastern marker at 63%
+collected on 7961cd1 with the local EC020 TST package. All four sampled
+fields and the final fingerprints match that profile's earlier run.
+A longer cold run on the same historical profile reaches the same marker
+with 84% collected at field 26,206. The three sampled bitmaps, Chip RAM
+dumps, and machine states match the original run byte for byte.
+The original P.P. Hammer SPS 2809 disks reach Trap Dance Part Two
+in both the baseline and corrected Copper68k 1.5.21 runs on the
+PAL A500. All 26 bitmap, Chip RAM and machine-state captures and
+all final fingerprints match through field 7,500.
+
+CPU-written starts in the same Alice copy mode reload on the next
+color clock. A source transfer that retires on that clock feeds the
+retained destination result. Its modulo applies when the result reaches
+D, including after the restart startup clocks have expired. Two
+regression cases exercise the CPU bus for both size registers. They
+check each affected destination at its reference color clock.
+
+A repeating PAL A1200 guest with a warm instruction cache matches
+WinUAE on the two size writes and all eight A and D transfers when the
+CPU leaves the status register alone. With a cold instruction cache,
+the second size write follows seven A reads in WinUAE and nine in
+CopperScreen. The first instruction fetch after the size write reaches
+the chip bus four motherboard clocks later in CopperScreen with blitter
+DMA disabled. Changing the four delay instructions from NOP to
+`MOVEA.L A0,A0` preserves the respective bus sequence with DMA enabled.
+The warm probe with status polling also differs in the CPU read slot.
+
+The Release build including the CPU restart correction reproduces the
+18,600-field original ZooL 2 replay on Copper68k 1.5.21 through 13%
+collected, with exact bitmap, Chip RAM, and machine-state matches at
+all three checkpoints. The P.P. Hammer control retains all 26
+checkpoints. The historical 7961cd1 profile with the local EC020 TST
+package reached the eastern marker at 96% and advanced to 98% after
+returning to the western checkpoint.
+
+A later replay with both Alice size-register fixes and a local
+Copper68k 1.5.22 build with the EC020 TST operand timing fixes cleared
+Stage 1 at 99% and loaded Bulberry Hill Stage 2. The original SPS 0415
+disks were mounted in two drives on a PAL A1200 with Kickstart 3.0 and
+2 MiB of Chip RAM. At field 34,276 Zool had moved from x8 to x17.875 on
+the new map with four health points. The bitmap, machine-state capture
+and AGA display capture matched the independently reproduced historical
+run. The same 42 Chip RAM bytes differed at fields 9,300, 18,600 and
+34,276.
+
+With the published Copper68k 1.5.22, the corrected build reached
+38.8125% in a separate Stage 1 run. The P.P. Hammer 7,500-field replay
+matched all 78 captures with the published and local TST packages.
+The engine diagnostic suite passed 1,715 tests with seven optional
+skips. Other active-channel combinations, the cold CPU fetch discrepancy
+and physical Alice signal timing remain unverified.
+
 ### Live A source enable
 
 The `-LiveAEnable` probe changes BLTCON0.USEA in both directions

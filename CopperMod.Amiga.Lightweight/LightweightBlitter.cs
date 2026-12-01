@@ -83,8 +83,9 @@ internal sealed class LightweightBlitter
     private bool _pendingNasty;
     private long _nastyVisibilityCycle;
     private long _dmaEnableVisibilityCycle;
-    private long _copperAreaRestartCycle;
-    private ushort _copperAreaRestartSize;
+    private long _areaRestartCycle;
+    private ushort _areaRestartWidth;
+    private ushort _areaRestartHeight;
     private bool _cpuRequestPending;
     private bool _aliceInterruptPending;
     private bool _cpuStealInhibited;
@@ -206,7 +207,7 @@ internal sealed class LightweightBlitter
         _pendingNasty = false;
         _nastyVisibilityCycle = long.MaxValue;
         _dmaEnableVisibilityCycle = long.MaxValue;
-        _copperAreaRestartCycle = long.MaxValue;
+        _areaRestartCycle = long.MaxValue;
         _cpuRequestPending = false;
         _aliceInterruptPending = false;
         _cpuStealInhibited = false;
@@ -345,27 +346,29 @@ internal sealed class LightweightBlitter
             return;
         }
 
-        var width = offset == LightweightRegisters.Bltsize ? value & 63 : value & 2047;
-        var height = offset == LightweightRegisters.Bltsize ? value >> 6 : machine.GetCustomRegister(LightweightRegisters.Bltsizv) & 32767;
-        if (width == 0) width = offset == LightweightRegisters.Bltsize ? 64 : 2048;
-        if (height == 0) height = offset == LightweightRegisters.Bltsize ? 1024 : 32768;
+        var combinedSize = offset == LightweightRegisters.Bltsize;
+        var width = combinedSize ? value & 63 : value & 2047;
+        var height = machine.GetCustomRegister(LightweightRegisters.Bltsizv) & 32767;
+        if (width == 0) width = combinedSize ? 64 : 2048;
+        if (height == 0) height = 32768;
         if (_active && !LiveAreaPulseLost)
         {
             // Reload the area counters without discarding the live shifter.
-            var aliceAreaCopy = _alice && fromCopper && offset == LightweightRegisters.Bltsize &&
+            var aliceAreaCopy = _alice &&
                 !_areaChannelsChanged && _useA && !_useB && !_useC && _useD;
             if (_busy && !_lineMode && (aliceAreaCopy || (!machine.IsEcsAgnus && _areaUsesLiveStages)) &&
                 !_fillEnabled &&
                 (machine.GetCustomRegister(LightweightRegisters.Bltcon1) & Bltcon1LineMode) == 0)
             {
                 _deferredStart = false;
-                if (fromCopper)
+                if (fromCopper || aliceAreaCopy)
                 {
-                    // Alice reloads after the accepted output on the write CCK.
-                    // The OCS shifter sees the old size through that CCK.
-                    _copperAreaRestartSize = value;
-                    _copperAreaRestartCycle = aliceAreaCopy ? cycle : NextCckAfter(cycle);
-                    Publish(_copperAreaRestartCycle);
+                    // A Copper MOVE reaches Alice during the current CCK.
+                    // A CPU write reaches the area sequencer on the next CCK.
+                    _areaRestartWidth = (ushort)width;
+                    _areaRestartHeight = (ushort)height;
+                    _areaRestartCycle = aliceAreaCopy && fromCopper ? cycle : NextCckAfter(cycle);
+                    Publish(_areaRestartCycle);
                 }
                 else
                 {
@@ -616,13 +619,11 @@ internal sealed class LightweightBlitter
             _directionVisibilityCycle = long.MaxValue;
         }
 
-        if (_copperAreaRestartCycle == cycle)
+        if (_areaRestartCycle == cycle)
         {
-            _copperAreaRestartCycle = long.MaxValue;
-            var width = _copperAreaRestartSize & 63;
-            var height = _copperAreaRestartSize >> 6;
-            if (width == 0) width = 64;
-            if (height == 0) height = 1024;
+            _areaRestartCycle = long.MaxValue;
+            var width = _areaRestartWidth;
+            var height = _areaRestartHeight;
             if (_active && (_areaUsesLiveStages || _alice))
             {
                 if (!_areaUsesLiveStages) BeginLiveAreaStages(cycle);
@@ -636,10 +637,11 @@ internal sealed class LightweightBlitter
                 }
                 else
                 {
-                    // If the input clock stalls with a result still in X, that
-                    // pulse reaches D after the new counters have been reset.
+                    // A source retiring on this CCK or held in X by a stall
+                    // reaches D after the new counters have been reset.
+                    var sourceRetired = ownedBusThisCycle && _pendingChannel == AreaChannel.A;
                     var delayedAliceReload = _alice && (_areaStages & AreaStageX) != 0 &&
-                        (_hasPendingOutput || !_dmaEnabled || !machine.CanBlitterAdvanceControl(cycle) ||
+                        (sourceRetired || _hasPendingOutput || !_dmaEnabled || !machine.CanBlitterAdvanceControl(cycle) ||
                             ShouldYieldToCpu(cycle, machine, ownedBusThisCycle));
                     ReloadLiveAreaSize(width, height, delayedAliceReload);
                 }
@@ -769,7 +771,7 @@ internal sealed class LightweightBlitter
         _zero = true;
         _aliceAreaReloadDelayed = false;
         _deferredStart = false;
-        _copperAreaRestartCycle = long.MaxValue;
+        _areaRestartCycle = long.MaxValue;
         _startCycle = cycle;
         LastCompletionCycle = long.MinValue;
         LastTerminationCycle = long.MinValue;
@@ -1219,6 +1221,10 @@ internal sealed class LightweightBlitter
         {
             _areaDestinationArmed = false;
             _pendingWriteValue = _areaResult;
+            // The retained result can reach D after startup. Apply its
+            // modulo before clearing the delayed restart condition.
+            if (_aliceAreaReloadDelayed && _startupRemaining == 0)
+                _aliceAreaReloadDelayed = false;
         }
 
         var injectStart = _startupRemaining != 0 && --_startupRemaining == 0;
@@ -1230,7 +1236,6 @@ internal sealed class LightweightBlitter
         }
 
         AdvanceLiveAreaStages(stages, injectStart);
-        if (injectStart) _aliceAreaReloadDelayed = false;
         if (_pendingAreaWord && _startupRemaining == 0 && IsFinalWord())
         {
             if (_alice && _useD)
@@ -1744,9 +1749,9 @@ internal sealed class LightweightBlitter
         {
             Publish(_pendingOutputCycle);
         }
-        if (_copperAreaRestartCycle != long.MaxValue)
+        if (_areaRestartCycle != long.MaxValue)
         {
-            Publish(_copperAreaRestartCycle);
+            Publish(_areaRestartCycle);
         }
         if (_directionVisibilityCycle != long.MaxValue)
         {

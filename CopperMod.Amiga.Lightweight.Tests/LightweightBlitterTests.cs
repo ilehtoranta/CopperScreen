@@ -902,23 +902,27 @@ public sealed class LightweightBlitterTests
     }
 
     [Theory]
-    [InlineData(0x2D, 2, 2, 3, false, 0, false)]
-    [InlineData(0x31, 2, 2, 3, false, 0, false)]
-    [InlineData(0x39, 4, 4, 5, false, 0, false)]
-    [InlineData(0x41, 8, 8, 9, false, 0, false)]
-    [InlineData(0x49, 12, 12, 13, false, 0, false)]
-    [InlineData(0x51, 16, 20, 16, false, 0, false)]
-    [InlineData(0x69, 16, 20, 16, false, 0, false)]
-    [InlineData(0x89, 16, 20, 16, false, 0, false)]
-    [InlineData(0x2D, 2, 2, 3, true, 0, false)]
-    [InlineData(0x2D, 2, 2, 3, false, 4, false)]
-    [InlineData(0x39, 3, 3, 4, false, 0, true)]
-    [InlineData(0x41, 5, 5, 6, false, 0, true)]
-    [InlineData(0x49, 7, 7, 8, false, 0, true)]
-    [InlineData(0x51, 9, 9, 10, false, 0, true)]
+    [InlineData(0x2D, 2, 2, 3, false, 0, false, false)]
+    [InlineData(0x31, 2, 2, 3, false, 0, false, false)]
+    [InlineData(0x39, 4, 4, 5, false, 0, false, false)]
+    [InlineData(0x41, 8, 8, 9, false, 0, false, false)]
+    [InlineData(0x49, 12, 12, 13, false, 0, false, false)]
+    [InlineData(0x51, 16, 20, 16, false, 0, false, false)]
+    [InlineData(0x69, 16, 20, 16, false, 0, false, false)]
+    [InlineData(0x89, 16, 20, 16, false, 0, false, false)]
+    [InlineData(0x2D, 2, 2, 3, true, 0, false, false)]
+    [InlineData(0x2D, 2, 2, 3, false, 4, false, false)]
+    [InlineData(0x39, 3, 3, 4, false, 0, true, false)]
+    [InlineData(0x41, 5, 5, 6, false, 0, true, false)]
+    [InlineData(0x49, 7, 7, 8, false, 0, true, false)]
+    [InlineData(0x51, 9, 9, 10, false, 0, true, false)]
+    [InlineData(0x2D, 2, 2, 3, false, 0, false, true)]
+    [InlineData(0x49, 12, 12, 13, false, 0, false, true)]
+    [InlineData(0x51, 9, 9, 10, false, 0, true, true)]
+    [InlineData(0x89, 16, 20, 16, false, 0, false, true)]
     public void AliceCopperAreaCopyRestartRetainsEarlierDestinationWords(
         int restartHorizontal, int retainedWords, int restartDestination, int restartSource,
-        bool zeroRestart, int shift, bool withBitplaneDma)
+        bool zeroRestart, int shift, bool withBitplaneDma, bool separateWidth)
     {
         using var machine = CreateAgaMachine();
         const uint list = 0x70000;
@@ -930,6 +934,7 @@ public sealed class LightweightBlitterTests
             LightweightRegisters.Bltalwm, 0xFFFF,
             LightweightRegisters.Bltamod, 0,
             LightweightRegisters.Bltdmod, 8,
+            LightweightRegisters.Bltsizv, 3,
             LightweightRegisters.Bltapth, 1,
             LightweightRegisters.Bltdpth, 1,
             LightweightRegisters.Bltcon0, (ushort)(0x09F0 | (shift << 12)),
@@ -940,7 +945,8 @@ public sealed class LightweightBlitterTests
             0x4029, 0xFFFE,
             LightweightRegisters.Bltsize, 0x0050,
             (ushort)(0x4000 | restartHorizontal), 0xFFFE,
-            LightweightRegisters.Bltsize, 0x0042,
+            separateWidth ? LightweightRegisters.Bltsizh : LightweightRegisters.Bltsize,
+            separateWidth ? (ushort)2 : (ushort)0x0042,
             0xFFFF, 0xFFFE
         ];
         for (var i = 0; i < instructions.Length; i++)
@@ -986,6 +992,55 @@ public sealed class LightweightBlitterTests
         Assert.Equal(expected, Enumerable.Range(0, 32)
             .Select(i => machine.ReadChipWordDma(DestinationD + (uint)(2 * i))));
         Assert.Equal(zeroRestart ? 0x2000 : 0, machine.GetCustomRegister(LightweightRegisters.Dmaconr) & 0x2000);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AliceCpuAreaRestartRetainsAcceptedSourceAndDestinationClocks(bool separateWidth)
+    {
+        using var machine = CreateAgaMachine();
+        const ushort guard = 0xBEEF;
+        const int cck = LightweightClock.CpuCyclesPerColorClock;
+        for (var index = 0; index < 32; index++)
+        {
+            machine.WriteChipWordDma(SourceA + (uint)(2 * index), (ushort)(0x4000 + 37 * index));
+            machine.WriteChipWordDma(DestinationD + (uint)(2 * index), guard);
+        }
+
+        ConfigureArea(machine, bltcon0: 0x09F0);
+        WriteRegister(machine, LightweightRegisters.Bltdmod, 8);
+        WriteRegister(machine, LightweightRegisters.Bltsizv, 3);
+        EnableBlitter(machine, nasty: false);
+
+        var start = StartBlit(machine, 0x0050);
+        var restart = WriteRegisterAt(
+            machine,
+            separateWidth ? LightweightRegisters.Bltsizh : LightweightRegisters.Bltsize,
+            separateWidth ? (ushort)2 : (ushort)0x0042,
+            start + 5 * cck);
+        Assert.Equal(start + 5 * cck, restart);
+
+        // The original A+D words and destination modulo survive the CPU restart.
+        // Relative CCKs come from the warm A1200 bus trace with no status poll.
+        (int Clock, int DestinationIndex, ushort Value)[] writes =
+        [
+            (7, 0, 0x4000), (10, 5, 0x4025), (12, 10, 0x404A), (14, 11, 0x406F)
+        ];
+        var expected = Enumerable.Repeat(guard, 32).ToArray();
+        foreach (var (clock, destinationIndex, value) in writes)
+        {
+            var address = DestinationD + (uint)(2 * destinationIndex);
+            var cycle = start + clock * cck;
+            machine.AdvanceHardwareTo(cycle - 1);
+            Assert.Equal(guard, machine.ReadChipWordDma(address));
+            machine.AdvanceHardwareTo(cycle);
+            Assert.Equal(value, machine.ReadChipWordDma(address));
+            expected[destinationIndex] = value;
+        }
+        AdvanceUntilBlitterIdle(machine);
+        Assert.Equal(expected, Enumerable.Range(0, 32)
+            .Select(index => machine.ReadChipWordDma(DestinationD + (uint)(2 * index))));
     }
 
     [Theory]

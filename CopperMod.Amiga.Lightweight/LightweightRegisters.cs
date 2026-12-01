@@ -150,6 +150,12 @@ internal sealed class LightweightRegisters
             case AdkconWrite:
                 Adkcon = ApplySetClear(Adkcon, value, 0x7FFF);
                 break;
+            case Bltsize:
+                Values[Bltsize >> 1] = value;
+                // The combined size also loads the height used by a later BLTSIZH write.
+                var height = value >> 6;
+                Values[Bltsizv >> 1] = (ushort)(height == 0 ? 1024 : height);
+                break;
             case Ddfstop:
                 DdfStopValue = value;
                 break;
