@@ -855,6 +855,31 @@ The soundtrack lag still changes by 962 stereo samples
 across the quiet passage. The Lightweight diagnostics pass
 1,676 tests with seven optional skips.
 
+The continuous audio replay on `2079c5e` and published Copper68k
+1.5.21 completes 24,110 fields. Compared with the retained WinUAE
+6.0.3 WAV, the lag is 1,294 stereo samples before the quiet passage
+and 333 after it at 48 kHz. The change is 961 samples (20.021 ms).
+The instrumented and uninstrumented native PCM and field markers
+are byte-identical. Native images at fields 23,980 and 24,100 also
+match the prior replay pixel for pixel.
+
+A fresh cold WinUAE trace pairs the guest's all-channel DMA clear
+at `$02900A` on field 23,577 with native field 23,579. The earlier
+track table write at `$028E30` also has this two-field offset.
+The foreground initializer at `$028F78` sets the player countdown
+at `$029F16` to six at raster 290 CCK 196 on the WinUAE clear
+field. On CopperScreen it sets six at raster 312 CCK 134 in field
+23,578, before the next field's player call at `$0290A0`. That call
+decrements the new value to five before CopperScreen reaches
+the clear, while WinUAE reaches its clear with six remaining.
+The countdown reaches zero in native field 23,584 and reference
+field 23,583. Both calls then write `$8003` to `DMACON` from
+`$0293B6`, and the first 16 DMA transfers match by raster, CCK,
+channel, address and data. The phase difference is already present
+at the foreground countdown reset. Its earlier execution on the
+native replay remains open. The PCM and cold-boot traces are in
+`artifacts/demo-accuracy/rampage/main-2079c5e-audio-transition/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
