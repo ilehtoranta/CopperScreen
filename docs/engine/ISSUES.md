@@ -1583,6 +1583,19 @@ routes. With Copper68k 1.5.20, audio starts at native field 4,897 and
 leads the WinUAE waveform by approximately 24.2 ms across all eleven
 sampled hidden-route windows and thirteen of fourteen main-route windows.
 
+All 21 dense ending samples from fields 29,488–29,508 retain the same
+2,502 differing output pixels at the three-field alignment. No closer
+image appears within four fields on either side of that alignment.
+Disabling all WinUAE sprite output leaves the sixteen masked samples
+pixel-identical to their unmasked controls. The four interleaved upper
+bitplanes in chip RAM account for the entire difference. The snapshots
+at WinUAE fields 29,486 and 29,510 and their three-field-earlier native
+counterparts contain exactly 1,251 differing lores pixels in banks
+`$06DBA0` and `$065170`, respectively. Doubling these masks reproduces the
+exact output difference in all 21 image pairs. The first guest write
+that changes the affected bitplane data is still untraced. The captures
+and comparison are under `bltcon1-read-fixture/`.
+
 A local package built from CopperMod `3867e7d` preserves the order of
 986 of 991 writes sampled between the boot intro's mouse branch and
 the following disk arm. The pinned and local JSR builds match 897 and
