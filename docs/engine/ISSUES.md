@@ -1135,6 +1135,19 @@ disk intro at field 36,000. All six sampled late checkpoints from
 previously observed animation phase difference. The replay is retained
 locally under `artifacts/demo-accuracy/interference/ocs-disk-early-completion-36000/`.
 
+After the long MOVE IPL correction in CopperMod `0857bba`, the PAL OCS
+one-drive Interference replay still returns to the silent disk intro
+at field 36,000. Twelve of fourteen sampled images match WinUAE at
+the same field, including all eight credits samples. A dense search
+matches the spacecraft and skull images exactly at native fields
+7,992 and 13,190 for WinUAE fields 8,052 and 13,250. The final intro
+differs by 71,058 pixels at the same field. The first nonzero audio
+appears on native field 4,897. Across fourteen one-second windows,
+the native waveform leads WinUAE by 1,163–1,165 samples at 48 kHz
+(24.23–24.27 ms) using the retained recording origin. The captures and
+input script details are in
+`artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5/`.
+
 Physical interrupt propagation and ECS final-slot timing remain open.
 
 ### LWA-DISK-003 — Cancellation and rearming
@@ -1672,6 +1685,13 @@ compared full images from the unwarped run, including field 19,208.
 The earlier irregular screenshot comparisons reflect frame reuse in the
 warped reference. The three-field lead from reset remains open.
 
+The build with CopperMod `0857bba` reproduces the warped comparison's
+one unmatched nearby image at reference field 19,208. Against the
+unwarped control, all 35 full images match three fields earlier,
+including field 19,208 at native field 19,205. This confirms the
+capture-phase result on the current development CPU. The comparisons
+are in `artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5-hidden-window/`.
+
 The full unwarped hidden replay still differs by 9,173 pixels at field
 29,500. Comparing native field 29,497 reduces that to 2,502 pixels.
 Advancing the later scripted joystick and mouse events by three fields
@@ -1702,6 +1722,12 @@ sampled every 250 fields from 20,250 to 29,500 and all 21 dense ending
 fields at the three-field alignment, then terminates at field 29,508
 without unsupported behavior. This is a replay input alignment. The
 captures and comparison are under `bltcon1-read-fixture/`.
+
+The same input control on CopperMod `0857bba` matches all 38 shared
+checkpoints and all 21 dense ending images against the unwarped
+reference, with the native images three fields earlier. The probe
+continues to native field 29,508. The data are in
+`artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5-hidden-window/`.
 
 A local package built from CopperMod `3867e7d` preserves the order of
 986 of 991 writes sampled between the boot intro's mouse branch and
@@ -2001,6 +2027,15 @@ across the reads remain open. The `a3479d9` replay with the same
 development CPU package preserves the disk and loader register
 traces through field 4,904. Compare `track81-handoff.csv` and
 `cold-disk-reset-alignment.csv` in the same capture.
+
+On CopperScreen `5eac5d5` the published 1.5.21 and development `0857bba`
+CPU builds have identical measured handoff intervals. Both arm track 80
+754,304 clocks after track 81 completes, within the retained WinUAE
+seed range of 750,756–899,402 clocks. There are three VERTB and seven
+SOFT clears between the third and fourth status selections, matching
+five of the six WinUAE seeds. The preceding selection intervals still
+differ. The paired traces are in
+`artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5/`.
 
 The Hardwired control for the Paula pointer change completes 42,000
 fields and matches all 408 baseline images, the field trackers and PCM.
