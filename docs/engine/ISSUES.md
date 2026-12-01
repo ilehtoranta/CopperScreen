@@ -1625,6 +1625,15 @@ from that completion to the interrupt clear also runs 92,118 clocks
 shorter on the pinned package and 51,112 shorter on `3867e7d`. The
 replay traces, full PCM and comparisons are under the same fixture
 directory. The final visual phase and the cold startup timing remain open.
+Six reference seeds retain the first twelve track requests. The
+track-81 completion to track-80 arm interval ranges from 750,756 to
+754,830 CPU clocks in five runs. Those runs acknowledge three VERTB
+and seven SOFT interrupts between the third and fourth drive-status
+selections, as does the 729,580-clock native control. The original seed
+runs 899,402 clocks and acknowledges four VERTB and six SOFT interrupts
+in that interval. Comparing the original seed alone overstates the
+usual track handoff difference. The captures and per-seed stages are in
+`current-lea-4fd278e/track81-seed-sweep/`.
 
 With the published Copper68k 1.5.20 package and one fitted drive, the
 corrected main route returns to the silent intro at field 36,000. The
