@@ -1052,6 +1052,21 @@ gap to 220 clocks. The native disk read still starts in field
 `artifacts/demo-accuracy/made-in-croatia/native-boot-*` and
 `artifacts/demo-accuracy/made-in-croatia/winuae-boot-control-*`.
 
+With published Copper68k 1.5.21, both CPU profiles reach field 34,000
+at `$030CAA` with audio DMA and interrupts disabled. Both title cards
+and all fourteen ending captures match each corresponding WinUAE run.
+All sampled starfield border locations are visible. The same-field
+full comparisons match 30 of 136 captures on MC68000 and 19 of 136 on
+MC68010.
+
+The MC68010 still matches all thirteen interrupt return PCs. The
+MC68000 matches twelve. When the first word of `MOVE.L #$80200000,$DFF09C`
+asserts level three, WinUAE stacks `$1048`. Copper68k 1.5.21 stacks
+`$104A`. A 1.5.20 control on the same engine source stacks `$1048`.
+On 1.5.21, the sample occurs four CPU clocks after the pin changes. On
+1.5.20, it occurs eight clocks after the pin changes. The evidence is in
+`artifacts/demo-accuracy/made-in-croatia/main-235445a-ipl-*`.
+
 ## Disk assumptions
 
 ### LWA-DISK-001 — Request sampling and slot ordering
