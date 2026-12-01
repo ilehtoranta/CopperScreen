@@ -281,6 +281,18 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-INPUT-002 | Keyboard / CIA serial pins | Serial/CNT/port modes implemented; physical edges OPEN | Verify CIA pipeline and pin/IRQ phases against hardware. |
 | LWA-INPUT-003 | Controller pins / analog input | Digital controls and ideal paddle counters implemented; physical edges OPEN | Establish pin/RC timing; see LWA-INPUT-005. |
 
+The MC68000 longword timing follow-up covers arithmetic and logic
+read-modify-write, paired memory operands, memory-source arithmetic and
+compares, and MOVE.L/MOVEA.L into registers. Regression tests exercise the
+individual word phases, the IPL sample and the successor fetch under waits.
+CopperScreen's Release build and 1,713 diagnostics passed with the local
+Copper68k 1.5.21-dev.access-errors.59 package on host commit `77c8a20`. Five
+optional diagnostics were skipped. The production pin is Copper68k 1.5.20.
+[Destination arithmetic](https://github.com/ilehtoranta/CopperMod/commit/c6270d1495e7a24d80e575fb2cf5485264649237)
+[Paired operands](https://github.com/ilehtoranta/CopperMod/commit/84cfa19b34d00d79e75f5fa9ffb8b33d475ce354)
+[Source arithmetic and compares](https://github.com/ilehtoranta/CopperMod/commit/6f30b418a387857aa63dab7f46d48f9879369b6b)
+[Register moves](https://github.com/ilehtoranta/CopperMod/commit/745cca5fa4305c54a948fac5a592e3549cf93d3a)
+
 Prioritize a demonstrated failure in the supported profile first. Residual
 interlace is a disclosed non-blocking follow-up. Hardware research should start
 from the smallest discriminating case, not from reopening all completed stages.
