@@ -2063,6 +2063,33 @@ clocks across the three runs. The source of the differing intervals
 remains open. The reset-clock, spindle-control and handoff evidence is in
 `artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5/startup-4904/`.
 
+Stack and instruction traces classify those 23 pin reads as 11 before
+`CMD_READ`, 11 after `CMD_READ` and one disk-change timer check. Both
+WinUAE seeds execute the same sequence of callers and commands. The
+CIA-A timer B starts in the final DMA preparation. The interrupt-control
+read follows the high-byte latch write by 7,580–7,600 clocks across
+all three runs.
+
+The first command's instruction streams diverge in Kickstart's scan of
+the raw track. Every complete captured sector on track 151 decodes to
+the same 512 ADF bytes in all three runs. The first complete sector
+starts 3,835 bits into CopperScreen's buffer, compared with 8,350 and
+7,971 bits in the references. The DMA starts at different rotational
+positions. Ordinary sector spacing is 8,704 bits in all three buffers.
+The spacing across the sector 10-to-0 gap is 14,304 bits in CopperScreen
+and 14,301 in both WinUAE samples.
+
+Replacing just the captured DMA buffer at scanner entry in a diagnostic
+CopperScreen run leaves the earlier execution identical. Its own buffer
+reproduces the baseline exactly. The two WinUAE buffers raise scanner
+time from 26,974 to 45,976 and 44,778 clocks. Those totals are within 48
+and 18 clocks of the corresponding WinUAE scans. The first poll moves
+later by 41,680 and 40,370 clocks, while the next physical DMA arm moves
+later by 25,200 and 23,610. This measures the effect of rotational data
+alignment at one handoff. The cause of the earlier spindle-phase
+divergence and the remaining startup offset are open. Reports are in
+`artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5/startup-4904/poll-context/`.
+
 The Hardwired control for the Paula pointer change completes 42,000
 fields and matches all 408 baseline images, the field trackers and PCM.
 The Release runner builds.
