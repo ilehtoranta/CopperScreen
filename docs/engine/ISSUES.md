@@ -283,15 +283,17 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 
 The MC68000 longword timing follow-up covers arithmetic and logic
 read-modify-write, paired memory operands, memory-source arithmetic and
-compares, and MOVE.L/MOVEA.L into registers. Regression tests exercise the
-individual word phases, the IPL sample and the successor fetch under waits.
+compares, and longword moves to registers and memory. Regression tests cover
+the word phases, IPL sampling and delayed fetches. A move into its own
+successor address also verifies that the replacement opcode executes.
 CopperScreen's Release build and 1,713 diagnostics passed with the local
-Copper68k 1.5.21-dev.access-errors.59 package on host commit `77c8a20`. Five
+Copper68k 1.5.21-dev.access-errors.60 package on host commit `cdda1eb`. Five
 optional diagnostics were skipped. The production pin is Copper68k 1.5.20.
 [Destination arithmetic](https://github.com/ilehtoranta/CopperMod/commit/c6270d1495e7a24d80e575fb2cf5485264649237)
 [Paired operands](https://github.com/ilehtoranta/CopperMod/commit/84cfa19b34d00d79e75f5fa9ffb8b33d475ce354)
 [Source arithmetic and compares](https://github.com/ilehtoranta/CopperMod/commit/6f30b418a387857aa63dab7f46d48f9879369b6b)
 [Register moves](https://github.com/ilehtoranta/CopperMod/commit/745cca5fa4305c54a948fac5a592e3549cf93d3a)
+[Memory moves](https://github.com/ilehtoranta/CopperMod/commit/3867e7d6203105adf191d0d8ba692d47362abb9b)
 
 Prioritize a demonstrated failure in the supported profile first. Residual
 interlace is a disclosed non-blocking follow-up. Hardware research should start
