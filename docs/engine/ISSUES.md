@@ -2090,6 +2090,47 @@ alignment at one handoff. The cause of the earlier spindle-phase
 divergence and the remaining startup offset are open. Reports are in
 `artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5/startup-4904/poll-context/`.
 
+With gap-bit skips disabled and the same parked bit, restoring WinUAE
+with the power-on disk-change latch asserted brings its first DMA arm
+within three and five bit cells of CopperScreen for the two seeds. The
+first MOTOR-to-arm intervals differ by 8 and 38 CPU clocks. The motor
+then runs for 142,750 and 284,850 more clocks in WinUAE before the
+opening-screen restart. The stopped snapshots confirm that WinUAE
+parks 9,621 and 19,772 cells ahead. Integrating the two measured run
+times at their respective spindle rates predicts the observed second
+DMA phase to within five cells. When the second WinUAE seed receives
+fire two fields earlier, its motor stop and restart move 284,200
+CPU clocks earlier and its second arm moves back 20,300 bit cells.
+
+Restoring only the observed parked bit during CopperScreen's stopped
+interval puts the second arm within 22 and 21 cells of those WinUAE
+runs. Both diagnostic replays first output audio in field 4,897,
+matching the recorded reference field, while the final read still
+finishes 259,718 and 145,750 clocks earlier relative to the second arm.
+Moving the diagnostic starting angle another 21 or 20 cells to match
+the arm within one cell changes the subsequent path again. The first
+seed starts audio two fields earlier with that control. The comparison
+isolates the effect of elapsed motor time on the earliest large phase
+difference. In the closer one-cell control for seed 1,795,535,326,
+the first 11 arms from the aligned read stay within 5,640 CPU clocks
+of WinUAE.
+The track 149-to-80 handoff between reads 17 and 18 increases the lead
+by another 114,960 clocks. Both engines make seven status selections
+and 34 cylinder steps in the handoff. The first STEP-to-arm interval
+is 1,075,242 clocks in CopperScreen and 1,075,244 in WinUAE. The timing
+difference is already present at the final status selection. See
+`artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5/startup-4904/matched-power-on/`.
+
+For seed 1,795,535,326, the reference audio run reproduces the asserted
+restore's 132 reads, motor transitions and first audio-DMA field. Its
+WAV capture ends without finalizing the header. The retained payload has
+3,657,717 complete stereo frames. The parked-position control leads
+that reference by 70 samples (1.458 ms at 48 kHz) in all nine sampled
+one-second windows through field 8,300. The comparison uses the
+field-4,700 recording callback as its time origin. It narrows the
+cold-start audio lead and detects no accumulating PCM drift within
+those windows.
+
 The Hardwired control for the Paula pointer change completes 42,000
 fields and matches all 408 baseline images, the field trackers and PCM.
 The Release runner builds.
