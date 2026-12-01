@@ -906,6 +906,54 @@ The cause of the earlier copy completion remains open. The control
 and paired trace are in
 `artifacts/demo-accuracy/rampage/main-dd3bfbc-initializer/`.
 
+Cold traces on `a986494` and WinUAE 6.0.3 resolve the first unequal
+copy prefetch count. On the preceding paired fields 23,497 and
+23,499, both fetch `$028446` 27 times. CopperScreen nevertheless
+completes the common block at `$019B20` 112 CCK earlier. It finishes
+the following 64-byte block at `$019AE0` at raster 312 CCK 226.
+WinUAE finishes the first half of that block before servicing the
+interrupt and writes the last word after `RTE` at raster 290 CCK 208
+of field 23,498. Its exception frame returns to `$02845A`, whereas
+CopperScreen returns to `$028446` after already completing the block.
+
+On paired fields 23,498 and 23,500 both complete 27 captured blocks.
+CopperScreen's 29 entry fetches include the refetch at the same
+destination `$019AE0` after the interrupt and a final fetch at
+raster 312 CCK 223 for a block that completes in the next field.
+The same native fetch pattern repeats on field 23,520. All 80 common
+complete blocks across the three captured fields have identical
+words. The full-field trace also matches the 42 ordered `BLTSIZE`
+values and the blitter, bitplane and Copper transfer counts. The
+timing lead therefore predates the first unequal prefetch count.
+
+With the same engine and media, the retained
+`1.5.21-dev.rampage-lea.2` CPU package matches every copy-fetch
+position and the `RTE` fetch in all four sampled reference fields
+23,497–23,499 and 23,518. The published CPU differs on these fields.
+It also matches the reference bus order of the indexed `JSR` at
+`$0299E2`: the target fetch precedes the high and low return-address
+writes. The retained package fetches the fall-through and writes
+the low word first. The matched copy positions in that control
+cannot establish the accuracy of its individual CPU cycles.
+
+At the original copy entry on WinUAE field 23,479 and published
+CPU field 23,481, the interrupt frame writes and vector reads use
+the same beam positions. WinUAE saves `$028DA2`, the `BEQ` after
+the foreground longword read. The published CPU saves `$028DE0`,
+the target of that branch. The RTE fetch matches at raster 281
+CCK 13, then the native foreground skips the branch already taken
+and reaches the first copy fetch seven CCK earlier. The cause of
+the earlier foreground phase at interrupt entry remains open. The
+paired traces and package control are in
+`artifacts/demo-accuracy/rampage/main-a986494-copy-opportunity/`.
+
+The published Copper68k 1.5.22 replay on the same machine and media
+matches 1.5.21 at the first copy entry in field 23,481 and at every
+copy and RTE fetch in the four paired fields above. All recorded CPU
+transfers and observed DMA slots in native field 23,500 match between
+the two packages. The first copy fetch remains seven CCK ahead of the
+WinUAE reference. The focused run reached field 23,523.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
