@@ -1129,9 +1129,55 @@ origin and the first transition image remain open.
 
 The production build succeeds and the diagnostic suite passes
 1,709 tests with seven optional tests skipped. All 719 focused CPU
-tests pass. CopperScreen remains on the published 1.5.22 package.
+tests pass. This capture preceded the published 1.5.23 package.
 The tests, local package and captures are under
 `artifacts/demo-accuracy/flexible-zoom/main-ebb8f27-dma-audit/`.
+
+### Copper68k 1.5.23 on the primary demo profiles
+
+CopperScreen at `a915f9c` pins the signed NuGet.org release, whose ten
+payload entries match the package qualified in release CI. The Release
+solution builds with the locked CopperStart FileSystem Service package.
+The engine diagnostics report 1,715 passed and seven optional skips.
+All 17 consumer lock files resolve the same CPU package hash.
+[CPU release qualification](https://github.com/ilehtoranta/CopperMod/actions/runs/46725763792).
+
+The PAL OCS indexed MOVE fixture matches WinUAE in all 85 timed
+transfers across six byte, word, longword, displacement and indirect
+cases. Both Flexible Zoom scripts reach the selector at field 4,915.
+All 1,916 grid images, 176 selector images and both state traces match
+the retained development replays byte for byte.
+
+Made in Croatia reaches the silent ending at field 34,000 on both the
+MC68000 and MC68010. Both runs match their two title and fourteen ending
+captures against the corresponding WinUAE reference. The sampled border
+stars remain visible on both profiles.
+
+Interference returns to the silent disk intro at field 36,000 on the main
+route and reaches field 29,500 with audio active on the hidden route.
+All 264 framebuffer, PCM, chip RAM and slow RAM checkpoints match the
+retained development captures, as do the sampled PC and cycle values.
+The same-engine 1.5.22 control reproduces the four-clock difference at
+hidden field 22,750 and the one-sample PCM difference at field 23,250.
+The signed release reproduces the development result at both fields.
+The existing WinUAE timing and final disk-intro image differences remain
+open.
+
+Rampage completes field 38,028 with audio active. All 838 native images
+match the retained `f58fbd3` run, and all 433 sampled WinUAE images
+match at the same field in the aligned viewport. All eight WinUAE audio
+window comparisons retain their previous results. Compared with
+`f58fbd3`, 224,858 of 36,563,866 stereo samples differ in the earlier
+interval between sample indices 5,635,728 and 6,970,330.
+
+Hardwired completes both disks and reaches the silent ending at field
+42,000 with PC `$03D308`. Four of seven images match the earlier
+`e2b8789` replay, including the final image. Three images and the
+continuous PCM differ from that older engine replay.
+
+The verified reference comparisons and run logs are under
+`artifacts/demo-accuracy/copper68k-1.5.23/`. The same-engine Interference
+control is under `artifacts/demo-accuracy/interference/main-12c16fc-published/`.
 
 ### Made in Croatia on PAL OCS
 
