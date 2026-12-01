@@ -236,7 +236,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-NATIVE-009 | Alien Breed II / black loader state | Reclassified: supplied AGA edition, outside current profile | All three supplied SPS 44 disks match the AGA catalog by size/CRC/SHA1. Loader clearing overlaps its mirrored code in 512 KiB chip RAM. This is not evidence of an OCS engine defect; OCS SPS 278 media is unavailable locally. See [investigation](ALIEN_BREED_II_INVESTIGATION.md); original failure captures remain preserved. |
 | LWA-NATIVE-010 | Alien Breed: Tower Assault / boot Guru | Absent OCS DENISEID corrected; optimized candidate accepted 2026-09-24 | Zero register-storage readback selected the AGA stack outside fitted RAM. Bounded undriven-bus readback reaches disk-2 loading and the opening level; 335 state/image/RAM checkpoints match scalar execution. The [scoped-local candidate](SCOPED_LOCALS_2026-09-24.md) retains all 1005 captures and passes every retained workload under the unchanged 1% upper-bound limit, without an exception. Earlier comparison results remain separate evidence; physical bus uncertainties remain open. The [CopperStart continuation](COPPERSTART_TOWER_ASSAULT_2026-10-18.md) independently verifies the original disks through opening movement/firing and Game Over on a freshly compiled Overdrive-corrected ROM, with complete normal/scalar parity and idle controls; no new engine correction is needed. See [investigation](TOWER_ASSAULT_INVESTIGATION.md); original [corpus failure](NATIVE_CORPUS_2026-09-23.md) is retained. |
 | LWA-NATIVE-015 | Major Motion / Kickstart 3.1 graphics | OPEN; clean CopperStart/Kickstart 1.3 gameplay verified | The same supplied ADF has corrupt title/attract graphics with Kickstart 3.1 through a 36000-field no-input diagnostic. Cause is not assigned to game, ROM or engine. CopperStart and Kickstart 1.3 separately pass bounded driving/fire, pause, abort/restart and sound-toggle replays; CopperStart loading is much slower. See [evidence and limits](COPPERSTART_MAJOR_MOTION_2026-10-23.md). |
-| LWA-BUS-001 | OCS undriven custom-register reads | DENISEID bounded digital model; physical edges OPEN | Previous-CCK DMA data / idle pull-ups implemented for absent `$DFF07C`. Electrical decay, refresh/dummy cycles, coincident edges and other write-only register read side effects are not certified. See [evidence boundary](TOWER_ASSAULT_INVESTIGATION.md#hardware-evidence-and-model-boundary). |
+| LWA-BUS-001 | OCS undriven custom-register reads | DENISEID bounded digital model; physical edges OPEN | Previous-CCK DMA data and idle pull-ups are implemented for absent `$DFF07C`. WinUAE retains the prefetched CPU word following refresh in the Rampage fixture. The physical refresh result, electrical decay, dummy cycles, coincident edges and other write-only register side effects remain unverified. See [evidence boundary](TOWER_ASSAULT_INVESTIGATION.md#hardware-evidence-and-model-boundary). |
 | LWA-RUNNER-001 | Scripted ZIP-entry media paths on Windows | Corrected 2026-09-26 | Resolve the host archive path separately while preserving `#/` and the entry. Four discriminating tests and the six-title [native regression suite](NATIVE_REGRESSION.md) verify direct ZIP-entry swaps. The [original reproduction](NATIVE_CORPUS_2026-09-21.md#runner-scripted-zip-entry-paths-on-windows) remains historical evidence. |
 | LWA-DISK-001 | Request sampling / slots | OCS read grant positions measured; coincident edges OPEN | Stable read occupancies of one, two and three request the last one, two and three slots on the line. Six phase cases cover deferred arrivals and exact grants. Capture FIFO arrivals coincident with the H1 sample and DMA enables on hardware. ECS and write request sampling remain open. See [Paula bus capture](https://www.techtravels.org/2026/08/from-flux-to-filenames-335ms-inside-paula/). |
 | LWA-DISK-002 | Final word / completion IRQ | OCS final disk slot verified against WinUAE | Knin Peaks confirms the early completion case. Physical interrupt propagation and ECS slot timing remain open. |
@@ -778,6 +778,54 @@ retention captures match all 4,889 state rows and 1,890 images through
 the return to the selector. The full-field trace and fixture evidence
 are in
 `artifacts/demo-accuracy/rampage/current-stack-timing/`.
+
+A bootable PAL OCS fixture then sampled 1,024 CPU reads of `$DFF066`
+and absent `$DFF07C` on `e59f937` with Copper68k 1.5.21 and stock
+WinUAE 6.0.3. It used the same Kickstart 1.3 ROM, 512 KiB Chip RAM,
+512 KiB Slow RAM and one DF0 in both runs. Two loop cadences sampled
+each register with bitplane DMA disabled and with a plane filled with
+`$5A5A`. The reference trace pairs each read with the guest's subsequent
+store of the returned word. At the same raster and CCK, all 138 reads
+after bitplane transfers returned `$5A5A` in both emulators, and all 231
+reads after idle returned `$FFFF`. At the eight shared locations after
+refresh, WinUAE returned the prefetched opcode `$32C0` and CopperScreen
+returned `$FFFF` while its latch still held `$32C0`. All 26 such WinUAE
+opcode returns followed refresh, spanning all four refresh slots.
+
+In the recorded Rampage handler at PC `$03F664`, WinUAE field 23,479
+reads `$2D46` at raster 261 CCK 5 immediately after refresh. `$2D46`
+is the instruction word fetched at `$03F668`. The older native 1.5.20
+replay with the modulo strobe reads `$0676` on the corresponding field
+23,481 at raster 260 CCK 106, after the Copper writes that word to
+`$DFF188`. In WinUAE's next field the same instruction returns `$FFFF`
+after an idle slot. The retained indexed LEA development replay reaches
+the reference read in the identical beam slot. In the 1.5.20 replay the
+first of the 40 `$3481` blits starts two CCK early and the last starts
+40 CCK early. The `$03F5F0` `DBRA` fetch after the final blit is 163 CCK
+early.
+
+The fresh `e59f937` replay with published Copper68k 1.5.21 matches all
+40 `$3481` blit start positions and reaches both modulo reads at the
+reference beam positions. The first read still returns `$FFFF` in both
+emulators. The second returns `$FFFF` in CopperScreen with `$2D46` in
+its latch, isolating the refresh readback difference with the CPU phase
+aligned. The later soundtrack switch writes `AUD0LEN=$0689` on native
+field 23,572, the corresponding WinUAE field 23,570. The replay reaches
+the credits on field 38,028 with real PCM and no unsupported flags.
+The final image, that field's PCM and both RAM snapshots are byte-identical
+to the archived current-CPU replay. Continuous audio alignment was outside
+the scope of this capture.
+
+WinUAE's write-only read checks the timestamp of the last RGA operation,
+which includes refresh. The refresh path leaves its 16-bit data latch
+untouched. This explains the reference result without evidence that
+OCS hardware returns the prefetched word after refresh. The physical
+case remains open under LWA-BUS-001.
+[WinUAE 6.0.3 readback](https://github.com/tonioni/WinUAE/blob/6030/custom.cpp#L7255-L7305)
+and [refresh handling](https://github.com/tonioni/WinUAE/blob/6030/custom.cpp#L12056-L12087).
+The fixture, comparison scripts,
+source patches and captures are in
+`artifacts/demo-accuracy/rampage/modulo-beam-residue-e59f937/`.
 
 The paired Hardwired replay reaches `$03D308` at field 42,000
 with the same final image and 40,382,634 captured samples per
