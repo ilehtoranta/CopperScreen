@@ -1540,6 +1540,35 @@ the closest native image only in the 15 rows of the scrolling text.
 Shifting that band by 48 output pixels yields an exact match across all
 8,880 overlapping pixels. The scroll timing remains open.
 
+A register and guest-memory trace on the same one-drive configuration
+follows the scroll routine at `$02563E` and Copper list publication at
+`$0216BE`. Both the pinned Copper68k 1.5.20 build and the local JSR build
+match all 299 sampled scroll writes and 127 list publications in order
+by address and value. The text offset, buffer selection, fill offset,
+list queue and guest VERTB counters match in all 35 field samples after
+aligning CopperScreen snapshots two field labels earlier.
+
+The first hidden Copper list write at `$070000` already leads WinUAE by
+about 425,500 CPU clocks on the calibrated reset clock. The camera
+Copper handoff at `$024CBE` retains that lead and lands at raster 255,
+CCK 19 in all three runs. An earlier diagnostic snapshot captures the
+native install of the hidden interrupt vector in field 18,605 at
+raster 285. The reference observer first sees the vector at its field
+18,607 callback. These event and snapshot labels have different capture
+phases. The reset-clock evidence places the offset before the camera
+handoff. The traces and comparison scripts are under the same fixture
+directory.
+
+The paired WinUAE capture uses the original warp setting and a second
+run that disables warp before the sample window. All 43 guest scroll
+snapshots match between the reference runs. The warped run returns
+only six distinct text images and reproduces all 14 older screenshots
+in the window. The unwarped run returns 43 distinct text images. At a
+fixed three-field alignment, both CopperScreen builds match all 35
+compared full images from the unwarped run, including field 19,208.
+The earlier irregular screenshot comparisons reflect frame reuse in the
+warped reference. The three-field lead from reset remains open.
+
 With the published Copper68k 1.5.20 package and one fitted drive, the
 corrected main route returns to the silent intro at field 36,000. The
 hidden route completes the scripted traversal through field 29,500 with
