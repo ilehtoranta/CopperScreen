@@ -30,6 +30,20 @@
     <CopperScreenIncludeMiniRom Condition="'$(CopperScreenIncludeMiniRom)' == ''">false</CopperScreenIncludeMiniRom>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' != '' And '$(PublishReadyToRun)' == ''">
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <_CopperScreenCpuReadyToRun>true</_CopperScreenCpuReadyToRun>
+  </PropertyGroup>
+
+  <!-- Precompile the interpreter for startup while retaining optimized JIT code for the host and chipset. -->
+  <Target Name="SelectCopper68kForReadyToRun" BeforeTargets="_PrepareForReadyToRunCompilation"
+          Condition="'$(_CopperScreenCpuReadyToRun)' == 'true'">
+    <ItemGroup>
+      <PublishReadyToRunExclude Include="%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)"
+                                Condition="'%(ResolvedFileToPublish.Extension)' == '.dll' And '%(ResolvedFileToPublish.Filename)' != 'Copper68k'" />
+    </ItemGroup>
+  </Target>
+
   <PropertyGroup Condition="'$(CopperScreenInstalledTests)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERSCREEN_INSTALLED_TESTS</DefineConstants>
   </PropertyGroup>
