@@ -1169,11 +1169,27 @@ match at the same field in the aligned viewport. All eight WinUAE audio
 window comparisons retain their previous results. Compared with
 `f58fbd3`, 224,858 of 36,563,866 stereo samples differ in the earlier
 interval between sample indices 5,635,728 and 6,970,330.
+With the same engine source, Copper68k 1.5.22 reproduces the first
+7,210,260 stereo samples of `f58fbd3` exactly. Its field 5,859 ends
+52 CPU clocks earlier than 1.5.23 at the same PC `$03477E`.
+The early waveform difference therefore follows the CPU package.
 
 Hardwired completes both disks and reaches the silent ending at field
 42,000 with PC `$03D308`. Four of seven images match the earlier
 `e2b8789` replay, including the final image. Three images and the
 continuous PCM differ from that older engine replay.
+
+On the same engine with Copper68k 1.5.22, all seven framebuffers, the
+tracker and disk event traces, and the final PC and clock match the
+1.5.23 replay. At field 22,605 the 1.5.23 run first differs by twelve
+CPU clocks at `$C75C5E`. There are 824,952 differing stereo sample
+indices across both 40,382,635-sample streams. The three older-engine
+image differences are present with either CPU package. Audio from both
+packages has the same measured alignment in the validated short WinUAE
+windows at fields 25,000, 28,000 and 30,150. In selected windows where
+the two native waveforms differ, the continuous WinUAE capture favors
+both packages at different points. The underlying audio phase remains
+open.
 
 The verified reference comparisons and run logs are under
 `artifacts/demo-accuracy/copper68k-1.5.23/`. The same-engine Interference
