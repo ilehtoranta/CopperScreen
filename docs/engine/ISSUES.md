@@ -1574,6 +1574,36 @@ compared full images from the unwarped run, including field 19,208.
 The earlier irregular screenshot comparisons reflect frame reuse in the
 warped reference. The three-field lead from reset remains open.
 
+The full unwarped hidden replay still differs by 9,173 pixels at field
+29,500. Comparing native field 29,497 reduces that to 2,502 pixels.
+Advancing the later scripted joystick and mouse events by three fields
+produces the same native ending image. The continuous PCM capture
+matches all 264 retained native audio checkpoints across the two
+routes. With Copper68k 1.5.20, audio starts at native field 4,897 and
+leads the WinUAE waveform by approximately 24.2 ms across all eleven
+sampled hidden-route windows and thirteen of fourteen main-route windows.
+
+A local package built from CopperMod `3867e7d` preserves the order of
+986 of 991 writes sampled between the boot intro's mouse branch and
+the following disk arm. The pinned and local JSR builds match 897 and
+899 of their 996 writes respectively. All three native controls sample
+the mouse press in the same native field, with 2,170 CPU clocks between
+the first and last sample. The upstream build reaches the second disk
+arm 142,100 clocks before the JSR build. Shifting the upstream input one
+field earlier leaves that arm unchanged. Shifting it one field later
+moves the arm two fields later and leaves a lead at the final disk read.
+
+All three native builds read the same 132 tracks as WinUAE. Across the
+builds, gaps between reads account for 375,130 to 516,280 clocks of the
+lead. Transfers themselves account for 10,518 to 13,072 clocks. The
+largest shorter gap in each build is the transition from track 81 to
+track 80. The final disk completion leads WinUAE by 386,170 CPU clocks
+on the pinned package and 533,104 on `3867e7d`. The loader interval
+from that completion to the interrupt clear also runs 92,118 clocks
+shorter on the pinned package and 51,112 shorter on `3867e7d`. The
+replay traces, full PCM and comparisons are under the same fixture
+directory. The startup and ending timing remain open.
+
 With the published Copper68k 1.5.20 package and one fitted drive, the
 corrected main route returns to the silent intro at field 36,000. The
 hidden route completes the scripted traversal through field 29,500 with
