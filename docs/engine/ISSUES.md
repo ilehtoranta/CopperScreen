@@ -1895,6 +1895,26 @@ The two native probes agree in CPU PC and cycle at all 43 shared
 checkpoints before their input scripts diverge. See the
 `hidden-dense-audit/` capture and comparison in the directory above.
 
+The `12c16fc` Release build with the published Copper68k 1.5.22
+package completes the same two input scripts through fields 36,000
+and 29,500. All 264 framebuffer captures match the development
+replay byte for byte. Main-route PC, cycle and PCM match at all 145
+checkpoints. On the hidden route, the PC and cycle differ at field
+22,750, where the published run is four CPU clocks later. One right
+PCM sample differs by 47 units at field 23,250. The other 118 hidden
+PCM captures and all hidden framebuffers match. Chip RAM differs at
+three startup checkpoints on each route, and slow RAM also differs.
+
+Against the one-drive WinUAE references, the published build matches
+12 of 14 original main images, 35 of 144 unwarped main images and
+20 of 118 hidden images at the same field. All eight credits samples
+match. The final disk-intro image and the remaining reference timing
+differences are open. The production solution builds with the local
+copy of the locked CopperStart FileSystem Service package. The engine
+diagnostics report 1,715 passed and seven optional skips. The 186 disk
+tests pass. The logs and comparisons are under
+`artifacts/demo-accuracy/interference/main-12c16fc-published/`.
+
 Dense visual comparisons match the spacecraft and skull images at
 native fields 7,993 and 13,191, 59 fields ahead of these WinUAE image
 captures. With the original two-drive reference, hidden-route fields
