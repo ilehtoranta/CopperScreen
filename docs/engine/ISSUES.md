@@ -863,6 +863,15 @@ exit input at field 4,753, two grid fields earlier than the preceding
 qualification. Selector and transition images still differ at the
 grid offset. The evidence is in
 `artifacts/demo-accuracy/flexible-zoom/lea-bus-tail-candidate/`.
+Dense selector captures after the modulo read correction distinguish
+its phase from the grid phase. WinUAE fields 4,755–4,764 match the
+native grid at an eleven-field lead, and all 120 captures from 4,781
+through 4,900 match the native selector one field earlier. Searching
+within 27 fields of the grid alignment recovers 142 of the 146
+captures. Four transition images still differ, at WinUAE fields
+4,765 and 4,778–4,780. The native run reaches field 4,915 at the
+selector with level-three vector `$000F08`. The dense replay and
+comparison are in `artifacts/demo-accuracy/rampage/current-stack-timing/`.
 
 ### Made in Croatia on PAL OCS
 
