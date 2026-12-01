@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using CopperScreen;
+using System.Reflection;
 
 namespace CopperScreen.Tests;
 
@@ -33,6 +34,21 @@ public sealed partial class LaunchWorkflowTests
         .OfType<T>().Single(c => AutomationProperties.GetName(c) == name);
     private static Button Button(MainWindow window, string label) => window.GetLogicalDescendants()
         .OfType<Button>().Single(c => c.Content is string value && value == label);
+
+    [Fact]
+    public Task UpdateCommandAppearsOnlyWhenTheBuildHasAnItchProject() => Ui(() =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            var menu = Assert.IsType<StackPanel>(Assert.IsType<Flyout>(Named<Button>(window, "More").Flyout).Content);
+            var hasItchProject = typeof(MainWindow).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .Any(attribute => attribute.Key == "CopperScreen.ItchProjectUrl");
+            Assert.Equal(hasItchProject, menu.Children.OfType<Button>().Any(button => button.Content is "Check for updates…"));
+        }
+        finally { window.Close(); }
+    });
 
     [Fact]
     public Task OfflineFirstRunOffersModelsAndAnOriginalRomPicker() => Ui(() =>

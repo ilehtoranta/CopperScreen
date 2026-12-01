@@ -213,6 +213,9 @@ internal sealed partial class MainWindow : Window
 		_settingsDraft = CopperScreenSettingsDraft.FromStartupOptions(_initialStartupOptions);
 		if (args.Length == 0 && _recentSession.LoadMachine(AppContext.BaseDirectory) is { } lastMachine)
 			_settingsDraft = lastMachine;
+		else if (args.Length == 0 && _initialStartupOptions.Error == null && CopperScreenBundledCopperzoid.Floppy != null)
+			_settingsDraft = CopperScreenLaunchWorkflow.SelectStartChoice(_settingsDraft,
+				CopperScreenBootMethods.Choice(CopperScreenMachinePresets.Identify(_settingsDraft), CopperScreenBootMethod.CopperStart));
 		if (args.Length == 0)
 			_settingsDraft = _recentSession.RestoreDisks(_recentSession.RestoreKickstart(_settingsDraft), clearIfMissing: false);
 		if (!_initialStartupOptions.HasExplicitProfile && _initialStartupOptions.Error == null)

@@ -29,7 +29,9 @@ internal sealed partial class MainWindow
     private async Task OpenCd32LauncherAsync()
     {
         if (_runtime != null || _applyingSettings) return;
-        var launch = await ShowCd32LaunchDialogAsync();
+        CopperScreenCd32Launch? launch;
+        try { launch = await ShowCd32LaunchDialogAsync(); }
+        catch (Exception ex) when (IsCd32MediaError(ex)) { SetSettingsError(ex.Message); return; }
         if (launch is null || _runtime != null || _applyingSettings) return;
         _lastCd32Launch = launch;
         _applyingSettings = true;
@@ -38,6 +40,9 @@ internal sealed partial class MainWindow
         try
         {
             var input = _committedSettings.Input;
+            if (launch.DiscPath == CopperScreenBundledCopperzoid.Disc && launch.DiscPath != null &&
+                input.GetProfileForPort(2).Kind == CopperScreenControllerKind.None)
+                input = input.WithPortAssignment(2, CopperScreenControllerProfile.NumpadJoystick.Id);
             var nvram = Path.Combine(_recentSession.DataDirectory, "cd32.nvr");
             var replacement = await Task.Run(() => CopperScreenRuntime.CreateCd32(launch, input, AppContext.BaseDirectory, nvram));
             _runtime = replacement;
@@ -51,8 +56,12 @@ internal sealed partial class MainWindow
 
     private Task<CopperScreenCd32Launch?> ShowCd32LaunchDialogAsync()
     {
-        var dialog = CreateCd32Dialog("Launch CD32 (Experimental)");
+        var bundledDisc = CopperScreenBundledCopperzoid.Disc;
+        var dialog = CreateCd32Dialog(bundledDisc != null ? "Launch CD32" : "Launch CD32 (Experimental)");
         var previous = _lastCd32Launch;
+        if (previous == null && bundledDisc != null)
+            previous = new CopperScreenCd32Launch(CopperScreenBundledCopperOs.PrepareRom(_recentSession.DataDirectory),
+                null, bundledDisc, LightweightCd32Region.Pal, 0);
         var kickstart = new TextBox { Text = previous?.KickstartPath };
         var extension = new TextBox { Text = previous?.ExtendedRomPath };
         var disc = new TextBox { Text = previous?.DiscPath };

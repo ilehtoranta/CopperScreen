@@ -17,6 +17,21 @@ internal static class CopperScreenBundledCopperOs
         if (!CopperScreenBootMethods.CopperStartEnabled || current.KickstartSource != CopperScreenKickstartSource.CopperStart) return current;
         var choice = CopperScreenLaunchWorkflow.StartChoice(current);
         if (choice < 3) return current;
+        if (choice is 4 or 5 && current.HardDrives.Count == 0 &&
+            string.IsNullOrWhiteSpace(current.KickstartRomPath) &&
+            CopperScreenBundledCopperzoid.Floppy is { } floppy)
+        {
+            var draft = current.Clone();
+            draft.KickstartRomPath = PrepareRom(userData);
+            if (string.IsNullOrWhiteSpace(draft.DriveDiskPaths[0]))
+            {
+                draft.DriveDiskPaths[0] = CopperScreenBundledCopperzoid.PrepareFloppy(floppy, userData);
+                draft.DriveWriteProtected[0] = false;
+                if (draft.Input.GetProfileForPort(2).Kind == CopperScreenControllerKind.None)
+                    draft.Input = draft.Input.WithPortAssignment(2, CopperScreenControllerProfile.NumpadJoystick.Id);
+            }
+            return draft;
+        }
         if (current.HardDrives.Count == 0)
             return choice == 3 || string.IsNullOrWhiteSpace(current.KickstartRomPath) ? Prepare(current, userData) : current;
         var desktop = Path.Combine(userData, "CopperOS", DesktopFolder(current));
@@ -81,8 +96,9 @@ internal static class CopperScreenBundledCopperOs
         lock (PreparationGate) return PrepareOwned(current, userData);
     }
 
-    private static CopperScreenSettingsDraft PrepareOwned(CopperScreenSettingsDraft current, string userData)
+    internal static string PrepareRom(string userData)
     {
+        if (!CopperScreenBootMethods.CopperStartEnabled) throw new NotSupportedException("CopperStart is not enabled in this build.");
         var firmwareDirectory = Path.Combine(userData, "Firmware", "CopperStart-A1200", CopperScreenCopperStartRom.Sha256For(true));
         Directory.CreateDirectory(firmwareDirectory);
         var romPath = Path.Combine(firmwareDirectory, "CopperStart-A1200.rom");
@@ -106,7 +122,12 @@ internal static class CopperScreenBundledCopperOs
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }
         _ = CopperScreenCopperStartRom.Read(romPath, a1200: true);
+        return romPath;
+    }
 
+    private static CopperScreenSettingsDraft PrepareOwned(CopperScreenSettingsDraft current, string userData)
+    {
+        var romPath = PrepareRom(userData);
         var parent = Path.Combine(userData, "CopperOS");
         var workspace = Path.Combine(parent, DesktopFolder(current));
         var image = Path.Combine(workspace, "CopperOS.hdf");

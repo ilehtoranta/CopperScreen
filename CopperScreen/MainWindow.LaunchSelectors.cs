@@ -8,7 +8,8 @@ internal sealed partial class MainWindow
 {
     private void CreateWelcomeModelSelector()
     {
-        _welcomeModel = new ComboBox { ItemsSource = new[] { "Amiga 500", "Amiga 500+", "Amiga 1200", "Amiga CD32 (Experimental)…" }, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var cd32 = CopperScreenBundledCopperzoid.Disc != null ? "Amiga CD32…" : "Amiga CD32 (Experimental)…";
+        _welcomeModel = new ComboBox { ItemsSource = new[] { "Amiga 500", "Amiga 500+", "Amiga 1200", cd32 }, HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(_welcomeModel, "Amiga model");
         _welcomeModel.SelectionChanged += (_, _) =>
         {
