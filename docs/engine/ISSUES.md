@@ -954,6 +954,36 @@ transfers and observed DMA slots in native field 23,500 match between
 the two packages. The first copy fetch remains seven CCK ahead of the
 WinUAE reference. The focused run reached field 23,523.
 
+The preceding field already enters the level-one handler with a
+different return address. In WinUAE field 23,478 and native field
+23,480, the low PC word is stored at raster 0 CCK 22. WinUAE stacks
+`$0281A2` and CopperScreen stacks `$02819E`. Both fetch `RTE` at raster
+283 CCK 13 and perform the same following bus addresses at the same
+positions through the low PC read. WinUAE executes the short
+back branch and reaches `$02819E` six CCK after CopperScreen. The
+phase difference is already present before the copy loop and its
+first foreground `MOVE.L` interrupt.
+
+A standalone PAL OCS disk uses the same displaced longword read and
+taken `BEQ`, with 16 Copper-triggered level-one interrupts. The
+debugger records 15 request slots, all matching CopperScreen. Across
+22 cross-run pairs with identical CPU transfers in the preceding
+20 CCK, both CPUs stack the same PC. The case numbers themselves
+can differ because the foreground loop reaches the same request
+slot at a different phase. This fixture leaves the earlier demo
+phase difference open.
+
+The full Release replay at `f58fbd3` completes 38,028 fields with
+Copper68k 1.5.22 and 36,563,866 stereo sample frames. All 433 sampled
+WinUAE images match at the same field in the aligned viewport. All
+838 native images, including the full credits image, match the
+retained `60eb72d` run byte for byte.
+Eight soundtrack windows correlate between 0.99610 and 0.99962.
+The inferred soundtrack lag changes from about 974 samples before
+the quiet passage to 13 samples after it. The replay, fixture and
+cycle traces are retained under
+`artifacts/demo-accuracy/rampage/main-f58fbd3-endurance/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
@@ -1051,8 +1081,20 @@ directions. The interval increases from 10,002 CCK on the `acc5739`
 control to 10,085 CCK with the correction. WinUAE takes 10,157 CCK.
 The captures and comparison scripts are under
 `artifacts/demo-accuracy/flexible-zoom/selector-transition-trace/`.
-CopperScreen pins the published 1.5.21 package, which predates the
-indexed `OR.B` correction.
+CopperScreen with the published 1.5.22 package includes the indexed
+`OR.B` correction. Both input schedules above replay through field
+4,915 at the selector with no unsupported features. All 1,916 grid
+schedule images and all 176 selector schedule images match the
+corresponding development captures byte for byte. At the grid
+schedule offset, the 233 extended WinUAE grid samples still match.
+
+In the retained aligned bus capture, the last first-pass text
+store is four CCK ahead of WinUAE relative to the first blit start.
+Across the 85 stores in the `$0B3C`–`$0B4C` second pass, the lead
+grows from 14 to 62 CCK. The next blit starts 72 CCK earlier relative
+to the first. The second pass is the next timing window to isolate.
+The published replays and archive comparison are under
+`artifacts/demo-accuracy/flexible-zoom/main-f58fbd3/`.
 
 ### Made in Croatia on PAL OCS
 
