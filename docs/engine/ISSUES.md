@@ -2131,6 +2131,32 @@ field-4,700 recording callback as its time origin. It narrows the
 cold-start audio lead and detects no accumulating PCM drift within
 those windows.
 
+In the track 149-to-80 handoff from the one-cell control, the sixth
+status check is the periodic disk-change timer and the seventh is a
+new `CMD_READ`. Those checks are separated by 690,330 CPU clocks in
+CopperScreen and 833,030 in WinUAE. Of the 142,700-clock difference,
+142,482 are already present when Exec dispatches the file system task.
+The new trackdisk status read follows that dispatch by 51,226 and
+51,444 clocks, respectively.
+
+Kickstart decreases the pending input-device timer by 20,000 µs per
+vertical blank in both traces. The request starts this interval one
+tick further along in CopperScreen. A diagnostic adds the missing tick
+to the pending request. It moves the input-device wake by one field
+while preserving the file system dispatch and first trackdisk status
+read at their original clocks. The later physical DMA arm moves by
+462 clocks in this control.
+
+The Initial CLI is executing the demo's `WaitTOF` graphics loop.
+All 64 observed comparisons at `$00B31A` and `$00B33C` match in
+register and operand values and in field number after restoring the
+150-field origin. Both exit at D7 `$110` in field 2,040. When counted
+from the periodic disk check, the WinUAE interval includes the D7
+`$107` iteration and CopperScreen's begins at `$10A`. The longer
+interval measures where the disk check falls within the same graphics
+sequence. Captures and the timer control are in
+`artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5/startup-4904/matched-power-on/early-wake/`.
+
 The Hardwired control for the Paula pointer change completes 42,000
 fields and matches all 408 baseline images, the field trackers and PCM.
 The Release runner builds.
