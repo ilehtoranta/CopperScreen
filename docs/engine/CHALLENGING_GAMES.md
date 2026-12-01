@@ -2033,6 +2033,34 @@ reference directory above. The CopperScreen captures and comparisons
 are in `artifacts/challenging-games/pp-hammer/trap-dance-lower-loop-release-1520/`.
 The room exit remains unverified.
 
+#### MC68000 absolute-long JMP prefetch
+
+The original Kickstart 1.3 boot on the PAL A500 reads one word past
+the absolute-long jump at `$C001EC` with Copper68k 1.5.23. The extra
+transfer delays the target refill and the following `SUBQ.B` at
+`$FC1F9C` takes 20 clocks. The corrected core reads the remaining
+address extension and both destination words. The jump takes 12
+clocks and the following instruction takes 16, matching the
+cycle-exact WinUAE 6.1 beta 24 capture.
+[CopperMod source correction](https://github.com/ilehtoranta/CopperMod/commit/d35427009bdd55751852ea6c0f3e52385949b8e0)
+· [MC68000 timing table](https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf#page=124)
+
+The local CPU trial passed 718 interpreter and control instruction
+tests. On the original SPS 2809 disk it matches all 128,000 pixels
+from the aligned WinUAE return-ladder capture at CopperScreen field
+10,512. The 16,445-field replay reaches nine collected treasures
+with a bitmap identical to the released 1.5.23 control. The trial
+has one changed Chip RAM byte and 16 changed Slow RAM bytes at that
+checkpoint. The same 16 Slow RAM differences are present during
+disk loading at field 240. The PCM captures differ by one stereo
+sample in length and share the same peak amplitude.
+
+The full input tape replayed from reset in WinUAE follows a different
+route. The first sampled opening has the same HUD, a 16-pixel camera
+offset and a different player pose. The unaligned replay leaves the
+late route and room exit unverified against the reference. CopperScreen
+continues to use the published CPU package.
+
 ### Four-plane chipset contention
 
 Another WinUAE changelog entry identifies bitplane DMA taking blitter slots
