@@ -875,6 +875,38 @@ captures. Four transition images still differ, at WinUAE fields
 selector with level-three vector `$000F08`. The dense replay and
 comparison are in `artifacts/demo-accuracy/rampage/current-stack-timing/`.
 
+Aligning the selector and exit inputs reproduces the final grid image.
+The selector switches its text bitplane from `$033000` to `$033780`
+on the third rendered field in both emulators. Changing the native
+mouse counter to the saved WinUAE value leaves the three remaining
+composite frames unchanged.
+
+A PAL OCS probe isolated the selector's indexed `OR.B` source fetch.
+WinUAE takes three CCK from the extension fetch to the successor fetch
+on all seven measured iterations. Copper68k previously took two CCK
+with zero bus wait. CopperMod commit `6c566a1` places the two 68000
+index clocks before the replacement fetch and retires the final refill
+after the operand. The probe now matches all seven WinUAE timings.
+
+With that development CPU, select at native field 1,506 and exit at
+4,764 to reproduce the reference's 1,667 grid fields and all 128 angles.
+All 684 sampled grid images match at a one-field capture offset. The
+final grid image matches, the replay reaches field 4,915 at the selector,
+and all 120 settled selector images match at zero offset. The three
+composite frames at WinUAE fields 4,778–4,780 differ in this run.
+Selecting at field 1,509 and exiting at 4,764 instead reproduces the
+reference's first upper-scene bitplane address `$023CB2`. This run ends
+the grid one field earlier in its animation and matches all three
+composite frames and all 120 settled selector images one field earlier.
+At that selector phase, all 3,923 ordered bus transfers between the
+first two blit starts match the reference's addresses, widths and
+directions. The interval increases from 10,002 CCK on the `acc5739`
+control to 10,085 CCK with the correction. WinUAE takes 10,157 CCK.
+The captures and comparison scripts are under
+`artifacts/demo-accuracy/flexible-zoom/selector-transition-trace/`.
+CopperScreen pins the published 1.5.21 package, which predates the
+indexed `OR.B` correction.
+
 ### Made in Croatia on PAL OCS
 
 The original Binary ADF has SHA-256
