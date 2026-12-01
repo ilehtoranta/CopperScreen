@@ -8,6 +8,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
 {
     private const int PalAgaRasterWidth = 1816, NtscAgaRasterWidth = 1824;
     private readonly LightweightA500Machine _machine;
+    private readonly CopperScreenAdaptiveCpuClock? _adaptiveCpuClock;
     private readonly IReadOnlyList<LightweightFloppyDriveType> _driveTypes;
     private readonly bool _bundledMini;
     private readonly bool _copperStart;
@@ -67,6 +68,8 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         else rom = CopperScreenKickstartRomArchive.ReadNativeRom(options.KickstartRomPath!, options.Profile.KickstartVersion);
         BaseDirectory = options.BaseDirectory;
         var backend = options.CpuBackendOverride ?? options.Profile.CpuBackend;
+        if (backend == M68kBackendKind.JitM68040 && options.Profile.CpuFastestPossible)
+            _adaptiveCpuClock = new();
         if (backend == M68kBackendKind.AccurateM68060 && !_bundledMini &&
             CopperScreenKickstartRomArchive.IdentifyNativeVersion(rom) != KickstartVersion.Kickstart31)
             throw new NotSupportedException(CopperScreenMachinePresets.Cpu68060Requirement);
@@ -82,6 +85,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
                 CpuModel = GetCpuModel(backend),
                 DisableM68060FpuOnReset = backend == M68kBackendKind.AccurateM68060,
                 CpuExecutionMode = backend == M68kBackendKind.JitM68040 ? Copper68k.M68kExecutionMode.Jit : Copper68k.M68kExecutionMode.Interpreter,
+                CpuClockMultiplier = _adaptiveCpuClock is null ? 1 : CopperScreenAdaptiveCpuClock.InitialMultiplier,
                 AgnusModel = GetAgnusModel(options.Profile.Chipset.DmaChip),
                 ChipRamBytes = options.Profile.ChipRamSize, SlowRamBytes = options.Profile.ExpansionRamSize,
                 FastRamBytes = options.Profile.RealFastRamSize,
@@ -342,6 +346,13 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         SetStatusText("CD ejected");
     }
     internal string? WorkspaceSeedPairId => _workspace?.PairId;
+    internal bool UsesAdaptiveCpuClock => _adaptiveCpuClock is not null;
+
+    internal void AdaptCpuClock(double workFraction, bool audioLow)
+    {
+        if (_adaptiveCpuClock?.ObserveField(workFraction, audioLow, _machine.Cpu.Stopped || _machine.Cpu.Halted) is { } multiplier)
+            _machine.SetAcceleratedCpuClockMultiplier(multiplier);
+    }
 
     public int AudioFramesPerAppFrame(int sampleRate)
         // Capacity, not a fixed sample count: a sync hold can extend a field.
@@ -360,7 +371,10 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             StatusText = $"DF{i} inserted " + CopperScreenDiskImageArchive.GetDisplayName(_diskPaths[i]);
         }
         var field = _machine.IsLongField ? 0 : 1;
-        _machine.ExecuteFrame();
+        if (_adaptiveCpuClock is { } adaptiveCpuClock)
+            adaptiveCpuClock.ExecuteFrame(_machine);
+        else
+            _machine.ExecuteFrame();
         if (_workspace != null && !_discardWorkspaceChanges && ++_checkpointFields >= 50)
         {
             _checkpointFields = 0;
@@ -566,6 +580,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
 
     private void ResetHostState()
     {
+        _adaptiveCpuClock?.Reset();
         Array.Clear(_pendingAdf);
         Array.Clear(_insertDelay);
         _mouseButtons = _joystick0 = _joystick1 = 0;

@@ -7,6 +7,8 @@ namespace CopperMod.Amiga.Lightweight;
 public sealed partial class LightweightA500Machine
 {
     private readonly Action? _timedCpuBatchBoundary;
+    private int _adaptiveCpuClockMultiplier;
+    private long _adaptiveCpuCycleOffset;
 
     internal bool UsesAcceleratedCpuClock => _cpuClockShift != 0;
 
@@ -43,7 +45,10 @@ public sealed partial class LightweightA500Machine
 
         var deadline = Math.Min(targetCycle, NextFrameCycle);
         deadline = Math.Min(deadline, _clock.NextLineCycle);
-        deadline = Math.Min(deadline, _copper.NextCycle);
+        // A sleeping comparator cannot produce a Copper-visible change on
+        // this line. The hardware clock still executes its normal Copper steps.
+        if (!_copper.WaitCannotMatchThisLine(_clock.Line))
+            deadline = Math.Min(deadline, _copper.NextCycle);
         deadline = Math.Min(deadline, _blitter.NextCycle);
         deadline = Math.Min(deadline, _paula.NextCycle);
         deadline = Math.Min(deadline, _nextDiskCycle);
@@ -57,8 +62,35 @@ public sealed partial class LightweightA500Machine
 
     internal void RequireTimedCpuBusBoundary() => _timedCpuBatchBoundary?.Invoke();
 
-    internal long ToCpuCycle(long boardCycle) => boardCycle << _cpuClockShift;
-    internal long ToBoardCycle(long cpuCycle) => cpuCycle >> _cpuClockShift;
+    // Called by the host owner between fields, with no CPU slice in flight.
+    internal void SetAcceleratedCpuClockMultiplier(int multiplier)
+    {
+        if (!UsesAcceleratedCpuClock || multiplier < 2)
+            throw new ArgumentOutOfRangeException(nameof(multiplier), "Changing the ratio requires an accelerated 68040 JIT clock.");
+
+        var oldMultiplier = _adaptiveCpuClockMultiplier == 0 ? 1 << _cpuClockShift : _adaptiveCpuClockMultiplier;
+        if (multiplier == oldMultiplier)
+            return;
+
+        var cpuCycle = _cpu.State.Cycles;
+        var boardCycle = ToBoardCycle(cpuCycle);
+        var oldPhase = cpuCycle - ToCpuCycle(boardCycle);
+        // Keep both clocks anchored at the completed instruction, retaining the
+        // fraction of the current board tick to the resolution of the new ratio.
+        var newPhase = oldPhase * multiplier / oldMultiplier;
+        _adaptiveCpuCycleOffset = cpuCycle - boardCycle * multiplier - newPhase;
+        _adaptiveCpuClockMultiplier = multiplier;
+    }
+
+    internal long ToCpuCycle(long boardCycle)
+        => _cpuClockShift == 0 ? boardCycle : _adaptiveCpuClockMultiplier == 0
+            ? boardCycle << _cpuClockShift
+            : boardCycle * _adaptiveCpuClockMultiplier + _adaptiveCpuCycleOffset;
+
+    internal long ToBoardCycle(long cpuCycle)
+        => _cpuClockShift == 0 ? cpuCycle : _adaptiveCpuClockMultiplier == 0
+            ? cpuCycle >> _cpuClockShift
+            : (cpuCycle - _adaptiveCpuCycleOffset) / _adaptiveCpuClockMultiplier;
 
     internal void SynchronizeCpuToBoardCycle(long boardCycle)
         => _cpu.State.Cycles = Math.Max(_cpu.State.Cycles, ToCpuCycle(boardCycle));

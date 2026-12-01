@@ -49,6 +49,7 @@ internal static class CopperScreenMachinePresets
         draft.RtgVramMb = 0;
         draft.RtcEnabled = model == CopperScreenMachineModel.Amiga500Ecs;
         draft.CpuBackend = model == CopperScreenMachineModel.Amiga1200 ? M68kBackendKind.AccurateM68EC020 : M68kBackendKind.AccurateM68000;
+        draft.CpuFastestPossible = false;
         var hasSelectedNativeRom = current.KickstartSource is (CopperScreenKickstartSource.KickstartRom or CopperScreenKickstartSource.Kickstart13Rom or CopperScreenKickstartSource.Kickstart31Rom) &&
             !string.IsNullOrWhiteSpace(current.KickstartRomPath);
         draft.RomVersion = hasSelectedNativeRom ? current.RomVersion : RecommendedKickstartVersion(model);
@@ -101,6 +102,7 @@ internal static class CopperScreenMachinePresets
     {
         if (!CpuChoices(draft).Contains(cpu.ToString())) throw new ArgumentOutOfRangeException(nameof(cpu), "Select a supported CPU for this Amiga model.");
         draft.CpuBackend = cpu;
+        if (cpu != M68kBackendKind.JitM68040) draft.CpuFastestPossible = false;
         // A downgrade cannot retain RAM outside the CPU's address space.
         SetFastRam(draft, Math.Min(draft.RealFastRamKb, CanUseFastRam(draft) ? MaximumFastRamKb(cpu) : 0));
     }

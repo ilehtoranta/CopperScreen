@@ -432,6 +432,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         // PAL OCS ROM startup begins with LOF clear. ROM-free workloads
         // retain their fixed long-field timing contract.
         _clock.Reset(longField: !_romLoaded || IsEcsAgnus);
+        _adaptiveCpuClockMultiplier = 0;
+        _adaptiveCpuCycleOffset = 0;
         _chipBusLatch = 0;
         _registers.Reset();
         _a1200Io?.Reset();
@@ -501,10 +503,29 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         if (_akiko is not null) RefreshStorageSchedule(Cycle);
     }
 
-    public void ExecuteFrame()
+    public void ExecuteFrame() => ExecuteFrameCore(null, 0);
+
+    internal bool ExecuteFrameWithFallbackBudget(long hostDeadline, int backoffMultiplier)
+    {
+        if (_cpuBoundary is not Lightweight040JitCpuBoundary boundary || !UsesAcceleratedCpuClock)
+            throw new InvalidOperationException("A host fallback budget requires an accelerated 68040 JIT.");
+
+        boundary.SetHostFallbackDeadline(hostDeadline);
+        try
+        {
+            return ExecuteFrameCore(boundary, backoffMultiplier);
+        }
+        finally
+        {
+            boundary.SetHostFallbackDeadline(0);
+        }
+    }
+
+    private bool ExecuteFrameCore(Lightweight040JitCpuBoundary? adaptiveBoundary, int backoffMultiplier)
     {
         ThrowIfDisposed();
         var targetCompletedFrames = _completedFrames + 1;
+        var backedOff = false;
         while (_completedFrames < targetCompletedFrames)
         {
             var frameBoundary = NextFrameCycle;
@@ -552,11 +573,21 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                 int.MaxValue,
                 ToCpuCycle(frameBoundary),
                 _cpuBoundary);
+            if (adaptiveBoundary is { HostFallbackBudgetExpired: true })
+            {
+                // The CPU returned at an instruction boundary with hardware
+                // synchronized. Rebase before computing the next CPU deadline.
+                SetAcceleratedCpuClockMultiplier(backoffMultiplier);
+                adaptiveBoundary.PaceFallbackForRemainingField();
+                backedOff = true;
+                continue;
+            }
             if (executed == 0 && _completedFrames < targetCompletedFrames && !_cpu.State.Stopped && !_cpu.State.Halted)
             {
                 ExecuteScalarFallbackQuantum(frameBoundary);
             }
         }
+        return backedOff;
     }
 
     private bool IsConservativeCpuLoopCandidate()

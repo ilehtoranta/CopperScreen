@@ -12,6 +12,7 @@ internal sealed partial class MainWindow
     private sealed record MachineControls(ComboBox Model, ComboBox FastSize, CheckBox SlowRam, CheckBox FastRam, CheckBox Rtc, CheckBox DriveSounds, TextBlock Note, TextBlock RamNote);
     private readonly List<MachineControls> _machineControls = [];
     private TextBlock _cpuRestrictionNote = null!;
+    private CheckBox _cpuFastestPossibleBox = null!;
     private bool _updatingMachineControls;
 
     private Control CreateMachineControls()
@@ -78,6 +79,11 @@ internal sealed partial class MainWindow
             if (_updatingSettingsUi || _updatingMachineControls || _applyingSettings || _cpuBackendBox.SelectedItem is not string selected) return;
             EditMachine(draft => { CopperScreenMachinePresets.SetCpu(draft, Enum.Parse<M68kBackendKind>(selected)); draft.MarkRequiresRestart(); return draft; });
         };
+        _cpuFastestPossibleBox = new CheckBox { Content = "Fastest possible CPU speed" };
+        AutomationProperties.SetName(_cpuFastestPossibleBox, "Fastest possible CPU speed");
+        ToolTip.SetTip(_cpuFastestPossibleBox, "Uses available host time to speed up the 68040 JIT and targets real-time video and audio.");
+        _cpuFastestPossibleBox.IsCheckedChanged += (_, _) => MarkSettingsRestartRequired();
+        cpuForm.Children.Add(_cpuFastestPossibleBox);
         _cpuRestrictionNote = SettingsNote("");
         AutomationProperties.SetName(_cpuRestrictionNote, "CPU requirements");
         cpuForm.Children.Add(_cpuRestrictionNote);
@@ -114,6 +120,8 @@ internal sealed partial class MainWindow
         try
         {
             _cpuBackendBox.IsEnabled = !_applyingSettings;
+            _cpuFastestPossibleBox.IsVisible = draft.CpuBackend == M68kBackendKind.JitM68040;
+            _cpuFastestPossibleBox.IsEnabled = !_applyingSettings && _cpuFastestPossibleBox.IsVisible;
             _cpuRestrictionNote.IsVisible = draft.CpuBackend == M68kBackendKind.AccurateM68060;
             if (_cpuRestrictionNote.IsVisible)
                 _cpuRestrictionNote.Text = CopperScreenMachinePresets.CanUse68060(draft.Chipset, draft.KickstartSource, draft.RomVersion)

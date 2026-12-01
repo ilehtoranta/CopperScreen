@@ -50,6 +50,7 @@ internal sealed class CopperScreenSettingsDraft
     public LightweightFloppyDriveType[] FloppyDriveTypes { get; } = new LightweightFloppyDriveType[4];
 
 	public M68kBackendKind CpuBackend { get; set; } = M68kBackendKind.AccurateM68000;
+	public bool CpuFastestPossible { get; set; }
 
 	public CopperScreenKickstartSource KickstartSource { get; set; } = CopperScreenKickstartSource.Kickstart13Rom;
 
@@ -76,6 +77,7 @@ internal sealed class CopperScreenSettingsDraft
 		draft.Engine = options.Engine;
 		draft.KickstartRomPath = options.KickstartRomPath;
 		draft.CpuBackend = options.CpuBackendOverride ?? options.Profile.CpuBackend;
+		draft.CpuFastestPossible &= draft.CpuBackend == M68kBackendKind.JitM68040;
 		draft.FloppyDriveAudio = options.FloppyDriveAudio;
 		draft.Input = options.Input;
 		for (var i = 0; i < draft.DriveDiskPaths.Length; i++)
@@ -111,6 +113,7 @@ internal sealed class CopperScreenSettingsDraft
 			StartupDiagnostics = profile.StartupDiagnostics,
 			FloppyDriveCount = profile.FloppyDriveCount,
 			CpuBackend = profile.CpuBackend,
+			CpuFastestPossible = profile.CpuFastestPossible,
 			KickstartSource = profile.KickstartSource,
 			KickstartRomPath = profile.KickstartRomPath,
 			FloppyDriveAudio = profile.FloppyDriveAudio,
@@ -154,7 +157,8 @@ internal sealed class CopperScreenSettingsDraft
 	public bool NeedsRestartComparedWith(CopperScreenSettingsDraft active)
 		=> Engine != active.Engine || Chipset != active.Chipset || RomVersion != active.RomVersion ||
 			KickstartSource != active.KickstartSource || !string.Equals(KickstartRomPath, active.KickstartRomPath, StringComparison.Ordinal) ||
-			CpuBackend != active.CpuBackend || ChipRamKb != active.ChipRamKb || PseudoFastRamKb != active.PseudoFastRamKb ||
+			CpuBackend != active.CpuBackend || CpuFastestPossible != active.CpuFastestPossible ||
+			ChipRamKb != active.ChipRamKb || PseudoFastRamKb != active.PseudoFastRamKb ||
 			PseudoFastBase != active.PseudoFastBase || RealFastRamKb != active.RealFastRamKb || RealFastBase != active.RealFastBase ||
 			RtgVramMb != active.RtgVramMb || RtcEnabled != active.RtcEnabled || StartupDiagnostics.Effective != active.StartupDiagnostics.Effective ||
 			FloppyDriveCount != active.FloppyDriveCount || !FloppyDriveTypes.SequenceEqual(active.FloppyDriveTypes) ||
@@ -180,6 +184,7 @@ internal sealed class CopperScreenSettingsDraft
         if (Engine != active.Engine) changes.Add("engine");
         if (Chipset != active.Chipset) changes.Add("chipset");
         if (CpuBackend != active.CpuBackend) changes.Add("CPU");
+        if (CpuFastestPossible != active.CpuFastestPossible) changes.Add("CPU speed");
         if (ChipRamKb != active.ChipRamKb || PseudoFastRamKb != active.PseudoFastRamKb || PseudoFastBase != active.PseudoFastBase || RealFastRamKb != active.RealFastRamKb || RealFastBase != active.RealFastBase) changes.Add("RAM");
         if (RomVersion != active.RomVersion || KickstartSource != active.KickstartSource || KickstartRomPath != active.KickstartRomPath) changes.Add("ROM");
         if (RtgVramMb != active.RtgVramMb) changes.Add("RTG");
@@ -221,7 +226,7 @@ internal sealed class CopperScreenSettingsDraft
 			rtgVramSize: checked((long)RtgVramMb * 1024 * 1024),
 			chipset: Chipset,
             kickstartVersion: RomVersion, hostDirectories: HostDirectories.ToArray(), floppyDriveTypes: FloppyDriveTypes,
-            startupDiagnostics: StartupDiagnostics);
+            startupDiagnostics: StartupDiagnostics, cpuFastestPossible: CpuFastestPossible);
 	}
 
 	public IReadOnlyList<CopperScreenMediaDriveSettings> CreateMediaDrives()
@@ -321,7 +326,11 @@ internal static partial class CopperScreenProfileStore
 					FloppyDriveCount = draft.FloppyDriveCount,
                     FloppyDriveTypes = draft.FloppyDriveTypes.Select(type => type == LightweightFloppyDriveType.HighDensity ? "HD" : "DD").ToArray()
 				},
-				Cpu = draft.CpuBackend == M68kBackendKind.AccurateM68000 ? null : new CpuFile { Backend = draft.CpuBackend.ToString() },
+				Cpu = draft.CpuBackend == M68kBackendKind.AccurateM68000 ? null : new CpuFile
+				{
+					Backend = draft.CpuBackend.ToString(),
+					FastestPossible = draft.CpuBackend == M68kBackendKind.JitM68040 && draft.CpuFastestPossible ? true : null
+				},
 				Audio = draft.FloppyDriveAudio == FloppyDriveAudioOptions.Default
 					? null
 					: new AudioFile
@@ -470,6 +479,7 @@ internal static partial class CopperScreenProfileStore
 	private sealed class CpuFile
 	{
 		public string? Backend { get; set; }
+		public bool? FastestPossible { get; set; }
 	}
 
 	private sealed class AudioFile

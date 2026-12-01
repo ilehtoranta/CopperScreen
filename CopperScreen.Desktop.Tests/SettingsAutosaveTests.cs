@@ -12,6 +12,49 @@ public sealed partial class LaunchWorkflowTests
         (T)typeof(MainWindow).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
 
     [Fact]
+    public Task FastestPossibleCpuSpeedIsOptInAndRestoredForThe68040Jit() => Ui(() =>
+    {
+        var recent = new CopperScreenRecentSession(_root);
+        var window = new MainWindow([], recent); window.Show();
+        try
+        {
+            Click(Button(window, "Configure Amiga…"));
+            var settings = SettingsField<Window>(window, "_settingsWindow");
+            var clock = SettingsNamed<CheckBox>(settings, "Fastest possible CPU speed");
+            var cpu = SettingsNamed<ComboBox>(settings, "Amiga CPU");
+            Assert.False(clock.IsEffectivelyVisible);
+
+            cpu.SelectedItem = M68kBackendKind.JitM68040.ToString();
+            Assert.True(clock.IsEffectivelyVisible);
+            Assert.True(clock.IsEnabled);
+            Assert.False(clock.IsChecked);
+            var fixedDraft = recent.LoadMachine(AppContext.BaseDirectory)!;
+            Assert.False(fixedDraft.CpuFastestPossible);
+
+            clock.IsChecked = true;
+            var fastest = recent.LoadMachine(AppContext.BaseDirectory)!;
+            Assert.True(fastest.CpuFastestPossible);
+            Assert.True(fastest.NeedsRestartComparedWith(fixedDraft));
+            Assert.Equal("CPU speed", fastest.RestartChangeSummary(fixedDraft));
+        }
+        finally { window.Close(); }
+
+        var reopened = new MainWindow([], recent); reopened.Show();
+        try
+        {
+            Click(Button(reopened, "Configure Amiga…"));
+            var settings = SettingsField<Window>(reopened, "_settingsWindow");
+            var clock = SettingsNamed<CheckBox>(settings, "Fastest possible CPU speed");
+            Assert.True(clock.IsEffectivelyVisible);
+            Assert.True(clock.IsChecked);
+            SettingsNamed<ComboBox>(settings, "Amiga CPU").SelectedItem = M68kBackendKind.AccurateM68040.ToString();
+            Assert.False(clock.IsEffectivelyVisible);
+            Assert.False(recent.LoadMachine(AppContext.BaseDirectory)!.CpuFastestPossible);
+        }
+        finally { reopened.Close(); }
+    });
+
+    [Fact]
     public Task StartupDiagnosticsAreOptInAndSavedFromMemorySettings() => UiAsync(async () =>
     {
         var window = new MainWindow([], new CopperScreenRecentSession(_root)); window.Show();

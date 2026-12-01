@@ -209,6 +209,9 @@ a guarded batch after a timed bus transfer. A batch can span rendering,
 bitplane DMA and sprite DMA events. Hardware advancement executes their
 phases in order on the canonical clock. The CPU yields at raster lines and
 scheduled Copper, blitter, audio, disk, CIA, interrupt and storage edges.
+During a Copper WAIT comparison with no pending word output, a strictly
+smaller masked vertical position lets the CPU batch span the current line.
+The other device deadlines still apply and the Copper runs its usual checks.
 Each timed CPU transfer advances that clock before the instruction completes. CPU packages without the
 timed-transfer capability use the existing device deadline.
 

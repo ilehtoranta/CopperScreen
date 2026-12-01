@@ -69,6 +69,18 @@ internal sealed class LightweightCopper
     internal bool IsWaiting => _stage is ControlStage.WaitIdle or ControlStage.WaitCompare or ControlStage.End;
     internal bool HasPendingOutput => _pendingOutputCycle != long.MaxValue;
 
+    internal bool WaitCannotMatchThisLine(int line)
+    {
+        if (_stage != ControlStage.WaitCompare || HasPendingOutput)
+            return false;
+
+        // VP7 is always compared. A smaller masked vertical value cannot
+        // reach the target at any horizontal position on this line.
+        var verticalMask = 0x8000 | (_waitSecond & 0x7F00);
+        var vertical = (line & 0xFF) << 8;
+        return (vertical & verticalMask) < (_waitFirst & verticalMask);
+    }
+
     internal void Reset()
     {
         _stage = ControlStage.Dormant;

@@ -4,6 +4,26 @@ namespace CopperScreen.Tests;
 
 public sealed class RuntimeAudioPacingTests
 {
+    [Fact]
+    public void AdaptiveCpuClockRequiresSustainedHeadroomAndBacksOffOnAudioPressure()
+    {
+        var clock = new CopperScreenAdaptiveCpuClock();
+        for (var field = 0; field < 12; field++)
+            Assert.Null(clock.ObserveField(0.25, audioLow: false, cpuIdle: true));
+        for (var field = 0; field < 3; field++)
+            Assert.Null(clock.ObserveField(0.55, audioLow: false, cpuIdle: false));
+        Assert.Null(clock.ObserveField(0.55, audioLow: true, cpuIdle: false));
+        for (var field = 0; field < 3; field++)
+            Assert.Null(clock.ObserveField(0.55, audioLow: false, cpuIdle: false));
+        Assert.Equal(10, clock.ObserveField(0.55, audioLow: false, cpuIdle: false));
+        Assert.Equal(9, clock.ObserveField(0.85, audioLow: true, cpuIdle: false));
+        Assert.Equal(4, clock.ObserveField(1.7, audioLow: false, cpuIdle: false));
+        Assert.Equal(2, clock.ObserveField(6.0, audioLow: false, cpuIdle: false));
+        Assert.Null(clock.ObserveField(6.0, audioLow: false, cpuIdle: false));
+        clock.Reset();
+        Assert.Equal(4, clock.ObserveField(1.5, audioLow: false, cpuIdle: false));
+    }
+
     [Theory]
     [InlineData(50, 20.0)]
     [InlineData(60, 16.666667)]

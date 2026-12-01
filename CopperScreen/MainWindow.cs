@@ -2519,6 +2519,7 @@ internal sealed partial class MainWindow : Window
 			_kickstartRomBox.Text = _settingsDraft.KickstartRomPath ?? string.Empty;
 			UpdateSettingsRomControls();
 			_cpuBackendBox.SelectedItem = _settingsDraft.CpuBackend.ToString();
+			_cpuFastestPossibleBox.IsChecked = _settingsDraft.CpuFastestPossible;
 			_engineBox.SelectedItem = _settingsDraft.Engine.ToString();
 			_agnusModelBox.SelectedItem = _settingsDraft.Chipset.DmaChip.ToString();
 			_deniseModelBox.SelectedItem = _settingsDraft.Chipset.DisplayChip.ToString();
@@ -2797,6 +2798,7 @@ internal sealed partial class MainWindow : Window
 		draft.Description = _profileDescriptionBox.Text?.Trim() ?? string.Empty;
 		draft.KickstartRomPath = string.IsNullOrWhiteSpace(_kickstartRomBox.Text) ? null : _kickstartRomBox.Text.Trim();
 		draft.CpuBackend = ParseCpuSelection(_cpuBackendBox.SelectedItem);
+		draft.CpuFastestPossible = draft.CpuBackend == M68kBackendKind.JitM68040 && _cpuFastestPossibleBox.IsChecked == true;
 		draft.Engine = _engineBox.SelectedItem switch
 		{
 			"Lightweight" => CopperScreenEngine.Lightweight,

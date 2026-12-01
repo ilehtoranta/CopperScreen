@@ -59,7 +59,8 @@ internal sealed class CopperScreenProfile
         string? configPath,
         IReadOnlyList<CopperMod.Amiga.Lightweight.LightweightHostDirectoryConfiguration>? hostDirectories = null,
         IReadOnlyList<LightweightFloppyDriveType>? floppyDriveTypes = null,
-        CopperScreenStartupDiagnostics? startupDiagnostics = null)
+        CopperScreenStartupDiagnostics? startupDiagnostics = null,
+        bool cpuFastestPossible = false)
 	{
 		Id = id;
 		DisplayName = displayName switch
@@ -86,6 +87,7 @@ internal sealed class CopperScreenProfile
             for (var i = 0; i < floppyDriveTypes.Count; i++) types[i] = floppyDriveTypes[i];
         FloppyDriveTypes = Array.AsReadOnly(types);
 		CpuBackend = cpuBackend;
+		CpuFastestPossible = cpuBackend == M68kBackendKind.JitM68040 && cpuFastestPossible;
 		FloppyDriveAudio = floppyDriveAudio;
 		KickstartSource = kickstartSource;
 		KickstartVersion = kickstartVersion;
@@ -136,6 +138,7 @@ internal sealed class CopperScreenProfile
     public IReadOnlyList<LightweightFloppyDriveType> FloppyDriveTypes { get; }
 
 	public M68kBackendKind CpuBackend { get; }
+	public bool CpuFastestPossible { get; }
 
 	public FloppyDriveAudioOptions FloppyDriveAudio { get; }
 
@@ -331,7 +334,7 @@ internal sealed class CopperScreenProfile
 			presentationOptions,
 			autoStartWorkbenchStartupSequence,
             Path.GetFullPath(path), config.HostDirectories, machine.FloppyDriveTypes?.Select(ParseFloppyDriveType).ToArray(),
-            machine.StartupDiagnostics);
+            machine.StartupDiagnostics, config.Cpu?.FastestPossible == true);
 	}
 
 	internal static CopperScreenProfile Create(
@@ -360,7 +363,8 @@ internal sealed class CopperScreenProfile
         KickstartVersion kickstartVersion = KickstartVersion.Kickstart13,
         IReadOnlyList<CopperMod.Amiga.Lightweight.LightweightHostDirectoryConfiguration>? hostDirectories = null,
         IReadOnlyList<LightweightFloppyDriveType>? floppyDriveTypes = null,
-        CopperScreenStartupDiagnostics? startupDiagnostics = null)
+        CopperScreenStartupDiagnostics? startupDiagnostics = null,
+        bool cpuFastestPossible = false)
 	{
 		if (floppyDriveCount is < 1 or > 4)
 		{
@@ -391,7 +395,7 @@ internal sealed class CopperScreenProfile
 			input,
 			presentationOptions ?? CopperScreenPresentationOptions.Default,
 			autoStartWorkbenchStartupSequence,
-            configPath, hostDirectories, floppyDriveTypes, startupDiagnostics);
+            configPath, hostDirectories, floppyDriveTypes, startupDiagnostics, cpuFastestPossible);
 	}
 
 	private static string? ResolveProfilePath(string specifier, string baseDirectory, string? userDataDirectory)
@@ -998,6 +1002,7 @@ internal sealed class CopperScreenProfile
 	private sealed class CpuFile
 	{
 		public string? Backend { get; set; }
+		public bool? FastestPossible { get; set; }
 	}
 
 	private sealed class AudioFile

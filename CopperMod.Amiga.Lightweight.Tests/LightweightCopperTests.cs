@@ -7,6 +7,36 @@ public sealed class LightweightCopperTests
 {
     private const uint ListAddress = 0x2000;
 
+    [Theory]
+    [InlineData(0x0273, 0xFFFE, 2)]
+    [InlineData(0x8373, 0x80FE, 128)]
+    public void AcceleratedCpuCanSpanCopperWaitOnlyBeforeTheMaskedVerticalMatch(
+        ushort firstWord, ushort secondWord, int matchLine)
+    {
+        using var machine = new LightweightA500Machine(new LightweightA500Configuration
+        {
+            CpuModel = M68kCpuModel.M68040,
+            CpuExecutionMode = M68kExecutionMode.Jit,
+            CpuClockMultiplier = 2
+        });
+        StartCopper(machine, (firstWord, secondWord), (0x0180, 0x0F00), (0xFFFF, 0xFFFE));
+        const int lineCycles = LightweightClock.CpuCyclesPerLine;
+        var lineStart = (long)matchLine * lineCycles;
+
+        machine.AdvanceHardwareTo(lineStart - lineCycles + 32);
+        Assert.True(machine.CopperWaiting);
+        Assert.Equal(machine.Cycle + LightweightClock.CpuCyclesPerColorClock, machine.CopperNextCycle);
+        Assert.Equal(lineStart, machine.ClampAcceleratedJitToDeviceEdge(lineStart + lineCycles));
+        Assert.Equal(0, machine.GetCustomRegister(0x0180));
+
+        machine.AdvanceHardwareTo(lineStart + 32);
+        Assert.True(machine.CopperWaiting);
+        Assert.Equal(machine.CopperNextCycle, machine.ClampAcceleratedJitToDeviceEdge(lineStart + lineCycles));
+        Assert.Equal(0, machine.GetCustomRegister(0x0180));
+        machine.AdvanceHardwareTo(lineStart + lineCycles);
+        Assert.Equal(0x0F00, machine.GetCustomRegister(0x0180));
+    }
+
     [Fact]
     public void ActiveOcsFrameRestartReservesTheFirstOddSlotBeforeFetchingTheNewList()
     {

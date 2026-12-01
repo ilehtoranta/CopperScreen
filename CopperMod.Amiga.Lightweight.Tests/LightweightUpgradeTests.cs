@@ -172,6 +172,112 @@ public sealed class LightweightUpgradeTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Adaptive040ClockIncreasesGuestWorkWithoutChangingRasterOrPcm(bool aga)
+    {
+        var config = Configuration(M68kCpuModel.M68040, aga, fast: 0, jit: true) with { CpuClockMultiplier = 8 };
+        using var fixedClock = new LightweightA500Machine(config);
+        using var adaptive = new LightweightA500Machine(config);
+        var rom = new byte[512 * 1024];
+        BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), 0xF80100u);
+        BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(0x100), 0x528060FC); // ADDQ.L #1,D0; BRA.S back
+        fixedClock.LoadKickstart(rom);
+        adaptive.LoadKickstart(rom);
+
+        foreach (var ratio in new[] { 8, 23, 3 })
+        {
+            var cpuAtChange = adaptive.Cpu.Cycles;
+            var boardAtChange = adaptive.Cycle;
+            var mappedAtChange = adaptive.ToBoardCycle(cpuAtChange);
+            var fixedInstructions = fixedClock.Cpu.D[0];
+            var adaptiveInstructions = adaptive.Cpu.D[0];
+            adaptive.SetAcceleratedCpuClockMultiplier(ratio);
+            Assert.Equal(cpuAtChange, adaptive.Cpu.Cycles);
+            Assert.Equal(boardAtChange, adaptive.Cycle);
+            Assert.Equal(mappedAtChange, adaptive.ToBoardCycle(cpuAtChange));
+            Assert.Equal(ratio, adaptive.ToCpuCycle(boardAtChange + 1) - adaptive.ToCpuCycle(boardAtChange));
+
+            fixedClock.ExecuteFrame();
+            adaptive.ExecuteFrame();
+            Assert.Equal(fixedClock.CompletedFrames, adaptive.CompletedFrames);
+            Assert.Equal(fixedClock.NextFrameCycle, adaptive.NextFrameCycle);
+            Assert.True(fixedClock.AudioSamples.Span.SequenceEqual(adaptive.AudioSamples.Span));
+            var fixedWork = fixedClock.Cpu.D[0] - fixedInstructions;
+            var adaptiveWork = adaptive.Cpu.D[0] - adaptiveInstructions;
+            Assert.InRange((double)adaptiveWork / fixedWork, ratio / 8.0 - 0.01, ratio / 8.0 + 0.01);
+        }
+
+        adaptive.Reset();
+        Assert.Equal(0, adaptive.ToCpuCycle(0));
+        Assert.Equal(8, adaptive.ToCpuCycle(1));
+        Assert.Equal(0, adaptive.Cycle);
+    }
+
+    [Fact]
+    public void Adaptive040ClockRetainsSubcyclePhaseAndTimedBusAccesses()
+    {
+        var config = Configuration(M68kCpuModel.M68040, false, fast: 0, jit: true) with { CpuClockMultiplier = 8 };
+        using var fixedClock = new LightweightA500Machine(config);
+        using var adaptive = new LightweightA500Machine(config);
+        fixedClock.AdvanceHardwareTo(200);
+        adaptive.AdvanceHardwareTo(200);
+        adaptive.Cpu.Cycles = adaptive.ToCpuCycle(200) + 6;
+        adaptive.SetAcceleratedCpuClockMultiplier(13);
+        Assert.Equal(9, adaptive.Cpu.Cycles - adaptive.ToCpuCycle(200));
+        adaptive.SetAcceleratedCpuClockMultiplier(3);
+        Assert.Equal(2, adaptive.Cpu.Cycles - adaptive.ToCpuCycle(200));
+        Assert.Equal(201, adaptive.ToBoardCycle(adaptive.Cpu.Cycles + 1));
+
+        var fixedCycle = fixedClock.ToCpuCycle(200);
+        var adaptiveCycle = adaptive.Cpu.Cycles;
+        IM68kBus fixedBus = new LightweightAccelerated040Bus(fixedClock);
+        IM68kBus adaptiveBus = new LightweightAccelerated040Bus(adaptive);
+        Assert.Equal(fixedBus.ReadWord(0xDFF006, ref fixedCycle, Read), adaptiveBus.ReadWord(0xDFF006, ref adaptiveCycle, Read));
+        Assert.True(adaptive.Cycle > 200);
+        Assert.Equal(fixedClock.Cycle, adaptive.Cycle);
+        Assert.Equal(fixedClock.ToBoardCycle(fixedCycle), adaptive.ToBoardCycle(adaptiveCycle));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Adaptive040FallbackBudgetLowersClockWithinTheSameField(bool aga)
+    {
+        var config = Configuration(M68kCpuModel.M68040, aga, fast: 0, jit: true) with { CpuClockMultiplier = 8 };
+        using var adaptive = new LightweightA500Machine(config);
+        using var slow = new LightweightA500Machine(config with { CpuClockMultiplier = 2 });
+        var rom = new byte[512 * 1024];
+        BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), 0xF80100u);
+        // Enable transparent instruction translation to keep the loop in the
+        // interpreter. ADDQ.L #1,D0; BRA.S back records the executed work.
+        Convert.FromHexString("223C0000A0004E7B1004528060FC").CopyTo(rom, 0x100);
+        foreach (var machine in new[] { adaptive, slow })
+            machine.LoadKickstart(rom);
+
+        slow.ExecuteFrame();
+        Assert.True(adaptive.ExecuteFrameWithFallbackBudget(hostDeadline: 1, backoffMultiplier: 2));
+        Assert.Equal(1, adaptive.CompletedFrames);
+        Assert.Equal(slow.NextFrameCycle, adaptive.NextFrameCycle);
+        Assert.Equal(2, adaptive.ToCpuCycle(adaptive.Cycle + 1) - adaptive.ToCpuCycle(adaptive.Cycle));
+        Assert.InRange(adaptive.Cpu.D[0], 1u, slow.Cpu.D[0] - 1);
+        Assert.True(slow.Framebuffer.Span.SequenceEqual(adaptive.Framebuffer.Span));
+        Assert.True(slow.AudioSamples.Span.SequenceEqual(adaptive.AudioSamples.Span));
+
+        adaptive.SetAcceleratedCpuClockMultiplier(8);
+        adaptive.ExecuteFrame();
+        Assert.Equal(2, adaptive.CompletedFrames);
+        Assert.Equal(8, adaptive.ToCpuCycle(adaptive.Cycle + 1) - adaptive.ToCpuCycle(adaptive.Cycle));
+
+        // A later field can need pacing even with the ratio already at 2×.
+        adaptive.SetAcceleratedCpuClockMultiplier(2);
+        var before = adaptive.Cpu.D[0];
+        Assert.True(adaptive.ExecuteFrameWithFallbackBudget(hostDeadline: 1, backoffMultiplier: 2));
+        Assert.Equal(3, adaptive.CompletedFrames);
+        Assert.InRange(adaptive.Cpu.D[0] - before, 1u, slow.Cpu.D[0] - 1);
+    }
+
+    [Theory]
     [InlineData(false)] [InlineData(true)]
     public void StorageRequestsBuffersAndGuestGatewaysRetainFull32BitAddresses(bool aga)
     {

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Copper68k;
 
 namespace CopperMod.Amiga.Lightweight;
@@ -123,7 +124,14 @@ internal class LightweightJitCpuBoundary(LightweightA500Machine machine)
 internal sealed class Lightweight040JitCpuBoundary(LightweightA500Machine machine)
     : LightweightJitCpuBoundary(machine), IM68kInstructionBoundary
 {
+    private const int FallbackInstructionsPerHostCheck = 256;
+    private const int PacedFallbackBoardCycles = 64;
     private long _targetCompletedFrames;
+    private long _hostFallbackDeadline;
+    private int _fallbackInstructionsUntilHostCheck;
+    private bool _paceFallback;
+
+    internal bool HostFallbackBudgetExpired { get; private set; }
 
     public override bool PreservesBusDeadlineOnEarlyReturn => Machine.UsesAcceleratedCpuClock;
 
@@ -133,12 +141,50 @@ internal sealed class Lightweight040JitCpuBoundary(LightweightA500Machine machin
         Machine.AdvanceHardwareTo(Machine.ToBoardCycle(Machine.Cpu.Cycles));
     }
 
+    internal void SetHostFallbackDeadline(long deadline)
+    {
+        _hostFallbackDeadline = deadline;
+        _fallbackInstructionsUntilHostCheck = FallbackInstructionsPerHostCheck;
+        _paceFallback = false;
+        HostFallbackBudgetExpired = false;
+    }
+
+    internal void PaceFallbackForRemainingField()
+    {
+        SetHostFallbackDeadline(0);
+        _paceFallback = true;
+    }
+
     bool IM68kInstructionBoundary.BeforeInstruction()
     {
         Machine.AdvanceHardwareTo(Machine.ToBoardCycle(Machine.Cpu.Cycles));
         // A live raster change can complete the field before the deadline
         // given to the CPU when the probe began.
+        if (Machine.CompletedFrames >= _targetCompletedFrames || DispatchPendingInterrupt() || !HasHostFallbackBudget())
+            return false;
+        if (!_paceFallback)
+            return true;
+
+        // The CPU can idle before issuing its next fetch. Keep all board phases
+        // active and sample interrupts again before allowing that instruction.
+        var wake = Math.Min(Machine.NextFrameCycle, Machine.Cycle + PacedFallbackBoardCycles);
+        Machine.AdvanceHardwareTo(wake);
+        Machine.SynchronizeCpuToBoardCycle(Machine.Cycle);
         return Machine.CompletedFrames < _targetCompletedFrames && !DispatchPendingInterrupt();
+    }
+
+    private bool HasHostFallbackBudget()
+    {
+        if (_hostFallbackDeadline == 0)
+            return true;
+        if (HostFallbackBudgetExpired)
+            return false;
+        if (--_fallbackInstructionsUntilHostCheck != 0)
+            return true;
+
+        _fallbackInstructionsUntilHostCheck = FallbackInstructionsPerHostCheck;
+        HostFallbackBudgetExpired = Stopwatch.GetTimestamp() >= _hostFallbackDeadline;
+        return !HostFallbackBudgetExpired;
     }
 
     void IM68kInstructionBoundary.AfterInstruction(long previousCycle, long currentCycle)

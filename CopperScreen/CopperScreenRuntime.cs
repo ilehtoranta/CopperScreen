@@ -131,6 +131,7 @@ internal sealed class CopperScreenRuntime : IDisposable
 	private double DisplayFrameMilliseconds => 1000.0 / _emulator.VideoVBlankHz;
 	private readonly WaitHandle[]? _audioWaitHandles;
 	private readonly ICopperScreenSession _emulator;
+	private readonly CopperScreenLightweightSession? _adaptiveCpuSession;
 	private readonly ICopperScreenAudioOutput? _audio;
 	private readonly bool _disposeAudio;
 	private readonly FloppyDriveAudio? _floppyDriveAudio;
@@ -170,6 +171,7 @@ internal sealed class CopperScreenRuntime : IDisposable
 	private CopperScreenRuntime(ICopperScreenSession emulator, ICopperScreenAudioOutput? audio, bool disposeAudio)
 	{
 		_emulator = emulator ?? throw new ArgumentNullException(nameof(emulator));
+		_adaptiveCpuSession = emulator is CopperScreenLightweightSession { UsesAdaptiveCpuClock: true } fastest ? fastest : null;
 		_audioSampleRate = emulator.AudioSampleRate;
 		_audio = audio;
 #if COPPERSCREEN_INSTALLED_TESTS
@@ -1051,6 +1053,15 @@ internal sealed class CopperScreenRuntime : IDisposable
 					reservedFrameNumber,
 					framesRendered: 1,
 					queuedAudioBuffers: _audio?.QueuedBufferCount ?? queuedAudioBuffers);
+			}
+			if (_adaptiveCpuSession is { } adaptive && audioFrames > 0)
+			{
+				// PCM length gives the real-time budget of this guest field, including variable raster lengths.
+				var budget = 1000.0 * audioFrames / _audioSampleRate;
+				var work = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds + _lastPresentationBufferReserveMilliseconds;
+				var audioLow = submitAudio && _audio is { IsClockRunning: true, NeedsPrefill: false } &&
+					_audio.QueuedBufferCount < CriticalQueuedAudioBuffers;
+				adaptive.AdaptCpuClock(work / budget, audioLow);
 			}
 #if COPPERSCREEN_INSTALLED_TESTS
             DiagnosticOwnerEvent(1, fieldStart, startTimestamp, guestDone, submitted,

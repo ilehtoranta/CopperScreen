@@ -127,6 +127,17 @@ Guard failures fall back to the ordinary execution tiers. Published Copper68k
 1.5.5 includes the accelerated JIT path.
 Report guest benchmark scores, host elapsed time and peak pacing lag separately.
 
+In the desktop app, select **Motorola 68040 (JIT)** under **Settings > Setup**
+and enable **Fastest possible CPU speed**. The setting is saved with the machine
+configuration and applies after restarting the emulated machine. It adjusts the
+CPU ratio between fields using desktop frame time and audio queue headroom.
+The motherboard clock and its timed device accesses keep their existing
+schedule. Guest CPU throughput varies with host load and workload. When
+interpreter work exhausts its share of a field, Fastest possible can lower
+the CPU ratio and insert idle cycles before subsequent interpreted instructions.
+The motherboard and interrupt sampling continue during the backoff. Use a
+fixed clock for deterministic replays.
+
 `LightweightA500Configuration.AgnusModel`, `ChipRamBytes` and `SlowRamBytes`
 select one of the implemented PAL memory layouts:
 
