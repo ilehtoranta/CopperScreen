@@ -1455,32 +1455,45 @@ main and hidden replays on `4fd278e`. The main route returns to
 the silent disk intro at field 36,000 with PC `$00165C`. It matches
 12 of 14 sampled WinUAE images, including all eight credits samples.
 The hidden route reaches field 29,500 with audio active at `$02228E`
-and matches 15 of 118 same-field images. The final animation
-checkpoints still differ on both routes. The focused sprite and
+and matches 15 of 118 same-field images against the original
+WinUAE hidden-route reference with an empty DF1 fitted. The final
+animation checkpoints still differ on both routes. The focused sprite and
 interrupt-sampling diagnostics pass all 241 tests. See
 `artifacts/demo-accuracy/interference/current-lea-4fd278e/`.
 
 Dense visual comparisons match the spacecraft and skull images at
 native fields 7,993 and 13,191, 59 fields ahead of these WinUAE image
-captures. Hidden-route fields 19,000 and 20,000 match native fields
-18,945 and 19,942. Within the 401-field searches around the reference
+captures. With the original two-drive reference, hidden-route fields
+19,000 and 20,000 match native fields 18,945 and 19,942. Within the
+401-field searches around the reference
 intro at field 36,000 and the hidden scene at field 29,500, the best
 native images differ by 45,334 and 2,502 pixels respectively.
 
-On `a3479d9` with the indexed LEA package, the hidden-route
-replay through field 19,080 reproduces the retained images at
-18,750 and 19,000. Each of the 25 WinUAE images in the new
-entry and fade capture has a pixel-exact native counterpart.
-The images at WinUAE fields 19,000 and 19,010 match native
-fields 18,946 and 18,956. At the same numbered field 19,000,
-a single palette mapping accounts for all 201,072 pixels in
-the compared display area. The scene is at a different fade
-stage. Both emulators make the same 16 sprite control reads
-at fields 19,000 and 19,010, by raster, CCK, register, address
-and data. The traces show zero sprite data reads on those
-fields. The captures and comparisons are under
-`artifacts/demo-accuracy/interference/current-lea-4fd278e/`.
-Fade timing and the later camera traversal remain open.
+The original WinUAE hidden-route profile left an empty DF1 fitted
+through quickstart. Its 54-field fade offset was measured against
+a one-drive CopperScreen run. The corrected WinUAE configuration
+explicitly disables DF1–DF3. A saved state confirms the fitted
+drive count, and all 132 DMA starts and completions match the
+retained one-drive WinUAE reference. The music and hidden
+interrupt vectors appear 53 fields earlier than in the original
+hidden-route reference, at fields 4,811 and 18,607.
+The current native replay also installs the hidden vector at
+field 18,607 and preserves all 595 checkpoint files from the
+previous 29,500-field native run.
+
+With one drive fitted in both emulators, the hidden route matches
+30 of 118 same-field images, including 8 of 45 from the hidden
+input onward. Field 19,000 now matches pixel for pixel. All 17
+reference images sampled from fields 18,920 through 19,000 match
+a native image within nine fields. At fields 18,950 and 19,000,
+all 130 sampled Copper writes to COLOR00 and COLOR01 match by
+raster, CCK, register and value. The 32 sprite control reads
+also match by slot, address and value. Later animation already
+differs at field 19,250, before the scripted joystick movement.
+At field 29,500, 6,535 pixels differ in the compared area.
+The reference and captures are under
+`artifacts/demo-accuracy/interference/winuae-hidden-traversal-one-drive/`
+and `artifacts/demo-accuracy/interference/current-lea-4fd278e/`.
 
 The spacecraft and skull traces match all 968 and 3,132 transfers
 respectively by raster, destination register, address and word. The
