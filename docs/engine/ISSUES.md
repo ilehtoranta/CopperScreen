@@ -1671,23 +1671,30 @@ CopperScreen audio trails by 759–761 samples at 48 kHz, about
 left and right correlations remain 0.997 and 0.994.
 
 All 132 reads match the reference track order. The final track 149
-read begins 56,146 CPU clocks later in the paired beam traces and
-takes only 144 clocks longer. Of the 132 read durations, 130 differ
-by at most one raster line. The final disk completion to interrupt
-clear interval is 39,758 clocks shorter in CopperScreen, leaving
-the clear 16,532 clocks later than the reference. This puts the
-remaining phase difference before the final transfer starts.
-The later completion still leaves the guest on the opposite side
-of the VERTB latch despite recovering time during the loader.
+read takes 144 clocks longer in CopperScreen. Of the 132 read
+durations, 130 differ by at most one raster line. The elapsed time
+from final disk completion to interrupt clear is 39,758 clocks
+shorter in CopperScreen. The clear crosses the local VERTB latch
+in the opposite order, which delays the first handler by a field
+in the capture alignment.
 The full PCM, register slots, disk pairs and comparison scripts
 are under `artifacts/demo-accuracy/interference/current-lea-4fd278e/`.
 
-The first Kickstart disk arm is already late. In the Interference
-control with disk change cleared before the motor starts, the
-motor-to-arm interval is 3,773,012 CPU clocks, within 268 clocks
+The default first Kickstart disk arm runs 512 CPU clocks earlier
+on the reset-clock comparison. The first arm after the input
+script's opening click is 928 clocks later. The reference clock
+conversion pairs the saved CYCS counters with a cycle-stamped
+CIA-B motor write. The savestate logger and active beam logger
+have a one-field offset. The final disk completion is 227,248
+clocks earlier in the native run on that clock. The field-aligned
+PCM measurement uses the recording callback as its time origin.
+
+In the Interference control with disk change cleared before motor
+start, the motor-to-arm interval is 3,773,012 CPU clocks, within 268 clocks
 of the WinUAE cold run with the same change-latch state. The
-native first arm remains in field 194. The matching intervals
-put this part of the difference before motor start. In the
+native first arm remains in field 194 and is 4,948 clocks later
+on the reset-clock comparison. Of those clocks, 4,680 are
+already present at motor start. In the
 default native replay, Kickstart takes an additional STEP before
 motor start, as in the Made in Croatia boot comparison above.
 
@@ -1704,6 +1711,21 @@ at the same clock as the unprimed control at that beam.
 The boot traces, drive snapshots and native probes are retained
 in the `boot-start-winuae`, `boot-ready-winuae` and
 `boot-ready-native` directories of the same capture.
+
+The largest start-to-start change in the matched read sequence
+is between track 81 and the following track 80 read. From track 81
+completion, the initial deselection, port selections and next arm
+follow the same guest PC sequence in the three captures. The two
+WinUAE seeds take 899,402 and 754,678 CPU clocks to arm track 80.
+CopperScreen takes 729,580. Most of the spread falls between the
+third and fourth status selections at `$FE961A`. Across all three
+captures, the intervals from completion to initial deselection
+span 36 clocks, and from final DMA preparation to arm span 26.
+The guest's timing between polls and the accumulated start phase
+across the reads remain open. The `a3479d9` replay with the same
+development CPU package preserves the disk and loader register
+traces through field 4,904. Compare `track81-handoff.csv` and
+`cold-disk-reset-alignment.csv` in the same capture.
 
 The Hardwired control for the Paula pointer change completes 42,000
 fields and matches all 408 baseline images, the field trackers and PCM.
