@@ -2029,8 +2029,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         { var value = _a1200Io.ReadWord(address, cycle); if (_a1200Io.HasDrive) { _configuration.StorageObserver?.AtaAccess(address, 2, false, value, cycle); RefreshStorageSchedule(cycle); } return value; }
         if ((address & 0x1FE) == LightweightRegisters.Clxdat && IsCustomAddress(address))
             return _sprites.ReadCollisionData();
-        if (IsClassicBlitterControlRead(address))
-            return StrobeClassicBlitterControl(cycle);
+        if (IsClassicBlitterReadStrobe(address))
+            return StrobeClassicBlitterRegister(address, cycle);
         if (IsAgaPointerRead(address))
             return StrobeAgaPointerRead(address, cycle);
         StrobeCopperRead(address, cycle);
@@ -2068,8 +2068,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         ushort word;
         if ((address & 0x1FE) == LightweightRegisters.Clxdat && IsCustomAddress(address))
             word = _sprites.ReadCollisionData();
-        else if (IsClassicBlitterControlRead(address))
-            word = StrobeClassicBlitterControl(cycle);
+        else if (IsClassicBlitterReadStrobe(address))
+            word = StrobeClassicBlitterRegister(address, cycle);
         else if (IsAgaPointerRead(address))
             word = StrobeAgaPointerRead(address, cycle);
         else
@@ -2086,16 +2086,18 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         return (byte)data;
     }
 
-    private bool IsClassicBlitterControlRead(uint address)
-        => (address & 0x1FE) == LightweightRegisters.Bltcon1 && !IsAga && IsCustomAddress(address);
+    private bool IsClassicBlitterReadStrobe(uint address)
+        => (address & 0x1FE) is LightweightRegisters.Bltcon1 or
+            >= LightweightRegisters.Bltcmod and <= LightweightRegisters.Bltdmod &&
+            !IsAga && IsCustomAddress(address);
 
-    private ushort StrobeClassicBlitterControl(long cycle)
+    private ushort StrobeClassicBlitterRegister(uint address, long cycle)
     {
         // Agnus strobes the whole word for either byte lane. CPU readback
         // follows the separate undriven-bus rule.
         var busWord = (ushort)_chipBusLatch;
         var readback = ReadUndrivenCustomBus();
-        WriteCpuCustomRegister(LightweightRegisters.Bltcon1, busWord, cycle);
+        WriteCpuCustomRegister((ushort)(address & 0x1FE), busWord, cycle);
         return readback;
     }
 

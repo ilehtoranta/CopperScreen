@@ -744,9 +744,16 @@ an injected 12-clock wait.
 
 With the corrected development package the first copy-loop
 fetch in the sampled field matches WinUAE at raster 283, CCK 209.
-CopperScreen records 31 loop-entry fetches in the sampled window
-and WinUAE records 30. The final blit begins and ends in the same
-slots. At the aligned soundtrack switch, CopperScreen writes
+The complete 313-raster reference recovers the fetch at raster 312,
+CCK 71. It normalizes the final write duplicated at the next field
+boundary to raster 312, CCK 225. The retained development build
+matches all 31 loop-entry slots and all ordered copy reads and writes.
+The current Copper68k development source matches all 31 copy blocks
+with the first fetch seven CCK earlier. The published 1.5.20 build
+performs 32 fetches in that field. All three builds reach the same
+credits image at field 38,028. The final blit in the retained indexed
+LEA build begins and ends in the same reference slots. At the aligned
+soundtrack switch, CopperScreen writes
 `AUD0LEN=$0689` on field 23572, then writes `$0536` to the
 track table at `$02A7BA` later in that field. WinUAE records
 the same values in the same order on its field 23570.
@@ -755,6 +762,20 @@ writes `AUD0LEN=$0536` at the switch. The corrected replay
 completes 38,028 fields with real PCM, the same credits image
 as the prior build, and no unsupported feature flags.
 Captures are in `copy-handler-23479/lea-bus-tail-candidate/`.
+A separate correction handles CPU reads of the four OCS/ECS blitter
+modulos. Agnus writes the full chip bus word to the selected modulo
+register. The CPU sees the undriven-bus readback. The standalone PAL
+A500 fixtures confirm that word reads and both byte lanes write
+`$33C0`, with the same destination data as explicit writes. Rampage's
+first `$DFF066` read in the sampled handler returns `$FFFF` as in
+WinUAE. A later DMA-adjacent read still differs in value and beam
+position. With Copper68k 1.5.20, the corrected build completes 38,028
+fields with the same replay fingerprints and all five final-field
+files byte-identical to the pinned control. The paired Flexible Zoom
+retention captures match all 4,889 state rows and 1,890 images through
+the return to the selector. The full-field trace and fixture evidence
+are in
+`artifacts/demo-accuracy/rampage/current-stack-timing/`.
 
 The paired Hardwired replay reaches `$03D308` at field 42,000
 with the same final image and 40,382,634 captured samples per

@@ -44,6 +44,36 @@ public sealed class LightweightBlitterTests
     }
 
     [Theory]
+    [InlineData(LightweightRegisters.Bltamod, LightweightRegisters.Bltapth, SourceA, -1)]
+    [InlineData(LightweightRegisters.Bltbmod, LightweightRegisters.Bltbpth, SourceB, -1)]
+    [InlineData(LightweightRegisters.Bltcmod, LightweightRegisters.Bltcpth, SourceC, -1)]
+    [InlineData(LightweightRegisters.Bltdmod, LightweightRegisters.Bltdpth, DestinationD, -1)]
+    [InlineData(LightweightRegisters.Bltdmod, LightweightRegisters.Bltdpth, DestinationD, 0)]
+    [InlineData(LightweightRegisters.Bltdmod, LightweightRegisters.Bltdpth, DestinationD, 1)]
+    public void ReadingBlitterModuloLoadsTheFullChipBusWord(
+        ushort moduloRegister, ushort pointerRegister, uint pointer, int byteLane)
+    {
+        using var machine = new LightweightA500Machine();
+        ConfigureArea(machine, 0x0FFF);
+        WriteRegister(machine, moduloRegister, 0);
+        EnableBlitter(machine, nasty: false);
+
+        long cycle = QuietStartCycle;
+        uint address = LightweightA500Machine.CustomBase + moduloRegister;
+        machine.WriteWord(SourceA, 0x0010, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(0, machine.GetCustomRegister(moduloRegister));
+        if (byteLane < 0)
+            Assert.Equal(0xFFFF, machine.ReadWord(address, ref cycle, M68kBusAccessKind.CpuDataRead));
+        else
+            Assert.Equal(0xFF, machine.ReadByte(address + (uint)byteLane, ref cycle, M68kBusAccessKind.CpuDataRead));
+
+        Assert.Equal(0x0010, machine.GetCustomRegister(moduloRegister));
+        StartBlit(machine, 0x0081);
+        AdvanceUntilBlitterIdle(machine);
+        Assert.Equal(pointer + 2 * (2 + 0x0010), machine.GetBlitterPointer(pointerRegister));
+    }
+
+    [Theory]
     [InlineData(0x0FE2, 0x0000)]
     [InlineData(0x0FF0, 0x55AA)]
     public void AreaChannelChangeCanRetainADestinationForTheNextStartup(ushort control, ushort result)
