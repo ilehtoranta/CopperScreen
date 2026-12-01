@@ -2037,6 +2037,32 @@ five of the six WinUAE seeds. The preceding selection intervals still
 differ. The paired traces are in
 `artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5/`.
 
+The current startup replay matches both WinUAE seeds' 132 disk reads by
+track and order. The final read completes 514,040 CPU clocks earlier
+against seed 1,795,535,325 and 353,778 earlier against seed 1,795,535,326.
+The sum of inter-read gaps accounts for 497,516 and 340,428 clocks of
+those differences. Against the first seed, the loader clears INTREQ
+44,286 clocks sooner after disk completion. The native level-three
+vector is already in place before the next field, and VERTB is first
+acknowledged at native field 4,809.
+
+A pair for each seed disables WinUAE's random gap-bit skips while
+preserving the parked spindle positions of 73,628 and 77,431 bits.
+Matching those initial positions in CopperScreen does not close the
+gap to either reference. The three final track handoffs retain the
+same status-poll counts across both stock WinUAE seeds and CopperScreen.
+Direct cycle counters confirm that the gap from track 151 completion
+through track 150 DMA arm is 654,252 clocks in CopperScreen and
+696,746–697,988 in WinUAE. The disk-interrupt acknowledgement is
+284 clocks after completion in CopperScreen and 294 in both references.
+All 23 CIA-A status reads at `FE9622` return `D4` in each run, and the
+spacing of the CIA-B TOD reload writes matches. The first status poll
+occurs 26,192–51,172 clocks earlier in CopperScreen. Several later poll
+intervals also differ, while DMA preparation to arm spans only 74
+clocks across the three runs. The source of the differing intervals
+remains open. The reset-clock, spindle-control and handoff evidence is in
+`artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5/startup-4904/`.
+
 The Hardwired control for the Paula pointer change completes 42,000
 fields and matches all 408 baseline images, the field trackers and PCM.
 The Release runner builds.
