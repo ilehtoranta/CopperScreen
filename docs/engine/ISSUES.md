@@ -1293,10 +1293,13 @@ The traces match again through the byte source read at 277/022 and its
 following fetch at 277/024. The next difference is level-three
 interrupt entry. WinUAE stacks `$0BE0`, and CopperScreen executes one
 more branch and stacks `$0BE2`. The third blit remains four CCK late.
-The native level-three pin rises at 277/017, the same native CPU cycle
-recorded as the interrupt sample for the byte MOVE. That sample does
-not recognize the new level. This narrows the next comparison to
-interrupt visibility and sampling at that boundary.
+Both traces place the blitter interrupt event at 277/017, two
+destination writes before the pipeline drains. CopperScreen raises
+its level-three pin at that event. WinUAE first shows level three at
+277/021, after the last destination write. The native sample for the
+byte MOVE is at 277/017 and misses the new level. The pin transition
+and CPU sampling phase both need comparison, since simply recognizing
+the native transition at 277/017 would leave the pin timing different.
 The 135 settled selector reference images all match a native image
 one field earlier. Both complete routes preserve all 2,092 sampled
 framebuffers against the preceding CPU package.
@@ -1305,8 +1308,16 @@ Made in Croatia reaches its silent ending at field 34,000 with
 matching checkpoints and whole-run output fingerprint. Rampage reaches
 field 38,028 with matching checkpoints and final CPU and hardware
 fingerprints. Its sampled whole-run output fingerprint changes from
-`0x0DD0900F894BC02B` to `0xA14256B1EE7E684A`. The first changed
-video or PCM sample still needs to be located and compared with WinUAE.
+`0x0DD0900F894BC02B` to `0xA14256B1EE7E684A`. The first differing
+sampled field is 1,839. Its framebuffer and PCM length agree, and
+three interleaved PCM samples differ. The first changed transfer in
+the preceding CPU trace is the second fetch of true `DBCS` at
+`$030274`. Both versions fetch `$030278` at 183/003 in field 1,758.
+The correction moves the fetch of `$03027A` from 183/008 to 183/005.
+The matching operand and opcode sequence uses a two-CCK fetch gap in
+all 23 sampled WinUAE occurrences and all 29 candidate occurrences.
+The runs reach that sequence at different absolute raster slots.
+WinUAE audio alignment at the first differing field remains open.
 
 All six waited-prefetch cases fail before the correction and pass
 after it. The focused CPU suite passes 765 tests and engine
