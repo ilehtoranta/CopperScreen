@@ -4425,6 +4425,34 @@ tests skipped. All 186 CopperDisk tests pass. Input hashes, complete
 PCM, tracker logs and comparison scripts are retained under
 `artifacts/demo-accuracy/hardwired/main-4135e37-endurance/`.
 
+### Hardwired stock-input replay with current interrupt timing
+
+The published Copper68k 1.5.24 build and the same engine with local
+`1.5.25-dev.waited-move-ipl.1` complete 42,000 fields with the original
+media and the eject, insert and mouse inputs above. Both use the normal
+DF0 spindle and READY behavior. Each reaches the silent `$03D308` loop
+at CPU clock 5,968,040,106 with matching final CPU and hardware checksums
+and no unsupported modes.
+
+All 85 native images and Chip RAM checkpoints match between the builds.
+At field 23,500 the local package changes the sampled CPU and Copper
+state, slow RAM and 1,388 PCM values. At field 31,500 it changes 177 PCM
+values. The final PCM is zero on both builds. The cumulative sampled
+output checksums differ. The measurements cover periodic audio
+checkpoints and leave continuous waveform alignment open.
+
+A fresh stock-input WinUAE 6.0.3 replay with seed `1796215821` completes
+the same interval. All 84 sampled level-three vectors agree by field
+label, including the final `$03D316`. Eleven of thirteen same-field
+images match the shared viewport pixel for pixel, including seven of
+nine nonblack images and every sampled image from field 30,000 onward.
+The 15,000 and 25,000 images differ. The archived WinUAE replay with
+seed `1795535325` also differs from the fresh WinUAE replay at field
+25,000. The remaining image timing differences and continuous audio
+alignment need a phase-aligned comparison. Captures and the comparison
+script are under
+`artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/blitter-ipl/hardwired-stock-input/`.
+
 ## Storage benchmark follow-up, 2026-11-07
 
 - **LWA-HDF-002 — repaired synthetic read-ahead stream resumption:** after a
