@@ -1584,10 +1584,12 @@ public sealed class LightweightBlitterTests
         Assert.Equal(start + 28, machine.BlitterLastTerminationCycle);
     }
 
-    [Fact]
-    public void OcsCompletionReachesIntreqAndIplAfterFourColorClocks()
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371)]
+    [InlineData(LightweightAgnusModel.Mos8372A)]
+    public void BlitterCompletionReachesIntreqAndIplAfterFourColorClocks(LightweightAgnusModel agnus)
     {
-        using var machine = new LightweightA500Machine();
+        using var machine = new LightweightA500Machine(new() { AgnusModel = agnus });
         ConfigureArea(machine, bltcon0: 0x0FCA);
         WriteRegister(machine, LightweightRegisters.IntenaWrite, 0xC040);
         EnableBlitter(machine, nasty: true);

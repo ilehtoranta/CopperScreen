@@ -1314,11 +1314,11 @@ at 277/021. The interrupt stacks `$0BE0` at 277/029, and `BLTSIZE`
 `$3DC1` starts the third blit at 277/105 as in WinUAE. The captures
 agree on the timing and data of 4,133 transfers from the first blit to
 the first handler word. The debugger labels that word a data read and
-CopperScreen labels it an instruction fetch. A separate 12-phase IRQ
-fixture matches the latch delay. Its foreground phase and stacked
-return PCs still differ overall. The tests cover the PAL OCS probe,
-with physical hardware measurement and the other chipset profiles
-still open.
+CopperScreen labels it an instruction fetch. The independent 12-phase
+IRQ probe also matches the four-CCK latch delay on the ECS Agnus profile.
+Nine exception stack writes agree in value and relative CCK on that
+profile. The other three show different foreground phases and return
+PCs. Physical hardware measurements and the Alice path remain open.
 
 The 135 settled selector reference images all match a native image
 one field earlier. With both fixes, the standard and two alternate
@@ -1330,9 +1330,31 @@ development package `1.5.25-dev.waited-move-ipl.1`.
 
 All 12 new CPU sampling cases fail before the correction and pass
 after it. The focused CPU suite passes 818 tests. The Release
-solution builds and engine diagnostics pass 1,719 tests with seven
+solution builds and engine diagnostics pass 1,720 tests with seven
 optional tests skipped. Captures for the new probes are under
 `artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/blitter-ipl/`.
+
+The paired build completes Rampage through field 38,028 and Made in
+Croatia through field 34,000. Their final CPU and hardware fingerprints
+match the previous build. All 18 Made in Croatia checkpoints agree
+byte for byte. Rampage's saved video, PCM, chip RAM and checkpoint state
+agree. One final slow RAM byte differs at `$C04A29`. Both sampled
+whole-run output fingerprints change. In Made in Croatia the only
+changed sampled field out of 34,000 is 3,043. The framebuffer and machine
+checkpoint state agree. Thirty PCM samples and six bytes near the
+top of chip RAM differ. The preceding field captures agree fully.
+The CPU change alone reproduces the PCM difference. At the first
+changed bus transfer the new sample takes VERTB after the waited
+`MOVE.W` at `$03058A` and stacks `$03058C`. The previous CPU runs
+the following `MOVEM` first and stacks `$030592`. Reference alignment
+of this interrupt is still open. Rampage's first 2,700 sampled fields
+agree with the previous build.
+
+The paired Interference replay reaches the silent disk intro at field
+36,000. Its shared visible area matches all eight saved WinUAE credits
+images. Both builds match 12 of the 13 reference checkpoints and differ
+at the final disk-intro image. The full-frame checkpoints and terminal
+CPU state also differ between the native builds.
 
 Made in Croatia reaches its silent ending at field 34,000 with
 matching checkpoints and whole-run output fingerprint. Rampage reaches
