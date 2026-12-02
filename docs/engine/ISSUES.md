@@ -1037,6 +1037,53 @@ reference, native bus events and analysis are in
 `reference-predecessor/`, `handoff/` and `predecessor-comparison.txt`
 under the current soundtrack capture directory.
 
+The expanded cold-boot watch pairs 700 consecutive script ticks from
+one through 700, with the native field marker two higher throughout.
+Both runs first save PC `$028D9A` and SR `$0008`. At the second tick,
+WinUAE saves `$02C8C4` and `$0011`, while CopperScreen saves `$02C8D6`
+and `$0010`. The first interrupt's low return-address word is written
+at raster 236 CCK 52 in WinUAE and raster 232 CCK 50 in CopperScreen.
+The cold watch preserves the baseline audio samples and field markers.
+
+The loader had already transferred control to `$028000` 905 CCK
+before WinUAE at the same point in the script sequence. The last disk
+decode exits at `$00176E` 957 CCK early. The intervening beam wait
+counts 193 raster changes in both runs. The raw disk captures also
+show different rotation positions within the read buffer. Matching
+track 9 sectors 4–7 places the same sector headers 3,262 bytes apart
+in the two buffers. WinUAE randomizes the insertion position and its
+motor-ready delay. Changing only its seed from 1795535325 to
+1795535326 moves script tick one from field 326 to 327 and changes
+tick two's saved PC and SR to `$02C8D6` and `$0000`. The early replay
+comparison remains sensitive to the floppy starting state.
+[WinUAE 6.0.3 insertion](https://github.com/tonioni/WinUAE/blob/6030/disk.cpp#L1662-L1669)
+and [motor-ready delay](https://github.com/tonioni/WinUAE/blob/6030/disk.cpp#L1301-L1309).
+
+The initialization loop at `$028B92` also exposes a separate MC68000
+address timing error in `CLR.W -(A1)`. With the fetch at `$028B94` as
+slot zero, WinUAE issues the operand read, queue refill, write and
+next fetch at offsets 3, 5, 7 and 10 CCK. The baseline uses 2, 4, 6
+and 10. Copper68k `a26f6e0` places the two CPU clocks of address
+formation before the byte or word predecrement read for `CLR`,
+`NEGX`, `NEG`, `NOT` and `TST`. The ten new opcode cases fail on the
+baseline and pass with the correction. The corrected native loader
+matches WinUAE at all five relative slots. It enters `$028000` at
+the same beam position as the native baseline.
+[WinUAE 6.0.3 68000 CLR.W](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L114615-L114652).
+
+With the local `1.5.25-dev.predecrement-unary.1` package, Rampage
+reaches the credits at field 38,028 and Hardwired reaches its
+field 42,000 checkpoint. The final images, PCM, registers and RAM
+dumps match the prior development package in both replays. Rampage's
+continuous 48 kHz soundtrack-window PCM and field markers are also
+byte-identical to the prior replay, with the same 961-sample change
+in lag against WinUAE. The Release production solution builds and the
+separate Lightweight diagnostic suite passes 1,720 tests with seven
+optional skips. The published package pin is 1.5.24. Evidence is under
+`artifacts/demo-accuracy/rampage/current-50239ab-audio-window/`,
+including `predecrement-unary/` for the corrected replay and the
+alternate WinUAE seed.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
