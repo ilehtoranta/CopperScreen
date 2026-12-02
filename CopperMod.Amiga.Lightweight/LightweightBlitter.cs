@@ -984,15 +984,6 @@ internal sealed class LightweightBlitter
             AreaChannel.D => _lineIndex == 0 ? _pointerD : _pointerC,
             _ => 0
         };
-        if (usesBus && channel == AreaChannel.D)
-        {
-            if (!_useB) _pendingWriteValue = ComputeLineOutput();
-            if (_pendingWriteValue != 0)
-            {
-                _zero = false;
-            }
-        }
-
         _hasPendingOutput = true;
         _pendingOutputCycle = cycle + LightweightClock.CpuCyclesPerColorClock;
 #if LIGHTWEIGHT_DIAGNOSTICS
@@ -1360,13 +1351,24 @@ internal sealed class LightweightBlitter
                     machine.SetBlitterDataFromDma(
                         LightweightRegisters.Bltcdat,
                         _dataC);
-                    if (_useB) _pendingWriteValue = ComputeLineOutput();
+                    _pendingWriteValue = ComputeLineMinterm(RotateRight(_dataA, _lineBit), _lineIndex);
+                    if (_pendingWriteValue != 0) _zero = false;
                     break;
                 case AreaChannel.D:
                     if (!_disableOutput) machine.WriteChipWordBus(address, writeValue);
                     _lineLastDrawnY = _lineY;
                     break;
             }
+        }
+
+        if (_phaseIndex == 2 && _useC && _zero)
+        {
+            // The internal phase advances the shifters and evaluates another
+            // minterm from the held C word. The D slot keeps the first result.
+            var xStep = _lineSud ? (_lineAul ? -1 : 1) : _lineSign ? 0 : (_lineSul ? -1 : 1);
+            var shift = (_lineBit + xStep) & 0x0F;
+            var mask = (ushort)((_dataA & _firstWordMask & _lastWordMask) >> shift);
+            if (ComputeLineMinterm(mask, _lineIndex + 1) != 0) _zero = false;
         }
 
         if (_useB && _lineIndex + 1 == _lineLength)
@@ -1633,10 +1635,9 @@ internal sealed class LightweightBlitter
         return (ushort)(_dataA & mask);
     }
 
-    private ushort ComputeLineOutput()
+    private ushort ComputeLineMinterm(ushort lineMask, int pixelIndex)
     {
-        var lineMask = RotateRight(_dataA, _lineBit);
-        var textureBit = (_dataB & (1 << ((_shiftB - _lineIndex) & 0x0F))) != 0;
+        var textureBit = (_dataB & (1 << ((_shiftB - pixelIndex) & 0x0F))) != 0;
         var texture = textureBit ? (ushort)0xFFFF : (ushort)0;
         return ApplyMinterm(_minterm, lineMask, texture, _dataC);
     }

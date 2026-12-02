@@ -1596,6 +1596,51 @@ with published Copper68k 1.5.24. The local package
 engine diagnostics, with seven optional diagnostics skipped.
 Evidence is under `current-50239ab-audio-window/aligned-spindle/byte-bit/`.
 
+#### Rampage line-mode blitter zero status
+
+For supported two-word OCS lines, the C read feeds the minterm and updates
+`BZERO` even when single-dot mode suppresses the D transfer. The following
+internal phase can also clear the flag. It evaluates the held C word with
+the advanced A and B shifts, while the D slot retains the result of the C
+phase. This accounts for a one-dot line that writes `$0000` and clears
+`BZERO` before the write. The two suppressed-write regression cases cover
+static texture and B DMA. The one-dot test checks the flag and destination
+word on either side of the internal phase and D output.
+[Amiga Hardware Reference Manual, Zero Flag](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node0126.html),
+[WinUAE line pipeline](https://github.com/tonioni/WinUAE/blob/6030/blitter.cpp#L1568-L1635).
+
+Rampage now matches all three previously differing `BZERO` reads in WinUAE
+field 174. The trace matches 173,102 CPU transfers before the uncaptured
+raster in field 173 and 29,371 after it, including the first 8,022 of field
+174. The first remaining difference is the write-only `BLTAMOD` read at
+raster 87 CCK 15. WinUAE returns `$8000` and CopperScreen returns `$0000`.
+The first later transfer-slot difference is the fetch of `$02C1D8` at
+raster 178, CCK 23 in WinUAE and 22 in CopperScreen. The preceding
+`ORI.L #$0B4A0003,D0` needs four internal CPU clocks after its final
+prefetch. A separate local CPU trial preserves that tail under DMA wait
+and matches the transfer slots throughout field 174. The eleven readbacks
+from write-only blitter modulo registers still differ.
+[WinUAE ORI.L](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L847-L884).
+
+Flexible Zoom visits all 128 angles and returns to the selector by
+field 4,915. The paired run preserves every per-field execution record
+and all 1,916 captured images. Holding the grid for seven more fields
+to align the exit input gives 451 of 451 dense and 233 of 233 extended
+WinUAE grid images at the same seven-field offset.
+
+Rampage reaches the credits at field 38,028 with active PCM and no
+unsupported operations on published Copper68k 1.5.24. Its final image
+matches the preceding development build's credits image. Paired replays
+with `1.5.25-dev.byte-bit.1` preserve all 838 sampled native images and
+match all 433 WinUAE visual checkpoints at the same fields. The final
+image, PCM, Chip RAM and Slow RAM match the paired control. All 1,033,645
+stereo samples in the soundtrack transition window and all field markers
+match the control with both ordinary and beam-aligned startup. The
+961-sample change in lag across the quiet passage remains. The Release
+solution build passes on Copper68k 1.5.24, and 1,729 engine diagnostics
+pass with seven optional diagnostics skipped. Evidence is under
+`current-50239ab-audio-window/aligned-spindle/line-zero/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)

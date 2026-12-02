@@ -1850,6 +1850,59 @@ public sealed class LightweightBlitterTests
         Assert.Equal((ushort)0x2468, ReadWord(machine, baseAddress + 2));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OcsSingleDotLineClearsZeroForASuppressedNonzeroResult(bool textureDma)
+    {
+        using var machine = new LightweightA500Machine();
+        const uint address = 0x40002;
+        WriteWord(machine, address, 0x2000);
+        WriteWord(machine, SourceB, 0xFFFF);
+        ConfigureLine(machine, address, rowStride: -12, bltcon1: 0x0057,
+            minterm: 0x4A, initialAccumulator: -3, aModulo: 4, dModulo: 4);
+        WriteRegister(machine, LightweightRegisters.Bltcon0, textureDma ? (ushort)0x2F4A : (ushort)0x2B4A);
+        EnableBlitter(machine, nasty: true);
+
+        StartBlit(machine, 0x0102);
+        AdvanceUntilBlitterIdle(machine);
+
+        // The first dot cancels the existing pixel. Later minterms remain
+        // nonzero even though single-dot mode suppresses their D writes.
+        Assert.Equal((ushort)0, ReadWord(machine, address));
+        Assert.Equal((ushort)0, ReadWord(machine, address - 2));
+        var cycle = machine.Cycle;
+        var status = machine.ReadWord(LightweightA500Machine.CustomBase + LightweightRegisters.Dmaconr,
+            ref cycle, M68kBusAccessKind.CpuDataRead);
+        Assert.Equal(0, status & 0x2000);
+    }
+
+    [Fact]
+    public void OcsLineCanClearZeroOnTheInternalPhaseBeforeAZeroWrite()
+    {
+        using var machine = new LightweightA500Machine();
+        WriteWord(machine, DestinationD, 0x0010);
+        ConfigureLine(machine, DestinationD, rowStride: 0, bltcon1: 0x0013,
+            minterm: 0x4A, aModulo: 4, dModulo: 4);
+        WriteRegister(machine, LightweightRegisters.Bltcon0, 0xBB4A);
+        EnableBlitter(machine, nasty: true);
+        var start = StartBlit(machine, 0x0042);
+
+        machine.AdvanceHardwareTo(start + 10);
+        Assert.True(machine.BlitterZero);
+        Assert.Equal((ushort)0x0010, ReadWord(machine, DestinationD));
+
+        // The shifted A mask feeds another minterm while the original zero
+        // result is still waiting for its D write.
+        machine.AdvanceHardwareTo(start + 12);
+        Assert.False(machine.BlitterZero);
+        Assert.Equal((ushort)0x0010, ReadWord(machine, DestinationD));
+
+        machine.AdvanceHardwareTo(start + 14);
+        Assert.False(machine.BlitterZero);
+        Assert.Equal((ushort)0, ReadWord(machine, DestinationD));
+    }
+
     [Fact]
     public void ThreeDisplayPlanesDelayInternalLinePhases()
     {
