@@ -4483,6 +4483,45 @@ full-field comparison and bounded traces are in `field-digest/`,
 `field-18479-trace/` and `interrupt-reference-short/` under the stock-input
 capture.
 
+### MC68000 memory MOVE to an absolute-long destination
+
+An earlier Hardwired window compares native field 18,478 with WinUAE
+field 18,480. Of the 320 paired CPU transfers across rasters 307–312,
+318 occur seven or eight CCK earlier in CopperScreen. One `MOVE.W
+(A2)+,$C76F54.L` at `$C786B2` also swaps two bus operations. The older
+Copper68k fetches `$C786B8` at raster 311 CCK 29 and writes `$0003` at
+CCK 31. WinUAE writes at CCK 37 and fetches at CCK 39. The scene phase
+difference is already present before that instruction.
+
+The shared CPU core extends its existing post-write refill sequence to
+MC68000 byte and word MOVE with a memory source and an absolute-long
+destination. These forms use the queued low address word for the write,
+sample IPL at write completion and then refill both instruction words.
+The six new regression cases exercise a waited successor fetch across
+the three interpreter dispatch paths. All six reproduce the early
+fetch before the change and pass with it. The focused CPU suites pass
+904 tests. The CopperScreen production build succeeds and the engine
+diagnostics with the private package pass 1,720 tests with seven
+optional skips.
+[WinUAE byte MOVE sequence](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L16955-L17005)
+and [WinUAE word MOVE sequence](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L29853-L29915).
+
+The corrected Hardwired trace writes `$C76F54` at CCK 29 and fetches
+`$C786B8` at CCK 31. Both now lead the corresponding WinUAE transfers by
+exactly eight CCK. The later VERTB and its three changed PCM values
+relative to Copper68k 1.5.24 retain their previous behavior. Their cause
+is outside this write/refill correction.
+
+The local `1.5.25-dev.absolute-move-refill.1` package completes Hardwired
+at field 42,000, in the silent `$03D308` loop. All 42,000 sampled output
+checksums and all 425 checkpoint files match the preceding development
+package. Rampage reaches its existing credits checkpoint at field
+38,028, with all 38,028 sampled output checksums and all ten endpoint
+files matching the preceding run. The app still references published
+Copper68k 1.5.24. Evidence is in `irq-prehistory/` and
+`absolute-long-move/` under the stock-input capture.
+[Shared CPU correction](https://github.com/ilehtoranta/CopperMod/commit/50239ab7662e475fcd683dc351e8114b5cea150f).
+
 ## Storage benchmark follow-up, 2026-11-07
 
 - **LWA-HDF-002 — repaired synthetic read-ahead stream resumption:** after a
