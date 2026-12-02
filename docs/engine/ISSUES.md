@@ -1118,6 +1118,27 @@ native and reference execution paths diverge before the initializer
 remains open. The phase controls, scripts and captures are in
 `seed-handoff/` under the current soundtrack capture directory.
 
+Four additional WinUAE seeds repeat the same six-tick interval from
+DMA clear to restart. All six clear DMA on script tick `$5A48` with
+no intervening countdown decrement after the reset. The cold native
+bus watches preserve the PCM and field markers of their respective
+phase controls. At tick `$5A48`, the zero-position run saves PC
+`$028FBA`, past the table fill. The 354,689 and 667,838 CCK runs save
+`$028F68` and `$028F6A` inside the table loop. WinUAE saves `$028F66`.
+
+The 354,689 CCK run fetches the preceding copy return at `$028488`
+on raster 306 CCK 138, exactly matching the retained WinUAE trace.
+The zero-position run fetches it 303 CCK earlier, at 305/62. Later,
+both native runs resume `$028F3A` at 290/86 after the interrupt on
+script tick `$5A47`. The first operand read uses `$02A210` in the
+zero-position run and `$02A1FE` in the shifted run. The latter
+enters the final table loop 317 CCK later and resets the countdown
+after the next display interrupt. Across the 70 retained reference
+fields from 23,480 through 23,549, the shifted run matches the
+reference count of `$028446` fetches on 67 fields. The zero-position
+run matches on 52. This places the difference upstream of the final
+initializer loop and the Paula DMA restart.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
