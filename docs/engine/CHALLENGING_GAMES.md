@@ -3582,6 +3582,37 @@ native tests. The full solution restore could not resolve the locked
 `CopperStart.FileSystem.Service` 0.5.0-dev.16 package from the
 available feeds.
 
+### OCS blitter interrupt visibility during boot
+
+On the original SPS 0805 disks and PAL A500 configuration, stock
+`763393e` with Copper68k 1.5.24 shows the fitted-dongle credits at
+field 3,000 and reaches the F9 pursuit view at field 18,293. The
+unplugged run shows Access Denied at field 3,000. The fitted
+run uses the same 70 inputs from the v2 pursuit replay, has real
+PCM, and reports no unsupported features.
+
+Replacing only the Lightweight engine assembly with `a950a4e`
+reproduces Guru Meditation `0000000B.00C01570` before the protection
+check. The runner, CPU package, media and inputs are identical.
+The engine source difference defers the Paula request and CPU IPL
+until four CCK after OCS/ECS blitter completion.
+
+The first different field-end cycle is at field 206. Both traces
+start the `$0D20` blit at raster 43 CCK 103 and record Agnus
+completion at raster 65 CCK 193. The corrected engine publishes
+the request at CCK 197. The following INTREQR read at `$FC0D2E`
+returns `$1040` in both runs and occurs four CCK later with the
+correction. The first different framebuffer is at field 500. The
+traced replays reproduce the respective stock captures at fields
+1, 400 and 500. The standalone PAL A500 probe independently
+verifies the [four-CCK request and IPL delay](ISSUES.md#flexible-zoom-on-pal-ocs).
+
+The current pursuit ends at 47% efficiency, compared with 57% at
+the same field on `b9cd777`. The field 15,750 cockpit bitmap agrees
+with the earlier run. The later pursuit phase still needs an
+aligned comparison. The boot pair, field hashes and bus traces are
+under `artifacts/accuracy-1524/stock-763393e/robocop-movie/`.
+
 ### OCS disk completion and pursuit timing
 
 Two Release runs used the same ROM, SPS 0805 disks, 70 inputs and
