@@ -1133,6 +1133,39 @@ tests pass. This capture preceded the published 1.5.23 package.
 The tests, local package and captures are under
 `artifacts/demo-accuracy/flexible-zoom/main-ebb8f27-dma-audit/`.
 
+On the signed Copper68k 1.5.24 package, both input schedules return
+to the selector by field 4,915 without unsupported features. The
+grid schedule preserves all 157 transition and selector framebuffers
+sampled against the 1.5.23 replay. At the old field alignment, 12 of
+157 sampled selector-schedule framebuffers match. Both schedules
+retain the first blit's eight-CCK lead.
+
+In the grid schedule, Copper sets `INTREQ=$8004` at raster 226/219
+in native and reference field 4,777. The CPU stacks `$00124E` at
+227/008 native and `$00123A` at 227/018 reference. Before that
+interrupt, all 15,924 compared intervals between matched foreground
+CPU transfers reconstruct the reference grant when combined with
+WinUAE's recorded DMA reservations. The slot divergence is already
+present at the preceding field boundary. The native VBlank polling
+loop starts 89 CCK early in field 4,776.
+
+The CPU is held by a long A/D blit before it can enter that loop.
+In field 4,775, the `BLTSIZE=$C016` write at `$000704` is at
+240/202 native and 241/057 reference. The first DMA transfer follows
+four CCK later in both traces. The native blit runs four CCK longer
+from the size write to the last transfer, and the next CPU fetch
+at `$000712` remains 78 CCK early. All 135 ordered CPU transfers
+in the sampled approach to the size write already lead by 82–86
+CCK at its endpoints.
+
+All 118 blit starts in field 4,775 occur in the same order. The first
+short copy starts 96 CCK early, and the lead narrows to 82 CCK by
+the long blit. Across the preceding field boundary, all 412 sampled
+CPU transfer identities match. The native lead is already 94 CCK at
+raster 292 of field 4,774, so the first phase divergence precedes
+that window. The signed-package replays and reference captures are in
+`artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/`.
+
 ### Copper68k 1.5.23 on the primary demo profiles
 
 CopperScreen at `a915f9c` pins the signed NuGet.org release, whose ten
