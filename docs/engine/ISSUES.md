@@ -984,6 +984,33 @@ the quiet passage to 13 samples after it. The replay, fixture and
 cycle traces are retained under
 `artifacts/demo-accuracy/rampage/main-f58fbd3-endurance/`.
 
+#### Current Rampage soundtrack transition replay
+
+The PAL OCS one-drive control uses the same engine and original
+Rampage ADF for published Copper68k 1.5.24 and development CPU source
+`50239ab`. Both cold boots complete field 24,110 at CPU clock
+3,425,898,886. The 1,033,646 captured stereo frames and all field
+markers are byte-identical across the two packages. Compared with
+retained WinUAE 6.0.3 PCM, the six accepted windows before the quiet
+passage lag by 1,294 stereo samples and the five accepted windows
+afterward lag by 333. The shift is still 961 samples (20.021 ms) at
+48 kHz. The current waveform differs from the archived 1.5.21 capture
+in 305,835 stereo frames. The two longest digital-silence intervals
+and both median lags agree with that archive.
+
+The current register trace preserves the PCM and field markers. Its
+countdown writes and DMA clear/re-enable writes through the sampled
+transition match the archived 1.5.21 trace. The foreground code at
+`$028F78` stores six in `$029F16` on native field 23,578, raster 312
+CCK 134. WinUAE stores it after vertical blank on reference field
+23,577, raster 290 CCK 196. With the two-field scene alignment,
+CopperScreen has already decremented the new value to five when it
+clears audio DMA. Its first `$8003` re-enable at field 23,584, raster
+15 CCK 173 is one field earlier in the aligned sequence. The
+foreground timing before the countdown reset remains open. The
+current captures and comparison scripts are under
+`artifacts/demo-accuracy/rampage/current-50239ab-audio-window/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
