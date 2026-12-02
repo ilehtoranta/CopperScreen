@@ -437,6 +437,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _adaptiveCpuCycleOffset = 0;
         _chipBusLatch = 0;
         _registers.Reset();
+        _agaRefreshPointer = 0x001F_FFFEu;
         _a1200Io?.Reset();
         _akiko?.Reset(0, cold: true);
         _cd32Pads?.Reset(cold: true);
@@ -1221,11 +1222,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
 
     [System.Runtime.CompilerServices.MethodImpl(
         System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    internal bool CanBitplaneOwnOutputSlot(long outputCycle)
+    internal bool CanBitplaneOwnOutputSlot(long outputCycle, bool sharesRefresh = false)
     {
         System.Diagnostics.Debug.Assert(
             outputCycle == _clock.Cycle + LightweightClock.CpuCyclesPerColorClock);
-        return !IsFollowingCckMandatoryRefresh() &&
+        return (sharesRefresh || !IsFollowingCckMandatoryRefresh()) &&
             _diskDma.PendingOutputCycle != outputCycle && !_paula.OwnsPendingOutputSlot(outputCycle);
     }
 
@@ -2356,6 +2357,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             return;
         }
         if (offset == LightweightRegisters.Serdatr) return;
+        if (offset == LightweightRegisters.Refptr && IsAga) WriteAgaRefreshPointer(value);
         if (IsEcsAgnus && offset == LightweightRegisters.Bltcon0l)
         {
             _registers.Write(LightweightRegisters.Bltcon0,

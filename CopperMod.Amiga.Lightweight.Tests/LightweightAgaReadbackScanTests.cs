@@ -96,17 +96,65 @@ public sealed class LightweightAgaReadbackScanTests
     }
 
     [Fact]
-    public void WrappedTerminalModuloUsesTheLiveVerticalBeamParity()
+    public void UnreachedDdfStopKeepsTheWindowOpenAcrossScanlines()
     {
         using var m = Create();
         for (var p = 0; p < 6; p++) { Write(m, (ushort)(0xE0+p*4), (ushort)(2+p)); Write(m, (ushort)(0xE2+p*4), 0); }
         Write(m, 0x08E, 0x2C81); Write(m, 0x090, 0x2CC1); Write(m, 0x092, 0xD4); Write(m, 0x094, 0xFC);
         Write(m, 0x108, 6); Write(m, 0x10A, 10); Write(m, 0x1FC, 0x4000);
-        Write(m, 0x100, 0x6200); Write(m, 0x096, 0x8300); m.AdvanceHardwareTo(45*454L+2);
-        Assert.Equal(0x2000Eu, m.GetLiveBitplanePointer(0));
-        Assert.Equal(0x3000Au, m.GetLiveBitplanePointer(1));
-        // The canonical refresh owner steals plane 5's wrapped slot at h=0.
-        Assert.Equal(0x60002u, m.GetLiveBitplanePointer(4));
+        Write(m, 0x100, 0x6200); Write(m, 0x096, 0x8300);
+
+        // DDFSTOP never matches on a 227-CCK line. The first visible
+        // line can fetch as soon as the hard start limit opens.
+        m.AdvanceHardwareTo(44 * 454L + 60);
+        Assert.Equal(0x50002u, m.GetLiveBitplanePointer(3));
+
+        // The hard limit ends the burst. Each plane fetched 25 words
+        // and added the 6-byte scan-doubling modulo.
+        m.AdvanceHardwareTo(45 * 454L + 2);
+        for (var plane = 0; plane < 6; plane++)
+            Assert.Equal((uint)((2 + plane) * 0x10000 + 0x38), m.GetLiveBitplanePointer(plane));
+    }
+
+    [Theory]
+    [InlineData(0x22, 0x80022u, 0xA55A)]
+    [InlineData(0x23, 0xC0022u, 0x3CF3)]
+    public void AliceTerminalFetchesShareRefreshAddressAndRetainTheAddressPhaseModulo(
+        ushort refptr, uint refreshAddress, ushort refreshWord)
+    {
+        using var machine = Create();
+        Write(machine, LightweightRegisters.Refptr, refptr);
+        for (var plane = 0; plane < 6; plane++)
+        {
+            var register = LightweightRegisters.BplPointerFirst + 4 * plane;
+            Write(machine, (ushort)register, (ushort)(2 + plane));
+            Write(machine, (ushort)(register + 2), 0);
+        }
+        machine.WriteChipWordDma(0x40000, 0x3344);
+        machine.WriteChipWordDma(refreshAddress, refreshWord);
+        Write(machine, LightweightRegisters.Diwstrt, 0x2C81);
+        Write(machine, LightweightRegisters.Diwstop, 0x2CC1);
+        Write(machine, LightweightRegisters.Ddfstrt, 0x00FC);
+        Write(machine, LightweightRegisters.Ddfstop, 0x00FC);
+        Write(machine, LightweightRegisters.Bpl1mod, 6);
+        Write(machine, LightweightRegisters.Bpl2mod, 10);
+        Write(machine, LightweightRegisters.Fmode, 0x4000);
+        Write(machine, LightweightRegisters.Bplcon0, 0x6200);
+        Write(machine, LightweightRegisters.DmaconWrite, 0x8300);
+
+        var lateStart = 44L * LightweightClock.CpuCyclesPerLine + 46;
+        var rollover = 45L * LightweightClock.CpuCyclesPerLine;
+        machine.AdvanceHardwareTo(lateStart);
+        Write(machine, LightweightRegisters.Ddfstrt, 0x00D4);
+        machine.AdvanceHardwareTo(rollover);
+        Assert.Equal(refreshAddress + 8, machine.GetLiveBitplanePointer(2));
+        Assert.Equal(0x3344, machine.GetBitplaneDataLatch(2));
+
+        machine.AdvanceHardwareTo(rollover + 4);
+        Assert.Equal(refreshAddress, machine.GetLiveBitplanePointer(0));
+        Assert.Equal(refreshWord, machine.GetBitplaneDataLatch(0));
+        Assert.Equal(0x3000Au, machine.GetLiveBitplanePointer(1));
+        Assert.Equal(0x6000Eu, machine.GetLiveBitplanePointer(4));
     }
 
     [Theory]

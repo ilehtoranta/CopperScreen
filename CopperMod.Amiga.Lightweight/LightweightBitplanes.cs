@@ -49,7 +49,7 @@ internal sealed class LightweightBitplanes
     private ushort _pendingDdfStop;
     private long _pendingDdfStopCycle = long.MaxValue;
     private bool _startPermit;
-    private int _agaDdfOpenLine = -1;
+    private bool _agaDdfOpen;
     private bool _requestedDmaEnabled;
     private long _agaDmaChangeCycle = long.MaxValue;
     private long _agaNextDmaChangeCycle = long.MaxValue;
@@ -67,7 +67,14 @@ internal sealed class LightweightBitplanes
     private int _pendingPlane;
     private uint _pendingAddress;
     private short _pendingModulo;
+    private AgaModuloLatches _agaModuloLatches;
     private long _pendingOutputCycle;
+
+    [InlineArray(4)]
+    private struct AgaModuloLatches
+    {
+        private short _first;
+    }
 
     internal long NextCycle { get; private set; } = long.MaxValue;
     internal long PendingOutputCycle => _hasPendingOutput ? _pendingOutputCycle : long.MaxValue;
@@ -99,7 +106,7 @@ internal sealed class LightweightBitplanes
         _ddfStop = _pendingDdfStop = 0;
         _pendingDdfStopCycle = long.MaxValue;
         _startPermit = false;
-        _agaDdfOpenLine = -1;
+        _agaDdfOpen = false;
         _requestedDmaEnabled = false;
         _agaDmaChangeCycle = _agaNextDmaChangeCycle = _agaLateStartCycle = long.MaxValue;
         _agaRestartUnits = 0;
@@ -114,6 +121,7 @@ internal sealed class LightweightBitplanes
         _pendingPlane = -1;
         _pendingAddress = 0;
         _pendingModulo = 0;
+        _agaModuloLatches = default;
         _pendingOutputCycle = long.MaxValue;
         NextCycle = long.MaxValue;
         LastInputCycle = long.MinValue;
@@ -203,7 +211,6 @@ internal sealed class LightweightBitplanes
     internal void OnFrameStart(long cycle, LightweightA500Machine machine)
     {
         _startPermit = false;
-        _agaDdfOpenLine = -1;
         _agaLateStartCycle = long.MaxValue;
         _runActive = false;
         _sequenceOriginCycle = long.MaxValue;
@@ -369,7 +376,9 @@ internal sealed class LightweightBitplanes
         var horizontal = machine.BeamColorClock;
         var hardLimits = !(TPath.EnhancedDisplay && _ecs) || (_effectiveBplcon0 & 0x20) == 0;
         var agaStopMatch = TPath.Aga && horizontal == (_ddfStop & _ddfMask);
-        if (agaStopMatch) _agaDdfOpenLine = -1;
+        var agaStartMatch = TPath.Aga && MatchesDdfStart(cycle, horizontal);
+        if (agaStopMatch) _agaDdfOpen = false;
+        else if (agaStartMatch) _agaDdfOpen = true;
         var lateStart = TPath.Aga && cycle == _agaLateStartCycle;
         if (lateStart) _agaLateStartCycle = long.MaxValue;
         if (_runActive && (!dmaEnabled || planeCount == 0 && _ecs))
@@ -403,6 +412,15 @@ internal sealed class LightweightBitplanes
         {
             if (cycle < _completionCycle)
             {
+                if (TPath.Aga && HoldsAgaFetchCounter(machine, horizontal))
+                {
+                    _sequenceOriginCycle += LightweightClock.CpuCyclesPerColorClock;
+                    if (_terminalUnitStartCycle != long.MaxValue)
+                    {
+                        _terminalUnitStartCycle += LightweightClock.CpuCyclesPerColorClock;
+                        _completionCycle += LightweightClock.CpuCyclesPerColorClock;
+                    }
+                }
                 if (_completionCycle == long.MaxValue)
                 {
                     if (horizontal == (_ddfStop & _ddfMask))
@@ -424,24 +442,17 @@ internal sealed class LightweightBitplanes
             _ownerLine = -1;
         }
 
-        var startMatch = MatchesDdfStart(cycle, horizontal);
-        var start = startMatch;
+        var start = TPath.Aga ? agaStartMatch : MatchesDdfStart(cycle, horizontal);
         if (TPath.Aga)
         {
-            var open = _agaDdfOpenLine == machine.BeamLine;
-            if (startMatch && !agaStopMatch)
-            {
-                _agaDdfOpenLine = machine.BeamLine;
-                open = true;
-            }
-            // The comparator opens independently of the DMA gate. BPRUN
-            // starts in the CCK after a rising gate inside that window.
-            if (agaDmaRose && open && !startMatch)
+            // The DDF latch opens without DMA and remains open until the stop
+            // comparator matches, even when the hard limit stops fetching.
+            if (agaDmaRose && _agaDdfOpen && !agaStartMatch)
                 _agaLateStartCycle = cycle + LightweightClock.CpuCyclesPerColorClock;
-            start |= lateStart && open;
+            start |= lateStart && _agaDdfOpen;
             if (hardLimits && horizontal < DdfLimitReleaseHorizontal)
                 return;
-            start |= hardLimits && horizontal == DdfLimitReleaseHorizontal && open;
+            start |= hardLimits && horizontal == DdfLimitReleaseHorizontal && _agaDdfOpen;
         }
 
         if (_startPermit && dmaEnabled && start && (planeCount != 0 || !_ecs) &&
@@ -461,6 +472,15 @@ internal sealed class LightweightBitplanes
                 _agaRestartUnits = 0;
             }
         }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool HoldsAgaFetchCounter(LightweightA500Machine machine, int horizontal)
+    {
+        // The odd-length rollover does not change Alice's horizontal low bit.
+        // Its repeated request reaches this address phase one CCK earlier.
+        var lineClocks = machine.ColorClocksPerLine;
+        return horizontal == lineClocks - 2 && (lineClocks & 1) != 0;
     }
 
     private void TryAcceptInput<TPath>(
@@ -497,14 +517,16 @@ internal sealed class LightweightBitplanes
         }
 
         var outputCycle = cycle + LightweightClock.CpuCyclesPerColorClock;
-        if (!machine.CanBitplaneOwnOutputSlot(outputCycle))
+        if (!machine.CanBitplaneOwnOutputSlot(outputCycle, sharesRefresh: TPath.Aga))
         {
             return;
         }
 
+        var repeatAddress = TPath.Aga && LastOutputCycle == cycle && _pendingPlane == plane &&
+            HoldsAgaFetchCounter(machine, machine.BeamColorClock);
         _hasPendingOutput = true;
         _pendingPlane = plane; if (TPath.Aga) _pendingMode = _fmode;
-        _pendingAddress = _pointers[plane];
+        if (!repeatAddress) _pendingAddress = _pointers[plane];
         var applyModulo = _terminalUnitStartCycle != long.MaxValue &&
             cycle >= _terminalUnitStartCycle + _terminalFetchOffset;
         _pendingModulo = !applyModulo ? (short)0 :
@@ -526,13 +548,36 @@ internal sealed class LightweightBitplanes
         _pendingOutputCycle = long.MaxValue;
         var mode = TPath.Aga ? _pendingMode & 3 : 0;
         var bits = mode == 3 ? 64 : mode == 0 ? 16 : 32;
-        var wide = TPath.Aga ? machine.ReadAgaBitplane(address, mode) : machine.ReadChipWordBus(address);
-        var value = (ushort)(wide >> (bits - 16));
-        _dataLatches[plane] = value;
-        if (TPath.Aga) machine.OnBitplaneWideOutput(plane, wide, bits, cycle);
-        else machine.OnBitplaneDataOutput(plane, value, cycle);
+        if (TPath.Aga)
+        {
+            var moduloSlot = (int)(cycle >> 1) & 3;
+            if (machine.TryGetAgaBitplaneRefreshAddress(out var refreshAddress, out var dataStrobe))
+            {
+                // Refresh supplies the address and leaves this phase's
+                // bitplane modulo latch as it was four CCKs earlier.
+                var previousModulo = _agaModuloLatches[moduloSlot];
+                if (dataStrobe) LatchOutput<TPath>(machine, cycle, plane, refreshAddress, mode, bits);
+                var refreshedPointer = dataStrobe
+                    ? refreshAddress : AdvancePointer<TPath>(refreshAddress, mode, bits, previousModulo);
+                _pointers[plane] = refreshedPointer;
+                machine.SetBitplanePointerFromDma(plane, refreshedPointer);
+                return;
+            }
+            _agaModuloLatches[moduloSlot] = _pendingModulo;
+        }
+
+        LatchOutput<TPath>(machine, cycle, plane, address, mode, bits);
+        var pointer = AdvancePointer<TPath>(address, mode, bits, _pendingModulo);
+        _pointers[plane] = pointer;
+        machine.SetBitplanePointerFromDma(plane, pointer);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private uint AdvancePointer<TPath>(uint address, int mode, int bits, short pendingModulo)
+        where TPath : struct, ILightweightExecutionPath
+    {
         var stride = (uint)(bits / 8);
-        var modulo = unchecked((uint)_pendingModulo);
+        var modulo = unchecked((uint)pendingModulo);
         uint nextAddress;
         if (TPath.Aga && mode != 0)
         {
@@ -547,9 +592,18 @@ internal sealed class LightweightBitplanes
         {
             nextAddress = unchecked(address + stride + modulo);
         }
-        var pointer = MaskAddress(nextAddress);
-        _pointers[plane] = pointer;
-        machine.SetBitplanePointerFromDma(plane, pointer);
+        return MaskAddress(nextAddress);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void LatchOutput<TPath>(LightweightA500Machine machine, long cycle, int plane, uint address, int mode, int bits)
+        where TPath : struct, ILightweightExecutionPath
+    {
+        var wide = TPath.Aga ? machine.ReadAgaBitplane(address, mode) : machine.ReadChipWordBus(address);
+        var value = (ushort)(wide >> (bits - 16));
+        _dataLatches[plane] = value;
+        if (TPath.Aga) machine.OnBitplaneWideOutput(plane, wide, bits, cycle);
+        else machine.OnBitplaneDataOutput(plane, value, cycle);
         LastOutputCycle = cycle;
 #if LIGHTWEIGHT_DIAGNOSTICS
         LastPlane = plane;
@@ -633,34 +687,20 @@ internal sealed class LightweightBitplanes
     {
         var horizontal = machine.BeamColorClock;
         var hardLimits = !(TPath.EnhancedDisplay && _ecs) || (_effectiveBplcon0 & 0x20) == 0;
-        var target = !_startPermit
-            ? (hardLimits ? DdfLimitReleaseHorizontal : 0)
-            : _ddfStart & _ddfMask;
-        if (TPath.Aga && hardLimits)
+        var lineClocks = machine.ColorClocksPerLine;
+        var start = _ddfStart & _ddfMask;
+        var release = hardLimits ? DdfLimitReleaseHorizontal : 0;
+        if (TPath.Aga)
         {
-            var ddfStart = _ddfStart & _ddfMask;
-            var hasEarlyStart = _agaDdfOpenLine == machine.BeamLine;
-            if (ddfStart < DdfLimitReleaseHorizontal || hasEarlyStart)
-            {
-                target = ddfStart;
-                if (horizontal < DdfLimitReleaseHorizontal)
-                {
-                    target = DdfLimitReleaseHorizontal;
-                    if (ddfStart > horizontal && ddfStart < target) target = ddfStart;
-                    var ddfStop = _ddfStop & _ddfMask;
-                    if (hasEarlyStart && ddfStop > horizontal && ddfStop < target) target = ddfStop;
-                }
-            }
+            PublishNextHorizontalMatch(cycle, horizontal, lineClocks, start);
+            if (_agaDdfOpen)
+                PublishNextHorizontalMatch(cycle, horizontal, lineClocks, _ddfStop & _ddfMask);
+            if (!_startPermit || hardLimits && _agaDdfOpen)
+                PublishNextHorizontalMatch(cycle, horizontal, lineClocks, release);
+            return;
         }
-        var colorClocksPerLine = machine.ColorClocksPerLine;
-        if (TPath.Aga && _agaDdfOpenLine == machine.BeamLine)
-        {
-            var stop = _ddfStop & _ddfMask;
-            if (stop > horizontal && stop < colorClocksPerLine &&
-                (target <= horizontal || stop < target))
-                target = stop;
-        }
-        PublishNextHorizontalMatch(cycle, horizontal, colorClocksPerLine, target);
+
+        PublishNextHorizontalMatch(cycle, horizontal, lineClocks, _startPermit ? start : release);
     }
 
     private void PublishNextHorizontalMatch(long cycle, int horizontal, int lineClocks, int target)

@@ -1692,10 +1692,8 @@ match the independent stationary WinUAE capture. The coordinate map
 takes stock x=58–697 and even y=62–544 to CopperScreen `2*x+400`
 and `y/2+27`. The HUD matches 8,722 of 8,960 samples at the two
 capture times. A steady-state dual-playfield probe also matches all
-8,896 samples across the 16 even-plane delays. Odd-plane reads that
-collide with refresh at the line wrap still differ in the isolated
-seven-plane late-enable case. The later stages and physical A1200
-timing remain unverified.
+8,896 samples across the 16 even-plane delays. The later stages and
+physical A1200 timing remain unverified.
 
 The [AGA refresh collision probe](../../scripts/generate-aga-refresh-collision-probe.ps1)
 reproduces the four-plane late enable seen at field 7,222 of the
@@ -1721,15 +1719,53 @@ The comparison works from the screen without an emulator
 debugger. The expected pattern on physical Alice remains open.
 [WinUAE refresh and bitplane output](https://github.com/tonioni/WinUAE/blob/6ae6fb6b84bb9517e0245a80fc9bdca1a8580dde/custom.cpp#L11795-L11853)
 
-In the ZooL 2 timing experiment, holding the bitplane sequencer
-at the odd-length rollover moves the last BPL1 request onto a
-refresh slot. The CPU's first differing transfer is a write to
-`$053268` that completes four motherboard clocks earlier.
-The next differing read is VHPOSR, `$2569` in the experiment
-and `$256B` in the baseline. The game incorporates that value
-into two Chip RAM words. The field 7,222 bitmaps match. The
-candidate still needs the refresh pointer and register effects
-measured above before it can reproduce the collision.
+In the earlier ZooL 2 timing experiment, holding the bitplane
+sequencer at the odd-length rollover moved the last BPL1
+request onto a refresh slot. The CPU's first differing transfer
+was a write to `$053268` that completed four motherboard clocks
+earlier. The next differing read was VHPOSR, `$2569` in the
+experiment and `$256B` in the baseline. The game incorporated
+that value into two Chip RAM words. The field 7,222 bitmaps matched.
+
+CopperScreen now reproduces both pointer and data sequences.
+Alice holds the fetch counter across the odd-length rollover.
+When a bitplane request meets refresh, refresh supplies the RAM
+address and the existing modulo in that address phase survives.
+The horizontal strobe advances the pointer without loading new
+bitplane data. When the register selection still addresses a
+bitplane data register, the refresh read loads the data and the
+pointer retains the refresh address. This explains why the
+earlier BPL1MOD write affects BPL3 and leaves BPL1's read intact.
+[WinUAE fetch clock and refresh transfer](https://github.com/tonioni/WinUAE/blob/3d21f8548e44d2d0336f8dde2eb21cac2e097d1c/custom.cpp#L12068-L12263)
+
+A six-plane PAL A1200 probe sets DDFSTRT to `$D4` and DDFSTOP
+to `$FC`. The stop comparator never matches on a 227-CCK
+line. The DDF latch remains open after the hard limit stops the
+burst. Across the next line, all 150 bitplane fetches agree
+with WinUAE 6.1 beta 25 by plane, address and relative timing.
+A delayed DDFSTRT write isolates a short burst at the end of
+the first visible line. With reset REFPTR and two programmed
+addresses, all 21 ordinary fetches in each compared window
+match. The two tagged variants also match the ordinary BPL3
+and BPL1 words after the refresh collisions. The comparison
+uses the guest VHPOSR reading to align the three-CCK difference
+between the engines' trace coordinates.
+
+The original Lemmings 3 SPS 0625 disks completed the published
+Egyptian Level 1 replay on the PAL A1200 profile. All 20
+lemmings survived. The field 16,945 results bitmap matches
+the published checkpoint byte for byte with SHA-256
+`787E1107C6C641901416BA1380A30E7B79517F3886EEFEFF322845D9F24D7B1D`.
+The run produced real PCM and reported no unsupported feature.
+The Release solution built without warnings, and the engine
+diagnostics passed 1,726 tests with seven optional skips.
+
+The original ZooL 2 SPS 0415 disks reached the code-wheel
+prompt with torso 6 and legs 8 in window 26. The original
+wheel gives `09`. Entering that answer reached the title at
+field 4,200 and the options at 6,300. By field 10,500 ZooL
+was moving and firing in the opening Bulberry Hill stage.
+That capture has nonzero PCM and no unsupported report.
 
 The [NTSC long-line probe](../../scripts/generate-ntsc-line-latch-probe.ps1)
 isolates the length of the rollover line. Boot it with Kickstart 3.0 on

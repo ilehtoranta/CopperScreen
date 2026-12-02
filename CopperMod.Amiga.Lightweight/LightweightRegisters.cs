@@ -19,6 +19,7 @@ internal sealed class LightweightRegisters
     internal const ushort Dskpth = 0x020;
     internal const ushort Dskptl = 0x022;
     internal const ushort Dsklen = 0x024;
+    internal const ushort Refptr = 0x028;
     internal const ushort Dsksync = 0x07E;
     internal const ushort Intenar = 0x01C;
     internal const ushort Intreqr = 0x01E;

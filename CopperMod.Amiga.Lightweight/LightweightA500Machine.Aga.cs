@@ -7,6 +7,33 @@ public sealed partial class LightweightA500Machine
 {
     public bool IsAga => _configuration.AgnusModel == LightweightAgnusModel.Mos8374Alice;
     private readonly LightweightA1200Io? _a1200Io;
+    private uint _agaRefreshPointer;
+
+    private void WriteAgaRefreshPointer(uint value)
+    {
+        // The write misses the refresh address latch during its setup CCK.
+        if (IsFollowingCckMandatoryRefresh()) return;
+
+        _agaRefreshPointer = ((value & 0x0003) << 18) |
+            ((value & 0x0004) << 7) | ((value & 0x0008) << 17) |
+            ((value & 0x0010) << 6) | (value & 0x01FE) | ((value & 0xFE00) << 2);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(
+        System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    internal bool TryGetAgaBitplaneRefreshAddress(out uint address, out bool dataStrobe)
+    {
+        address = 0;
+        dataStrobe = false;
+        if (!IsCurrentCckMandatoryRefresh()) return false;
+
+        address = _agaRefreshPointer;
+        // The horizontal sync strobe, or the long-line strobe in the
+        // second slot, clears the bitplane register address on RGA.
+        var horizontal = _clock.ColorClock;
+        dataStrobe = horizontal >= 2 && (horizontal != 2 || !_clock.IsLongLine);
+        return true;
+    }
 
     // With no PCMCIA card fitted, configured Fast RAM owns any overlap with
     // the common-memory window. Attribute and I/O space begin above it.
