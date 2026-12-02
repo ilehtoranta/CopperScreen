@@ -1263,6 +1263,14 @@ Seven optional engine tests were skipped in each run. The PAL
 fixtures, Rampage retention and Flexible Zoom captures are under
 `artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/`.
 
+The selector bank changes with the grid entry field in four input
+replay controls. The bank value at `$0012E2` steps down by three per
+field. All four runs keep the first blit at 229/137 and read the bank
+at 229/180. The following two blits shift with the bank. One input
+control reaches the second WinUAE blit slot with different operands
+and bus transfers. Timing parity for the text loop remains open.
+See the saved bank comparison in the same captures.
+
 ### Copper68k 1.5.23 on the primary demo profiles
 
 CopperScreen at `a915f9c` pins the signed NuGet.org release, whose ten
@@ -2752,6 +2760,33 @@ Kickstart 1.3, 512 KiB Chip RAM and 512 KiB Slow RAM. The comparator behavior
 also follows Commodore's [sprite DMA description](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node00C8.html).
 The exact phases when Copper or another DMA owner overlaps a sprite slot
 still need physical measurements.
+
+The paired PAL OCS runs before and after the SKIP wrap correction
+use the same local Copper68k development package and the retained
+input scripts. The main route returns to the silent intro at field
+36,000. The hidden route reaches field 29,500 with audio active.
+Both routes preserve their replay fingerprints and all 230 sampled
+framebuffer, PCM, RAM and state files. The paired captures are under
+`artifacts/demo-accuracy/interference/post-skip-ocs/`.
+
+After the Copper SKIP wrap correction, a separate Interference replay
+uses PAL with 8372A Agnus, OCS Denise, 1 MiB Chip RAM and no Slow RAM.
+The ADF hash is
+`4F4D36CA0F363AA5DECD6C3DD52DC70BFED102462CD73155ED24E05CA30FEA3E`.
+The original boot intro waits for the left mouse button. With a press
+at field 2,101, the main demo installs its level-three handler at field
+5,406 in CopperScreen and 5,466 in WinUAE. WinUAE resets at field
+24,960. CopperScreen is back in the silent boot intro by field 25,500
+and completes the 42,000-field capture with the published Copper68k
+1.5.24 package.
+
+The WinUAE scene at field 7,500 matches a nearby native scene at
+7,437 across all rows except the last sampled row. CopperScreen
+renders that row black and WinUAE renders a dark purple border.
+The earlier credits image shows the same row difference with a blue
+reference border. The same-field image at 19,500 matches exactly.
+The remaining field and border timing require separate verification.
+The captures are under `artifacts/demo-accuracy/interference/initial-pal/`.
 
 A CPX Kickstart 3.1 replay exposed a same-cycle collision between a pending
 sprite DMA DATAA input and a Copper sprite-register output. The engine now
