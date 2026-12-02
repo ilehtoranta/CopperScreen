@@ -1361,6 +1361,44 @@ The replay comparison is in `aligned-spindle/movea-credits-comparison.log`.
 The full Copper68k suite for this correction passes 6,736 tests with
 109 skipped tests.
 
+#### Rampage word-indirect TST refill
+
+With the same fixed-gap reference and aligned guest entry, the MOVEA
+candidate matches 145,890 successive CPU transfers in the expanded
+capture. At raster 117 CCK 15, both CPUs read `$0003` from `$02B854`
+for `TST.W (A1)` at `$02BC3E`. WinUAE fetches `$02BC42` at CCK 17
+while CopperScreen defers that refill until the following `BMI.B` and
+gets the bus at CCK 21. The 68000 reference polls IPL before the
+operand read and refills the queue within `TST.W`.
+[WinUAE TST.W (An) and (An)+](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L39364-L39448).
+
+The Copper68k correction uses that ordering for word address-indirect
+and postincrement `TST`. Six regression cases cover both addressing
+modes across the interpreter dispatch modes and reproduce the missing
+refill on the previous source. The candidate replay matches the refill
+slot and extends the matching prefix to 154,844 CPU transfers.
+[Copper68k word-indirect TST correction](https://github.com/ilehtoranta/CopperMod/commit/a471441aa60fc1dd02c8fa1525d11706655e307f).
+
+The next difference is `ADD.W D4,$20(A0)` at `$02BD42`. Both read
+`$02B16A` at CCK 176 of raster 213. WinUAE refills at CCK 178 and
+writes at CCK 180. CopperScreen writes at 178 and refills at 180.
+[WinUAE ADD.W with a displaced destination](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L74070-L74120).
+
+The ordinary cold boot and the beam-aligned control both reach field
+24,110. Their 1,033,646-sample stereo windows are byte-identical to one
+another and differ from the paired baseline windows in two stereo
+frames. Field markers agree with the baselines. The measured lag still
+changes from 1,294 to 333 samples across the quiet passage. All 715
+interpreter behavior tests pass, as do 1,724 engine diagnostics, with
+seven optional engine tests skipped. These runs use the local
+Copper68k `1.5.25-dev.tst-indirect.1` package. CopperScreen main uses
+published package 1.5.24. A Release cold boot reaches the credits at
+field 38,028 with active PCM and no unsupported flags. The credits
+image, that field's PCM and Chip RAM match the previous qualified
+capture. Eight Slow RAM bytes differ within `$C04A27`–`$C04A2F`.
+Evidence is under
+`current-50239ab-audio-window/aligned-spindle/next-ticks/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
