@@ -2935,6 +2935,17 @@ unsupported features. Use `--frames 71659 --boot-probe-interval 71659`
 with the boot probe to capture the result.
 [Level 4 replay after the floppy READY change](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v4.json)
 
+The [level 4 v5 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level4-v5.json)
+extends the 1.5.24 Level 3 tape to 2,138 inputs. The earlier staircase
+route uses the same 25,295-field shift as the Level 3 continuation.
+At field 74,600 the staircase connects to the open exit. The unmodified
+`a950a4e` Release runner replayed this input prefix as part of the
+Level 5 continuation. It saved all 21 at field 77,705. The bitmap,
+Chip RAM, Slow RAM, PCM and machine JSON all match the stepped capture
+byte for byte. The result bitmap matches the earlier 1.5.19 verification
+with SHA-256 `C82FA72C27D23E70A6229BAE9CEEDD070DF1BA4C3CD98905BDF9956BAC1730DD`.
+Play Next Level reaches Egyptian Level 5 by stepped field 79,787.
+
 ### Egyptian level 5 rescue
 
 The original SPS 0625 disks save all 20 lemmings in normal mode on the same
@@ -3007,6 +3018,23 @@ The CPU, hardware and output fingerprints are `0x8D1E79AA0DCD8E18`,
 `0xFF3264D00FCB8BBE` and `0xB50D0F40ECA681C6`. Use
 `--frames 104832 --boot-probe-interval 104832` with the boot probe.
 The runner reported no unsupported feature.
+
+The [level 5 v5 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level5-v5.json)
+extends the Level 4 v5 prefix to 2,416 inputs on Copper68k 1.5.24.
+It includes normal in-game restarts to align the scout and passing group.
+The scout crosses between platforms, gives the lower scout 64 suckers
+and builds the eight-brick bridge by field 95,915.
+
+Use the same PAL A1200 profile and original SPS 0625 disks. The
+unmodified `a950a4e` Release runner captures both results with
+`--frames 97315 --boot-probe <directory> --boot-probe-interval 77705 --boot-probe-extended`.
+The field 97,315 result shows 20 of 21 saved and matches the earlier
+field 61,024 bitmap. Its SHA-256 is
+`313372BCB117378F0069D2241F07B2A25F0413F96110F1A5A342E513E8C85893`.
+The bitmap, Chip RAM, Slow RAM, PCM and machine JSON match the stepped
+captures at both results. The final CPU, hardware and output fingerprints
+are `0x306F1606FB4849C0`, `0xE8569D46790E7F7E` and
+`0x3A5E92EEBB61DDD1`. The runner reports no unsupported features.
 
 ### Egyptian level 6 rescue
 
