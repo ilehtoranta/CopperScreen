@@ -3219,6 +3219,10 @@ matched the earlier bitmaps and Chip RAM byte for byte. The final cycle
 count and all three fingerprints matched as well. The run produced real
 PCM and reported no unsupported features.
 
+The current PAL A1200 [Level 7 and Level 8 replay](#egyptian-level-8-completion)
+saves all 21 at field 133,768 on Copper68k 1.5.24. At that result the
+unmodified `763393e` runner matches all six stepped captures.
+
 ### Egyptian level 8 completion
 
 On the same PAL A1200 and original SPS 0625 disks, the scout leaves
@@ -3278,6 +3282,24 @@ fingerprints are `0x908814C0455B476C`, `0x3288419861129D9B` and
 `0x9366D705AD484813`. The runner reports nonzero PCM and no
 unsupported feature. The Level 8 and Level 9 replays still need
 independent WinUAE comparisons.
+
+The [Level 7 and Level 8 v3 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level8-v3.json)
+runs 2,924 inputs from reset with the four original SPS 0625 disks
+on a PAL A1200 with Copper68k 1.5.24. It saves all 21 on Level 7 at
+field 133,768. Play Next Level enters Level 8 in the stepped run by
+field 136,248. The scout builds a bridge, reaches the lower ledge,
+throws a hadoken at the Potato Beast and clears the route for the
+remaining group. The result at field 145,371 shows 12 saved.
+
+Use `--frames 145371 --boot-probe <directory> --boot-probe-interval 133768
+--boot-probe-extended`. The unmodified `763393e` runner matches the
+bitmap, Chip RAM, Slow RAM, PCM, machine state and AGA display state
+at both results. The Level 7 and Level 8 bitmap SHA-256 values are
+`DD49E4DE9A8F81E2D59910A1D02F8426B098DCD433C4EB62A279B4E7801C07CF`
+and `1DAF446700918777AA65556B02D3040CD179E85769DB38B8645B84F7041C60D5`.
+The final CPU, hardware and output fingerprints are `0xB55B609290217E91`,
+`0x0470EE78741C7D9E` and `0x5C1687FD8E327F7B`. The runner reports
+no unsupported features. The input tape stops at the Level 8 result.
 
 ## RoboCop 3
 
