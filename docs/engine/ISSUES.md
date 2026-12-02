@@ -1399,6 +1399,43 @@ capture. Eight Slow RAM bytes differ within `$C04A27`–`$C04A2F`.
 Evidence is under
 `current-50239ab-audio-window/aligned-spindle/next-ticks/`.
 
+#### Rampage word arithmetic and logic writeback
+
+Copper68k now refills the 68000 instruction queue between the read and
+write of a word memory destination for data-register `ADD`, `SUB`,
+`AND`, `OR`, and `EOR`. The reference handlers use that order for all
+seven memory addressing forms and poll IPL before reading the operand.
+The predecrement and brief-indexed forms spend two clocks before their
+first addressing transfer. The CPU fixture checks all 35 forms across
+the three interpreter dispatch settings, with a delayed operand and
+successor fetch. On the baseline 99 of the 105 cases fail. All 105 pass
+with the correction. [Copper68k change](https://github.com/ilehtoranta/CopperMod/commit/1290d2d935d4c550e269ff0736f0f070f2d6a471),
+[WinUAE 68000 ADD.W](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L74070-L74166).
+
+The beam-aligned Rampage trace now reads `$02B16A` at CCK 176 of
+raster 213, fetches `$02BD48` at 178 and writes `$02B16A` at 180,
+matching WinUAE. The full matching prefix grows from 154,844 to
+155,425 CPU transfers. The next difference follows `ADD.W $20(A0),D0`
+at `$02BDEC`. Both runs read `$02B16A` at raster 229 CCK 1. WinUAE
+fetches `$02BDF2` at CCK 3. CopperScreen fetches it at CCK 5 as part
+of the following instruction.
+
+The ordinary and beam-aligned replays preserve all 1,033,646 stereo
+frames and the field markers in the soundtrack transition window.
+The measured lag still changes by 961 samples across the quiet
+passage. The ordinary replay reaches the credits at field 38,028
+with active PCM and no unsupported operations. Its final image,
+PCM, Chip RAM and Slow RAM match the qualified TST capture byte for
+byte. All 838 sampled screens match the native archive and all 433
+WinUAE image comparisons match at the same fields.
+
+All 820 interpreter behavior tests and 1,724 engine diagnostics pass,
+with seven optional diagnostics skipped. These runs use the local
+Copper68k `1.5.25-dev.word-alu-rmw.1` package. The Release solution build
+passes with the published 1.5.24 package pinned in CopperScreen main.
+Evidence is under
+`current-50239ab-audio-window/aligned-spindle/word-alu/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
