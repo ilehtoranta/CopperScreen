@@ -1271,6 +1271,51 @@ control reaches the second WinUAE blit slot with different operands
 and bus transfers. Timing parity for the text loop remains open.
 See the saved bank comparison in the same captures.
 
+The bank value freezes when the loader leaves the menu and stays
+fixed throughout the grid. In the equal-input replay, both emulators
+issue 28 disk reads of tracks 118 through 145. The last native disk
+completion is three field labels later after accounting for the
+reference debugger's field numbering. This contributes to the later
+menu handoff. Shifting only the selection input in separate diagnostic
+replays obtains matching bank values `$001E` and `$001B`. Those pairs
+match all 7,848 CPU bus transfers, including their values and absolute
+slots, from the first to the second selector blit in field 4,777.
+
+The `$001E` pair exposes a separate MC68000 prefetch difference in
+the approach to the third blit. A waited first fetch in the true
+`DBPL` fall-through defers the second fetch to the following branch.
+The CPU correction commits both fetches before retirement and retains
+the IPL sample between them. The second fetch now matches WinUAE at
+276/148. The 12-clock uncontended sequence remains unchanged.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/428121db6a145bc9c67995e741b60e5d30faedc6).
+
+The traces match again through the byte source read at 277/022 and its
+following fetch at 277/024. The next difference is level-three
+interrupt entry. WinUAE stacks `$0BE0`, and CopperScreen executes one
+more branch and stacks `$0BE2`. The third blit remains four CCK late.
+The native level-three pin rises at 277/017, the same native CPU cycle
+recorded as the interrupt sample for the byte MOVE. That sample does
+not recognize the new level. This narrows the next comparison to
+interrupt visibility and sampling at that boundary.
+The 135 settled selector reference images all match a native image
+one field earlier. Both complete routes preserve all 2,092 sampled
+framebuffers against the preceding CPU package.
+
+Made in Croatia reaches its silent ending at field 34,000 with
+matching checkpoints and whole-run output fingerprint. Rampage reaches
+field 38,028 with matching checkpoints and final CPU and hardware
+fingerprints. Its sampled whole-run output fingerprint changes from
+`0x0DD0900F894BC02B` to `0xA14256B1EE7E684A`. The first changed
+video or PCM sample still needs to be located and compared with WinUAE.
+
+All six waited-prefetch cases fail before the correction and pass
+after it. The focused CPU suite passes 765 tests and engine
+diagnostics pass 1,718 tests with seven optional tests skipped.
+The Release solution builds with the development package. The
+CopperScreen pin stays at the published Copper68k 1.5.24. The traces
+and paired replays are under
+`artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/bank-lineage/`.
+
 ### Copper68k 1.5.23 on the primary demo profiles
 
 CopperScreen at `a915f9c` pins the signed NuGet.org release, whose ten
