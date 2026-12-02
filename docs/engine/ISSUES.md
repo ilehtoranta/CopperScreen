@@ -1347,8 +1347,34 @@ The CPU change alone reproduces the PCM difference. At the first
 changed bus transfer the new sample takes VERTB after the waited
 `MOVE.W` at `$03058A` and stacks `$03058C`. The previous CPU runs
 the following `MOVEM` first and stacks `$030592`. Reference alignment
-of this interrupt is still open. Rampage's first 2,700 sampled fields
-agree with the previous build.
+places WinUAE's capture label one field earlier, with the two
+source operands at 312/223 and 000/008 in both traces. WinUAE
+stacks `$03058C` at 000/022 and acknowledges VERTB at 000/066, both
+matching the corrected CPU. The first ten Paula writes after entry
+match WinUAE in address, value and raster slot, including `AUD0VOL`
+at 001/097. The previous CPU writes it at 001/111. The 30 changed
+native samples accompany the corrected audio register timing.
+Reference PCM for this specific field remains unmeasured.
+
+The MC68010 replay with the development package reaches the same
+silent ending at field 34,000. Both title images and all fourteen
+ending images match the one-drive WinUAE reference. All 18 previous
+native checkpoints and the full-run output fingerprint agree.
+
+Rampage has 138 different independent sampled fields out of 38,028
+with the paired fixes. The first changed outputs are fields 4,219
+and 4,220, with two PCM samples changed in each and identical
+framebuffers. Those two captures reproduce with the chipset change
+alone. In the native trace the first changed transfer is earlier,
+at field 4,217, 186/056. The same Agnus completion at 186/048 raises
+IPL3 at 186/052 with the fix. The baseline stacks `$035A82` following
+the polling branch, and the corrected chipset allows the next
+`TST.W` to execute before stacking `$035A88`. The separate WinUAE
+capture of the same polling loop, with `$038BF6` still zero and the
+same level-three handler at `$038D14`, raises IPL3 four CCK after
+blitter completion and also stacks `$035A88`. Its absolute beam
+phase and elapsed time to the stack write differ from the native
+window. The timing of all 138 affected fields remains open.
 
 The paired Interference replay reaches the silent disk intro at field
 36,000. Its shared visible area matches all eight saved WinUAE credits
