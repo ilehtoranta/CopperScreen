@@ -1386,6 +1386,21 @@ At field 36,164 it is
 The ending CPU fingerprint is `0xA0AFEA6FE17453E2`, hardware is
 `0xB6F490BF40EFCADD` and output is `0x591B89FBE4DDA994`.
 
+The [three-head replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v9.json)
+branches from the same route at field 36,115. It lands on the second
+moving head at 36,147 and on the third by 36,214. The last capture
+shows 12,250 points, 4% collected and one health point. A continuous
+run from reset with the unmodified Release runner matched all six
+captures at fields 1, 36,147 and 36,214. The Stage 2 exit remains
+unverified.
+
+Run with `--frames 36214`, `--boot-probe-interval 36147` and
+`--boot-probe-extended`. The bitmap SHA-256 values at 36,147 and 36,214
+are `C74B6EB9B0FFD7A69C5F5BD5318AD32B1846A6356EF4801439734A14514E5E94`
+and `5F8E7040C552E8834ABE567095EE5E4DDD7EE82CA4A697D20BAAAFA75C081C7D`.
+The ending CPU fingerprint is `0xD81FDE2E2D6FB7FC`, hardware is
+`0xE96D2B723AAAF850` and output is `0x3B4D1EFDC4CA1FEE`.
+
 ### Live A source enable
 
 The `-LiveAEnable` probe changes BLTCON0.USEA in both directions
