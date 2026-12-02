@@ -1436,6 +1436,60 @@ passes with the published 1.5.24 package pinned in CopperScreen main.
 Evidence is under
 `current-50239ab-audio-window/aligned-spindle/word-alu/`.
 
+#### Rampage word arithmetic and logic memory reads
+
+For `ADD`, `SUB`, `AND`, `OR` and `CMP` with a word memory source,
+the 68000 polls IPL before reading the operand and refills its
+instruction queue after the read. Predecrement and brief indexed
+addressing spend two clocks before their first transfer. The 135
+dispatch and addressing cases cover waits on the data read and the
+refill. The prior revision fails 120 of these cases. All pass with
+the correction. A second fixture verifies that a subsequent `MOVE.W`
+uses the captured extension even if memory changes between instructions.
+[Copper68k change](https://github.com/ilehtoranta/CopperMod/commit/4f5654e12929291ddd909fb76b90276883a0babe),
+[WinUAE 68000 ADD.W](https://github.com/tonioni/WinUAE/blob/88e3c2c6eac57d6dfc2ed688455a35e2e3a86a59/cpuemu_13.cpp#L73155-L73201).
+
+In the beam-aligned Rampage trace, `ADD.W $20(A0),D0` reads `$02B16A`
+at raster 229 CCK 1, then fetches `$02BDF2` at CCK 3. WinUAE matches
+both transfers. The native diagnostic replay uses an entry delay of
+691 CCK to align the first opcode at raster 221 CCK 49. The previous
+candidate used 685 CCK. The 158,430 transfers in the original six
+comparison fields agree, up from a matching prefix of 155,425. An
+additional full field and the first 69 complete rasters of the next
+field bring the continuous match to 173,102 transfers. The WinUAE
+debugger dump fails at raster 69 of field 173 on both attempts.
+Starting the dump at raster 70 recovers the remainder of that field,
+where another 21,349 transfers agree. On the following raster 0,
+CopperScreen begins stacking `$02BF6E` at CCK 22 after `SWAP D7`.
+WinUAE instead fetches `$02BF72`, executes the intervening `MOVE.W`,
+and starts stacking `$02BF72` at CCK 32.
+[WinUAE 68000 SWAP](https://github.com/tonioni/WinUAE/blob/88e3c2c6eac57d6dfc2ed688455a35e2e3a86a59/cpuemu_13.cpp#L38508-L38528).
+
+The ordinary PAL OCS replay on engine revision `617585f` reaches
+the credits at field 38,028 with active PCM and no unsupported
+operations. All 838 sampled screens match the native archive and
+all 433 shared-viewport WinUAE comparisons match at the same fields. The final
+image and Chip RAM match the previous qualified build byte for byte.
+Ten Slow RAM bytes differ. Final PCM is active and contains 961
+stereo samples, compared with 962 in the previous build.
+
+The ordinary and beam-aligned soundtrack transition windows contain
+the same 1,033,645 stereo samples, one fewer than the previous build.
+448,202 stereo frames differ at the same phase-window sample index.
+Relative field markers differ by at most one sample from the previous
+replay. The measured lag against WinUAE still changes from 1,294 to
+333 samples across the quiet passage.
+
+The 961 interpreter behavior tests and 176 additional CPU tests pass.
+The candidate uses a locally packed Copper68k `1.5.25-dev.word-alu-source.1`.
+After the Alice update `41a11f8`, a paired 5,000-field PAL OCS replay
+with the same CPU build preserves CPU, hardware and output checksums.
+Images, PCM, RAM and guest state snapshots match at both checkpoints.
+On that revision, the Release solution build passes with the published
+1.5.24 package pinned in CopperScreen main. The candidate passes 1,726
+engine diagnostics with seven optional diagnostics skipped. Evidence is under
+`current-50239ab-audio-window/aligned-spindle/word-source/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
