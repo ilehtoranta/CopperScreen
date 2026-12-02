@@ -5099,6 +5099,32 @@ The offsets differ across scenes. Waveform alignment and the origin of
 the phase shifts remain open. The raw images, full PCM, hashes and
 comparisons are in `artifacts/demo-accuracy/hardwired/stop-v2-stock-audio/`.
 
+A cold reset comparison with the same PAL OCS profile and Kickstart
+image places the first observed phase difference in the ROM countdown
+at `$FC00DE`/`$FC00E0`. Across three beam checkpoints CopperScreen has
+performed 719–720 more decrements. Across six later checkpoints of the
+ROM memory clear at `$FC060E`/`$FC0610`, its write pointer is ahead by
+2,328–2,332 bytes. Advancing the board by 12,962 CPU clocks before
+releasing the guest CPU in an external diagnostic aligns the countdown
+within one decrement and all six write pointers within 24 bytes. By
+the first track-zero read, the two native runs arm the same 7,358-word
+transfer at field 194, raster 46, CCK 178 and spindle bit 64,855.
+All 18 monitor records around the read agree on beam position, guest PC,
+drive position and DMA state. The board clock is 250 clocks apart at
+each of these records.
+
+With the same disk-swap and input schedule, the diagnostic run reaches
+the silent `$03D308` ending at field 42,000. Its full callback tracker
+and eight sampled viewport images are byte-identical to the ordinary
+run. The two sampled scenes still lead the unwarped WinUAE capture by
+three and six fields. The five callback fields are unchanged and each
+measurable cue moves by at most one 48 kHz sample relative to the
+soundtrack. The early `$C2E000` cue still leads by about 80.2 ms and the
+closing cues by about 60.2 ms. The tested startup phase accounts for the
+early ROM alignment. The later display and audio timing still require
+investigation. The captures and comparison scripts are under
+`stop-v2-stock-audio/cold-reset-anchors/`.
+
 ### MC68000 memory MOVE to an absolute-long destination
 
 An earlier Hardwired window compares native field 18,478 with WinUAE
