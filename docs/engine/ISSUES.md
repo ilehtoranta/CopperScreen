@@ -1358,6 +1358,8 @@ and both RAM snapshots match the unmodified CPU baseline byte for byte.
 The engine diagnostic suite passes 1,722 tests with seven optional
 tests skipped. The published CopperScreen package pin remains 1.5.24.
 The replay comparison is in `aligned-spindle/movea-credits-comparison.log`.
+The full Copper68k suite for this correction passes 6,736 tests with
+109 skipped tests.
 
 ### Flexible Zoom on PAL OCS
 
@@ -1794,6 +1796,14 @@ With the aligned exit, the three composite frames at WinUAE fields
 All 114 selector images from field 4,787 through 4,900 match at the
 same field. The captures and comparison are under
 `artifacts/demo-accuracy/flexible-zoom/main-cd1916b-movea-followup/`.
+With the local `1.5.25-dev.stop-wake.2` CPU, the same selector input
+starts the grid one field later. Both exit schedules reach field 4,915
+at the selector after all 128 angles. Moving the exit input from
+4,771 to 4,772 retains the previous grid duration of 1,667 fields.
+At that exit phase, 113 of 120 settled selector images match WinUAE
+at zero offset. The three composite images and the first seven
+settled samples still differ. The two replays and comparisons are
+under `artifacts/demo-accuracy/flexible-zoom/stop-v2-selector-transition/`.
 
 ### Copper68k 1.5.23 on the primary demo profiles
 
@@ -3356,6 +3366,59 @@ at field 250. At field 1,500 the earlier engine matches all five
 archived files and the corrected engine matches all five current
 files. The paired captures are under `blitter-irq-transition/` in
 the same evidence directory.
+
+Field-by-field captures place the first CPU difference at field 205,
+the first RAM difference at field 207 and the first framebuffer
+difference at field 211. The paired bus traces match 5,481 CPU
+transfers before the first difference. Kickstart is stopped at
+`$FC0F90` while a sector-decode blit drains. Both native runs mark
+completion at raster 291 CCK 180. With the blitter visibility fix,
+IPL rises four CCK later, matching WinUAE's completion-to-pin interval.
+CopperScreen then writes the low return PC four CCK after IPL, and
+WinUAE takes eight CCK. Both save `$FC0F94`.
+
+A Copper-driven PAL OCS probe compares eight stopped-CPU wakeups on
+both the MC68000 and MC68010. All stacked return PCs match. WinUAE
+starts the exception five CCK after IPL and writes the first stack
+word four CCK later. CopperScreen accepts IPL immediately and reaches
+the stack write four CCK after the pin changes. Its STOP also fetches
+the successor before waiting. The WinUAE bus trace stops after the
+status word. The wake-up sampling and the successor fetch are tracked
+in `blitter-irq-transition/stop-wake/` under the same evidence directory.
+[WinUAE cycle-exact STOP](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L123266-L123285)
+
+The STOP correction consumes the status word without fetching the
+successor and samples IPL on the four-clock phase established by
+STOP. A later poll retains the level it sampled through the rest of
+that polling interval before starting the exception. The local
+`1.5.25-dev.stop-wake.2` package matches the first stack-write
+slot in all sixteen held-interrupt cases. A short Copper interrupt
+pulse also wakes both CPUs and stacks the same PC at the reference
+slot. The earlier prototype rechecked IPL at entry and missed that
+pulse. In Interference's actual opening, the revised package removes
+both successor fetches and matches WinUAE's eight-CCK interval from
+the blitter's IPL assertion to the first stack write.
+[Copper68k STOP correction](https://github.com/ilehtoranta/CopperMod/commit/833aa13fc4fa5fa0220f77659cb48970e7106038)
+
+The Release solution build succeeds with the local package. All 713
+focused CPU tests and 1,724 engine diagnostic tests pass. Seven
+optional engine tests were skipped. The extended Made in Croatia
+longword-write probe still matches all 17 reference return PCs on
+both CPU profiles. The full MC68010 replay reaches the silent loop at
+field 34,000 and matches both title cards and all fourteen sampled
+ending images. CopperScreen's published package pin is 1.5.24.
+
+The main route returns to the silent disk intro at field 36,000 and
+its hidden route reaches field 29,500 with audio active. Neither
+reports an unsupported feature. The same-field WinUAE image matches
+hold at 5 of 24 on the main route and 2 of 20 on the hidden route.
+All 786 white Sanity logo pixels match at the final main-route
+checkpoint. The full viewport differs by 64,356 pixels there, up
+from 46,810 with the pinned package. The closest of 45 sampled
+WinUAE intro images is still field 35,500. Its difference grows from
+3,766 to 24,120 pixels. The background animation and continuous audio
+alignment still require phase-aligned verification. The final replay
+and comparison files are in `blitter-irq-transition/stop-wake/v2/`.
 
 A CPX Kickstart 3.1 replay exposed a same-cycle collision between a pending
 sprite DMA DATAA input and a Copper sprite-register output. The engine now
