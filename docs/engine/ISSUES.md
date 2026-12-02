@@ -1215,6 +1215,45 @@ initializes the flag from whether an image is already present. The
 native power-up behavior is retained. The control traces and scripts
 are under `aligned-spindle/` in the current soundtrack capture directory.
 
+#### Rampage final track and loader handoff
+
+At the matched parked angle, the final track 9 read places complete
+sectors 8–10 at the same offsets in both emulators. Beyond the gap,
+the six shared complete sectors in the stock WinUAE buffer start
+16 bits earlier. They decode to the same original ADF payloads.
+Sector 0 decodes in the native buffer. With WinUAE's random gap-bit
+skips disabled, the reference also decodes sector 0 and the complete
+6,528-word buffer matches the cleared-latch native run byte for byte.
+The WinUAE setting controls the diagnostic reference's synthesized
+gap behavior. [WinUAE drive gap and jitter implementation](https://github.com/tonioni/WinUAE/blob/6030/disk.cpp#L3890-L3896).
+
+A native control substitutes the complete reference buffer at the
+first loader read, after the physical transfer has completed. Copying
+back the native buffer or substituting the fixed-gap buffer preserves
+the captured execution. Substituting the stock WinUAE bytes makes the
+final decode exit at `$00176E` 25 CCK earlier, changes one of the 330
+field checkpoints and moves the first demo fetch at `$028000` only
+one CCK earlier. The loader's raster wait absorbs most of the decode
+timing change. The first three script fields retain their reported
+program counters, status registers and field-end clocks.
+
+Comparing the fixed-gap WinUAE run with the identical native buffer,
+85 consecutive CPU transfers at the end of the decode agree by
+address, value and relative slot. On script-aligned fields, the
+native loader already reads the buffer's first word 672 CCK early.
+It enters the paired decode window 662 CCK early, starts the raster
+wait with the same lead and fetches `$028000` 685 CCK early.
+The outstanding beam-phase difference precedes the decode.
+
+Both native runs through field 24,110 agree on all soundtrack
+markers and 1,033,646 captured stereo samples, including the
+961-sample change in lag. The WinUAE fixed-gap run retains the
+stock six-tick interval from the DMA clear at `$5A48` to the
+restart at `$5A4E`. The final read buffer content accounts for
+the measured decode change, while the soundtrack timing difference
+persists. Evidence is under `aligned-spindle/` in the current
+soundtrack capture directory.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
