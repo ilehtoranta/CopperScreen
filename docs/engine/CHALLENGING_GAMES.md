@@ -2732,6 +2732,17 @@ Against the same three WinUAE snapshots, the playfield matches 100,536,
 7,024, 7,040 and 7,040 of 7,040, respectively. The snapshots sample
 different points in the character and timer animation.
 
+The [48-input scroll replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-scroll-v2.json)
+reproduces the stepped result from reset on the unmodified `41a11f8`
+Release runner. Use the same PAL A1200 and original disks with
+`--frames 19867 --boot-probe <directory> --boot-probe-interval 16945
+--boot-probe-extended`. The bitmap, Chip RAM, Slow RAM, PCM and machine
+snapshot match byte for byte both at the Level 1 result and after
+the Level 2 scroll. The final CPU, hardware and output fingerprints
+are `0x5D3132C835BA3208`, `0xBC0A5859D1CEB12E` and
+`0xCCFEE61C988D29FC`. The replay produced real PCM and reported no
+unsupported feature.
+
 ### Egyptian level 2 rescue
 
 A separate boot of the original SPS 0625 disks solved Egyptian level 2 on
