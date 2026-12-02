@@ -1538,6 +1538,64 @@ tests, and 1,726 engine diagnostics with seven optional diagnostics
 skipped. Evidence is under
 `current-50239ab-audio-window/aligned-spindle/swap-ipl/`.
 
+#### Rampage byte bit-modify refill and writeback
+
+The MC68000 memory forms of `BCHG`, `BCLR` and `BSET` poll IPL
+before the operand read, refill the instruction queue after the
+read and then write the byte back. Postincrement completes on the
+read. Predecrement and brief indexed addressing spend two internal
+clocks preparing the address, and `BCLR` spends two more between
+the refill and writeback. All 42 reference handlers agree on the
+transfer order. The 177 focused tests cover all forms and scalar
+and planned dispatches, including a write into the prefetched word,
+a refill fault and the extra `BCLR` clocks. The baseline fails 157
+of these tests. All 177 pass with the correction.
+[Copper68k change](https://github.com/ilehtoranta/CopperMod/commit/6d58e9b1c87d8faeea089d016343e60c052d2036),
+[WinUAE BCHG](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L1902-L1935),
+[WinUAE BCLR](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L2277-L2312).
+
+The diagnostic entry delay is 689 CCK for this build, aligning the
+first opcode at raster 221 CCK 49. In the corrected Rampage trace,
+`BCHG D1,(A4)` at `$02C1E8` reads `$040002` at raster 6 CCK 78,
+fetches `$02C1EC` at 80 and writes `$02` at 82, matching WinUAE.
+The trace still matches 173,102 transfers before the uncaptured
+raster. After it, the matching range grows by 2,695 transfers to
+24,650. At raster 34 CCK 224 both systems read `$DFF002`, with
+WinUAE returning `$03` and CopperScreen returning `$23`. `BTST`
+tests the busy bit of that byte, while the returned value differs
+in the blitter zero bit. The preceding single-dot line reads
+`$2000`, writes `$0000`, and takes three more C reads with the D
+writes suppressed. This isolates an independent blitter status
+difference. A standalone PAL OCS line test reproduces it through the
+CPU-visible DMACONR read after completion, with the expected destination
+words and BZERO still set. [Amiga Hardware Reference Manual, Zero Flag](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node0126.html).
+
+Rampage reaches the credits at field 38,028 with active PCM and no
+unsupported operations. All 838 sampled screens match the native
+archive and all 433 shared-viewport WinUAE comparisons match at the
+same fields. The final image and PCM match the preceding qualified
+build. Two Chip RAM bytes and 12 Slow RAM bytes differ. In the
+ordinary and beam-aligned soundtrack captures, all 1,033,645
+stereo frames and the field markers match the preceding build.
+The 961-sample change in lag across the quiet passage remains.
+
+Hardwired reaches the same silent `$03D308` ending at field 42,000
+and cycle 5,968,040,156, with all 13 paired images matching. Both
+captures have identical PCM field markers and contain 40,382,634
+stereo frames. Of those, 351,552 differ in value. In the late
+passage, a high-correlation match to the archived WinUAE recording
+has an onset-aligned lag of 9,620 samples, up from 8,658 in the
+control. The preceding steady lag is 12,504 samples in both builds.
+The candidate starts the late passage 962 samples later than the
+control. The audio at field 38,704 has 256 nonzero stereo frames
+where the control is silent.
+
+The Release solution build on engine revision `2453987` passes
+with published Copper68k 1.5.24. The local package
+`1.5.25-dev.byte-bit.1` passes 1,430 selected CPU tests and 1,726
+engine diagnostics, with seven optional diagnostics skipped.
+Evidence is under `current-50239ab-audio-window/aligned-spindle/byte-bit/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
