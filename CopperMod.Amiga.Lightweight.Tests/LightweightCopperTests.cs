@@ -354,6 +354,34 @@ public sealed class LightweightCopperTests
         Assert.True(machine.CopperWaiting);
     }
 
+    [Theory]
+    [InlineData(0x0001, 0xFFFF, 0x0000)]
+    [InlineData(0x6101, 0xFFFF, 0x0F00)]
+    [InlineData(0x0001, 0xFFFE, 0x0F00)]
+    public void CopperFollowupAtHorizontalWrapReservesDummyReadWithoutConsumingInstruction(
+        ushort firstWord, ushort secondWord, ushort expectedColor)
+    {
+        using var machine = new LightweightA500Machine();
+        _ = StartCopper(machine, (0x60D9, 0xFFFE), (firstWord, secondWord),
+            (0x0180, 0x0F00), (0x0182, 0x000F), (0xFFFF, 0xFFFE));
+        var lineStart = 96L * LightweightClock.CpuCyclesPerLine;
+        var slot = LightweightClock.CpuCyclesPerColorClock;
+        var wrap = lineStart + 225L * slot;
+
+        machine.AdvanceHardwareTo(wrap - slot);
+        Assert.Equal(ListAddress + 8, machine.CopperProgramCounter);
+        Assert.Equal(wrap, machine.CopperPendingOutputCycle);
+        machine.AdvanceHardwareTo(wrap);
+        Assert.Equal(wrap, machine.CopperLastOutputCycle);
+        Assert.Equal(ListAddress + 10, machine.CopperProgramCounter);
+        machine.AdvanceHardwareTo(wrap + slot);
+        Assert.Equal(wrap + slot, machine.CopperLastOutputCycle);
+
+        machine.AdvanceHardwareTo(wrap + 7L * slot);
+        Assert.Equal(expectedColor, machine.GetCustomRegister(0x0180));
+        Assert.Equal((ushort)0x000F, machine.GetCustomRegister(0x0182));
+    }
+
     // vAmigaTS Agnus/Copper/Skip/copskip4: SKIP suppresses the write, but
     // an illegal MOVE still stops Copper. Exercise the fitted COPCON limits
     // and ignored high address bits as well as the original $003E probe.

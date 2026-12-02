@@ -233,10 +233,12 @@ internal sealed class LightweightCopper
                     AdvanceControlInput(cycle, machine);
                 }
                 else if (phase == CopperInputPhase.WrapDummy && !HasPendingOutput &&
-                    _stage is ControlStage.ReadFirst or ControlStage.ReadSecond or ControlStage.JumpDiscard)
+                    _stage is ControlStage.ReadFirst or ControlStage.ReadSecond or
+                        ControlStage.JumpDiscard or ControlStage.SkipCompare)
                 {
                     // The counter's repeated low bit causes a bus read of address zero
                     // without consuming either word of the pending instruction.
+                    // A pending SKIP comparison stays armed for the next normal input.
                     TryAcceptWord(cycle, WordPurpose.WrapDummy, machine);
                     if (_stage == ControlStage.JumpDiscard)
                     {

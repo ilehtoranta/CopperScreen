@@ -1237,6 +1237,32 @@ and seven optional engine tests were skipped. The paired replays and
 standalone fixtures are under
 `artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/`.
 
+The Copper also reserves the address-zero dummy cycle at the 227-CCK
+wrap when a SKIP is ready to compare. The dummy cycle leaves the
+comparison for the following normal input. A PAL A500 fixture places
+the second SKIP word at raster 96/219. Both the taken and untaken
+cases now reserve 96/225 and fetch the first word of the following
+MOVE at 96/226, as WinUAE does. The WAIT control already matches.
+[WinUAE's Copper DMA reference](https://github.com/tonioni/WinUAE/blob/master/custom.cpp#L8933-L8946).
+
+In the Flexible Zoom grid replay, the Copper now occupies 228/225,
+and the CPU fetch of `$0009BC` moves to 229/008. The first selector
+blit matches WinUAE at 229/137. The second starts four CCK late.
+The first data divergence between those blits is the text-bank
+state read at 229/180. Both native routes reach all 128 angles and
+return to the selector. The grid enters seven fields later than the
+preceding build. Of 1,648 grid images compared at the same recorded
+grid state, 1,647 match. The alternate route still has a settled
+animation phase difference against WinUAE.
+
+The paired Rampage runs reach field 38,028 with identical replay
+fingerprints and all five final-field files equal. The Release
+solution and 1,718 engine diagnostic tests pass with the pinned
+Copper68k 1.5.24 package and with the local development package.
+Seven optional engine tests were skipped in each run. The PAL
+fixtures, Rampage retention and Flexible Zoom captures are under
+`artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/`.
+
 ### Copper68k 1.5.23 on the primary demo profiles
 
 CopperScreen at `a915f9c` pins the signed NuGet.org release, whose ten
