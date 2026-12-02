@@ -5125,6 +5125,44 @@ early ROM alignment. The later display and audio timing still require
 investigation. The captures and comparison scripts are under
 `stop-v2-stock-audio/cold-reset-anchors/`.
 
+A follow-up uses the same engine, CPU package, media and input schedule
+to isolate the drive contribution. Around the first quiet passage, the
+default run and the drive-input control both follow the 12 recorded
+WinUAE tracker words through field 7,569. At field 7,570 the reference
+music counters have stopped advancing. CopperScreen continues to update
+them through field 7,582. Measured from the first audible sample, the
+first song leaves its final active signal about 260.3 ms later in both
+native runs. Applying the reference's parked spindle position and
+estimated READY delay to the load during that quiet passage leaves the
+second song's `$C64DB6` callback at native field 9,124 in both runs.
+
+Two cold WinUAE runs with identical settings apart from the seed move
+the preceding track 87 transfer completion from raw field 7,469 to
+7,483. The native monitor also observes completion in field 7,483.
+From the following motor-off write to the next motor-on write,
+CopperScreen takes 13,693,984 CPU clocks. The two WinUAE intervals
+differ from that by fewer than 1,000 clocks. The original seed
+reproduces all 34,261 tracker rows of the continuous audio capture.
+The alternate seed moves the measured late callback fields by 14–15
+fields. WinUAE varies the modeled READY delay at each motor start.
+[WinUAE drive motor timing](https://github.com/tonioni/WinUAE/blob/6030/disk.cpp#L1865-L1875).
+
+Matching the recorded spindle position and estimated READY delay for
+the load before `$C78F34` moves that callback two fields later and
+reduces the closing cue lead from about 60.2 ms to about 20.2 ms.
+Controlling only the penultimate load moves `$C2E000` one field later,
+and the closing cue fields agree with the default replay. Applying the
+recorded drive inputs at all three loads brings all five measured
+callbacks within 0.14 ms of the calibrated soundtrack. The first
+exact credits and final-image crops align within 0.14 ms after applying
+the two-field screenshot delay measured by the separate screen fixture.
+All three controls reach the silent `$03D308` ending at field 42,000
+and preserve the roughly 260 ms soundtrack offset across the first
+quiet passage. These runs constrain the effect of drive input on scene
+timing. Exact timing for the default disk model and physical drive
+behavior remain open. The captures and comparisons are under
+`stop-v2-stock-audio/current-drive-controls/`.
+
 ### MC68000 memory MOVE to an absolute-long destination
 
 An earlier Hardwired window compares native field 18,478 with WinUAE
