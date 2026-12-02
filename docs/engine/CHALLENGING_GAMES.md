@@ -1262,6 +1262,28 @@ D, including after the restart startup clocks have expired. Two
 regression cases exercise the CPU bus for both size registers. They
 check each affected destination at its reference color clock.
 
+When an old D transfer retires on the Alice restart clock with A
+next, a second retained D can sample the reset row counter for
+destination modulo. The aligned WinUAE 6.1 beta 24 case has a CPU
+request waiting when Alice selects that second D. Missing its
+modulo puts the two new writes at $16198 and $1619A. With the
+correction they reach $161A0 and $161A2 at the same relative
+motherboard clocks, +74 and +78. The regression drives the
+matching CPU bus requests for both size registers. The two
+native fixtures agree with WinUAE on all 64 checked words, and
+the repeating warm control matches all 12 captures. The wider
+probe retains all 512 words from its prior CopperScreen
+capture with published Copper68k 1.5.24. Its WinUAE comparison
+remains at 492 of 512 words.
+
+The Release build with this correction and the published
+Copper68k 1.5.24 package replays the original SPS 0415 disks
+from reset to playable Bulberry Hill Stage 2 at field 34,276.
+All 24 bitmap, memory, PCM, machine-state and display captures
+match the published control across four fields. Final CPU,
+hardware and output fingerprints also match. Engine diagnostics
+pass 1,722 cases with seven optional tests skipped.
+
 A repeating PAL A1200 guest with a warm instruction cache matches
 WinUAE on the two size writes and all eight A and D transfers when the
 CPU leaves the status register alone. With a cold instruction cache,

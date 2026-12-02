@@ -1049,6 +1049,61 @@ public sealed class LightweightBlitterTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AliceCpuAreaRestartAppliesModuloAfterSecondRetainedDestination(bool separateWidth)
+    {
+        using var machine = CreateAgaMachine();
+        const uint cpuData = 0x40000;
+        const ushort guard = 0xBEEF;
+        const int cck = LightweightClock.CpuCyclesPerColorClock;
+        for (var index = 0; index < 32; index++)
+        {
+            machine.WriteChipWordDma(SourceA + (uint)(2 * index), (ushort)(0x4000 + 37 * index));
+            machine.WriteChipWordDma(DestinationD + (uint)(2 * index), guard);
+        }
+
+        ConfigureArea(machine, bltcon0: 0x09F0);
+        WriteRegister(machine, LightweightRegisters.Bltdmod, 8);
+        WriteRegister(machine, LightweightRegisters.Bltsizv, 3);
+        EnableBlitter(machine, nasty: false);
+
+        var start = WriteRegisterAt(machine, LightweightRegisters.Bltsize, 0x0050,
+            64 * LightweightClock.CpuCyclesPerLine + 128 * cck);
+        // Recreate the matching WinUAE bus slots without a CPU timing trial.
+        (int Request, int Grant)[] cpuReads = [(4, 4), (10, 10), (14, 20), (26, 32), (36, 42), (46, 52)];
+        foreach (var (request, grant) in cpuReads)
+        {
+            var cycle = start + request;
+            machine.ReadWord(cpuData, ref cycle, M68kBusAccessKind.CpuInstructionFetch);
+            Assert.Equal(start + grant + cck, cycle);
+        }
+
+        var restart = WriteRegisterAt(
+            machine,
+            separateWidth ? LightweightRegisters.Bltsizh : LightweightRegisters.Bltsize,
+            separateWidth ? (ushort)2 : (ushort)0x0042,
+            start + 56);
+        Assert.Equal(start + 62, restart);
+
+        var cpuCycle = start + 66;
+        machine.ReadWord(cpuData, ref cpuCycle, M68kBusAccessKind.CpuInstructionFetch);
+        Assert.Equal(start + 72 + cck, cpuCycle);
+        cpuCycle = start + 76;
+        machine.ReadWord(cpuData, ref cpuCycle, M68kBusAccessKind.CpuInstructionFetch);
+        Assert.Equal(start + 76 + cck, cpuCycle);
+
+        machine.AdvanceHardwareTo(start + 78);
+        var expected = Enumerable.Repeat(guard, 32).ToArray();
+        for (var index = 0; index < 12; index++)
+            expected[index] = (ushort)(0x4000 + 37 * index);
+        expected[16] = 0x41BC;
+        expected[17] = 0x41E1;
+        Assert.Equal(expected, Enumerable.Range(0, 32)
+            .Select(index => machine.ReadChipWordDma(DestinationD + (uint)(2 * index))));
+    }
+
+    [Theory]
     [InlineData(0, 0, 0x404A)]
     [InlineData(8, 0, 0x404A)]
     [InlineData(8, 4, 0x0404)]

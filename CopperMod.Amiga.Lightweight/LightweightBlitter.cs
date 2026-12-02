@@ -92,6 +92,7 @@ internal sealed class LightweightBlitter
     private long _niceYieldCycle;
     private int _startupRemaining;
     private bool _aliceAreaReloadDelayed;
+    private bool _aliceReloadAfterDestinationWrite;
     private int _phaseIndex;
     private int _phaseCount;
     private int _widthWords;
@@ -214,6 +215,7 @@ internal sealed class LightweightBlitter
         _niceYieldCycle = long.MaxValue;
         _startupRemaining = 0;
         _aliceAreaReloadDelayed = false;
+        _aliceReloadAfterDestinationWrite = false;
         _phaseIndex = 0;
         _phaseCount = 0;
         _widthWords = 0;
@@ -626,6 +628,10 @@ internal sealed class LightweightBlitter
             if (_active && (_areaUsesLiveStages || _alice))
             {
                 if (!_areaUsesLiveStages) BeginLiveAreaStages(cycle);
+                // A D transfer at the reset boundary can leave another old result
+                // in the latch. A waiting CPU request keeps the reset row counter visible.
+                _aliceReloadAfterDestinationWrite = _alice && ownedBusThisCycle &&
+                    _pendingChannel == AreaChannel.D && _areaStages == AreaStageA;
                 if (_alice && _startupRemaining == 0 && _areaStages == AreaStageA &&
                     _areaDestinationArmed && !_hasPendingOutput && _dmaEnabled &&
                     machine.CanBlitterAdvanceControl(cycle) &&
@@ -769,6 +775,7 @@ internal sealed class LightweightBlitter
         _busy = true;
         _zero = true;
         _aliceAreaReloadDelayed = false;
+        _aliceReloadAfterDestinationWrite = false;
         _deferredStart = false;
         _areaRestartCycle = long.MaxValue;
         _startCycle = cycle;
@@ -1214,10 +1221,12 @@ internal sealed class LightweightBlitter
         var stages = _areaStages;
         var channel = GetLiveAreaChannel(stages);
         _pendingAreaModuloEnabled = channel == AreaChannel.D
-            ? _wordX == 0 && (!_alice || _rowY != 0 || _aliceAreaReloadDelayed)
+            ? _wordX == 0 && (!_alice || _rowY != 0 || _aliceAreaReloadDelayed ||
+                (_aliceReloadAfterDestinationWrite && _cpuRequestPending))
             : _wordX == _widthWords - 1;
         if (channel == AreaChannel.D)
         {
+            _aliceReloadAfterDestinationWrite = false;
             _areaDestinationArmed = false;
             _pendingWriteValue = _areaResult;
             // The retained result can reach D after startup. Apply its
