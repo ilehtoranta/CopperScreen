@@ -1059,9 +1059,9 @@ internal sealed class CopperScreenRuntime : IDisposable
 				// PCM length gives the real-time budget of this guest field, including variable raster lengths.
 				var budget = 1000.0 * audioFrames / _audioSampleRate;
 				var work = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds + _lastPresentationBufferReserveMilliseconds;
-				var audioLow = submitAudio && _audio is { IsClockRunning: true, NeedsPrefill: false } &&
-					_audio.QueuedBufferCount < CriticalQueuedAudioBuffers;
-				adaptive.AdaptCpuClock(work / budget, audioLow);
+				var queued = submitAudio && _audio is { IsClockRunning: true, NeedsPrefill: false }
+					? _audio.QueuedBufferCount : (int?)null;
+				adaptive.AdaptCpuClock(work / budget, queued < CriticalQueuedAudioBuffers, queued >= TargetQueuedAudioBuffers / 2);
 			}
 #if COPPERSCREEN_INSTALLED_TESTS
             DiagnosticOwnerEvent(1, fieldStart, startTimestamp, guestDone, submitted,

@@ -1,3 +1,4 @@
+using Copper68k;
 using CopperScreen;
 
 namespace CopperScreen.Tests;
@@ -22,6 +23,49 @@ public sealed class RuntimeAudioPacingTests
         Assert.Null(clock.ObserveField(6.0, audioLow: false, cpuIdle: false));
         clock.Reset();
         Assert.Equal(4, clock.ObserveField(1.5, audioLow: false, cpuIdle: false));
+    }
+
+    [Theory]
+    [InlineData(true, 10, 10)]
+    [InlineData(false, 10, null)]
+    [InlineData(true, 11, null)]
+    public void AdaptiveCpuClockUsesTheShortRampOnlyForCompiledWorkWithAudioReserve(
+        bool audioReserveHealthy, int fallbackPerField, int? expectedMultiplier)
+    {
+        var clock = new CopperScreenAdaptiveCpuClock();
+        for (var field = 1; field <= 2; field++)
+        {
+            var jit = new M68kJitStatistics(1, 90 * field, fallbackPerField * field, 0);
+            Assert.Equal(field == 1 ? null : expectedMultiplier,
+                clock.ObserveField(0.55, audioLow: false, cpuIdle: false, audioReserveHealthy, jit));
+        }
+    }
+
+    [Fact]
+    public void AdaptiveCpuClockDropsCompiledHeadroomOnAnOverBudgetField()
+    {
+        var clock = new CopperScreenAdaptiveCpuClock();
+        Assert.Null(Observe(0.55, 1));
+        Assert.Null(Observe(0.80, 2));
+        Assert.Null(Observe(0.55, 3));
+        Assert.Equal(10, Observe(0.55, 4));
+        Assert.Equal(8, clock.ObserveField(0.95, audioLow: true, cpuIdle: false));
+
+        int? Observe(double workFraction, int field) => clock.ObserveField(workFraction,
+            audioLow: false, cpuIdle: false, audioReserveHealthy: true, new M68kJitStatistics(1, 90 * field, 0, 0));
+    }
+
+    [Fact]
+    public void AdaptiveCpuClockStopsIncreasingAtTheBoostCeiling()
+    {
+        var clock = new CopperScreenAdaptiveCpuClock();
+        var multiplier = CopperScreenAdaptiveCpuClock.InitialMultiplier;
+        for (var field = 1; field <= 100; field++)
+        {
+            var jit = new M68kJitStatistics(1, 90 * field, 0, 0);
+            multiplier = clock.ObserveField(0.55, audioLow: false, cpuIdle: false, audioReserveHealthy: true, jit) ?? multiplier;
+        }
+        Assert.Equal(16384, multiplier);
     }
 
     [Theory]

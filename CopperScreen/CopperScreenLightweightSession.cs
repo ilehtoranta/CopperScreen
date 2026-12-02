@@ -348,9 +348,10 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
     internal string? WorkspaceSeedPairId => _workspace?.PairId;
     internal bool UsesAdaptiveCpuClock => _adaptiveCpuClock is not null;
 
-    internal void AdaptCpuClock(double workFraction, bool audioLow)
+    internal void AdaptCpuClock(double workFraction, bool audioLow, bool audioReserveHealthy)
     {
-        if (_adaptiveCpuClock?.ObserveField(workFraction, audioLow, _machine.Cpu.Stopped || _machine.Cpu.Halted) is { } multiplier)
+        if (_adaptiveCpuClock?.ObserveField(workFraction, audioLow, _machine.Cpu.Stopped || _machine.Cpu.Halted,
+            audioReserveHealthy, _machine.JitStatistics.GetValueOrDefault()) is { } multiplier)
             _machine.SetAcceleratedCpuClockMultiplier(multiplier);
     }
 
