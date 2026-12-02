@@ -1835,6 +1835,13 @@ original reference. The equal-input floppy handoff and selector entry
 phase remain open. The traces and replays are in
 `artifacts/demo-accuracy/flexible-zoom/selector-bank-after-stop/`.
 
+In the matched-bank control, both versions read tracks 118 through 145
+in order. The first and last disk-block completions are on raw native
+fields 1,641 and 1,967 and WinUAE fields 1,642 and 1,965. The interval
+covers 326 and 323 whole field labels respectively. Matching the bank
+therefore aligns the selector test while leaving the disk handoff
+phase difference visible.
+
 ### Copper68k 1.5.23 on the primary demo profiles
 
 CopperScreen at `a915f9c` pins the signed NuGet.org release, whose ten
@@ -3450,6 +3457,17 @@ WinUAE intro images is still field 35,500. Its difference grows from
 alignment still require phase-aligned verification. The final replay
 and comparison files are in `blitter-irq-transition/stop-wake/v2/`.
 
+The `1.5.25-dev.movea-ipl.1` control also returns to the silent disk
+intro at field 36,000 on the same engine and input script. This
+package predates the STOP correction. The final viewport differs
+from the same WinUAE field by 64,398 pixels with that package and
+64,356 with STOP. The closest of the 45 retained WinUAE intro images
+is field 35,500 in both comparisons, with 24,184 and 24,120 different
+pixels respectively. Most of the increase over the published 1.5.24
+comparison is already present in the earlier CPU package. All three
+runs agree on the 786 white logo pixels. See
+`blitter-irq-transition/stop-wake/movea-only-route-control/`.
+
 A CPX Kickstart 3.1 replay exposed a same-cycle collision between a pending
 sprite DMA DATAA input and a Copper sprite-register output. The engine now
 retires the existing Denise input after the current pixel step and before the
@@ -5010,6 +5028,22 @@ The wider WinUAE debugger run stopped before this second window. The
 full-field comparison and bounded traces are in `field-digest/`,
 `field-18479-trace/` and `interrupt-reference-short/` under the stock-input
 capture.
+
+The local `1.5.25-dev.stop-wake.2` package also completes 42,000
+fields on the stock input schedule. It reaches the silent `$03D308`
+loop and records 40,382,633 stereo samples. All 75 tracked level-three
+vectors match the fresh WinUAE replay. All eleven shared video
+checkpoints match the earlier native stock replay. The remaining
+same-field visual differences from the fresh WinUAE reference are
+14,332 pixels at field 15,000 and 11,804 at field 25,000.
+
+Against the calibrated continuous WinUAE capture, the first sampled
+music callback leads by about 0.07 ms. The callback at `$C2E000` leads its
+aligned music by 80.227 ms and the three later measured callbacks
+lead by about 60.2 ms. The archived native endurance replay had an
+approximately 20.1 ms lead at those later cues. This aggregate package
+comparison leaves the cause open. Captures and the waveform comparison
+are under `artifacts/demo-accuracy/hardwired/stop-v2-stock-audio/`.
 
 ### MC68000 memory MOVE to an absolute-long destination
 
