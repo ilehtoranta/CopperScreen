@@ -2265,8 +2265,7 @@ unsupported feature.
 
 WinUAE 6.1 beta 25 reproduced all 47 beta 24 PNGs from the earlier
 Trap Dance ladder checkpoint and the same joystick schedule. That
-reference comparison covers the earlier ladder animation. The new
-fire passage and the room exit still need a matched WinUAE run.
+reference comparison covers the earlier ladder animation.
 
 A separate WinUAE 6.1 beta 25 run booted the original disk into
 Trap Dance Part Two at normal floppy speed. The 716-input replay
@@ -2285,6 +2284,14 @@ match byte for byte. The other shows the same lost-energy event,
 captured two fields later in beta 25. For the long replay,
 place each intermediate boundary after all controls are released
 and preserve the final Down hold through the capture.
+
+With those boundaries, the 903 transitions reach the lower fire
+passage in WinUAE 6.1 beta 25. The final debugger capture was taken at
+field 25,722 with Down still held. CopperScreen field 25,720 matches
+127,680 of 128,000 RGB samples using the earlier low-crawl coordinate
+map. Both show one life, a score of 580, 11 treasures remaining and
+a timer of 406. The 320 differences are within the player sprite at
+CopperScreen x=620–651 and y=162–185. The room exit remains unverified.
 
 #### MC68000 absolute-long JMP prefetch
 
