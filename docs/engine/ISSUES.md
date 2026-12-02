@@ -1139,6 +1139,37 @@ reference count of `$028446` fetches on 67 fields. The zero-position
 run matches on 52. This places the difference upstream of the final
 initializer loop and the Paula DMA restart.
 
+The complete copy-write watches align all 92 script fields. Each run
+writes the same 69,984 words at the two regular copy stores, covering
+2,187 complete 64-byte blocks. Counting the final write of each
+block, the zero-position run completes 118 blocks one aligned field
+early. The 354,689 CCK run completes 12 blocks one field early.
+Both diagnostic runs preserve their respective PCM and field markers.
+
+The first early completion in the zero-position run is block 560,
+ending at `$019AE0`. It writes the last word at raster 312 CCK 226
+in native field 23,499. WinUAE finishes the same block in field
+23,498 at raster 290 CCK 208 after its interrupt returns to
+`$02845A`. The shifted native run finishes at raster 0 CCK 28 in
+field 23,499, before it stacks `$02846E`. That run matches the
+reference completion field for this block after alignment, with
+substantially earlier bus timing.
+
+At the last 352 timed destinations in the retained WinUAE tail,
+the shifted native run matches every write by beam position and
+value, including `$000420=$0536` at raster 305 CCK 113. The
+zero-position run makes that write 303 CCK early at 304/37.
+At the first copy entry, the original and repeated WinUAE traces
+agree on all 3,348 overlapping CPU slots. WinUAE and the default
+native run agree on the 36 transfer positions through the `RTE`
+stack read. They resume different PCs, `$028DA2` in WinUAE and
+`$028DE0` in CopperScreen. The taken branch at `$028DA2` leaves
+WinUAE's first copy fetch seven CCK later. During rasters 282–309,
+all 552 bitplane and 774 Copper DMA transfers occupy identical
+positions. The cause of the incoming foreground phase difference
+remains open. Evidence is under `copy-blocks/` in the current
+soundtrack capture directory.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
