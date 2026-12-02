@@ -1166,6 +1166,38 @@ raster 292 of field 4,774, so the first phase divergence precedes
 that window. The signed-package replays and reference captures are in
 `artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/`.
 
+The selector loader first drifts in field 4,768. In the 6,383 paired
+CPU transfers through rasters 130–195, the first slot difference is a
+not-taken `BEQ.B` at raster 164. The repeated differences that follow
+are in indexed `CMP.W`. With DMA off, the MC68000 reference places
+the two effective-address clocks before the replacement fetch for
+address-register and PC-relative indexing or before the predecrement
+read. The correction covers byte and word `CMP` and word `CMPA`.
+The latter keeps its two-clock tail after the refill.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/3de8a1b00bae5dadabb9ee9df3a25a6f298a77f3)
+
+The compact and raster-isolated fixtures match all 398 reference
+transfers. An expanded fixture still shows differences around raster
+boundaries, in a `CMPA.W` successor and in a `CMPI.L` and branch
+sequence. The paired development packages share CopperMod base
+`b22cbb1`. The control's 80 early indexed-compare replacement
+fetches at two loader instructions fall to two residuals after
+projecting the recorded DMA reservations. All 118 blit starts in
+field 4,775 now match WinUAE's slots, including the `$C016` write at
+241/057. The later selector writes in field 4,777 still lead by
+eight and 45 CCK.
+
+Both routes visit all 128 angles and return to the selector at field
+4,915 without unsupported features. The grid route preserves all
+1,916 sampled framebuffers. The alternate route's settled animation
+matches at a different field offset. Lossless frame captures and
+field records completed before disk pressure truncated the original
+bus logs. A separate bounded replay captured the selector writes.
+The Release solution build and all 774 focused CPU tests pass.
+Engine diagnostics pass 1,715 tests with seven optional tests skipped.
+The packages, both fixtures and replay evidence are under
+`artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/`.
+
 ### Copper68k 1.5.23 on the primary demo profiles
 
 CopperScreen at `a915f9c` pins the signed NuGet.org release, whose ten
