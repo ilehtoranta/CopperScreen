@@ -1254,6 +1254,51 @@ the measured decode change, while the soundtrack timing difference
 persists. Evidence is under `aligned-spindle/` in the current
 soundtrack capture directory.
 
+#### Rampage first track and reset phase
+
+On script-aligned fields, the cleared-latch native run leads the
+fixed-gap reference by 368 CCK at the first Kickstart arm and about
+681 CCK at the final disk completion. The first pair of DSKLEN
+writes at `$FEA22A` and `$FEA22E` is separated by six CCK in each
+emulator.
+The largest inter-read change is between the Kickstart transfer
+and the loader's first read, where the native gap is 864 CCK longer.
+
+Both cold boots start with 312-line fields and enter 313-line fields
+during the ROM setup. The two `$DFF02A=$8001` writes at `$FCAF90`
+occur at rasters 273 and 274. CopperScreen makes each write two CCK
+later than WinUAE and the vertical high bit already has the value
+being written. Holding native CPU release until the previously
+measured WinUAE startup beam changes the first disk arm by 50 CPU
+clocks. The final disk completion and the first loader read remain
+at the same native beam positions. Estimating the reference motor
+clock from the parked angle, running angle and saved sub-bit phase
+puts it within 200 CPU clocks of native for both latch conditions.
+
+The original matched-angle run samples the first raw track at an
+11-bit offset within the buffer. Moving the parked angle by 20
+cells matches WinUAE's reported arm position but shifts that buffer
+nine bits in the other direction. Moving the parked angle by 11
+cells matches the captured 6,144-word prefix byte for byte.
+Reconstructing the initial read from the prefix captured during DMA
+and the tail captured before any guest write there gives 7,357
+identical words out of 7,358. WinUAE's bus trace writes `$444A` at
+`$0059DE`, raster 248 CCK 12. CopperScreen leaves `$AAAA` there.
+The receivers reach the end of the read at different raster slots,
+so this terminal word comparison leaves the physical completion
+edge open. WinUAE checks FIFO occupancy before accepting the last
+received word. [WinUAE disk receive completion](https://github.com/tonioni/WinUAE/blob/6030/disk.cpp#L4042-L4066).
+
+All three native controls arm and complete the first read at the
+same clocks. The sample-matched control arms the next read 900 CCK
+earlier than the original native control, reducing the 864 CCK
+gap difference to 36 CCK. The final disk completion stays at the
+original native beam position. The sample-matched run through
+field 24,110 preserves all soundtrack samples and markers. The
+961-sample change in lag remains. The disk, ROM and audio control
+captures are under `aligned-spindle/` in the current soundtrack
+capture directory.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
