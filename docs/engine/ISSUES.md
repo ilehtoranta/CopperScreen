@@ -3330,6 +3330,33 @@ reference border. The same-field image at 19,500 matches exactly.
 The remaining field and border timing require separate verification.
 The captures are under `artifacts/demo-accuracy/interference/initial-pal/`.
 
+On `6503552` with published Copper68k 1.5.24, the main route reaches
+the silent disk intro at field 36,000 and the hidden route reaches
+field 29,500 with audio active. Neither replay reports an unsupported
+feature. At the same field labels, 5 of 24 main-route images and 2 of
+20 hidden-route images match the unwarped WinUAE captures.
+
+At the final main-route checkpoint, the 786 white Sanity logo pixels
+match WinUAE at the same locations. The viewport differs at 46,810
+pixels. Among 45 retained reference intro images, the closest to the
+native terminal image is field 35,500, with 3,766 different pixels.
+The animation phase remains open. See
+`artifacts/demo-accuracy/interference/main-6503552-requalification/`.
+
+The current engine also runs the main route through field 6,000 with
+the archived development package `1.5.25-dev.move-ipl.1`. It matches
+all 25 sampled framebuffer, PCM, RAM and state files from the current
+published-package run. Both differ from the earlier archived output at
+field 1,500, before the first scripted input.
+
+With that same CPU package, builds immediately before and at
+`763393e` isolate the opening change to the OCS and ECS blitter
+interrupt visibility correction. The first sampled difference is
+at field 250. At field 1,500 the earlier engine matches all five
+archived files and the corrected engine matches all five current
+files. The paired captures are under `blitter-irq-transition/` in
+the same evidence directory.
+
 A CPX Kickstart 3.1 replay exposed a same-cycle collision between a pending
 sprite DMA DATAA input and a Copper sprite-register output. The engine now
 retires the existing Denise input after the current pixel step and before the
