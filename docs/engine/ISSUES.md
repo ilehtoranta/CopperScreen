@@ -1170,6 +1170,51 @@ positions. The cause of the incoming foreground phase difference
 remains open. Evidence is under `copy-blocks/` in the current
 soundtrack capture directory.
 
+#### Rampage cold floppy startup control
+
+WinUAE 6.0.3 seed 1795535325 parks the original ADF at bit 73,628
+of a 101,344-bit track with the motor off. Its preloaded drive
+starts with `/CHNG` cleared. Matching the parked bit in CopperScreen
+requires 515,375 color clocks at the native revolution rate. With
+the native power-up latch asserted, the first 212 CIA-B port and
+direction writes match WinUAE by address, value and PC. Kickstart
+then reads CIA-A PRA as `$E0` at `$FE9622`, pulses STEP at `$FE9678`
+and `$FE967E`, and starts the motor on cylinder 1 with `$75` at
+`$FEA112`.
+
+A diagnostic run with the latch cleared reads `$E4` at the same
+cycle. All 231 CIA-B writes through motor start match WinUAE. The
+ROM starts the motor on cylinder 0 with `$77` at `$FEA112`. WinUAE
+save-state controls differing only in the initial drive-change flag
+reproduce both branches at the same parked bit. In the asserted
+case, the selected pulse clears the latch and leaves the drive on
+cylinder 1 until the ROM seeks back to cylinder 0. Both native
+controls reach the first script tick at field 328.
+
+All eleven disk reads match by track and order in each matched
+latch pair. The first Kickstart arm is within 20 bit cells of the
+reference with the latch cleared and within nine with it asserted.
+Across all reads, the maximum angular differences at arm and
+completion are 40 and 26 bit cells for the cleared pair and 82 and
+34 for the asserted pair. The final destination pointers can still
+differ by one or two words. The additional disk trace preserves
+the complete 450-field native checkpoint table in each control.
+
+Both WinUAE restores reset and clear on tick `$5A48` and restart
+on `$5A4E`, reproducing the cold reference. The two native replays
+through field 24,110 have identical sample markers and all 1,033,646
+captured stereo samples match byte for byte. Both still reset the
+countdown on `$5A47` and retain the same 961-sample soundtrack lag
+change. The initial latch explains the extra startup seek. The
+later handoff difference persists in the matched-latch comparisons.
+
+The [Amiga Hardware Reference Manual, Appendix E](https://www.theflatnet.de/pub/cbm/amiga/AmigaDevDocs/hard_e.html)
+specifies that the change latch is set on power-up and clears after
+insertion and a selected step. The [WinUAE drive reset](https://github.com/tonioni/WinUAE/blob/6030/disk.cpp#L819-L832)
+initializes the flag from whether an image is already present. The
+native power-up behavior is retained. The control traces and scripts
+are under `aligned-spindle/` in the current soundtrack capture directory.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
