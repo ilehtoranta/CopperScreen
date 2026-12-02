@@ -5065,8 +5065,8 @@ floppy motor start is 475,802 CPU clocks earlier than in the archived
 native replay. The final disk block is 422,746 clocks earlier. The
 change in timing is already present before that read sequence.
 
-Holding Copper68k at published 1.5.24 also moves the same callback
-at field 22,593 on the older `4135e37` engine. Builds immediately
+The older engine `4135e37` with published Copper68k 1.5.24 installs
+the same callback at field 22,593. Builds immediately
 before and after the OCS blitter interrupt visibility correction
 and current main all install it at that field with the same sampled
 PC and CPU clock at the end of the bounded replay. The archived
@@ -5074,6 +5074,21 @@ PC and CPU clock at the end of the bounded replay. The archived
 isolates the handoff change to the Copper68k release interval from
 1.5.20 to 1.5.24. The exact CPU change and its relationship to the
 WinUAE phase remain open.
+
+On the same `4135e37` engine, published 1.5.21 and 1.5.22 place
+`$C73FD8` at field 22,595. A private 1.5.24 control with only the
+absolute-long `JMP` correction removed reproduces that field and
+matches the entire 1.5.22 callback log through field 22,608. The
+first difference in the bounded boot window is Kickstart's jump at
+`$C001EC` in field 58. The corrected jump takes 12 clocks instead of
+14, and the next `SUBQ.B` takes 16 instead of 18 in this trace.
+Removing the correction makes all 100,828 captured boot instruction
+rows match 1.5.22. The current jump refill agrees with WinUAE's order
+and the retained independent Kickstart timing measurement. The JMP
+correction remains in place. The remaining work is to locate where
+the current boot and scene phase diverge from WinUAE. The private
+control package and traces are under `stop-v2-stock-audio/jmp-control/`.
+[WinUAE cycle-exact absolute-long JMP](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L42745-L42781).
 
 A cold WinUAE repeat with seed `1796215821` disables warp for each
 of the two sampled visual windows. All 41 consecutive viewports
