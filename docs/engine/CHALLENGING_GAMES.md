@@ -630,7 +630,8 @@ empty and the countdown still showed seven seconds.
 
 The ending at field 68,495 confirms Blardax's defeat. All 164,352
 normalized RGB samples match the WinUAE victory capture `frame-074.png`.
-Use the same x and y mapping as the WinUAE Get Ready comparison.
+For this WinUAE window, sample `(72 + x, 36 + 2 * y)` and
+CopperScreen `(512 + 2 * x, 44 + y)` over 642 columns and 256 rows.
 The native BMP SHA-256 is
 `E3822A0AFCC8EEA151C84BCF04C5E8EB2800112432F3AD88BCDCA68258E29E38`.
 The machine reached board cycle 9,733,181,940 with nonzero PCM and no
@@ -649,6 +650,17 @@ from cold boot and reached the same ending. Its bitmap, Chip RAM and
 machine-state snapshot match the stepped runner byte for byte at
 fields 46,000 and 68,495. The final Chip RAM SHA-256 is
 `A4377B499C46C1FAE7E57824F16FD63C049ED34E49774AA06C4B2B82D8C53FE0`.
+
+The unmodified `41a11f8` Release runner replayed the same tape from
+reset and reached the victory at field 68,495. Its final bitmap
+matches the earlier Release run byte for byte and matches all
+164,352 samples of the WinUAE victory using the coordinates above.
+At the Forward Command Base at field 59,100, only 52 pixels in the
+score digits differ from the latch-only trial. The terminal RAM and
+audio differ from that trial. The run produced real PCM and reported
+no unsupported feature. It ended with CPU, hardware and output
+fingerprints `0x0A30847216A2B379`, `0x386B2A11E5FA7E05` and
+`0x45A14F4AB36041CA`.
 
 ## Zool 2
 
@@ -2255,6 +2267,14 @@ WinUAE 6.1 beta 25 reproduced all 47 beta 24 PNGs from the earlier
 Trap Dance ladder checkpoint and the same joystick schedule. That
 reference comparison covers the earlier ladder animation. The new
 fire passage and the room exit still need a matched WinUAE run.
+
+A separate WinUAE 6.1 beta 25 run booted the original disk into
+Trap Dance Part Two at normal floppy speed. The 716-input replay
+converted to 903 keyboard and joystick transitions. Its first 250
+transitions are identical to the earlier WinUAE low-crawl recording.
+This run loses energy earlier and reaches field 25,720 with zero
+lives and 21 treasures remaining, in the stone-column room. The
+cause of the diverging route remains open.
 
 #### MC68000 absolute-long JMP prefetch
 
