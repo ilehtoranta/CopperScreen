@@ -507,6 +507,12 @@ The cold `b9cd777` Release runner with Copper68k 1.5.20 reached the same
 Mission 4 opening at native field 19,700. Its BMP matched the `443e570`
 capture byte for byte with SHA-256
 `8BEDB9B1EAD22F8FDBBBF911F42451AAEF365BB03545CB7A4BE9311C7A22E784`.
+The `41a11f8` Release runner reproduced that bitmap from the
+original SPS 0633 disks. It also reproduced the published
+earlier latch trial's Styx City briefing bitmap and PCM at
+field 9,850. The 19,700-field replay completed with real PCM
+and no unsupported feature report.
+
 The native continuation appends 1,015 Fire presses on port 1 to the
 four-mission tape. The first press is at field 19,720 and they recur
 every 12 fields through field 31,888. Each release is five fields after
@@ -2217,6 +2223,11 @@ at field 24,892. The final CPU, hardware and output fingerprints are
 `0x0A38C517A5331C14`, `0x55BBD19CBC037982` and `0xB8699A12984716E9`.
 The runner reports no unsupported feature. The lower corridor and
 room exit still need a WinUAE gameplay comparison.
+
+After the Alice refresh change, the `41a11f8` Release runner
+reproduced all five field-24,892 captures and the same three
+final fingerprints on the PAL A500. This checks that the
+shared bitplane path retains the OCS behavior on the route.
 
 #### MC68000 absolute-long JMP prefetch
 
