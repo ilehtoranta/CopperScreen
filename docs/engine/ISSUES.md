@@ -1011,6 +1011,32 @@ foreground timing before the countdown reset remains open. The
 current captures and comparison scripts are under
 `artifacts/demo-accuracy/rampage/current-50239ab-audio-window/`.
 
+The expanded predecessor trace pairs WinUAE fields 23,473–23,480
+with native fields 23,475–23,482 using the script counter at
+`$0289CA`. The repeat matches all 7,314 overlapping archived WinUAE
+CPU transfers from fields 23,478–23,480. Both Copper lists write
+`INTREQ=$8004` at raster 0 CCK 5 on all eight paired fields.
+At the first captured pair, WinUAE stacks `$028D9A` at CCK 16 and
+CopperScreen stacks `$0281A2` at CCK 20. The difference is already
+present five fields before the previously traced return-address split.
+
+On the last three rasters of the six polling fields, all 81 sampled
+WinUAE and 80 native complete 39-CCK polls within a single raster
+have the same 18 bus addresses, access types and relative slots.
+The two executions reach those polls at different absolute slots.
+On paired fields 23,477 and 23,479, the 36 transfers from `RTE`
+through the stacked PC read share the same slots and addresses.
+The following fetch uses `$02819E` in WinUAE and `$028D9A` in
+CopperScreen, following the different PCs saved at the interrupt.
+The source of the earlier phase difference and the timing of the
+polls that cross a raster boundary remain open.
+
+The wider diagnostic run through field 24,110 preserves all PCM
+and marker bytes from the uninstrumented capture. The retained
+reference, native bus events and analysis are in
+`reference-predecessor/`, `handoff/` and `predecessor-comparison.txt`
+under the current soundtrack capture directory.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
