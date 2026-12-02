@@ -1780,6 +1780,21 @@ CopperScreen pin stays at the published Copper68k 1.5.24. The traces
 and paired replays are under
 `artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/bank-lineage/`.
 
+On `a18d9a3` with published Copper68k 1.5.24, selecting at field
+1,506 starts the grid at 3,105. Moving the exit input from 4,764 to
+4,771 gives the grid 1,667 fields and all 128 angles. The two runs
+reach the selector at 4,915 without unsupported features. All 451
+consecutive grid comparisons and all 233 extended samples across
+the two captures match the WinUAE viewport six native fields later.
+The 25 captured fields that precede the original exit input agree
+between the two runs.
+
+With the aligned exit, the three composite frames at WinUAE fields
+4,778–4,780 and the following six selector frames still differ.
+All 114 selector images from field 4,787 through 4,900 match at the
+same field. The captures and comparison are under
+`artifacts/demo-accuracy/flexible-zoom/main-cd1916b-movea-followup/`.
+
 ### Copper68k 1.5.23 on the primary demo profiles
 
 CopperScreen at `a915f9c` pins the signed NuGet.org release, whose ten
