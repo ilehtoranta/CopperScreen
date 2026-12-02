@@ -1297,6 +1297,37 @@ The engine diagnostic suite passed 1,715 tests with seven optional
 skips. Other active-channel combinations, the cold CPU fetch discrepancy
 and physical Alice signal timing remain unverified.
 
+### Bulberry Hill Stage 2 on Copper68k 1.5.24
+
+The [772-input Stage 2 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v7.json)
+clears Stage 1 at 99% and reaches playable Stage 2 at field 34,276
+on the published Copper68k 1.5.24 package. It uses both original SPS
+0415 disks on a PAL A1200 with Kickstart 3.0 and 2 MiB Chip RAM. At
+the last capture Zool has moved from x8 to x17.875 on the second map
+with four health points. The run reports no unsupported features.
+
+All 20 bitmap, Chip RAM, machine-state and AGA display comparisons
+match the historical Stage 2 replay with the local EC020 TST package.
+The checkpoints are fields 1, 9,300, 18,600, 27,900 and 34,276.
+The final bitmap SHA-256 is
+`69C01941C633BD01E3F800BA3251EADA3EE86A1F6D269E1C778D9C3173CD1E57`.
+The engine, CPU and dependencies match the stock `763393e` Release
+build byte for byte. The runner includes a retry for capture writes
+after the stock host runner exhausted disk space at field 27,900.
+Run the workload for 34,276 fields with `--boot-probe-interval 9300`
+and `--boot-probe-extended` to collect the same checkpoints.
+
+The full Stage 2 route and an equivalent late-game replay on WinUAE
+remain unverified. In the independent cold-cache fixture on 1.5.24,
+the quiet first successor fetch still arrives eight motherboard
+clocks after the first size write versus four in WinUAE. A private
+CPU trial moved that grant to clock four. Subsequent quiet grants
+still arrived at clocks 10, 16 and 20 versus 8, 12 and 16, and the
+second size write still arrived at clock 24 versus 20. With blitter
+DMA active, the trial restarted at clock 42 versus 40 and accepted
+eight A reads before restart versus seven. The published package
+continues to use the stock timing.
+
 ### Live A source enable
 
 The `-LiveAEnable` probe changes BLTCON0.USEA in both directions
