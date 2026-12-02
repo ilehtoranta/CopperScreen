@@ -1367,6 +1367,25 @@ DMA active, the trial restarted at clock 42 versus 40 and accepted
 eight A reads before restart versus seven. The published package
 continues to use the stock timing.
 
+The [844-input moving-head replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v8.json)
+extends the Stage 2 tape to field 36,164. It retains all 772 earlier
+inputs and includes the joystick change at field 35,892. A continuous
+run from reset on the published Alice destination-modulo correction
+reproduced the paced replay at fields 1, 36,097 and 36,164. The bitmap,
+Chip RAM, Slow RAM, PCM, machine state and AGA display capture matched
+at all three checkpoints. Zool lands on the first moving head at
+36,097 and misses the following jump to the second head. The Stage 2
+exit remains unverified.
+
+Use the same PAL A1200 profile and disks with `--frames 36164`,
+`--boot-probe-interval 36097` and `--boot-probe-extended`. The bitmap
+SHA-256 at field 36,097 is
+`CA4057CA3DE378C5C5662D1DD2957B02D62C2949ED329DBBFF122EB002046BF6`.
+At field 36,164 it is
+`E61E743DE2DE42995FCB2D2560381BAA6FF2F10EDB56B0DC38670E54649DE557`.
+The ending CPU fingerprint is `0xA0AFEA6FE17453E2`, hardware is
+`0xB6F490BF40EFCADD` and output is `0x591B89FBE4DDA994`.
+
 ### Live A source enable
 
 The `-LiveAEnable` probe changes BLTCON0.USEA in both directions
