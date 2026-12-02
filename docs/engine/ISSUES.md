@@ -5045,6 +5045,35 @@ approximately 20.1 ms lead at those later cues. This aggregate package
 comparison leaves the cause open. Captures and the waveform comparison
 are under `artifacts/demo-accuracy/hardwired/stop-v2-stock-audio/`.
 
+The MOVEA-package control and the STOP build use the same engine and
+inputs. Both complete 42,000 fields with 40,382,633 stereo samples.
+Their complete PCM and callback logs are byte-identical. The later
+music lead therefore predates STOP. Both install `$C73FD8` at field
+22,593. The earlier 1.5.20 endurance build installs it at 22,595.
+The current engine with published Copper68k 1.5.24 and with either of
+the two intervening development MOVE packages also installs it at
+22,593. The preceding callback clear is at 22,589 in all those runs.
+Another field of lead opens by the `$C64C68` handoff. The current
+CPU package also matches all 393,216 nominal multiply cases, covering
+execution clocks, arithmetic result, flags and successor PC.
+
+In the current traces, the published package and the STOP build fetch
+the middle decrunch entry at 22,564/163/111 and install `$C73FD8` at
+22,593/006/001. The entry-to-return interval is 3,692 CPU clocks
+longer than in the corresponding WinUAE trace. The next tracked
+floppy motor start is 475,802 CPU clocks earlier than in the archived
+native replay. The final disk block is 422,746 clocks earlier. The
+change in timing is already present before that read sequence.
+
+A cold WinUAE repeat with seed `1796215821` disables warp for each
+of the two sampled visual windows. All 41 consecutive viewports
+around reference field 15,000 match the native replay three fields
+earlier. All 41 around 25,000 match six fields earlier. The two
+same-field image differences are phase shifts across those windows.
+The offsets differ across scenes. Waveform alignment and the origin of
+the phase shifts remain open. The raw images, full PCM, hashes and
+comparisons are in `artifacts/demo-accuracy/hardwired/stop-v2-stock-audio/`.
+
 ### MC68000 memory MOVE to an absolute-long destination
 
 An earlier Hardwired window compares native field 18,478 with WinUAE
