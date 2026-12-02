@@ -2291,7 +2291,17 @@ field 25,722 with Down still held. CopperScreen field 25,720 matches
 127,680 of 128,000 RGB samples using the earlier low-crawl coordinate
 map. Both show one life, a score of 580, 11 treasures remaining and
 a timer of 406. The 320 differences are within the player sprite at
-CopperScreen x=620–651 and y=162–185. The room exit remains unverified.
+CopperScreen x=620–651 and y=162–185. A field-by-field capture from the
+same native replay matches all 128,000 samples at field 25,721. Its
+field-25,720 capture matches the unmodified Release run in the bitmap,
+RAM dumps, PCM and machine snapshot.
+
+An intermediate boot replay also matches all 128,000 samples at
+CopperScreen field 12,374 versus WinUAE field 12,375. At native
+field 15,794 versus WinUAE 15,796, the score band matches all 12,800
+samples. Shifting the playfield comparison three WinUAE scanlines
+from the normal alignment gives 76,722 matching samples out of 77,184.
+The room exit remains unverified.
 
 #### MC68000 absolute-long JMP prefetch
 
