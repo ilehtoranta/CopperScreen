@@ -4013,6 +4013,25 @@ field hashes and final Chip RAM. The probe verifies this DMA and guest
 interrupt sequence independently of the scene timing. Evidence is
 under `artifacts/paula-output-field-probe/paired-channel-irq-fixture/`.
 
+### Protection and pursuit after the Alice refresh change
+
+The `41a11f8` Release engine with Copper68k 1.5.24 replayed the
+original SPS 0805 disks on the PAL A500. With the dongle unplugged, the
+game showed Access Denied at field 3,000. With the dongle fitted, the
+[Movie Adventure replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/robocop3-sps0805-movie-chase-v1.json)
+showed the Delta City introduction at field 4,500, the F8 suspect
+camera at 16,000 and the F1 cockpit at 16,500. Both runs completed
+with real PCM and no unsupported report.
+
+Sixteen of 35 fitted captures match the earlier `2fa175b` run
+pixel for pixel. The introduction and pursuit captures at fields
+4,500, 16,000 and 16,500 differ by 29,374, 2,218 and 24,376 RGB
+pixels respectively, out of 284,204 per capture. The fitted run ends
+with CPU, hardware and output fingerprints `0x76D6550F61D2BFBF`,
+`0x8482BC74E3652075` and `0xC81DF26015098CEC`. The two protection
+outcomes and observed gameplay controls are retained. The cause of
+the capture differences and completion of the pursuit remain open.
+
 ## Secondary compatibility checks
 
 ### Sly Spy: Secret Agent
