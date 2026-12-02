@@ -1299,6 +1299,38 @@ field 24,110 preserves all soundtrack samples and markers. The
 captures are under `aligned-spindle/` in the current soundtrack
 capture directory.
 
+#### Rampage terminal word and third script interrupt
+
+In the sample-matched first read, the native controller receives
+`$444A` at raster 246 CCK 46 after outputting the prior word at CCK
+12. The controller drops the word when the FIFO is empty and
+completes the read. WinUAE drains the last two words at raster
+248 CCKs 10 and 12. A physical PAL A500 capture independently
+records a 7,358-word request delivering 7,357 words, with the last
+accepted word preceding the completion interrupt. [A500 disk bus capture](https://www.techtravels.org/2026/08/from-flux-to-filenames-335ms-inside-paula/).
+Putting `$444A` in native RAM at the observed completion preserves
+the 450 boot checkpoints, the subsequent disk and stack traces,
+and the complete sampled soundtrack through field 24,110.
+
+A separate diagnostic holds the first demo fetch at `$028000` for
+685 CCK to place it at the fixed-gap reference's raster 221 CCK 49.
+The second interrupt then stacks `$02C8D2`, SR `$0010`, at raster
+0 CCK 82 in both runs. Across the next 7,720 CPU transfers, the
+addresses, data and beam positions match. The third Copper interrupt
+request, `$DFF09C=$8004`, lands at raster 0 CCK 9 in both. The native
+pin changes at CCK 10. Its `MOVEA.L D7,A4` at `$02C8C4` polls at
+CCK 13 and accepts the interrupt. At CCK 22, it stacks `$02C8C6`.
+WinUAE instead fetches `$02C8CA` in that slot and stacks `$02C8C8`
+at CCK 28. The reference register MOVEA handler polls before the
+successor refill. [WinUAE cycle-exact MOVEA](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L17649-L17667).
+
+The entry-phase control improves the first 700 script ticks from
+374 to 381 matches by saved PC and SR. Its captured soundtrack
+through field 24,110 is byte-identical to the ordinary run, with
+the same 961-sample change in lag. The first local CPU difference
+remains independently reproducible from the aligned trace. Evidence
+is under `aligned-spindle/` in the current soundtrack capture directory.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
