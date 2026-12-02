@@ -5065,6 +5065,16 @@ floppy motor start is 475,802 CPU clocks earlier than in the archived
 native replay. The final disk block is 422,746 clocks earlier. The
 change in timing is already present before that read sequence.
 
+Holding Copper68k at published 1.5.24 also moves the same callback
+at field 22,593 on the older `4135e37` engine. Builds immediately
+before and after the OCS blitter interrupt visibility correction
+and current main all install it at that field with the same sampled
+PC and CPU clock at the end of the bounded replay. The archived
+`4135e37` run with 1.5.20 installed the callback at 22,595. This
+isolates the handoff change to the Copper68k release interval from
+1.5.20 to 1.5.24. The exact CPU change and its relationship to the
+WinUAE phase remain open.
+
 A cold WinUAE repeat with seed `1796215821` disables warp for each
 of the two sampled visual windows. All 41 consecutive viewports
 around reference field 15,000 match the native replay three fields
