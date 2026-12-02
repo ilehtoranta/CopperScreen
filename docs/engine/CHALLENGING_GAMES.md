@@ -2068,12 +2068,24 @@ The 468-pixel difference follows the start of the ladder input.
 
 Across local frames 21–65, 17 reference captures match the native
 field selected by the board-cycle offset at the safe landing.
-Another 12 match the preceding native field. The scan leaves the
-other 16 capture pairs unresolved. The temporary capture runner's
+Another 12 match the preceding native field. The original scan did
+not align the other 16 capture pairs. The temporary capture runner's
 bitmap, Chip RAM, Slow RAM and PCM at fields 10,059 and 10,512
 match the stock captures byte for byte. The scan, both reference input
 variants and the comparison are in
 `artifacts/challenging-games/pp-hammer/trap-dance-ladder-animation/`.
+
+A second scan restored the same WinUAE 6.1 beta 24 ladder checkpoint
+for four joystick schedules. The unchanged schedule reproduced all
+47 earlier reference screenshots. Moving the Up press from local
+field 0 to field 1 while retaining the release at field 32 gives a
+single mapping for all 47 captures. WinUAE local fields 21–67 match
+CopperScreen fields 10,485–10,531 on `8c07f8b` with the published
+Copper68k 1.5.24 package. All 128,000 active RGB samples agree in
+each pair, including the player, ceiling and spikes. Moving only
+the release one field earlier or later retains the earlier
+differences. The scans and field comparison are in
+`artifacts/accuracy-1524/pp-hammer-ladder-phase-8c07f8b/`.
 
 Run the [262-input lower-loop replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-lower-loop-v1.json)
 with `--frames 10512 --boot-probe <directory> --boot-probe-interval 10059
@@ -2085,6 +2097,23 @@ controls and captures are in `lower-shaft-continuation/` in the
 reference directory above. The CopperScreen captures and comparisons
 are in `artifacts/challenging-games/pp-hammer/trap-dance-lower-loop-release-1520/`.
 The room exit remains unverified.
+
+#### Blue gate crossing
+
+The [678-input replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-blue-gate-v1.json)
+uses the original SPS 2809 disk on the same PAL A500. Use
+`--frames 24763 --boot-probe <directory> --boot-probe-interval 24308
+--boot-probe-extended`. The player approaches the eastern ladder
+at field 24,308. The replay uses the blue key and crosses to the
+west side of the open gate by field 24,763 with 11 treasures
+remaining.
+
+The `8c07f8b` Release engine with Copper68k 1.5.24 reproduces the
+bitmap, Chip RAM, Slow RAM, PCM and machine state of the earlier
+control at both fields. The final CPU, hardware and output
+fingerprints are `0x125B911EEB4E3949`, `0xB2545F8E184A2902` and
+`0x3F5B221C72D9417A`. WinUAE gameplay comparison at the blue
+gate and the route to the room exit remain unverified.
 
 #### MC68000 absolute-long JMP prefetch
 
