@@ -1209,6 +1209,54 @@ The verified reference comparisons and run logs are under
 `artifacts/demo-accuracy/copper68k-1.5.23/`. The same-engine Interference
 control is under `artifacts/demo-accuracy/interference/main-12c16fc-published/`.
 
+### MC68000 word-multiply bus timing
+
+The Rampage initializer repeatedly executes `MULS.W (d8,An,Xn),Dn`.
+In the published 1.5.23 trace, the instruction at `$034A9E` fetches the
+next opcode two color clocks after the index extension. WinUAE takes
+three. The address and value of the extension, successor and operand
+match in both traces.
+
+A PAL OCS fixture masks interrupts and turns off DMA before exercising
+`MULS.W` and `MULU.W` with address-register indexed, PC-relative indexed
+and predecrement operands. It also checks displacement and indirect
+operands. The paired development packages share the Copper68k baseline
+`d354270`. Before the correction, 22 of 194 transfers occur one color
+clock early. The fix moves two existing CPU clocks ahead of the indexed
+refill or predecrement read. The candidate matches all 194 reference
+transfers in slot, order, address and value. The uncontended instruction
+duration is the same on both builds. Six focused regression cases fail on
+the baseline and pass on the candidate. Both displacement controls pass
+on both builds. All 765 focused Copper68k tests pass.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/b22cbb1f6e940650490bb20fed94cd7f76200c5e)
+
+With the candidate, the field 5,859 `AUD0VOL=$0040` write at `$0299F0`
+moves from raster 97, color clock 67 to the reference slot, color clock
+135. In the two reference fields, the number of matching audio and
+DMACON write slots rises from two to six out of 35. Both runs match 943
+of 1,193 reference Paula read slots. Across rasters 30–110 of field
+5,859, 2,160 ordered CPU transfers match the reference slot.
+
+The interrupt entry still leads by six color clocks and stacks
+`$0281A2`. WinUAE stacks `$028DA2`. The two preceding end-of-field
+foreground windows already differ in absolute phase. Interrupt entry
+and foreground timing remain open.
+
+Both Rampage runs reach field 38,028 at the same clock and PC
+`$028D9A`. All 12 sampled images match. The correction changes
+1,113,403 stereo PCM frames between the two runs while their total
+sample counts agree. Both Hardwired runs finish both disks and reach
+the silent ending at field 42,000, PC `$03D308`. All field records,
+seven sampled images and 40,382,633 stereo PCM frames match the
+same-source control. The local development package builds the
+CopperScreen Release solution with zero warnings and passes 1,715
+engine diagnostics with seven optional tests skipped. The focused CPU
+suite also passes on the branch that integrates the source correction
+after the published 1.5.24 tag.
+
+The fixture, WinUAE trace, development package results and complete
+replay logs are under `artifacts/demo-accuracy/copper68k-1.5.23/`.
+
 ### Made in Croatia on PAL OCS
 
 The original Binary ADF has SHA-256
