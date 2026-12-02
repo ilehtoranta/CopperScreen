@@ -1796,6 +1796,7 @@ With the aligned exit, the three composite frames at WinUAE fields
 All 114 selector images from field 4,787 through 4,900 match at the
 same field. The captures and comparison are under
 `artifacts/demo-accuracy/flexible-zoom/main-cd1916b-movea-followup/`.
+
 With the local `1.5.25-dev.stop-wake.2` CPU, the same selector input
 starts the grid one field later. Both exit schedules reach field 4,915
 at the selector after all 128 angles. Moving the exit input from
@@ -1804,6 +1805,35 @@ At that exit phase, 113 of 120 settled selector images match WinUAE
 at zero offset. The three composite images and the first seven
 settled samples still differ. The two replays and comparisons are
 under `artifacts/demo-accuracy/flexible-zoom/stop-v2-selector-transition/`.
+
+A paired replay separates the STOP correction from the earlier local
+CPU package that includes the MOVEA correction. With the same menu
+click at field 1,506, both development packages start the grid at
+3,106 with selector bank `$000C`. The published 1.5.24 package starts
+at 3,105 with bank `$000F`. STOP changes early boot and disk phases.
+With the exit input at 4,772, the development runs agree at all
+1,667 grid checkpoints and all 18 exit checkpoints. All 22,689
+captured selector bus transfers and register writes agree byte for
+byte. The selector discrepancy is already present before STOP.
+
+A phase-aligned replay selects at native field 1,500 and exits at
+4,765. The retained WinUAE run selects at 1,502 and exits at 4,764.
+Both exercise selector bank `$001E`, last grid angle `$00FC`, and
+1,666 grid fields. All 451 dense and all 233 extended reference grid
+samples match at the one-field capture offset. All 176 retained
+images across the matched grid tail, transition and settled selector
+match at the same screenshot labels. The native run reaches field
+4,915 at the selector after all 128 angles.
+
+From the first to the second selector blit in this control, all 3,925
+ordered CPU transfers match WinUAE in access, address, width, value,
+and color-clock slot. Both issue the first blit at 229/137, read the
+bank at 229/180 and start the second blit at 274/087. The raw bus
+traces label that interval WinUAE field 4,777 and native field 4,778.
+A fresh WinUAE replay also reproduces all 15 overlapping images in the
+original reference. The equal-input floppy handoff and selector entry
+phase remain open. The traces and replays are in
+`artifacts/demo-accuracy/flexible-zoom/selector-bank-after-stop/`.
 
 ### Copper68k 1.5.23 on the primary demo profiles
 
