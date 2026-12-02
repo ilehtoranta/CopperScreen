@@ -2272,9 +2272,19 @@ A separate WinUAE 6.1 beta 25 run booted the original disk into
 Trap Dance Part Two at normal floppy speed. The 716-input replay
 converted to 903 keyboard and joystick transitions. Its first 250
 transitions are identical to the earlier WinUAE low-crawl recording.
-This run loses energy earlier and reaches field 25,720 with zero
-lives and 21 treasures remaining, in the stone-column room. The
-cause of the diverging route remains open.
+The original comparison stopped 14 of its 17 batches with a
+control held. WinUAE releases held controls when a debugger batch
+completes, so those stops changed the input timeline. The
+apparent route divergence is inconclusive as a comparison of the
+two emulators. [WinUAE debugger input scheduler](https://raw.githubusercontent.com/tonioni/WinUAE/master/include/gdb_input.h#L61-L84)
+
+The short beta 25 run using the earlier beta 24 batch boundaries
+reaches scheduled field 9,405 with the same bitmap, two yellow
+keys and 21 treasures remaining. Four of the five screenshots
+match byte for byte. The other shows the same lost-energy event,
+captured two fields later in beta 25. For the long replay,
+place each intermediate boundary after all controls are released
+and preserve the final Down hold through the capture.
 
 #### MC68000 absolute-long JMP prefetch
 
