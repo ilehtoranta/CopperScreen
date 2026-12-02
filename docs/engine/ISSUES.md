@@ -1290,19 +1290,49 @@ the IPL sample between them. The second fetch now matches WinUAE at
 [Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/428121db6a145bc9c67995e741b60e5d30faedc6).
 
 The traces match again through the byte source read at 277/022 and its
-following fetch at 277/024. The next difference is level-three
-interrupt entry. WinUAE stacks `$0BE0`, and CopperScreen executes one
-more branch and stacks `$0BE2`. The third blit remains four CCK late.
+following fetch at 277/024. The baseline then differs at level-three
+interrupt entry. WinUAE stacks `$0BE0`, and the baseline executes one
+more branch and stacks `$0BE2`. The third blit is four CCK late.
 Both traces place the blitter interrupt event at 277/017, two
-destination writes before the pipeline drains. CopperScreen raises
+destination writes before the pipeline drains. The baseline raises
 its level-three pin at that event. WinUAE first shows level three at
-277/021, after the last destination write. The native sample for the
-byte MOVE is at 277/017 and misses the new level. The pin transition
-and CPU sampling phase both need comparison, since simply recognizing
-the native transition at 277/017 would leave the pin timing different.
+277/021, after the last destination write. The baseline byte MOVE
+samples at 277/017 and misses the new level.
+
+A separate PAL A500 probe reproduces the four-CCK delay from the Agnus
+completion marker to Paula IPL across 12 area blits. The independent
+masked probe reads `INTREQR` with the blitter bit clear two CCK after
+completion and set at the first read at four CCK. The chipset correction
+publishes the request and its pin change together at the later clock.
+The CPU correction samples at the last denied operand slot when the
+MC68000 byte or word postincrement MOVE to a data register waits.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/09552801317c2610aff0a614f25f3c7b8a032531).
+[WinUAE 6.0.3 operand wait handling](https://github.com/tonioni/WinUAE/blob/6030/custom.cpp#L11955).
+
+Together the changes put the pin transition and the byte MOVE sample
+at 277/021. The interrupt stacks `$0BE0` at 277/029, and `BLTSIZE`
+`$3DC1` starts the third blit at 277/105 as in WinUAE. The captures
+agree on the timing and data of 4,133 transfers from the first blit to
+the first handler word. The debugger labels that word a data read and
+CopperScreen labels it an instruction fetch. A separate 12-phase IRQ
+fixture matches the latch delay. Its foreground phase and stacked
+return PCs still differ overall. The tests cover the PAL OCS probe,
+with physical hardware measurement and the other chipset profiles
+still open.
+
 The 135 settled selector reference images all match a native image
-one field earlier. Both complete routes preserve all 2,092 sampled
-framebuffers against the preceding CPU package.
+one field earlier. With both fixes, the standard and two alternate
+replays reach field 4,915 after visiting all 128 angles and preserve
+all 2,268 captured framebuffers against the preceding CPU package.
+The published Copper68k 1.5.24 pin also completes the selector replay
+with the chipset change. The matched interrupt trace uses the private
+development package `1.5.25-dev.waited-move-ipl.1`.
+
+All 12 new CPU sampling cases fail before the correction and pass
+after it. The focused CPU suite passes 818 tests. The Release
+solution builds and engine diagnostics pass 1,719 tests with seven
+optional tests skipped. Captures for the new probes are under
+`artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/blitter-ipl/`.
 
 Made in Croatia reaches its silent ending at field 34,000 with
 matching checkpoints and whole-run output fingerprint. Rampage reaches

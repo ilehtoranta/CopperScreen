@@ -93,6 +93,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private long _ciaATimedRequestCycle = long.MaxValue;
     private long _ciaBTimedRequestCycle = long.MaxValue;
     private long _nextInterruptPinEvaluationCycle = long.MaxValue;
+    private long _blitterInterruptLatchCycle = long.MaxValue;
     private readonly long[] _interruptRequestVisibilityCycles = new long[15];
     private long _interruptEnableVisibilityCycle = long.MaxValue;
     private ushort _cpuVisibleIntena;
@@ -476,6 +477,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _nextVerticalBlankLatchCycle = long.MaxValue;
         _nextCiaInterruptCycle = _ciaATimedRequestCycle = _ciaBTimedRequestCycle = long.MaxValue;
         _nextInterruptPinEvaluationCycle = long.MaxValue;
+        _blitterInterruptLatchCycle = long.MaxValue;
         Array.Fill(_interruptRequestVisibilityCycles, long.MaxValue);
         _interruptEnableVisibilityCycle = long.MaxValue;
         _cpuVisibleIntena = 0;
@@ -1066,6 +1068,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _nextDeviceCycle = long.MaxValue;
         _nextCiaInterruptCycle = _ciaATimedRequestCycle = _ciaBTimedRequestCycle = long.MaxValue;
         _nextInterruptPinEvaluationCycle = long.MaxValue;
+        _blitterInterruptLatchCycle = long.MaxValue;
         Array.Fill(_interruptRequestVisibilityCycles, long.MaxValue);
         _interruptEnableVisibilityCycle = long.MaxValue;
         _cpuVisibleIntena = 0;
@@ -1828,8 +1831,24 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         ScheduleInterruptRequestVisibility(bits, cycle + cpuVisibilityDelay);
     }
 
-    internal void LatchBlitterInterrupt(long cycle)
-        => LatchHardwareInterrupt(0x0040, cycle, cpuVisibilityDelay: 0);
+    internal void ScheduleBlitterInterrupt(long cycle)
+    {
+        if (IsAga)
+        {
+            LatchHardwareInterrupt(0x0040, cycle, cpuVisibilityDelay: 0);
+            return;
+        }
+
+        // Agnus completion precedes Paula's INTREQ latch and CPU IPL by four CCK.
+        // Settle a previous request due at this CCK before accepting a new one.
+        if (_blitterInterruptLatchCycle == cycle)
+            ApplyPendingInterruptVisibility(cycle);
+        System.Diagnostics.Debug.Assert(_blitterInterruptLatchCycle == long.MaxValue);
+        var latchCycle = cycle + 4 * LightweightClock.CpuCyclesPerColorClock;
+        _blitterInterruptLatchCycle = latchCycle;
+        _nextInterruptPinEvaluationCycle = Math.Min(_nextInterruptPinEvaluationCycle, latchCycle);
+        _nextDeviceCycle = Math.Min(_nextDeviceCycle, latchCycle);
+    }
 
     // Provisional digital-input visibility: register latch at the receiving
     // CCK, CPU IPL through the existing Paula 4-CCK path. Disk-specific
@@ -1906,7 +1925,14 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _interruptRequestVisibilityCycles[bit] = long.MaxValue;
         }
 
-        _nextInterruptPinEvaluationCycle = _interruptEnableVisibilityCycle;
+        if (_blitterInterruptLatchCycle <= cycle)
+        {
+            _blitterInterruptLatchCycle = long.MaxValue;
+            _registers.SetHardwareInterruptRequest(0x0040);
+            _cpuVisibleIntreq |= 0x0040;
+        }
+
+        _nextInterruptPinEvaluationCycle = Math.Min(_interruptEnableVisibilityCycle, _blitterInterruptLatchCycle);
         for (var bit = 0; bit < _interruptRequestVisibilityCycles.Length; bit++)
         {
             _nextInterruptPinEvaluationCycle = Math.Min(

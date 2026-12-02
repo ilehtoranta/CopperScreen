@@ -30,7 +30,6 @@ internal sealed class LightweightBlitter
     private const ushort DmaconMaster = 0x0200;
     private const ushort DmaconBlitter = 0x0040;
     private const ushort DmaconNasty = 0x0400;
-    private const ushort BlitterInterrupt = 0x0040;
     private const ushort Bltcon1LineMode = 0x0001;
     private const ushort Bltcon1SingleDot = 0x0002;
     private const ushort Bltcon1LineAul = 0x0004;
@@ -1579,7 +1578,7 @@ internal sealed class LightweightBlitter
 #if LIGHTWEIGHT_DIAGNOSTICS
         LastCompletionCycle = cycle;
 #endif
-        machine.LatchBlitterInterrupt(cycle);
+        machine.ScheduleBlitterInterrupt(cycle);
     }
 
     private void FinishTermination(long cycle, LightweightA500Machine machine)

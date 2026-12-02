@@ -670,7 +670,7 @@ public sealed class LightweightBlitterTests
         Assert.False(machine.BlitterStatusBusy);
         Assert.True(machine.BlitterActive);
         Assert.Equal(start + completionOffset, machine.BlitterLastCompletionCycle);
-        Assert.NotEqual(0, machine.Intreq & 0x0040);
+        Assert.Equal(aga ? 0x0040 : 0, machine.Intreq & 0x0040);
         Assert.Equal((ushort)0x1234, ReadWord(machine, DestinationD));
         Assert.Equal(start + 14, machine.BlitterPendingOutputCycle);
         machine.AdvanceHardwareTo(start + 14);
@@ -678,6 +678,11 @@ public sealed class LightweightBlitterTests
         Assert.Equal(DestinationD + 2, machine.GetBlitterPointer(LightweightRegisters.Bltdpth));
         Assert.False(machine.BlitterZero);
         Assert.Equal(start + 14, machine.BlitterLastTerminationCycle);
+        if (!aga)
+        {
+            machine.AdvanceHardwareTo(start + completionOffset + 4 * LightweightClock.CpuCyclesPerColorClock);
+            Assert.Equal(0x0040, machine.Intreq & 0x0040);
+        }
     }
 
     [Fact]
@@ -1580,6 +1585,26 @@ public sealed class LightweightBlitterTests
     }
 
     [Fact]
+    public void OcsCompletionReachesIntreqAndIplAfterFourColorClocks()
+    {
+        using var machine = new LightweightA500Machine();
+        ConfigureArea(machine, bltcon0: 0x0FCA);
+        WriteRegister(machine, LightweightRegisters.IntenaWrite, 0xC040);
+        EnableBlitter(machine, nasty: true);
+        _ = StartBlit(machine, 0x0046);
+
+        AdvanceUntilBlitterIdle(machine);
+        var latch = machine.BlitterLastCompletionCycle + 4 * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(latch - LightweightClock.CpuCyclesPerColorClock);
+        Assert.Equal(0, machine.GetCustomRegister(LightweightRegisters.Intreqr) & 0x0040);
+        Assert.Equal(0, machine.InterruptPinLevel);
+        machine.AdvanceHardwareTo(latch);
+        Assert.Equal(0x0040, machine.GetCustomRegister(LightweightRegisters.Intreqr) & 0x0040);
+        Assert.Equal(3, machine.InterruptPinLevel);
+        Assert.Equal(latch, machine.InterruptPinChangeCycle);
+    }
+
+    [Fact]
     public void DmaconrRetainsBusyOnTheOcsFillCompletionCck()
     {
         using var machine = new LightweightA500Machine();
@@ -1592,7 +1617,7 @@ public sealed class LightweightBlitterTests
         var completion = start + 22;
         machine.AdvanceHardwareTo(completion);
         Assert.Equal(completion, machine.BlitterLastCompletionCycle);
-        Assert.NotEqual(0, machine.Intreq & 0x0040);
+        Assert.Equal(0, machine.Intreq & 0x0040);
         Assert.Equal(0x4000, machine.GetCustomRegister(LightweightRegisters.Dmaconr) & 0x4000);
 
         machine.AdvanceHardwareTo(completion + LightweightClock.CpuCyclesPerColorClock);
@@ -1637,7 +1662,9 @@ public sealed class LightweightBlitterTests
         Assert.Equal(start + 14, machine.BlitterLastTerminationCycle);
         Assert.Equal(start + 14, machine.BlitterLastOutputCycle);
         Assert.Equal((ushort)0x9234, ReadWord(machine, DestinationD));
-        Assert.NotEqual(0, machine.Intreq & 0x0040);
+        Assert.Equal(0, machine.Intreq & 0x0040);
+        machine.AdvanceHardwareTo(start + 14 + 4 * LightweightClock.CpuCyclesPerColorClock);
+        Assert.Equal(0x0040, machine.Intreq & 0x0040);
     }
 
     [Fact]
