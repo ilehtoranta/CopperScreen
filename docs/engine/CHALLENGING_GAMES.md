@@ -2702,6 +2702,38 @@ bitmap, CPU fingerprint and hardware fingerprint. The output
 fingerprint was `0xD181917D5DD10635`; the runner reported no
 unsupported features.
 
+### Egyptian level 2 on Copper68k 1.5.24
+
+The original 756-input v5 recording reaches the same first level result with
+Copper68k 1.5.24. During the second level it misses the scout's turn and
+eventually times out. A scalar boot trace first sampled a different
+`TST.B (A0)` completion before the recording's first input. Both packages
+entered that instruction at motherboard cycle 6,526,324. It completed at
+6,526,335 with 1.5.23 and 6,526,332 with 1.5.24. The changed timing
+accounts for the operand read once. The trace establishes the earlier
+boot timing difference. It leaves the exact first missed input unlocated.
+
+The [level 2 v6 recording](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level2-v6.json)
+uses 1,476 inputs and includes practice restarts from the game's own
+controls. It sends a scout across both pools, releases the prisoners and
+brings the group to the exit. In the stepped run, the completed upper
+and lower bridges each match all 512 WinUAE 6.1 beta 24 samples at
+fields 46,666 and 48,869. The static walls match all 24,320 and 8,128
+samples, respectively.
+
+The unmodified `a950a4e` Release runner with Copper68k 1.5.24
+uses Kickstart 3.0, the original four SPS 0625 IPFs, a PAL A1200,
+a 68EC020, Alice, Lisa and 2 MiB Chip RAM. Run through field 60,000
+with `--boot-probe <directory> --boot-probe-interval 56013 --boot-probe-extended`.
+The result at field 56,013 reports all 21 saved and matches the
+1.5.19 and 1.5.23 result bitmap. Its SHA-256 is
+`38FEA5EFC20009DADA87CB816CDDB96EAECFDEDD2AA2F01426DC1E03D3DB8BFB`.
+Play Next Level reaches Egyptian Level 3 by field 60,000.
+The bitmap, Chip RAM, Slow RAM, PCM and machine JSON match the stepped
+run byte for byte at both fields. The final CPU, hardware and output
+fingerprints are `0x75DACAC71BDA4FAA`, `0xAB0CDA0DA1F582CB` and
+`0x5050C091E2A4E28A`. The runner reports no unsupported features.
+
 ### Egyptian level 3 rescue
 
 The original SPS 0625 disks continue from the Egyptian level 2 result
