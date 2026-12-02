@@ -1198,6 +1198,45 @@ Engine diagnostics pass 1,715 tests with seven optional tests skipped.
 The packages, both fixtures and replay evidence are under
 `artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/`.
 
+The aligned clear blit, VBlank poll and Copper jump expose a separate
+MC68000 interrupt timing difference in field 4,777. In both traces
+the replacement fetch for `MOVE.B (d16,A3),(d16,A2)` is at 226/218,
+the Copper asserts level one at 226/219, and the byte write is at
+226/220. Sampling at the replacement fetch lets the following
+`CLR.B` retire before interrupt entry. Both emulators now stack
+`$00123A` at 227/018 and acknowledge the interrupt at 227/043.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/7550fcf198db0ff4cb040a522cb56a12bba6662d).
+
+The standalone PAL A500 byte-write fixture uses a calibrated setup
+to place the fetch, Copper request and write at the same slots. Both
+run the same following instruction and stack the same relocated return
+address at 96/115. The CPU tests also cover aligned word writes. The
+standalone word replay reaches the request in different instructions,
+so its phase comparison remains open.
+
+The two later blit starts now lead by two and 33 CCK. The first
+remaining offset follows a Copper SKIP at the end of raster 228.
+WinUAE reserves 228/225 for a dummy cycle and accepts the CPU fetch at
+229/008. CopperScreen grants the same fetch at 228/225. The captures
+for both routes still cover all 128 angles and return to the selector.
+All 1,916 grid images and 176 alternate-route images match the
+preceding development package. The alternate route's settled animation
+phase still differs from WinUAE.
+
+Made in Croatia reaches field 34,000 silently on the MC68000 and
+MC68010. All 18 PCM captures match the preceding package on each
+profile. All 18 MC68010 images and 17 MC68000 images match. At field
+30,000, the MC68000 image, PC and chip memory differ from the
+preceding package. That image differs from WinUAE by 30,464 pixels
+instead of 30,466. Both packages match WinUAE's fields 32,000 and
+34,000 exactly.
+
+The Release solution build, 437 CPU tests and 1,715 engine diagnostic
+tests pass with the local development package. Four optional CPU tests
+and seven optional engine tests were skipped. The paired replays and
+standalone fixtures are under
+`artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/`.
+
 ### Copper68k 1.5.23 on the primary demo profiles
 
 CopperScreen at `a915f9c` pins the signed NuGet.org release, whose ten
