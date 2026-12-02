@@ -1084,6 +1084,15 @@ optional skips. The published package pin is 1.5.24. Evidence is under
 including `predecrement-unary/` for the corrected replay and the
 alternate WinUAE seed.
 
+For track 9 sectors 4–7, the three sector-header intervals are
+61,061, 60,838 and 61,061 CCK in both emulators. The alternate
+WinUAE seed also moves the `AUD0LEN=$0689` write and the all-channel
+DMA clear one field later. All 63 uniquely paired audio register
+writes in the two sampled windows move by one field. The alternate
+run saved the register trace and ended without a WAV, leaving the
+alternate-seed PCM lag unmeasured. The focused MC68000/MC68010
+and interpreter suite passes 1,026 tests with four optional skips.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
