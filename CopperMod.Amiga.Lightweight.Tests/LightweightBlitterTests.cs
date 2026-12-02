@@ -1049,9 +1049,13 @@ public sealed class LightweightBlitterTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AliceCpuAreaRestartAppliesModuloAfterSecondRetainedDestination(bool separateWidth)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AliceCpuAreaRestartAppliesModuloAfterSecondRetainedDestination(
+        bool separateWidth,
+        bool delayedThirdRefill)
     {
         using var machine = CreateAgaMachine();
         const uint cpuData = 0x40000;
@@ -1070,8 +1074,11 @@ public sealed class LightweightBlitterTests
 
         var start = WriteRegisterAt(machine, LightweightRegisters.Bltsize, 0x0050,
             64 * LightweightClock.CpuCyclesPerLine + 128 * cck);
-        // Recreate the matching WinUAE bus slots without a CPU timing trial.
-        (int Request, int Grant)[] cpuReads = [(4, 4), (10, 10), (14, 20), (26, 32), (36, 42), (46, 52)];
+        // The extra clock can fall on either refill in the WinUAE traces.
+        // Drive requests at the chipset boundary independently of CPU timing.
+        (int Request, int Grant)[] cpuReads = delayedThirdRefill
+            ? [(4, 4), (8, 10), (16, 22), (26, 32), (36, 42), (46, 52)]
+            : [(4, 4), (10, 10), (14, 20), (26, 32), (36, 42), (46, 52)];
         foreach (var (request, grant) in cpuReads)
         {
             var cycle = start + request;

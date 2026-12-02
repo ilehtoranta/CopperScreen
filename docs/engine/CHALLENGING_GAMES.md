@@ -1294,6 +1294,23 @@ DMA disabled. Changing the four delay instructions from NOP to
 `MOVEA.L A0,A0` preserves the respective bus sequence with DMA enabled.
 The warm probe with status polling also differs in the CPU read slot.
 
+The instrumented WinUAE 6.1 beta 24 build reproduced both measured
+eight-NOP bus schedules. The two-native-clock delay between
+consecutive opcode refills accumulates against the four-native-clock
+color clock. With zero native clocks carried into the second delay
+and two into the third, Alice grants the CPU at +4, +10, +22, +32,
++42 and +52 motherboard clocks from the first size write. With
+three native clocks carried into the second delay and one into the
+third, the third grant is at +20 and the other grants are the same.
+Both schedules occur before the restart write. The combined-size
+trace matches all 30 events in the published wide control. The
+split-size trace matches all 30 in the published exact-window
+control. The private CPU timing trial reproduces the +20 schedule.
+The Alice destination regression drives both request sequences
+through the restart for each size register and checks the retained
+destination writes. Engine diagnostics pass 1,724 cases with seven
+optional tests skipped. [WinUAE EC020 refill and chip-bus timing](https://github.com/tonioni/WinUAE/blob/3d21f8548e44d2d0336f8dde2eb21cac2e097d1c/newcpu.cpp#L8318-L8339)
+
 The Release build including the CPU restart correction reproduces the
 18,600-field original ZooL 2 replay on Copper68k 1.5.21 through 13%
 collected, with exact bitmap, Chip RAM, and machine-state matches at
