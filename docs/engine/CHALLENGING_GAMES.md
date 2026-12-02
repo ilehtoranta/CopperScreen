@@ -2235,6 +2235,27 @@ reproduced all five field-24,892 captures and the same three
 final fingerprints on the PAL A500. This checks that the
 shared bitplane path retains the OCS behavior on the route.
 
+#### Lower shaft and fire passage
+
+The [716-input lower-shaft replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-lower-shaft-v1.json)
+continues the same route through field 25,720. Hammer crawls under
+the overhang, descends both lower ladders and lands beside the fires
+with one life and 11 treasures remaining. Use the same PAL A500 and
+original SPS 2809 disk with `--frames 25720 --boot-probe <directory>`,
+`--boot-probe-interval 24892` and `--boot-probe-extended`.
+
+The `41a11f8` Release replay from reset matches the stepped runner's
+bitmap, Chip RAM, Slow RAM, PCM and machine snapshot byte for byte
+at fields 24,892 and 25,720. The final CPU, hardware and output
+fingerprints are `0x75228D32D04C8535`, `0x08D81BE945039662` and
+`0x2F6F88E9841D0DD4`. The run produced real PCM and reported no
+unsupported feature.
+
+WinUAE 6.1 beta 25 reproduced all 47 beta 24 PNGs from the earlier
+Trap Dance ladder checkpoint and the same joystick schedule. That
+reference comparison covers the earlier ladder animation. The new
+fire passage and the room exit still need a matched WinUAE run.
+
 #### MC68000 absolute-long JMP prefetch
 
 The original Kickstart 1.3 boot on the PAL A500 reads one word past
