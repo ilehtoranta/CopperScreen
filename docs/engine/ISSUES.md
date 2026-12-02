@@ -1490,6 +1490,54 @@ On that revision, the Release solution build passes with the published
 engine diagnostics with seven optional diagnostics skipped. Evidence is under
 `current-50239ab-audio-window/aligned-spindle/word-source/`.
 
+#### Rampage SWAP and EXT interrupt sampling
+
+On the MC68000, `SWAP`, `EXT.W` and `EXT.L` sample IPL when the
+queued successor opcode is selected, before the final queue refill.
+The focused test places an IPL edge inside the setup interval and
+delays that refill. All 12 baseline cases sample IPL at the delayed
+refill. All 12 pass with the correction across scalar and
+planned dispatches. [Copper68k change](https://github.com/ilehtoranta/CopperMod/commit/47247a5766b3b0dc52b8f44f68eccbe1598f0412),
+[WinUAE SWAP](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L38508-L38528),
+[WinUAE EXT.W](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L38890-L38912),
+[WinUAE EXT.L](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L39304-L39327).
+
+With the same 691 CCK diagnostic entry delay, the level-one
+interrupt after `SWAP D7` agrees with WinUAE. Both executions fetch
+`$02BF72` at raster 0 CCK 22 and start stacking `$02BF72` at CCK 32.
+The 173,102-transfer prefix before the uncaptured raster still
+matches. After that raster, the matching range grows by 603
+transfers to 21,955. At raster 6 CCK 78 both read `$040002` for
+`BCHG D1,(A4)` at `$02C1E8`. WinUAE refills at CCK 80 and writes at
+82. CopperScreen writes at 80 and refills at 82. The next regression
+fixture detects ordering failures in 148 of 168 cases for memory
+`BCHG`, `BCLR` and `BSET` with waited byte reads and successor fetches.
+
+Rampage reaches the credits at field 38,028 with active PCM and no
+unsupported operations. All 838 sampled screens match the native
+archive, and all 433 shared-viewport WinUAE comparisons match at the
+same fields. The final image, PCM and Chip RAM match the previous
+qualified replay. Three Slow RAM bytes differ. In the soundtrack
+transition window the ordinary and beam-aligned captures each differ
+from the previous build in the same four stereo frames, with matching
+field markers. The lag against WinUAE still changes by 961 samples
+across the quiet passage.
+
+Paired Hardwired runs with the prior package and the candidate both
+reach the silent `$03D308` ending at field 42,000 and CPU cycle
+5,968,040,156. All 13 sampled screens, the music callback tracker and
+the PCM field markers agree. Both runs produce 40,382,634 stereo
+frames, of which 401,194 differ in value. Across 99 changed audio
+windows, the measured lag relative to the control is at most three
+samples and the median waveform correlation is 0.99577.
+
+On engine revision `46d5965`, the Release solution build passes with
+published Copper68k 1.5.24. The local `1.5.25-dev.unary-ipl.1` package
+passes 1,149 selected CPU tests, 104 additional JIT and interrupt
+tests, and 1,726 engine diagnostics with seven optional diagnostics
+skipped. Evidence is under
+`current-50239ab-audio-window/aligned-spindle/swap-ipl/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
