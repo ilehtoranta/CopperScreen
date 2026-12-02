@@ -2166,6 +2166,22 @@ fingerprints are `0x125B911EEB4E3949`, `0xB2545F8E184A2902` and
 `0x3F5B221C72D9417A`. WinUAE gameplay comparison at the blue
 gate and the route to the room exit remain unverified.
 
+#### West ladder descent
+
+The [681-input replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/pp-hammer-sps2809-trap-dance-west-ladder-v1.json)
+continues the blue gate route on the original SPS 2809 disk and PAL
+A500. Use `--frames 24892 --boot-probe <directory> --boot-probe-interval 24892
+--boot-probe-extended`. P.P. Hammer jumps over the ladder opening
+and grabs the ladder on the way down. He reaches the lower corridor
+at field 24,892 with enough separation to move ahead of the guard.
+
+The unmodified `d461544` runner with Copper68k 1.5.24 matches the
+stepped replay's bitmap, Chip RAM, Slow RAM, PCM and machine state
+at field 24,892. The final CPU, hardware and output fingerprints are
+`0x0A38C517A5331C14`, `0x55BBD19CBC037982` and `0xB8699A12984716E9`.
+The runner reports no unsupported feature. The lower corridor and
+room exit still need a WinUAE gameplay comparison.
+
 #### MC68000 absolute-long JMP prefetch
 
 The original Kickstart 1.3 boot on the PAL A500 reads one word past
