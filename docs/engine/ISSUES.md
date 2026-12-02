@@ -1093,6 +1093,31 @@ run saved the register trace and ended without a WAV, leaving the
 alternate-seed PCM lag unmeasured. The focused MC68000/MC68010
 and interpreter suite passes 1,026 tests with four optional skips.
 
+The complete interrupt watches for the two WinUAE seeds agree on
+saved PC and SR at every aligned script field from 22,000 through
+23,595. Both cold handoff traces reset the countdown to six at
+raster 290 CCK 196 on script tick `$5A48`, clear audio DMA at
+291/218 on that tick, then restart it at 15/175 on tick `$5A4E`.
+The first 16 audio DMA transfers match by beam position, channel,
+address and data. Two cross-raster foreground polls in the earlier
+WinUAE and native captures share entry slots, at raster 310 CCK 214
+and 311 CCK 222. Both pairs agree on all operand and instruction
+transfer slots and on the next loop entry.
+
+A native replay control sets the parked floppy position once after
+reset, before motor activation. The same Copper68k `50239ab` build
+and original ADF boot at all eight sampled positions. Three alternate
+positions were replayed through field 24,110. At 591,149 CCK, the
+soundtrack window is byte-identical to the zero-position replay and
+its median lag changes from 1,294 to 333 stereo samples. At 354,689
+and 667,838 CCK, the countdown reset moves from script tick `$5A47`
+to `$5A48`, matching both WinUAE runs. Their median lags are constant
+across the transition at 333 and 2,256 stereo samples, respectively.
+The native soundtrack shift is sensitive to the boot phase. How the
+native and reference execution paths diverge before the initializer
+remains open. The phase controls, scripts and captures are in
+`seed-handoff/` under the current soundtrack capture directory.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
