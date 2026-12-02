@@ -2831,6 +2831,28 @@ checkpoints match the stepped run. Use `--boot-probe <directory>` and
 are `0x93399BF56BC991BA`, `0xBD410A050C9DE05E` and `0xCE4E022E7FD454A5`.
 The runner reports no unsupported features.
 
+The [level 3 v5 replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/lemmings-3-sps0625-egyptian-level3-v5.json)
+extends the 1.5.24 level 2 recording to 1,582 inputs. After a normal
+restart, the earlier level 3 inputs align with a shift of 25,295
+fields. At fields 62,348 and 63,295 the excavation and bridge captures
+each match all 102,400 sampled playfield pixels from historical fields
+37,053 and 38,000. Against WinUAE 6.1 beta 24, all 256 shaft samples
+and 248 of 256 bridge samples match. The eight bridge differences
+overlap the cursor.
+
+The unmodified `a950a4e` Release runner uses the same original SPS 0625
+disks and PAL A1200 profile. Run through field 67,945 with
+`--boot-probe <directory> --boot-probe-interval 65813 --boot-probe-extended`.
+The field 65,813 result reports all 21 saved and matches all 128,000
+sampled pixels from WinUAE. The full bitmap matches the earlier 21-rescue
+result with SHA-256
+`9985A9175D128EACA3E09C284691ABE1BB57DEEBDA7F353E5B1BF69ABFE6F88B`.
+Play Next Level reaches Egyptian Level 4 by field 67,945.
+The bitmap, Chip RAM, Slow RAM, PCM and machine JSON match the stepped
+run byte for byte at both fields. The final CPU, hardware and output
+fingerprints are `0x8FB5EC270AA9230A`, `0xCE36C7AAC8F273BE` and
+`0x4D1D381B00DB7882`. The runner reports no unsupported features.
+
 ### Egyptian level 4 rescue
 
 The SPS 0625 replay continues on the same PAL A1200 configuration. The
