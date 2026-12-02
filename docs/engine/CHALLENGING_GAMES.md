@@ -2694,6 +2694,24 @@ byte for byte from the interactive run. It completed 19,200 fields with
 CPU fingerprint `0x36DF525AA453F411`, hardware `0xE41EE2CD019C1402`
 and output `0x685BDAF306B0B8EF`. It reported no unsupported features.
 
+On Copper68k 1.5.24 the same 45-input recording stays in Egyptian
+Level 1. The recorded skill use fails to open the platform above the
+exit, so the subsequent mouse inputs never reach Level 2. A Release
+comparison held the runner, CPU package, CopperDisk, ROM, disks and
+inputs fixed and changed only the engine assembly from `617585f` to
+`41a11f8`. All 49 bitmaps, RAM dumps, PCM captures and machine snapshots
+match through field 19,200. Both runs end with CPU, hardware and output
+fingerprints `0xD6B6D734EF7F30F8`, `0x934942DE19D1EB4B` and
+`0x0BA150841ABD6F80`. The missed transition predates the Alice change.
+
+The `41a11f8` stepped replay used the verified Level 1 v4 inputs and
+selected Play Next Level after saving all 20. It reached Level 2 by
+field 19,147, scrolled right by 19,507 and returned left by 19,867.
+Against the same three WinUAE snapshots, the playfield matches 100,536,
+101,364 and 100,782 of 102,400 RGB samples. The wall band matches
+7,024, 7,040 and 7,040 of 7,040, respectively. The snapshots sample
+different points in the character and timer animation.
+
 ### Egyptian level 2 rescue
 
 A separate boot of the original SPS 0625 disks solved Egyptian level 2 on
