@@ -4453,6 +4453,36 @@ alignment need a phase-aligned comparison. Captures and the comparison
 script are under
 `artifacts/demo-accuracy/flexible-zoom/main-f5c6df5-selector-lead/blitter-ipl/hardwired-stock-input/`.
 
+The repeat computes a combined framebuffer and PCM checksum for each of
+42,000 fields. It reproduces both original cumulative output checksums and
+finds 1,062 differing field samples. The first is field 18,479. The
+longest consecutive interval is 23,293 through 23,957. The last
+difference is at field 34,743.
+
+The native bus traces agree through fields 18,476 to 18,478. At the
+next VERTB, level three appears at raster 0 CCK 1 on both builds. A
+`MOVE.W D0,2(A3)` has already written `$007D` to `$C76F58` on the
+preceding raster. The published package services VERTB after the MOVE
+and stacks `$C7873E` at CCK 16. The development package executes
+`CMP.W 4(A3),D1` first and stacks `$C78742` at CCK 22. The first Paula volume
+write of `$0030` moves from raster 2 CCK 157 to CCK 163.
+Exactly three PCM values and two stack-area bytes change in this field.
+The full framebuffer and Chip RAM remain byte-identical.
+
+A focused cold WinUAE trace finds the same `$007D` write on reference
+field 18,481 after VERTB, at raster 0 CCK 12. It stacks `$C7873E` at
+CCK 22. The matching native write is before VERTB at raster 312 CCK
+225. This phase difference leaves the displaced MOVE's polling point
+unresolved in the native scene comparison.
+
+The later native trace already has a CPU phase difference at the start
+of field 23,290, before the next sampled output difference at 23,293.
+At field 23,295 the images and Chip RAM match and 602 PCM values differ.
+The wider WinUAE debugger run stopped before this second window. The
+full-field comparison and bounded traces are in `field-digest/`,
+`field-18479-trace/` and `interrupt-reference-short/` under the stock-input
+capture.
+
 ## Storage benchmark follow-up, 2026-11-07
 
 - **LWA-HDF-002 — repaired synthetic read-ahead stream resumption:** after a
