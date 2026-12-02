@@ -1028,8 +1028,10 @@ On paired fields 23,477 and 23,479, the 36 transfers from `RTE`
 through the stacked PC read share the same slots and addresses.
 The following fetch uses `$02819E` in WinUAE and `$028D9A` in
 CopperScreen, following the different PCs saved at the interrupt.
-The source of the earlier phase difference and the timing of the
-polls that cross a raster boundary remain open.
+Each trace captures 12 complete polls crossing raster 310 or 311.
+The two with matching start slots, 310/214 and 311/222, match at
+every CPU transfer. The earlier phase difference remains open.
+The comparison is in `aligned-spindle/raster-crossings-comparison.log`.
 
 The wider diagnostic run through field 24,110 preserves all PCM
 and marker bytes from the uninstrumented capture. The retained
@@ -1322,7 +1324,7 @@ pin changes at CCK 10. Its `MOVEA.L D7,A4` at `$02C8C4` polls at
 CCK 13 and accepts the interrupt. At CCK 22, it stacks `$02C8C6`.
 WinUAE instead fetches `$02C8CA` in that slot and stacks `$02C8C8`
 at CCK 28. The reference register MOVEA handler polls before the
-successor refill. [WinUAE cycle-exact MOVEA](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L17649-L17667).
+successor refill on both the 68000 and 68010. [WinUAE 68000 MOVEA](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L99383-L99396) · [WinUAE 68010 MOVEA](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L17994-L18007)
 
 The entry-phase control improves the first 700 script ticks from
 374 to 381 matches by saved PC and SR. Its captured soundtrack
@@ -1330,6 +1332,32 @@ through field 24,110 is byte-identical to the ordinary run, with
 the same 961-sample change in lag. The first local CPU difference
 remains independently reproducible from the aligned trace. Evidence
 is under `aligned-spindle/` in the current soundtrack capture directory.
+
+The Copper68k correction samples register-to-address `MOVEA.W` and
+`MOVEA.L` at the queued opcode before fetching its successor. Four
+regression cases cover data and address register sources across the
+interpreter dispatch modes. Each previously sampled one bus cycle late.
+In the matched Rampage trace, the first MOVEA now samples at CCK 11
+and defers the interrupt to the next instruction. CopperScreen and
+WinUAE both stack `$02C8C8` at CCK 28 and match all 418 overlapping
+CPU transfers in the subsequent capture. The matching trace and
+baseline are in `aligned-spindle/movea-application-comparison.log`.
+[Copper68k source correction](https://github.com/ilehtoranta/CopperMod/commit/30bc36a18c26432bb3e1bac778bc0a2a8974a0d9)
+
+In paired ordinary cold boots, the candidate and the unmodified CPU
+source `a26f6e0` match all 481 saved checkpoints, all field markers,
+and all 1,033,646 captured stereo frames through field 24,110. The lag
+still changes from 1,294 to 333 stereo samples across the quiet passage
+against WinUAE. The comparison is in
+`aligned-spindle/movea-audio-comparison.log`.
+
+A Release runner using local Copper68k `1.5.25-dev.movea-ipl.1`
+reaches the credits at field 38,028 from an ordinary cold boot, with
+live PCM and no unsupported flags. The final image, that field's PCM,
+and both RAM snapshots match the unmodified CPU baseline byte for byte.
+The engine diagnostic suite passes 1,722 tests with seven optional
+tests skipped. The published CopperScreen package pin remains 1.5.24.
+The replay comparison is in `aligned-spindle/movea-credits-comparison.log`.
 
 ### Flexible Zoom on PAL OCS
 
