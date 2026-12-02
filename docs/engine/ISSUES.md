@@ -2130,6 +2130,24 @@ title and scene images follow their own field alignment.
 Captures and comparisons are under
 `artifacts/demo-accuracy/made-in-croatia/candidate-2aa402f/`.
 
+On `6503552` with published Copper68k 1.5.24, the expanded fixture
+matches all seventeen WinUAE return PCs on both profiles. Both cold
+replays reach `$030CAA` on field 34,000 with audio DMA and interrupts
+disabled. Both title cards and all fourteen ending images match the
+corresponding references. The full fixed-field comparison matches
+30 of 136 images on MC68000 and 19 of 136 on MC68010.
+
+Before the drive change-latch paths split, 211 ordered CIA-B writes
+match by value and ROM address. Most of the beam-position drift
+accumulates between the last `$FC49B6` write in field 105 and the
+first `$FEAA9C` write in field 166 of WinUAE and 167 of CopperScreen.
+The saved WinUAE state and the current native capture both show the
+ROM's nested `DBRA` wait at `$FC3130` on field 150. The reference has
+161,058 inner instructions left and CopperScreen has 201,776. This
+locates the phase difference before the change-latch check. The wait's
+entry phase and contention remain open. The captures and comparisons
+are under `artifacts/demo-accuracy/made-in-croatia/main-6503552-ipl-followup/`.
+
 ## Disk assumptions
 
 ### LWA-DISK-001 — Request sampling and slot ordering
