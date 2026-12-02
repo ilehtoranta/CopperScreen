@@ -1771,7 +1771,13 @@ prompt with torso 6 and legs 8 in window 26. The original
 wheel gives `09`. Entering that answer reached the title at
 field 4,200 and the options at 6,300. By field 10,500 ZooL
 was moving and firing in the opening Bulberry Hill stage.
-That capture has nonzero PCM and no unsupported report.
+The [844-input replay](../../CopperMod.Amiga.Lightweight.Runner/Workloads/zool2-sps0415-bulberry-hill-v9.json)
+continued to the published Stage 2 checkpoint at field 36,214 on
+`41a11f8`. The final bitmap, Chip RAM dump, empty Slow RAM dump,
+PCM and machine snapshot match the published captures byte for byte.
+The bitmap SHA-256 is
+`5F8E7040C552E8834ABE567095EE5E4DDD7EE82CA4A697D20BAAAFA75C081C7D`.
+The run produced nonzero PCM and reported no unsupported feature.
 
 The [NTSC long-line probe](../../scripts/generate-ntsc-line-latch-probe.ps1)
 isolates the length of the rollover line. Boot it with Kickstart 3.0 on
