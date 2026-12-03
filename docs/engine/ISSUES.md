@@ -5482,6 +5482,14 @@ Copper68k 1.5.24. Evidence is in `irq-prehistory/` and
 `absolute-long-move/` under the stock-input capture.
 [Shared CPU correction](https://github.com/ilehtoranta/CopperMod/commit/50239ab7662e475fcd683dc351e8114b5cea150f).
 
+## Planet Rocklobster PAL OCS replay
+
+The [2026-12-04 investigation](PLANET_ROCKLOBSTER_2026-12-04.md) completes
+30,000 fields on published Copper68k 1.5.24 and reaches the looping ending.
+It retains four unmatched standard WinUAE picture checkpoints. Full scene
+compatibility is established; complete pixel and hardware timing parity
+remain open. No engine timing correction is justified by these captures alone.
+
 ## Storage benchmark follow-up, 2026-11-07
 
 - **LWA-HDF-002 — repaired synthetic read-ahead stream resumption:** after a
