@@ -13,9 +13,9 @@ startup/recovery, physical keys/reset, CIA serial/CNT and timer-port/pin modes.
 It retains separate MCU, electrical and CIA pipeline accuracy boundaries.
 
 The [nonstandard-display slice](NONSTANDARD_OCS.md) adds HAM/BPU combinations and
-dual-playfield priority codes 5–7. Nonstandard blitter line widths remain rejected:
-the available emulator reference disagrees with the physical photograph, and the
-required transfer/register behavior has not been established.
+dual-playfield priority codes 5–7. Its blitter follow-up covers widths above two
+with all four channels disabled. Width one and other nonstandard line transfers
+still need verification against physical hardware.
 
 ## Implementation and verification sequence
 

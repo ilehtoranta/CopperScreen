@@ -64,6 +64,7 @@ internal sealed class LightweightBlitter
     private bool _bOnly;
     private bool _requiresDma;
     private bool _lineMode;
+    private bool _wideLineWithoutChannels;
     private bool _lineDraw;
     private bool _lineSingleDot;
     private bool _lineSud;
@@ -189,6 +190,7 @@ internal sealed class LightweightBlitter
         _bOnly = false;
         _requiresDma = false;
         _lineMode = false;
+        _wideLineWithoutChannels = false;
         _lineDraw = false;
         _lineSingleDot = false;
         _lineSud = false;
@@ -696,6 +698,7 @@ internal sealed class LightweightBlitter
         _useC = (bltcon0 & 0x0200) != 0;
         _useD = (bltcon0 & 0x0100) != 0;
         _areaRequestedChannels = (byte)((bltcon0 >> 8) & 15);
+        _wideLineWithoutChannels = _lineMode && width > 2 && _areaRequestedChannels == 0;
         _descending = !_lineMode && (bltcon1 & Bltcon1Descending) != 0;
         _pendingDescending = _descending;
         _directionVisibilityCycle = long.MaxValue;
@@ -709,16 +712,16 @@ internal sealed class LightweightBlitter
         _fillIdleFollowsDestination = _fillEnabled && _useD && !_useC;
         _bOnly = !_lineMode && !_useA && _useB && !_useC && !_useD &&
             !_fillEnabled;
-        // OCS line mode only runs its DMA sequence when C is enabled. The D
-        // enable bit does not suppress the physical destination write.
+        // Ordinary line transfers depend on C. Wide lines with no channels
+        // still need the master and blitter DMA enables to clock their counters.
         _requiresDma = _lineMode
-            ? _useC
+            ? _useC || _wideLineWithoutChannels
             : _useA || _useB || _useC || _useD;
         _widthWords = width;
-        if (_lineMode && _widthWords != 2)
+        if (_lineMode && _widthWords != 2 && !_wideLineWithoutChannels)
         {
             machine.ReportUnsupportedFeature(
-                "OCS line-mode BLTSIZE widths other than two are not modeled");
+                "Line-mode BLTSIZE width is unsupported with this channel configuration");
         }
         _height = height;
 
@@ -802,7 +805,9 @@ internal sealed class LightweightBlitter
         _lineSourceRowStride = _moduloC & ~1;
         // B-enabled lines split the two B reads around C and leave a free
         // clock after C and D. Ordinary lines retain four phases.
-        _phaseCount = _useB ? 6 : 4;
+        // With all channels off, each horizontal count still clocks two
+        // internal phases. The row update falls on the first of the last pair.
+        _phaseCount = _wideLineWithoutChannels ? 2 * _widthWords : _useB ? 6 : 4;
         // Ordinary OCS line DMA reads C five CCKs after BLTSIZE and
         // writes D two CCKs later. B-enabled and later Agnus paths retain
         // their existing startup until their phases are qualified.
@@ -1327,6 +1332,12 @@ internal sealed class LightweightBlitter
         long cycle,
         LightweightA500Machine machine)
     {
+        if (_wideLineWithoutChannels)
+        {
+            CompleteLineWithoutChannels(cycle, machine);
+            return;
+        }
+
         if (usesBus)
         {
             switch (channel)
@@ -1390,6 +1401,32 @@ internal sealed class LightweightBlitter
         AdvanceLinePixel(cycle, machine);
     }
 
+    private void CompleteLineWithoutChannels(long cycle, LightweightA500Machine machine)
+    {
+        _phaseIndex++;
+        if (_phaseIndex == _phaseCount - 1)
+        {
+            // With no C read there is no X or Y step. The final control phase
+            // still advances the texture, evaluates the held data and latches D.
+            _lineSign = _lineError < 0;
+            PublishLineTextureAndSign(machine, _lineIndex + 1);
+            var mask = (ushort)((_dataA & _firstWordMask & _lastWordMask) >> _lineBit);
+            if (ComputeLineMinterm(mask, _lineIndex + 1) != 0) _zero = false;
+            _pointerD = _pointerC;
+            machine.SetBlitterPointerFromDma(LightweightRegisters.Bltdpth, _pointerD);
+        }
+        else if (_phaseIndex == _phaseCount)
+        {
+            _phaseIndex = 0;
+            _rowY = ++_lineIndex;
+            if (_lineIndex == _lineLength)
+            {
+                PublishMainCompletion(cycle, machine);
+                FinishTermination(cycle, machine);
+            }
+        }
+    }
+
     private void AdvanceLinePixel(long cycle, LightweightA500Machine machine)
     {
         _lineIndex++;
@@ -1402,12 +1439,7 @@ internal sealed class LightweightBlitter
             var bltcon0 = machine.GetCustomRegister(LightweightRegisters.Bltcon0);
             bltcon0 = (ushort)((bltcon0 & 0x0FFF) | (_lineBit << 12));
             machine.SetBlitterDataFromDma(LightweightRegisters.Bltcon0, bltcon0);
-            var bltcon1 = machine.GetCustomRegister(LightweightRegisters.Bltcon1);
-            var nextShiftB = (_shiftB - _lineIndex) & 0x0F;
-            bltcon1 = (ushort)((bltcon1 & (0x0FFF & ~Bltcon1LineSign)) |
-                (nextShiftB << 12) |
-                (_lineSign ? Bltcon1LineSign : 0));
-            machine.SetBlitterDataFromDma(LightweightRegisters.Bltcon1, bltcon1);
+            PublishLineTextureAndSign(machine, _lineIndex);
             PublishMainCompletion(cycle, machine);
             FinishTermination(cycle, machine);
             return;
@@ -1415,6 +1447,15 @@ internal sealed class LightweightBlitter
 
         _phaseIndex = 0;
         PrepareLinePixel();
+    }
+
+    private void PublishLineTextureAndSign(LightweightA500Machine machine, int nextLine)
+    {
+        var control = machine.GetCustomRegister(LightweightRegisters.Bltcon1);
+        var shiftB = (_shiftB - nextLine) & 0x0F;
+        control = (ushort)((control & (0x0FFF & ~Bltcon1LineSign)) |
+            (shiftB << 12) | (_lineSign ? Bltcon1LineSign : 0));
+        machine.SetBlitterDataFromDma(LightweightRegisters.Bltcon1, control);
     }
 
     private void PrepareLinePixel()
@@ -1697,6 +1738,8 @@ internal sealed class LightweightBlitter
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private AreaChannel GetLinePhaseChannel(int index)
     {
+        if (_wideLineWithoutChannels) return AreaChannel.Idle;
+
         if (_useB)
         {
             return index switch

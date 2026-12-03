@@ -1,8 +1,8 @@
 # Nonstandard OCS display and line-mode investigation — 2026-09-20
 
-The display portion is implemented. Nonstandard blitter line widths are **not
-complete** and remain explicitly rejected. This record does not certify complete
-OCS emulation or transfer the previous keyboard/CIA performance exceptions.
+The display portion is implemented. The December follow-up also covers line
+widths above two with all four blitter channels disabled. The September
+measurements retain their original display-only scope.
 
 ## Display behavior
 
@@ -57,7 +57,7 @@ hires plane counts. Existing timing tests retain their original authority. Exact
 HAM hold reset at HBLANK/DIW, held colour across resolution/mode transitions, and
 sprite/control phases still require physical evidence; see [ISSUES](ISSUES.md).
 
-## Why line widths remain open
+## September line-mode investigation
 
 The [Commodore line-mode contract](https://amigadev.elowar.com/read/ADCD_2.1/Hardware_Manual_guide/node0128.html)
 requires width two and does not specify the other encodings. The pinned
@@ -73,13 +73,42 @@ the width-one stripe and nonordinary line details. Thus matching that emulator
 reference would validate the wrong behavior. Legacy's available implementation
 also advances ordinary four-phase pixels and does not supply a width oracle.
 
-The guard has **not** been removed and no guessed width multiplier or image-specific
-workaround was added. Needed next: a physical RAM/register/transfer capture for
+The September trial retained the execution guard. Width one and other
+nonstandard transfer cases need a physical RAM/register/transfer capture for
 widths 1, 3 and 0 (=64), with controlled initial C/D latches, masks, A/B/C enables
-and single-dot state. It must distinguish C-read repetition, address/error steps,
-first/last-word control and completion/IRQ timing. Published photographs alone do
-not resolve those states. These two bypass runs are failed compatibility evidence,
-not successful native validation or performance samples.
+and single-dot state. The capture needs to distinguish C-read repetition,
+address/error steps, first/last-word control and completion/IRQ timing.
+
+## December 3, 2026 follow-up
+
+Lemmings on the PAL A500 with CopperStart Mini starts a width-three line with
+`BLTCON0=$0000`, `BLTCON1=$0101` and DMA master disabled during field 1239.
+Lotus Turbo Challenge 2 on the stock PAL A500+ starts a width-four line with
+`BLTCON0=$00B0` and `BLTCON1=$4E75` during fields 558 with Kickstart 2.04 and
+770 with Mini. All three writes have A, B, C and D disabled.
+
+These wider channel-disabled lines clock two internal phases per horizontal
+count when master and blitter DMA are enabled. The last pair advances the
+texture, evaluates zero status from the held data and latches the C address
+into D. Completion follows the final phase and uses the existing Paula
+interrupt path. The row issues no Chip RAM transfers. The model follows
+the [WinUAE 6.0.3 line channel selection](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/blitter.cpp#L1182-L1229)
+and [line control and output phases](https://github.com/tonioni/WinUAE/blob/857f48fcb09399d4d95527e29a2fdeaedb41f827/blitter.cpp#L1591-L1624).
+
+The focused blitter suite passed 154 cases. New cases cover OCS and ECS
+width-three and width-four timing, the DMA enable gate, zero status, the
+D pointer latch, unchanged Chip RAM and interrupt visibility. The Release
+solution built with zero warnings. Physical timing remains unverified.
+
+| Replay | Observed result |
+| --- | --- |
+| Lemmings, PAL A500, Mini | Passed the line-mode stop. Remained in the loader and stopped at field 8618 on active `DSKLEN` reprogramming without cancellation. Moving the first mouse click earlier led to a different unsupported line configuration at field 882. |
+| Lemmings, PAL A500, Kickstart 1.3 | Reached Fun 1. Final CPU, hardware and output fingerprints matched the release replay. |
+| Lotus Turbo Challenge 2, PAL A500+, Mini and Kickstart 2.04 | Bounded replays completed the former stop fields with no unsupported feature. Longer runs stalled at startup, including with the prior engine's diagnostic continuation past the line-width stop. |
+| Lotus Turbo Challenge 2, PAL A500, Mini and Kickstart 1.3 | Both completed 12,400 fields. Captures show the player driving the first race and the speed and score changing. |
+
+Width one, wider lines with transfer channels enabled and live line-mode
+reprogramming remain outside this correction.
 
 ## Validation and performance
 

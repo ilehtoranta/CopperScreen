@@ -314,7 +314,7 @@ completeness claim; undocumented combinations are separate from ordinary mode su
 | Area | Missing implementation |
 | --- | --- |
 | Beam and synchronization | VHPOSW and VPOSW beam repositioning beyond LOF; external genlock source/pulse qualification and physical display synchronization. ERSY absent-source hold/recovery is implemented as a bounded first slice; see LWA-VIDEO-009. |
-| Nonstandard display and blitter modes | HAM/BPU combinations and priority codes 5–7 have a bounded display implementation. Line-mode BLTSIZE widths other than two remain explicitly rejected: hardware photographs contradict the available emulator reference. See [the investigation](NONSTANDARD_OCS.md). |
+| Nonstandard display and blitter modes | HAM/BPU combinations and priority codes 5–7 have a bounded display implementation. Line mode supports widths above two with all four channels disabled. Width one and other nonstandard combinations remain rejected. See [the investigation](NONSTANDARD_OCS.md). |
 | Disk-controller edge behavior | Active DSKLEN reprogramming without cancellation, WORDSYNC changes while waiting for first sync, FIFO overrun behavior and simultaneous selected read streams. Preserved-track writes and fully physical write splices/precompensation are absent. |
 | A500 board I/O | Digital keyboard startup/recovery, physical key state/reset chord, CIA serial/CNT and timer-port modes are implemented. MCU scan/debounce, reset electrical timing and CIA silicon pipelines remain unverified. Host parallel transports remain separate. |
 | Undocumented bus data | The 227-CCK wrap-dummy bus-data case remains explicitly unsupported. |
@@ -5067,7 +5067,7 @@ it is not an outstanding performance defect.
 ## Explicit scope gaps
 
 Dual-playfield HAM and priority codes 5–7 now have bounded decoding coverage.
-Nonstandard line-mode BLTSIZE widths other than two are also rejected. The
+Line-mode width one and widths above two with any channel enabled remain rejected. The
 2026-09-17 collision/UART gaps now have implementations and focused/native
 coverage. Their original OCS candidate and later candidates have separate scoped
 performance decisions in [PERFORMANCE.md](PERFORMANCE.md); physical verification

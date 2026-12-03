@@ -303,9 +303,10 @@ lores/hires and interlaced fields. It reuses the existing DMA and shifter pipeli
 Dual-playfield HAM and priority codes 5–7 are modeled, including selected-field
 colour blanking without changing raw opacity. Low-plane HAM uses palette codes;
 BPU=7 fetches four lores planes while retaining the six physical display latches.
-Hires BPU above four disables bitplanes. Nonstandard line-mode widths remain
-rejected; see the [evidence and limits](../docs/engine/NONSTANDARD_OCS.md). CLXCON/CLXDAT
-implement playfield and sprite collisions, including CPU read-clear strobes.
+Hires BPU above four disables bitplanes. Line mode supports widths above two
+when all four channels are disabled. See the [evidence and limits](../docs/engine/NONSTANDARD_OCS.md).
+CLXCON/CLXDAT implement playfield and sprite collisions, including CPU read-clear
+strobes.
 See the [display contract](../docs/engine/ARCHITECTURE.md#dual-playfield-output).
 
 Paula UART exposes owner-thread `SetSerialReceivePin` and `SerialTransmitHigh`,

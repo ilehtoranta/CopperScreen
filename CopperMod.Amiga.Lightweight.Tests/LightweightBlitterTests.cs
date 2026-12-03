@@ -2167,8 +2167,10 @@ public sealed class LightweightBlitterTests
         }
     }
 
-    [Fact]
-    public void NoncanonicalLineWidthIsReportedInsteadOfSilentlyAccepted()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void NoncanonicalLineWidthWithActiveChannelsIsReported(int width)
     {
         using var machine = new LightweightA500Machine();
         ConfigureLine(
@@ -2177,11 +2179,77 @@ public sealed class LightweightBlitterTests
             rowStride: 0x20,
             bltcon1: 0x0001);
         EnableBlitter(machine, nasty: true);
-        _ = StartBlit(machine, 0x0041);
+        _ = StartBlit(machine, (ushort)(0x0040 | width));
 
         Assert.Equal(
-            "OCS line-mode BLTSIZE widths other than two are not modeled",
+            "Line-mode BLTSIZE width is unsupported with this channel configuration",
             machine.UnsupportedActiveFeature);
+    }
+
+    [Theory]
+    [InlineData(3, false)]
+    [InlineData(4, true)]
+    public void WideLineWithNoChannelsClocksEveryWordWithoutDmaTransfers(int width, bool ecsAgnus)
+    {
+        using var machine = new LightweightA500Machine(new LightweightA500Configuration
+        {
+            AgnusModel = ecsAgnus ? LightweightAgnusModel.Mos8375Pal2M : LightweightAgnusModel.Mos8371,
+            ChipRamBytes = ecsAgnus ? 1024 * 1024 : 512 * 1024,
+            SlowRamBytes = ecsAgnus ? 0 : 512 * 1024
+        });
+        const ushort sentinel = 0xA55A;
+        ConfigureLine(machine, DestinationD, rowStride: 0x20, bltcon1: 0x0011, channelMask: 0);
+        WriteRegister(machine, LightweightRegisters.Bltcon0, 0xF0FF);
+        WritePointer(machine, LightweightRegisters.Bltcpth, SourceC);
+        WriteWord(machine, DestinationD, sentinel);
+        WriteWord(machine, SourceC, sentinel);
+        EnableBlitter(machine, nasty: true);
+        var start = StartBlit(machine, (ushort)(0x0040 | width));
+
+        Assert.Null(machine.UnsupportedActiveFeature);
+        var lineEnd = start + (ecsAgnus ? 8 : 6) + width * 4;
+        machine.AdvanceHardwareTo(lineEnd - 4);
+        Assert.True(machine.BlitterStatusBusy);
+        Assert.True(machine.BlitterZero);
+        Assert.Equal(DestinationD, machine.GetBlitterPointer(LightweightRegisters.Bltdpth));
+
+        machine.AdvanceHardwareTo(lineEnd - 2);
+        Assert.True(machine.BlitterStatusBusy);
+        Assert.False(machine.BlitterZero);
+        Assert.Equal(SourceC, machine.GetBlitterPointer(LightweightRegisters.Bltdpth));
+
+        machine.AdvanceHardwareTo(lineEnd);
+        Assert.False(machine.BlitterStatusBusy);
+        Assert.Equal(lineEnd, machine.BlitterLastCompletionCycle);
+        Assert.Equal(long.MinValue, machine.BlitterLastOutputCycle);
+        Assert.Equal((ushort)0xF0FF, machine.GetCustomRegister(LightweightRegisters.Bltcon0));
+        Assert.Equal((ushort)0xF011, machine.GetCustomRegister(LightweightRegisters.Bltcon1));
+        Assert.Equal(sentinel, ReadWord(machine, DestinationD));
+        Assert.Equal(sentinel, ReadWord(machine, SourceC));
+
+        machine.AdvanceHardwareTo(lineEnd + 7);
+        Assert.Equal(0, machine.Intreq & 0x0040);
+        machine.AdvanceHardwareTo(lineEnd + 8);
+        Assert.Equal(0x0040, machine.Intreq & 0x0040);
+    }
+
+    [Fact]
+    public void WideLineWithNoChannelsWaitsForDmaEnable()
+    {
+        using var machine = new LightweightA500Machine();
+        ConfigureLine(machine, DestinationD, rowStride: 0x20, bltcon1: 0x0001, channelMask: 0);
+        var start = StartBlit(machine, 0x0043);
+
+        machine.AdvanceHardwareTo(start + 48);
+        Assert.True(machine.BlitterActive);
+        Assert.Equal(long.MinValue, machine.BlitterLastCompletionCycle);
+        Assert.Equal(0, machine.Intreq & 0x0040);
+
+        EnableBlitter(machine, nasty: true);
+        AdvanceUntilBlitterIdle(machine);
+        Assert.Null(machine.UnsupportedActiveFeature);
+        Assert.True(machine.BlitterLastCompletionCycle > start + 48);
+        Assert.Equal(long.MinValue, machine.BlitterLastOutputCycle);
     }
 
     [Fact]
