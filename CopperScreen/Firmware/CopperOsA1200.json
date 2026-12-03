@@ -1,23 +1,53 @@
 {
-  "SeedId": "copperos-a1200-desktop-2026-10-26-exec-preemption.10",
+  "SeedId": "copperbench-copperzoid-itch-rc2",
   "Bytes": 8388608,
-  "Sha256": "dc597fa79c5479d43e98abdedfcb885056f9c22affa161126ff1b27c39c3cfa7",
+  "Sha256": "aa6f7c315018a4841c0739a7d1f9ece310f3442d4c61bc123ee017f444107f61",
   "Startup": "C:Desktop",
   "Files": [
     {
+      "Sha256": "4e0671c399da59698d49f90afa02c24e5da2027af3a47a938cbe99c016191632",
       "Path": "C/Desktop",
-      "Bytes": 652,
-      "Sha256": "e65f035777175b707be457ba58b833c27849918243de2bb2210c532ac10b328a"
+      "Bytes": 708
     },
     {
+      "Sha256": "235363e09ad4356cceb21c03c50eac94c5d848d246e92e3f73b6298befdc39a2",
       "Path": "L/CopperHome",
-      "Bytes": 41500,
-      "Sha256": "9bae9c1537ec95e7dbc4d8dc71318042e00b6918875542412b9ae7e293fe42a2"
+      "Bytes": 39072
     },
     {
+      "Sha256": "49dae67736a359a0ff71ad7432f9adc395dcb4901ac3ab7bfb8c58cde91c5193",
       "Path": "L/CopperGUI",
-      "Bytes": 257312,
-      "Sha256": "bed9a6606772887e3fa0a8f15be3ea8e297d330f395cfa9cb686a49f2791f615"
+      "Bytes": 319520
+    },
+    {
+      "Sha256": "950565bd7df9cb6e4ec6c08cafa9cde5f3250b5fdb0d1bd31165868a014c1413",
+      "Path": "Games/Copperzoid/Copperzoid",
+      "Bytes": 40328
+    },
+    {
+      "Sha256": "9f381c8a436adb744da1150f6152a056dbe4fe7f882089944285661180fae607",
+      "Path": "Games/Copperzoid/Scenery",
+      "Bytes": 97654
+    },
+    {
+      "Sha256": "198e98c9f01d0229eb144943ce00f5ca778f9d47870ebd8ed3493b53b2d4adb7",
+      "Path": "Games/Copperzoid/Workshop",
+      "Bytes": 8212
+    },
+    {
+      "Sha256": "62b14867e4e79d50673d2f7474335229f54c478f56d2a910235e1953c6d29206",
+      "Path": "Games/Copperzoid/Score.A",
+      "Bytes": 92
+    },
+    {
+      "Sha256": "62b14867e4e79d50673d2f7474335229f54c478f56d2a910235e1953c6d29206",
+      "Path": "Games/Copperzoid/Score.B",
+      "Bytes": 92
+    },
+    {
+      "Sha256": "691810d86d696a93b232fde6ed3a96a671b7f95b793cfa179bdf533af548a390",
+      "Path": "S/Startup-Sequence",
+      "Bytes": 10
     }
   ]
 }

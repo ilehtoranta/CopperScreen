@@ -1,6 +1,6 @@
 # CopperScreen and Copperzoid
 
-Install CopperScreen from the itch.io desktop app to receive updates. If you downloaded the ZIP from the website, extract the whole archive and run `CopperScreen.exe`. Use **More → Check for updates** or visit the CopperScreen itch.io page. Extract each new ZIP into a fresh folder.
+Install CopperScreen from the itch.io desktop app to receive updates. If you downloaded the ZIP from the website, extract the whole archive and run `CopperScreen.exe`. Visit the CopperScreen itch.io page to check for a newer ZIP. Extract each new ZIP into a fresh folder.
 
 ## Play Copperzoid
 

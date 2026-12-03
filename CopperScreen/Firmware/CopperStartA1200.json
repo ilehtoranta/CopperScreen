@@ -1,10 +1,10 @@
 {
-  "qualificationId": "diskboot-2026-11-05-a1200-full-filesystems.2",
-  "producerCommit": "395753337557b72b2c093adb01776fe4556bc712",
+  "qualificationId": "copperscreen-itch-1.2.2-2026-12-03",
+  "producerCommit": "c3fe71def254dd9e019b852efc38530170bb5a7e",
   "bytes": 1048576,
-  "sha256": "269c41ee42f89859769be7f171f7d18c0528bb5c1c38efbe25ecf1f16a380962",
-  "requirements": "PAL A1200, 68EC020 interpreter, Alice/Lisa, 2 MiB Chip RAM, no slow/Fast RAM. One DD/HD OFS/FFS DF0 disk and/or one existing OFS/FFS/SFS/SFS2 HDF on unit 0 (explicit partitions or RDB). Native read/write and quick formatting for DOS0/DOS1, SFS0 and SFS2; DOS2-DOS5 remain read-only. No RTC, RTG or shared folders. Paired 1 MiB image: 512 KiB E00000 filesystem extension followed by the 512 KiB F80000 reset ROM with graphics.",
-  "evidence": "docs/COPPERSTART_FULL_FILESYSTEMS_V2_2026-11-05.md",
-  "producerSourceSnapshot": "Development Full ROM pair from artifacts/full-filesystems-v2-20261105/rom-full-v5 and its frozen source/input hashes. Maintained CopperFS OFS/FFS/SFS/SFS2 formatters are source-linked; the existing SFS engines remain the pinned CopperSFS dependency. CSEE/15 supplies the shared filesystem task, SFS/SFS2 and native DOS client service. One mount state, ordinary guest Exec/device I/O and ROM-resident routine bodies. Qualification and limits: docs/COPPERSTART_FULL_FILESYSTEMS_V2_2026-11-05.md. No package/ROM publication or throughput qualification.",
+  "sha256": "af5dc7944a5ac1f49bb77d1a8440d0087e4610fd529134d4b8f37ea6808804ce",
+  "requirements": "Universal Full for PAL A500, A500+, A1200 and CD32. The 1.2.2 itch.io bundle uses a double-density FFS floppy, the CopperBench FFS HDF, and the Copperzoid CD32 ISO.",
+  "evidence": "docs/ITCH_RELEASE.md",
+  "producerSourceSnapshot": "CopperStart c3fe71def254dd9e019b852efc38530170bb5a7e, CopperSharp68k 38e9d76aaae17eb365576e8dabeaeee1cd470f22, CopperFS 9a52c7562b7477abf4772a8ab7f731bf316603d9 and CopperOS 3ba5a0e7e93698040d32508d9aa938b959673154. Universal Full release build with the CSUN SFS2 write policy.",
   "fileSystemProfile": "Full"
 }

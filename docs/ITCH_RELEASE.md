@@ -6,7 +6,7 @@ The paid Windows x64 download includes CopperStart Full, CopperOS and Copperzoid
 
 Build the Universal Full ROM with CopperStart's `build/Build-DiskBootRom.ps1 -Universal`. Build the matching CopperOS desktop payloads and keep their native replay results with the exact ROM and GUI hashes. Use CopperStart's `build/Build-Cd32Nonvolatile.ps1 -ArtifactRoot <new-output-directory> -Python <python>` to produce the EEPROM library.
 
-In AmigaSoftware, the Copperzoid build accepts `-CopperStartOnly`, `-ApplicationDirectory` and `-Cd32Output` for the release floppy, native desktop files and CopperStart CD32 disc. Pass the library binary with `-Cd32NonvolatileLibrary`. The disc builder uses `pycdlib` 1.22.0 and adds a CopperStart boot record made for this disc. The sound effects are generated from tones and noise by the asset builder. The stock ROMs and third-party disc used in local testing stay out of the bundle.
+In AmigaSoftware, the Copperzoid build accepts `-CopperStartOnly`, `-ApplicationDirectory` and `-Cd32Output` for the double-density FFS release floppy, native desktop files and CopperStart CD32 disc. Pass the library binary with `-Cd32NonvolatileLibrary`. The disc builder uses `pycdlib` 1.22.0 and adds a CopperStart boot record made for this disc. The sound effects are generated from tones and noise by the asset builder. The stock ROMs and third-party disc used in local testing stay out of the bundle.
 
 Use the desktop manifest and game files to create a fresh FFS image candidate:
 
@@ -34,6 +34,24 @@ The staging folder and direct ZIP include the launch manifest and game media. In
 Use the same `windows-x64` channel on every release. Set `--userversion` to the numeric CopperScreen release version in the build. With a project URL in the form `https://owner.itch.io/project`, the packaged app offers **More → Check for updates**. This command queries itch.io only when selected and offers to open the store page. A private itch.io project cannot serve the public version query. [itch.io build and update guidance](https://itch.io/docs/butler/pushing.html#looking-for-updates)
 
 Add only replayed CD32 titles and tested ADF/HDF operations and configurations to the listing. Include installation instructions, screenshots from the candidate, the price and the support contact. Confirm the buyer distribution terms for the CopperStart, CopperOS and Copperzoid material with the release owner.
+
+## CopperScreen 1.2.2 native Copperzoid replays
+
+The Universal Full ROM was built with the CSUN SFS2 write policy. Its reset bank shows a floppy loading message and preserves the CD32 startup script's seek result on the 68EC020. The release floppy uses the same game and data files as the RC4 floppy in a DOS1 filesystem. The HDF and CD32 ISO use the RC4 seeds.
+
+| PAL profile | Observed behavior |
+| --- | --- |
+| A500 | The FFS floppy showed the loading message and title. Escape opened the guest menu, Return relaunched the game, and play scored 50 points. |
+| A500+ | The FFS floppy showed the loading message and title. Escape opened the guest menu, Return relaunched the game, and play scored 50 points. |
+| A1200 | CopperBench launched Copperzoid, Escape returned to the desktop, and a second launch reached play and scored 50 points. |
+| CD32 | The ISO reached the game, Blue opened the disc menu, Red relaunched it, and play scored 50 points. |
+
+| Release input | SHA-256 |
+| --- | --- |
+| CopperStart Universal Full ROM | `AF5DC7944A5AC1F49BB77D1A8440D0087E4610FD529134D4B8F37EA6808804CE` |
+| Copperzoid ADF | `43C57E4BEBD9DE4478CD5F9AD070690BE2DD7710B5E4F25049B75655A7891A2A` |
+| CopperOS HDF | `AA6F7C315018A4841C0739A7D1F9ECE310F3442D4C61BC123EE017F444107F61` |
+| Copperzoid ISO | `426C0306B631A253069E0D8A019F73D012CE81238FFB3CDD2762ADC2F52146FD` |
 
 ## CD32 persistence qualification
 
