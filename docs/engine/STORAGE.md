@@ -144,6 +144,37 @@ write protection 28, backing I/O failure 20), correcting Legacy's mismatched
 numeric constants. Whole ranges are checked before transfers; sector staging
 preserves completed-byte counts on an I/O failure.
 
+Synchronous raw HDF commands check the backing-file extent once per request.
+Reads reuse the stream cursor and its existing buffer. On Windows and 64-bit
+Linux and macOS, multi-sector writes send the validated contiguous guest RAM
+range to the backing file in one positional request. A short write or a range
+rejection uses the returned byte count to preserve the completed sector prefix
+and resolves the remaining range in order. A failure reports only complete
+512-byte sectors in `io_Actual`. The guest completion stays at the same cycle.
+VHD mapping and fault-injection hooks use the existing sector APIs. Update,
+Flush and disposal still request durable host synchronization.
+
+A same-clock `devtest` 2.0 comparison used PAL A1200, a 68040, 16 MiB Fast RAM,
+and identical disposable 1 GiB raw hardfiles. Against `c1f6acf`, the serial
+2,000-field Windows diagnostic reduced wall time from 119.08 to 93.40 seconds
+in the interpreter and from 254.63 to 185.39 seconds with JIT. Process CPU time
+fell from 62.98 to 42.08 seconds and from 152.66 to 94.84 seconds, respectively.
+Both pairs reproduced the guest logs, final machine fingerprints and final
+hardfile bytes. Wall times include boot and trailing fields on a busy host.
+
+The multi-sector write follow-up used two quiet, alternating pairs per mode at
+28.37516 MHz on a Ryzen 5 5600X. The baseline was `ca26c4c` with the single-sector
+raw I/O change described above. Both builds used Copper68k 1.5.20.
+The interpreter `devtest` window went from 11.46 to 7.16 seconds and from
+11.72 to 6.92 seconds. JIT went from 35.03 to
+21.84 seconds and from 34.26 to 21.34 seconds. Full 2,000-field runs improved
+by 16.1-16.6% in the interpreter and 21.4-23.6% with JIT. Each pair matched
+all six guest transfer rates, the full guest log, and both final disk images.
+Interpreter endpoint fingerprints matched. JIT endpoints varied by 30-40
+motherboard cycles between repeats of the same build and by -10 and +60
+cycles between paired builds. The locked-sector regression verifies error 20,
+one completed sector in `io_Actual`, and the same guest completion cycle.
+
 Gateways use the existing pinned Copper68k API and run synchronously on the machine
 owner. `IO_QUICK` completes without ReplyMsg. Non-quick completion returns through
 a guest thunk that executes Exec ReplyMsg normally, preserving the caller's A6

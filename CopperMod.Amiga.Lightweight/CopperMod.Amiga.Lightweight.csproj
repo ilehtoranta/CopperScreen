@@ -14,7 +14,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/ilehtoranta/CopperScreen</RepositoryUrl>
-    <CopperDiskBoundaryVersion Condition="'$(CopperDiskBoundaryVersion)' == ''">3.0.1-dev.1</CopperDiskBoundaryVersion>
+    <CopperDiskBoundaryVersion Condition="'$(CopperDiskBoundaryVersion)' == ''">3.0.1-dev.3</CopperDiskBoundaryVersion>
     <LightweightDiagnostics Condition="'$(LightweightDiagnostics)' == '' and '$(Configuration)' == 'Debug'">true</LightweightDiagnostics>
     <DefineConstants Condition="'$(LightweightDiagnostics)' == 'true'">$(DefineConstants);LIGHTWEIGHT_DIAGNOSTICS</DefineConstants>
   </PropertyGroup>

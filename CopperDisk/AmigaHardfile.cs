@@ -223,6 +223,10 @@ namespace CopperDisk
 
         public long SectorCount => Length / SectorSize;
 
+        // The synchronous controller validates the whole request before borrowing
+        // the raw stream. VHD mapping and I/O hooks require the sector APIs.
+        internal FileStream? RawTransferStream => _backing.Vhd is null && _ioHook is null ? _stream : null;
+
         internal bool SupportsDiscard => !ReadOnly && _backing.Vhd is null && (_ioHook is null ? _sparseDiscard : _ioHook is IAmigaHardfileDiscardIoHook
             { SupportsDiscard: true, MaximumDiscardSectors: > 0 });
         internal uint MaximumDiscardSectors => SupportsDiscard

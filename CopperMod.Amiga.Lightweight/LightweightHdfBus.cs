@@ -109,6 +109,7 @@ internal sealed class LightweightHdfBus : IDisposable
     internal void CopyToMemory(uint address, ReadOnlySpan<byte> data)
     { data.CopyTo(_machine.HdfRam(address, data.Length)); _machine.NotifyJitRamWrite(address, data.Length); }
     internal void CopyFromMemory(uint address, Span<byte> data) => _machine.HdfRam(address, data.Length).CopyTo(data);
+    internal ReadOnlySpan<byte> ReadMemory(uint address, int length) => _machine.HdfRam(address, length);
     public void Dispose() { try { HostFs?.Dispose(); } finally { CopperHdf.Dispose(); } }
 }
 

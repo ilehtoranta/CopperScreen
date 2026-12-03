@@ -42,6 +42,7 @@ namespace CopperMod.Amiga.Lightweight
         private const byte IoErrOpenFail = 0xFF;
         private const byte IoErrBadLength = 0xFC;
         private const byte IoErrBadAddress = 0xFB;
+        private const byte IoErrBackingIo = 20;
         private const byte IoErrWriteProtected = 28;
         private const byte IoErrUnsupported = 0xFD;
 
@@ -1060,36 +1061,58 @@ namespace CopperMod.Amiga.Lightweight
             }
             if ((length % AmigaHardfile.SectorSize) != 0 ||
                 (byteOffset % AmigaHardfile.SectorSize) != 0 ||
-                byteOffset > long.MaxValue ||
-                byteOffset > (ulong)hardfile.Length || (ulong)length > (ulong)hardfile.Length - byteOffset)
+                byteOffset > long.MaxValue)
+            {
+                CompleteIo(bus, ioRequestAddress, IoErrBadLength, 0);
+                return;
+            }
+
+            var diskLength = (ulong)hardfile.Length;
+            if (byteOffset > diskLength || (ulong)length > diskLength - byteOffset)
             {
                 CompleteIo(bus, ioRequestAddress, IoErrBadLength, 0);
                 return;
             }
 
             if (isWrite && hardfile.ReadOnly) { CompleteIo(bus, ioRequestAddress, IoErrWriteProtected, 0); return; }
+            if (length == 0) { CompleteIo(bus, ioRequestAddress, 0, 0); return; }
+
             // Sector staging bounds temporary storage and preserves completed-byte
             // counts if the backing file fails midway through a guest request.
             Span<byte> buffer = stackalloc byte[AmigaHardfile.SectorSize];
             uint actual = 0;
             try
             {
+                var rawStream = hardfile.RawTransferStream;
+                // Borrowing the handle synchronizes FileStream's buffers.
+                var rawWriter = isWrite ? rawStream?.SafeFileHandle : null;
+                if (rawWriter is not null && length > AmigaHardfile.SectorSize && AmigaRawWrite.IsSupported)
+                {
+                    var written = AmigaRawWrite.TryWrite(rawWriter, bus.ReadMemory(dataAddress, length),
+                        (long)byteOffset, out var completed);
+                    CompleteIo(bus, ioRequestAddress, written ? (byte)0 : IoErrBackingIo, (uint)completed);
+                    return;
+                }
+                if (!isWrite && rawStream is not null) rawStream.Position = (long)byteOffset;
+
                 while (actual < length)
                 {
                     if (isWrite)
                     {
                         bus.CopyFromMemory(dataAddress + actual, buffer);
-                        hardfile.Write((long)byteOffset + actual, buffer);
+                        if (rawWriter is not null) RandomAccess.Write(rawWriter, buffer, (long)byteOffset + actual);
+                        else hardfile.Write((long)byteOffset + actual, buffer);
                     }
                     else
                     {
-                        hardfile.Read((long)byteOffset + actual, buffer);
+                        if (rawStream is not null) rawStream.ReadExactly(buffer);
+                        else hardfile.Read((long)byteOffset + actual, buffer);
                         bus.CopyToMemory(dataAddress + actual, buffer);
                     }
                     actual += AmigaHardfile.SectorSize;
                 }
             }
-            catch (IOException) { CompleteIo(bus, ioRequestAddress, 20, actual); return; }
+            catch (IOException) { CompleteIo(bus, ioRequestAddress, IoErrBackingIo, actual); return; }
 
             CompleteIo(bus, ioRequestAddress, 0, (uint)length);
         }

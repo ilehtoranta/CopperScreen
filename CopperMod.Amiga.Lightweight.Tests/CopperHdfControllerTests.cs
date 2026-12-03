@@ -149,6 +149,171 @@ public sealed partial class CopperHdfControllerTests
         finally { DeleteTemp(path); }
     }
 
+    [Fact]
+    public void RawTransfersPreserveBufferCoherencyAndGuestCycle()
+    {
+        const int offset = 7 * AmigaHardfile.SectorSize;
+        const int length = 11 * AmigaHardfile.SectorSize;
+        const int guestBuffer = 0x2000;
+        var path = CreateTempPath();
+        try
+        {
+            var image = new byte[32768];
+            var original = image.AsSpan(offset, length);
+            original.Fill(0x3C);
+            File.WriteAllBytes(path, image);
+            using var machine = new LightweightA500Machine(new() { Hardfiles = [new(0, path)] });
+            var bus = machine.HardfileBus!;
+            var cycle = machine.Cycle;
+
+            ExecuteSynchronousTransfer(bus, 2, guestBuffer, length, offset);
+            Assert.Equal(original.ToArray(), machine.ChipRam.Span.Slice(guestBuffer, length).ToArray());
+
+            var replacement = Enumerable.Range(0, length).Select(i => (byte)(i / AmigaHardfile.SectorSize + i)).ToArray();
+            bus.CopyToMemory(guestBuffer, replacement);
+            ExecuteSynchronousTransfer(bus, 3, guestBuffer, length, offset);
+            const int lastSector = length - AmigaHardfile.SectorSize;
+            ExecuteSynchronousTransfer(bus, 2, guestBuffer, AmigaHardfile.SectorSize, offset + lastSector);
+            Assert.Equal(replacement[lastSector..], machine.ChipRam.Span.Slice(guestBuffer, AmigaHardfile.SectorSize).ToArray());
+
+            bus.ClearMemory(guestBuffer, length);
+            ExecuteSynchronousTransfer(bus, 2, guestBuffer, length, offset);
+            Assert.Equal(0, bus.ReadByte(0x111F));
+            Assert.Equal((uint)length, bus.ReadLong(0x1120));
+            Assert.Equal(replacement, machine.ChipRam.Span.Slice(guestBuffer, length).ToArray());
+
+            machine.FlushPersistentStorage();
+            Assert.Equal(cycle, machine.Cycle);
+            replacement.AsSpan().CopyTo(original);
+            Assert.Equal(image, ReadMountedHardfile(path, image.Length));
+        }
+        finally { DeleteTemp(path); }
+    }
+
+    [Fact]
+    public void WindowsRawWriteStopsAtLockedSectorAndReportsTheCompletedPrefix()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        const int sector = AmigaHardfile.SectorSize;
+        const int guestBuffer = 0x2000;
+        const int offset = 8 * sector;
+        var path = CreateTempPath();
+        try
+        {
+            var image = new byte[32768];
+            image.AsSpan().Fill(0x3C);
+            File.WriteAllBytes(path, image);
+            using var machine = new LightweightA500Machine(new() { Hardfiles = [new(0, path)] });
+            var bus = machine.HardfileBus!;
+            bus.CopyToMemory(guestBuffer, Enumerable.Repeat((byte)0xA5, 3 * sector).ToArray());
+            var cycle = machine.Cycle;
+
+            using var locker = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            locker.Lock(offset + sector, sector);
+            try
+            {
+                ExecuteSynchronousTransfer(bus, 3, guestBuffer, 3 * sector, offset);
+                Assert.Equal(20, bus.ReadByte(0x111F));
+                Assert.Equal((uint)sector, bus.ReadLong(0x1120));
+                Assert.Equal(cycle, machine.Cycle);
+            }
+            finally { locker.Unlock(offset + sector, sector); }
+
+            machine.FlushPersistentStorage();
+            image.AsSpan(offset, sector).Fill(0xA5);
+            Assert.Equal(image, ReadMountedHardfile(path, image.Length));
+        }
+        finally { DeleteTemp(path); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SynchronousSectorFaultReportsOnlyTheCompletedPrefix(bool write)
+    {
+        const int sectorSize = AmigaHardfile.SectorSize;
+        const int guestBuffer = 0x2000;
+        var path = CreateTempPath();
+        try
+        {
+            var image = new byte[32768];
+            image.AsSpan().Fill(0x3C);
+            File.WriteAllBytes(path, image);
+            var fault = new SynchronousSectorFault();
+            using var machine = new LightweightA500Machine(new() { Hardfiles = [new(0, path) { IoHook = fault }] });
+            var bus = machine.HardfileBus!;
+            bus.CopyToMemory(guestBuffer, Enumerable.Repeat((byte)0xA5, 3 * sectorSize).ToArray());
+            var cycle = machine.Cycle;
+            fault.Enabled = true;
+
+            ExecuteSynchronousTransfer(bus, write ? (ushort)3 : (ushort)2, guestBuffer, 3 * sectorSize, 0);
+
+            Assert.Equal(20, bus.ReadByte(0x111F));
+            Assert.Equal((uint)sectorSize, bus.ReadLong(0x1120));
+            Assert.Equal(cycle, machine.Cycle);
+            if (write)
+            {
+                machine.FlushPersistentStorage();
+                image.AsSpan(0, sectorSize).Fill(0xA5);
+                Assert.Equal(image, ReadMountedHardfile(path, image.Length));
+            }
+            else
+            {
+                var ram = machine.ChipRam.Span.Slice(guestBuffer, 3 * sectorSize);
+                Assert.All(ram[..sectorSize].ToArray(), value => Assert.Equal(0x3C, value));
+                Assert.All(ram[sectorSize..].ToArray(), value => Assert.Equal(0xA5, value));
+            }
+        }
+        finally { DeleteTemp(path); }
+    }
+
+    private static void ExecuteSynchronousTransfer(LightweightHdfBus bus, ushort command, uint address, uint length, uint offset)
+    {
+        const uint request = 0x1100;
+        bus.WriteLong(0x1000, 0);
+        bus.WriteLong(request + 24, 0x1000);
+        bus.WriteWord(request + 28, command);
+        bus.WriteLong(request + 36, length);
+        bus.WriteLong(request + 40, address);
+        bus.WriteLong(request + 44, offset);
+        Assert.True(bus.CopperHdf.TryExecuteIoRequest(bus, request));
+    }
+
+    private static byte[] ReadMountedHardfile(string path, int length)
+    {
+        using var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var result = new byte[length];
+        reader.ReadExactly(result);
+        return result;
+    }
+
+    private sealed class SynchronousSectorFault : IAmigaHardfileIoHook
+    {
+        public bool Enabled { get; set; }
+        public bool FlushOnDispose => true;
+
+        public void Read(FileStream backing, long offset, Span<byte> destination)
+        {
+            if (Enabled && offset == AmigaHardfile.SectorSize)
+            {
+                destination[0] = 0x5A;
+                throw new IOException("Injected read failure in the second sector.");
+            }
+            backing.Position = offset;
+            backing.ReadExactly(destination);
+        }
+
+        public void Write(FileStream backing, long offset, ReadOnlySpan<byte> source)
+        {
+            if (Enabled && offset == AmigaHardfile.SectorSize) throw new IOException("Injected write failure in the second sector.");
+            backing.Position = offset;
+            backing.Write(source);
+        }
+
+        public void Flush(FileStream backing) => backing.Flush(flushToDisk: true);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
