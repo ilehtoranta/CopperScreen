@@ -5491,6 +5491,13 @@ guest-state controls reproduce each: voxel fade sampling, polygon page
 cadence, and a fractal CPU/blitter write race at `$0450D6`. The reference
 reverses the native CPU `$0000` / blitter `$000F` write order; replacing
 the two propagated bytes makes all 68 subsequent focused images exact.
+The shared MC68000 indirect MOVEM final-prefetch defect is corrected in an
+unpublished development candidate. All 181 post-blit CPU transfers then
+match reference order, retaining all 673 focused native rasters; the
+collision's clocks remain unchanged. A diagnostic 82-CCK hold of the last
+BLTSIZE request reverses the write winner and gives 112/112 exact images
+with either CPU. The preceding blit already starts at a different beam
+phase; its initial transfers and busy/nasty release remain to be aligned.
 The first divergent hardware phase remains unresolved. Full scene
 compatibility is established; complete pixel and hardware timing parity
 remain open. No production timing workaround or package change is adopted.

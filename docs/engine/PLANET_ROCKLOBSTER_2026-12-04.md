@@ -205,14 +205,116 @@ A reference control with `eclockphase=4` still has the same 43 fractal
 residuals. An external-probe comparison against the existing unpublished
 `1.5.25-dev.absolute-move-refill.1` CPU candidate also fails to remove
 the residuals: voxel/polygon counts remain 84/151 and 42/401 in the
-full focused windows, while fractal exact matches fall from 78/121
-to 69/121. Neither candidate is adopted or published.
+full focused windows. In the comparable fractal window 16,199–16,310,
+both the published CPU and preview have 69/112 exact matches. The earlier
+78/121 versus 69/121 comparison mixed a full-sequence native search with
+a focused capture missing the first nine corresponding images. Those
+nine are unavailable capture coverage, not regressions. Neither candidate
+is adopted or published.
 
 The remaining actionable timing investigation is to align the CPU
 requests and accepted blitter transfers **before** the `$0450D6`
 collision and establish the first divergent phase against a justified
 hardware expectation. The controlled guest edits are not a basis for
-a production workaround. No chipset/CPU correction is confirmed yet.
+a production workaround. At that stage no chipset/CPU correction was
+confirmed. The subsequent CPU/blitter investigation follows below.
+
+## Fractal CPU/blitter investigation
+
+The focused bus-history capture now aligns by the actual queue entries,
+`BLTSIZE` write and row-copy addresses. WinUAE's lower-case `v` selects
+the previous field, so its label must not be equated to the current RAM
+snapshot. The last blit is native completed-field counter 16,223 and
+reference history requested at label 16,233. Its size is `$E001`,
+`BLTCON0=$2BE2`, source `$051614`, C/D start `$043A06`.
+
+### Confirmed shared CPU correction
+
+From the first CPU transfer after this blit starts through the write
+to `$0450D8`, the original core performs 181 transfers. Its address
+sequence differs from the reference at one point: it fetches `$C0E394`
+before the following MOVEM's operand reads rather than afterward.
+The cause is the preceding `MOVEM.L D0-D6,(A6)` at `$C0E388`:
+when its stores run past the nominal instruction floor, its final
+instruction fetch can remain pending at return. The following MOVEM
+enters with a cold queue and fetches one word too far ahead of its data.
+
+The isolated regression covers empty, one-register and seven-register
+masks, all three interpreter dispatch paths, and ordinary/waited stores.
+Six waited cases fail on published 1.5.24 source; all fifteen pass when
+the indirect long store completes its required final fetch before
+retirement. This follows the final-fetch ordering in
+[Jorge Cwik's MOVEM prefetch description](https://pasti.fxatari.com/68kdocs/68kPrefetch.html),
+with the reference trace supplying consumer evidence. It is not a
+physical CPU timing measurement.
+
+The [shared CPU correction](https://github.com/ilehtoranta/CopperMod/commit/e898daa7f164bf8ec0e6e53a906ed7658339e29f)
+is on `codex/rocklobster-movem-prefetch`, isolated on published 1.5.24
+source `98a8924514706bb03398b59f34256ce4b066d9ab`. Its development
+version is **1.5.25-dev.movem-indirect-refill.1**. The local .NET 10
+qualification DLL SHA-256 is
+`8D7F4A050BF2179080C0BAD3EC2882CBD36A2D361D0ACDC11910721AA019F347`.
+No package is published and CopperScreen's 1.5.24 pin is retained.
+
+With this correction, **181/181 CPU transfer addresses agree in order**
+with the reference. All **673/673 focused native RGB images** remain
+byte-identical to the frozen published-CPU replay. Crucially, the
+`$0450D6` writes still occur at the original clocks: CPU `$0000` at
+2,305,227,084, then blitter `$000F` at 2,305,227,088. The CPU defect
+is real, but does not cause this collision's winning write.
+
+### Blit-start phase reproduces the residual
+
+The native last `BLTSIZE` write occurs at raster 186 / CCK 73.
+The reference debugger reports 186 / hpos 158. Applying the established
+three-CCK debugger-coordinate offset leaves an **82-CCK horizontal
+phase difference**, not a calibrated whole-machine latency measurement.
+
+An artifact-only diagnostic holds just this bus request for 82 CCK
+(164 CPU clocks), then runs the existing CPU/hardware paths normally.
+It targets the queue entry in fields 16,200–16,250: the same counter
+and pointers recur in earlier fractal scenes, so matching those values
+without the scene bound is insufficient. Earlier unbounded controls
+that held field 15,932 are excluded from the result.
+
+| CPU and intervention | Exact reference images, 16,199–16,310 |
+| --- | ---: |
+| Published 1.5.24, ordinary execution | 69/112 |
+| Corrected CPU, ordinary execution | 69/112 |
+| Published CPU, diagnostic 82-CCK request hold | 112/112 |
+| Corrected CPU, diagnostic 82-CCK request hold | 112/112 |
+
+Both phase controls move the two writes to raster 191: blitter `$000F`
+at CCK 34, CPU `$0000` at CCK 61. The unwanted bits are cleared and
+all 43 residual images become exact, including label 16,250. No guest
+RAM bytes or RGB output are patched. This establishes that start phase
+is sufficient to change the race outcome. The hold is not a hardware
+correction and must not enter production.
+
+### Earlier boundary and validation limits
+
+The immediately preceding queued blit uses `$CBE2/$0000`, size `$E001`,
+source `$051614`, C/D `$0439CC`. Its first-to-last D-output span is
+**4,470 CCK native versus 4,500 CCK reference**, with matching first
+and last values. The first D output is native 165/205 versus reference
+166/37; the last is native 185/135 versus reference 185/224. Thus the
+start phases already differ in this earlier blit. A 30-CCK span
+difference with unequal initial beam phases is not, by itself, a
+sequencer defect: display, refresh, audio and CPU contention differ.
+The remaining hardware investigation must align this predecessor's
+initial phase and accepted transfers, including busy/nasty release.
+The current evidence does not justify changing blitter arbitration,
+discarding pending D output, or assigning a title-specific wait.
+
+Qualification of the CPU correction includes the Release production
+solution build with the local package override (zero warnings/errors),
+separate engine diagnostics (**1,737 passes, seven optional skips**),
+and the focused CPU suite (**1,055 passes, two optional skips**, including
+the fifteen new regressions). The CPU tests use .NET 11; the local
+package and native consumer use .NET 10. The full CPU suite was stopped
+during unrelated MC68040 fault matrices and is **not a complete PASS**.
+The optional skips remain unavailable coverage. No host-throughput
+qualification or new 30,000-field acceptance is claimed for this candidate.
 
 ## Audio and validation boundary
 
@@ -241,12 +343,13 @@ unavailable coverage. The isolated build reuses the repository's existing
 local package cache for the pinned filesystem-service development package;
 no package is republished or replaced.
 
-The follow-up changes documentation only; those production suites are not
-rerun. Its retained-evidence verifier rechecks the control match counts
+The first follow-up changes documentation only; those production suites
+were not rerun at that stage. Its retained-evidence verifier rechecks the control match counts
 and confirms that the three bounded native trace runs retain the baseline
 terminal raster hash, cycle and PC at fields 4,917, 16,225 and 16,280.
 
-No new engine correction is confirmed by this investigation. Full
+No new chipset correction is confirmed by this investigation. The shared
+CPU correction above remains an unpublished development candidate. Full
 pixel parity, coincident CPU/DMA phases and physical A500 timing remain
 open. The engine's existing [accuracy limitations](ISSUES.md) and
 [performance protocols](PERFORMANCE.md) remain in force.
@@ -273,4 +376,15 @@ The diagnostic logger is retained as `rock-trace-source.patch`
 plus `LightweightA500Machine.RockTrace.cs.txt`, and removed from the
 source worktree before committing this report. Native diagnostic traces
 retain the original terminal-cycle results; no production tracing,
-golden replacement, timing workaround or package change is committed.
+golden replacement, timing workaround or CopperScreen package-pin change
+is committed.
+
+The CPU/blitter deep dive adds `fractal-aligned-bus-reference/`,
+`fractal-preceding-blit-reference/`, the `fractal-fixed-*` and
+`fractal-target-*` captures/traces, local development package, filtered
+CPU/engine/build logs, bus comparison scripts, and
+`verify-fractal-deep-dive.py`. Its `fractal-deep-dive-proof.json` checks
+673 raster retentions, 181-transfer sequence agreement, collision order,
+the 112-image controls and predecessor spans, with evidence hashes.
+Temporary tracing and local package-lock changes are removed before
+committing this report; no CPU sibling project reference is introduced.
