@@ -5486,9 +5486,14 @@ Copper68k 1.5.24. Evidence is in `irq-prehistory/` and
 
 The [2026-12-04 investigation](PLANET_ROCKLOBSTER_2026-12-04.md) completes
 30,000 fields on published Copper68k 1.5.24 and reaches the looping ending.
-It retains four unmatched standard WinUAE picture checkpoints. Full scene
+It retains four unmatched standard WinUAE picture checkpoints. Follow-up
+guest-state controls reproduce each: voxel fade sampling, polygon page
+cadence, and a fractal CPU/blitter write race at `$0450D6`. The reference
+reverses the native CPU `$0000` / blitter `$000F` write order; replacing
+the two propagated bytes makes all 68 subsequent focused images exact.
+The first divergent hardware phase remains unresolved. Full scene
 compatibility is established; complete pixel and hardware timing parity
-remain open. No engine timing correction is justified by these captures alone.
+remain open. No production timing workaround or package change is adopted.
 
 ## Storage benchmark follow-up, 2026-11-07
 
