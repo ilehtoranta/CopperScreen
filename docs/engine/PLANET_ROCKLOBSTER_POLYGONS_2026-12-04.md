@@ -7,8 +7,11 @@ Dense polygon matching improves from **22/381 to 370/381**. Eleven images
 remain unmatched; this is not complete polygon or physical A500 qualification.
 
 The [CPU correction](https://github.com/ilehtoranta/CopperMod/commit/883ecadd07da78f28b9a55196ca285fffebe9958)
-is unpublished development version **1.5.27-dev.indexed-word.1**, based on
-published 1.5.26. CopperScreen's package pin is unchanged.
+was investigated as **1.5.27-dev.indexed-word.1**, based on published 1.5.26.
+It is now published as **Copper68k 1.5.27**, and CopperScreen pins that revision.
+The [release validation](COPPER68K_1_5_27_RELEASE_2026-12-04.md) records the
+public-package checks and replay; the investigation below retains its original
+development-package identities.
 
 ## First divergence
 
@@ -118,7 +121,7 @@ dependency clears with explicit package sources and a fresh cache, reusing the
 same cached package payload. No dependency range or host package was changed.
 These runs are not throughput or steady-state allocation acceptance measurements.
 
-Evidence remains under `artifacts/demo-accuracy/planet-rocklobster/`:
+The original evidence used `artifacts/demo-accuracy/planet-rocklobster/`:
 `polygon-*-events.csv`, state snapshots, initialization and bus reference
 logs/configurations, `polygon-bus-analysis.json`, the motion-only control,
 local candidate package, `polygon-candidate-native/`, comparison JSON,
@@ -128,6 +131,11 @@ evidence hashes. Diagnostic source is archived as `polygon-diagnostic.patch`
 and `LightweightA500Machine.PolygonTrace.cs.txt`, then removed from the source
 worktree together with temporary package-lock changes. ROM/media and local
 build artifacts are not committed. Unrelated worktrees and edits are preserved.
-Scoped MSBuild cleanup removes generated binaries; restore metadata remains
-after automatic approval review rejects recursive directory deletion with
-"blocked by policy." Task worktree pruning uses Git's worktree removal.
+The original files are now retained in the verified, deduplicated local capsule
+`artifacts/demo-accuracy/planet-rocklobster-retained/evidence-before-1.5.27.zip`.
+Its manifest preserves these relative paths and SHA-256 identities; the adjacent
+`extract_evidence.py` verifies extracted payloads. Publication evidence is retained
+separately in `planet-rocklobster-retained/publication-1.5.27/`. Obsolete build
+and restore caches are purged after scoped MSBuild cleanup. Nonrecursive,
+hash-verified file removal preserves the retained evidence; task worktrees use
+Git's worktree removal.

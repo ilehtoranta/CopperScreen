@@ -1,6 +1,6 @@
 # CPU support and Copper68k package scope
 
-CopperScreen pins Copper68k 1.5.23 from NuGet.org. The filesystem service accepts
+CopperScreen pins Copper68k 1.5.27 from NuGet.org. The filesystem service accepts
 Copper68k 1.x from 1.5.19 onward. The application locks its tested CPU version
 for builds and replays.
 

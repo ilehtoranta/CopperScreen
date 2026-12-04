@@ -2,11 +2,11 @@
 
 The [Planet Rocklobster polygon follow-up](PLANET_ROCKLOBSTER_POLYGONS_2026-12-04.md)
 identifies an indexed `MOVE.W` destination timing defect in the shared CPU.
-An unpublished development correction reproduces both reported polygon images
+The correction, published in Copper68k **1.5.27**, reproduces both reported polygon images
 and 370/381 dense reference images; eleven dense polygon images remain open.
 The full demo completes with 119/120 standard reference images exact. The app
-package pin remains unchanged; see the report for validation and unqualified
-physical bus phases.
+package pin is now **1.5.27**; see the [release validation](COPPER68K_1_5_27_RELEASE_2026-12-04.md)
+and the report for remaining unqualified physical bus phases.
 
 Updated 2026-09-19 for accepted `67c13f6`, the current OCS gap audit and the
 ERSY optimization follow-up, accepted on 2026-09-19 with a scoped hires
