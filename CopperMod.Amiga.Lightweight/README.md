@@ -397,6 +397,11 @@ identity; native Kickstart 1.3 OFS partition/RDB cold boots and
 [Kickstart 3.1 FFS RDB boot/write/reopen](../docs/engine/KICKSTART_31_HD_2026-09-30.md)
 without DF0 have been exercised on the default 68000.
 Writable HDFs update their backing files, unlike explicit-save ADFs.
+Between frames, `EjectHardfileMedia(unit)` and `InsertHardfileMedia(configuration)`
+swap a synchronous unit's medium: `TD_CHANGENUM` advances once per eject and
+insert, `TD_CHANGESTATE` reports no disk while ejected, and media I/O then fails
+with `TDERR_DiskChanged` (29). `TD_ADDCHANGEINT` interrupts are not caused, so
+handlers must poll `TD_CHANGENUM`; timed units keep fixed media.
 
 The [OCS completion record](../docs/engine/OCS_COMPLETION.md) tracks current
 validation, the 1% performance requirement and remaining register/physical-timing

@@ -683,6 +683,65 @@ public sealed partial class CopperHdfControllerTests
 	}
 
 	[Fact]
+	public void MediaChangesAdvanceChangeNumAndRefuseIoWhileEjected()
+	{
+		var first = CreateTempPath();
+		var second = CreateTempPath();
+		try
+		{
+			AmigaHardfile.CreateBlank(first, 2 * AmigaHardfile.SectorSize);
+			AmigaHardfile.CreateBlank(second, 2 * AmigaHardfile.SectorSize);
+			File.WriteAllBytes(second, Enumerable.Repeat((byte)0x5A, 2 * AmigaHardfile.SectorSize).ToArray());
+			using var machine = new LightweightA500Machine(new() { Hardfiles = [new AmigaHardfileConfiguration(0, first)] });
+			var bus = machine.HardfileBus!;
+			const uint unitAddress = 0x1000, ioAddress = 0x1100, dataAddress = 0x1200;
+			bus.WriteLong(unitAddress, 0);
+			bus.WriteLong(ioAddress + 0x18, unitAddress);
+			(byte Error, uint Actual) Issue(ushort command)
+			{
+				bus.WriteWord(ioAddress + 0x1C, command);
+				bus.WriteLong(ioAddress + 0x20, 0xDEADBEEF);
+				bus.WriteLong(ioAddress + 0x24, AmigaHardfile.SectorSize);
+				bus.WriteLong(ioAddress + 0x28, dataAddress);
+				bus.WriteLong(ioAddress + 0x2C, 0);
+				Assert.True(bus.CopperHdf.TryExecuteIoRequest(bus, ioAddress));
+				return (bus.ReadByte(ioAddress + 0x1F), bus.ReadLong(ioAddress + 0x20));
+			}
+
+			Assert.Equal((0, 0u), Issue(13)); // TD_CHANGENUM
+			Assert.Equal((0, 0u), Issue(14)); // TD_CHANGESTATE: disk present
+			machine.EjectHardfileMedia(0);
+			machine.EjectHardfileMedia(0); // already out: no further change
+			Assert.Equal((0, 1u), Issue(13));
+			Assert.Equal((0, 1u), Issue(14));
+			Assert.Equal(29, Issue(2).Error);  // CMD_READ: TDERR_DiskChanged
+			Assert.Equal(29, Issue(3).Error);  // CMD_WRITE
+			Assert.Equal(29, Issue(15).Error); // TD_PROTSTATUS
+			Assert.Equal(0, Issue(4).Error);   // CMD_UPDATE has nothing to write
+
+			machine.InsertHardfileMedia(new AmigaHardfileConfiguration(0, second));
+			Assert.Equal(2u, machine.HardfileChangeCount(0));
+			Assert.Equal((0, 2u), Issue(13));
+			Assert.Equal((0, 0u), Issue(14));
+			bus.ClearMemory(dataAddress, AmigaHardfile.SectorSize);
+			Assert.Equal((0, (uint)AmigaHardfile.SectorSize), Issue(2));
+			var read = new byte[AmigaHardfile.SectorSize];
+			bus.CopyFromMemory(dataAddress, read);
+			Assert.All(read, value => Assert.Equal(0x5A, value));
+
+			// Reinserting the same image straight away counts an eject and an insert.
+			machine.InsertHardfileMedia(new AmigaHardfileConfiguration(0, second));
+			Assert.Equal((0, 4u), Issue(13));
+			Assert.Equal((0, (uint)AmigaHardfile.SectorSize), Issue(3));
+		}
+		finally
+		{
+			DeleteTemp(first);
+			DeleteTemp(second);
+		}
+	}
+
+	[Fact]
 	public void Td64ReadsAndWritesBeyondFourGigabytes()
 	{
 		var path = CreateTempPath();
