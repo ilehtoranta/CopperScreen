@@ -87,9 +87,31 @@ internal sealed partial class MainWindow
             ? current.KickstartRomPath : null;
         var rom = AddFile(system, "Native Kickstart ROM", saved?.Rom ?? nativeRom,
             new("Kickstart ROM") { Patterns = ["*.rom", "*.bin", "*.kick", "*.zip"] });
-        var workbench = AddFile(system, "Workbench system disk", saved?.Workbench, new("Workbench ADF") { Patterns = ["*.adf"] });
-        var loader = AddFile(system, "WHDLoad executable or user package", saved?.Loader,
+        var currentWorkbench = current.DriveDiskPaths.FirstOrDefault(path => path != null &&
+            (Path.GetExtension(path).Equals(".adf", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase)));
+        var workbench = AddFile(system, "Workbench system disk", saved?.Workbench ?? currentWorkbench,
+            new("Workbench ADF or ZIP") { Patterns = ["*.adf", "*.zip"] });
+        var downloadedLoader = Path.Combine(_recentSession.DataDirectory, "WHDLoad", "WHDLoad_usr_small.lha");
+        var loader = AddFile(system, "WHDLoad executable or user package", saved?.Loader ?? (File.Exists(downloadedLoader) ? downloadedLoader : null),
             new("WHDLoad executable or LhA") { Patterns = ["WHDLoad", "*.lha"] });
+        var status = SettingsNote(string.Empty);
+        var downloading = false;
+        system.Children.Add(CreatePanelButton("Download official WHDLoad user package…", async () =>
+        {
+            if (downloading) return;
+            downloading = true;
+            status.Text = "Downloading the official WHDLoad user package…";
+            try
+            {
+                loader.Text = await CopperScreenWhdLoadLaunch.DownloadOfficialLoaderAsync(_recentSession.DataDirectory);
+                status.Text = "Official WHDLoad user package downloaded and selected.";
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                status.Text = "Could not download WHDLoad: " + ex.Message;
+            }
+            finally { downloading = false; }
+        }));
         var kickstarts = AddTextSetting(system, "Kickstarts drawer (optional)", markRestart: false);
         kickstarts.Text = saved?.Kickstarts ?? "";
         system.Children.Add(CreatePanelButton("Browse Kickstarts drawer…", async () =>
@@ -99,7 +121,6 @@ internal sealed partial class MainWindow
         }));
         form.Children.Add(new Expander { Header = "System files and Amiga model", Content = system, IsExpanded = saved == null });
         form.Children.Add(SettingsNote("Press F9 to quit WHDLoad inside the Amiga. CopperScreen keeps game saves between launches."));
-        var status = SettingsNote(string.Empty);
         form.Children.Add(status);
         form.Children.Add(CommandGroup(CreatePanelButton("Cancel", () => dialog.Close()), CreatePanelButton("Launch game", () =>
         {

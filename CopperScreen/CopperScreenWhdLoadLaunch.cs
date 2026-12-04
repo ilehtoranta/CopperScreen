@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.IO.Compression;
+using System.Net.Http;
 using CopperDisk.FileSystem;
 
 namespace CopperScreen;
@@ -23,6 +25,9 @@ internal sealed record CopperScreenWhdLoadSetup(string Rom, string Workbench, st
 // Offline guest setup. Native Kickstart and the existing shared-folder handler own execution.
 internal sealed class CopperScreenWhdLoadLaunch : IDisposable
 {
+    private static readonly HttpClient DownloadClient = new() { Timeout = TimeSpan.FromSeconds(60) };
+    private static readonly Uri OfficialUserPackage = new("https://www.whdload.de/whdload/WHDLoad_usr_small.lha");
+    private const int MaximumDownloadedPackageBytes = 16 * 1024 * 1024;
     private readonly DirectoryInfo _staging = Directory.CreateTempSubdirectory("CopperScreen-WHDLoad-");
     private FileStream? _saveLease;
     private string _gameRoot = null!;
@@ -33,6 +38,34 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
         (Path.GetExtension(path).Equals(".slave", StringComparison.OrdinalIgnoreCase) || IsLha(path));
 
     private static bool IsLha(string path) => Path.GetExtension(path).Equals(".lha", StringComparison.OrdinalIgnoreCase);
+
+    internal static async Task<string> DownloadOfficialLoaderAsync(string userData, CancellationToken cancellation = default)
+    {
+        using var response = await DownloadClient.GetAsync(OfficialUserPackage, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidDataException("The WHDLoad download did not remain on a secure connection.");
+        if (response.Content.Headers.ContentLength is > MaximumDownloadedPackageBytes)
+            throw new InvalidDataException("The WHDLoad package download is larger than expected.");
+
+        await using var input = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[65536];
+        int read;
+        while ((read = await input.ReadAsync(chunk, cancellation).ConfigureAwait(false)) != 0)
+        {
+            if (buffer.Length > MaximumDownloadedPackageBytes - read)
+                throw new InvalidDataException("The WHDLoad package download is larger than expected.");
+            await buffer.WriteAsync(chunk.AsMemory(0, read), cancellation).ConfigureAwait(false);
+        }
+        var package = buffer.ToArray();
+        if (package.Length < 7 || package[6] != (byte)'-' || !package.AsSpan(2, 3).SequenceEqual("-lh"u8))
+            throw new InvalidDataException("The official WHDLoad download is not a valid LhA package.");
+
+        var destination = Path.Combine(CopperScreenUserData.GetDirectory(userData), "WHDLoad", "WHDLoad_usr_small.lha");
+        CopperScreenAtomicFile.Write(destination, package, overwrite: true);
+        return destination;
+    }
 
     internal static async Task<CopperScreenWhdLoadLaunch> OpenAsync(string path, CancellationToken cancellation = default)
     {
@@ -156,6 +189,21 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
 
     private static void StageWorkbench(string path, string system, CancellationToken cancellation)
     {
+        if (Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            using var archive = ZipFile.OpenRead(path);
+            var archiveEntries = archive.Entries.Where(entry => !string.IsNullOrEmpty(entry.Name) &&
+                Path.GetExtension(entry.Name).Equals(".adf", StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (archiveEntries.Length != 1)
+                throw new InvalidDataException("Choose a ZIP containing exactly one Workbench ADF.");
+            if (archiveEntries[0].Length is not (901120 or 1802240))
+                throw new InvalidDataException("The Workbench ADF in the ZIP must be a standard 880 KiB or 1760 KiB image.");
+            var extracted = Path.Combine(Path.GetDirectoryName(system)!, "Workbench.adf");
+            using (var input = archiveEntries[0].Open())
+            using (var output = File.Create(extracted))
+                input.CopyTo(output);
+            path = extracted;
+        }
         if (!Path.GetExtension(path).Equals(".adf", StringComparison.OrdinalIgnoreCase) || new FileInfo(path).Length is not (901120 or 1802240))
             throw new InvalidDataException("Choose the Workbench system disk as a standard ADF.");
         Directory.CreateDirectory(system);
