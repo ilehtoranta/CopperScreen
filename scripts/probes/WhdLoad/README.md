@@ -1,5 +1,9 @@
 # WHDLoad Hired Guns shared folder replay
 
+The [Fraxion Highway 1930 replay](../../../docs/engine/WHDLOAD_HIGHWAY_1930_2026-12-04.md)
+separately records its installer-only archive, required XFD installation step,
+native replay, WinUAE visual comparison and F9 return to Workbench.
+
 This probe uses native Kickstart 3.1 and Workbench 3.1, WHDLoad and the original
 Hired Guns slave. It exercises campaign gameplay, a named hard-disk save, F10
 exit and a fresh-process reload through the existing shared-folder handler.
