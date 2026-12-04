@@ -25,7 +25,12 @@ archives still require the original game media and an installation.
 For the first launch, choose an **Amiga 500 (68010)** or **Amiga 1200 (AGA)**,
 your matching native Kickstart ROM, the Workbench system ADF for that ROM, and
 your [WHDLoad user package](https://www.whdload.de/) or extracted
-Amiga executable. CopperScreen remembers these selections. For a title that
+Amiga executable. Choose **Download official WHDLoad user package…** to fetch
+the latest small USR LhA package directly from WHDLoad; CopperScreen keeps it
+in its user-data directory for later launches. You can also choose a local
+package or executable. A ZIP containing exactly one Workbench ADF is accepted.
+The launcher pre-fills the current Kickstart ROM, Amiga model and first selected
+ADF/ZIP where available. CopperScreen remembers these selections. For a title that
 uses Kickstart emulation, supply its ROM and relocation files in **Kickstarts
 drawer**. If a title needs a data drawer override, enter its path relative to
 the slave. CopperScreen offers a choice when the archive has several slaves.

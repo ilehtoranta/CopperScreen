@@ -1,4 +1,4 @@
-# Lightweight A500 issues and limitations
+# A500 issues and limitations
 
 The [Planet Rocklobster polygon follow-up](PLANET_ROCKLOBSTER_POLYGONS_2026-12-04.md)
 identifies an indexed `MOVE.W` destination timing defect in the shared CPU.
@@ -118,6 +118,157 @@ later bus work finishes. Correcting those waits in the diagnostic
 preserves the 490-clock difference. Limiting prefetch to the first
 successor longword during word multiply keeps tick 2529 clear and plays
 four samples early per channel at tick 2526.
+The [ERSY and Paula trace](CD32.md#boot-raster-phase-and-the-early-stereo-pair-at-tick-2526)
+ties the early playback to the preceding ring words reaching Paula
+before its reads. Earlier Kickstart ERSY release shifts the DMA slots
+before audio starts. Restoring the control phase in a diagnostic keeps
+tick 2529 clear and still plays three samples early at tick 2526.
+The [Kickstart beam polling trace](CD32.md#beam-polling-before-the-cia-countdown)
+locates 2,287 excess clocks before CIA setup. Accounting for the VHPOSR
+read and cached branch overlap reduces this to 55 clocks, with the CIA
+countdown already within 28 clocks of WinUAE. The change shifts downstream
+DMA deadlines and still fails the stereo checks at ticks 2529 and 2535.
+The [sector acknowledgement trace](CD32.md#sector-acknowledgement-before-the-decoder)
+places both delays before the decoder, during vertical-blank work.
+The [CD32 TOD trace](CD32.md#cia-time-of-day-clocks-during-external-sync)
+also shows that stopping both CIA TOD clocks with the beam makes
+Kickstart select the longer timer.device E-clock routine. Restoring
+the strobes changes the boot read schedule with the published CPU.
+The [sector phase trace](CD32.md#sector-phase-with-the-tod-clocks-running)
+finds that the ROM acknowledges LBA 2102 before vertical blank.
+Exec then runs `input.device` during the decoder's DMA window.
+The experimental sector timing changes still miss the stereo
+reference at one or more ticks.
+The [input timer trace](CD32.md#input-timer-rearm-during-cd32-boot)
+locates the phase change at boot, when `input.device` waits on
+the CD32 boot UI semaphore and then calls `WaitTOF` before
+submitting its next E-clock timer request.
+The [boot UI trace](CD32.md#boot-ui-semaphore-and-the-flipper-exit)
+ties the later intro to the `Flipper` task's three-field signal
+polling interval. WinUAE observes the same interval. The shorter
+CopperScreen control handoff depends on the earlier animation phase.
+The [tick 2526 deadline trace](CD32.md#tick-2526-deadline-with-the-flipper-phase-fixed)
+confirms that both DMA requests were pending before horizontal sync.
+The writes miss the reads by 82 and 94 clocks. The uninterrupted
+decoder loop is already slightly faster than the matching WinUAE
+trace, leaving startup and interrupt placement to account for
+the missed deadline.
+The [CIA-A Timer B trace](CD32.md#cia-a-timer-b-at-tick-2526) confirms
+that the stock interrupt suspends the decoder before Paula's reads.
+WinUAE services Timer B later in the same field. The reload
+correction preserves the four Flipper milestones and leaves the
+stereo gap. Reproducing WinUAE's late interrupt phase in a
+diagnostic makes the cue begin early in both channels. The
+Timer B rollover also takes a longer Kickstart vector in CopperScreen.
+The [early-cue trace](CD32.md#why-the-winuae-timer-b-phase-plays-the-cue-early)
+identifies three preceding word pairs that Paula fetches before the
+intended onset. Moving LBA 2081's DMA earlier leaves the nine early
+samples if the interrupt stays late. Moving its interrupt with the
+transfer stalls the decoder long enough to miss 96 samples per channel.
+The [full LBA 2081 pause trace](CD32.md#lba-2081-interrupt-through-decoder-resume)
+measures 12,878 clocks in CopperScreen and 9,024 in WinUAE.
+Most of the excess precedes the payload copy or lies in the
+dispatch back to the decoder. The final exception return takes
+26 clocks in both traces. The current decoder entry leaves
+insufficient time even with the reference interrupt duration.
+The [decoder entry trace](CD32.md#decoder-entry-after-the-lba-2081-command)
+puts the 23-line difference before the staging copy. In the
+line-24 WinUAE run, the ROM has already armed the read at vertical
+blank. CopperScreen is still processing the command and its
+response. Advancing only the ROM command path preserves the
+Flipper timestamps and makes the cue play early, while a faster
+transmit trial moves response interrupts into the movie task.
+The [cached-sector trace](CD32.md#cached-sectors-before-the-lba-2081-arm)
+follows the arm back to the preceding video return. Stock CopperScreen
+enters the 32 KiB read 67 scanlines later, crosses vertical blank
+before the first cached copy and takes 19,258 extra clocks between
+the first and last copy entries. Accelerating this ROM path alone
+leaves the first sector arrival fixed and plays the cue early.
+The [preceding video trace](CD32.md#vertical-blank-preemption-in-the-preceding-video-decode)
+attributes 18,302 clocks to the longer vertical-blank pause. The
+E-clock request is due in CopperScreen and Exec dispatches
+`input.device`. The matched WinUAE deadline is still in the future.
+Moving the wakeup by one field makes the video return earlier and
+puts `input.device` in the following cached copy burst.
+The [input phase trace](CD32.md#input-timer-phase-from-boot-to-the-intro)
+finds seven fields between E-clock requests in both emulators through
+the intro. The phase differs from the first movie requests and varies
+across cold WinUAE boots with different movie start fields.
+The [early interrupt timing trace](CD32.md#timing-of-the-earlier-lba-2081-interrupt)
+locates 2,624 of the 3,812 excess clocks before the sector copy and
+972 after it. CopperScreen and WinUAE execute the same interrupt
+and worker path through the start of the copy.
+The [shortened interrupt trace](CD32.md#remaining-timing-in-the-shortened-lba-2081-interrupt)
+locates the remaining 1,338 clocks in the worker, payload transfer,
+and movie task dispatch. The sampled arithmetic and register-restore
+intervals account for part of the remaining pre-copy time.
+The [combined interrupt trace](CD32.md#the-932-clock-residual-after-combining-the-timing-trials)
+places the largest remaining interval before the copy and records
+distinct costs in the CD worker, transfer loop, and decoder return.
+The [Paula deadline trace](CD32.md#decoder-writes-at-the-tick-2526-paula-deadline)
+measures both CPU interruptions, compares the decoder at the same
+instruction boundaries and establishes the write margin on stock NTSC.
+The [ROM timing trials from reset](CD32.md#five-clock-rom-timing-from-reset)
+move the first boot read and Flipper's shutdown handoff, and
+regress the stereo comparison beyond tick 2526.
+The [stock Timer B budget](CD32.md#stock-timer-b-interrupt-budget-at-tick-2526)
+measures the 192- and 188-clock misses against accepted Paula
+requests and records the common timer.device prefix before the
+guest interrupt paths diverge.
+The [rollover vector trace](CD32.md#timer-b-rollover-vector-selection)
+connects the longer path to the held-beam CIA-A TOD probe and
+records the shared selection of the rollover and vertical-blank
+vectors in both emulators.
+The [Chip RAM grant trace](CD32.md#chip-ram-grants-after-the-shorter-timer-b-rollover)
+shows both decoder stores arriving after Paula's fetches even
+before bitplane DMA adds another 16 clocks to the right store.
+The [matched decoder checkpoints](CD32.md#decoder-progress-before-the-tick-2526-stores)
+measure the smaller budget from decoder entry to Paula's fetch
+and locate 446 clocks of the remaining delay across the
+transition into active display DMA.
+The [CD worker timing trace](CD32.md#cd-worker-timing-before-decoder-entry-at-tick-2526)
+follows the video return through the LBA 2081 arm in one WinUAE
+run. The work between cached-sector payloads accounts for 16,066
+of the approximately 19,000 extra clocks in that copy burst.
+The [inter-copy bus budget](CD32.md#bus-budget-between-cached-sector-copies)
+accounts for the ROM refills, Chip RAM grants and register
+writes across all 13 intervals. The nominal ROM transfer
+difference accounts for 9,880 clocks at the same refill count.
+The [remaining inter-copy trace](CD32.md#the-6104-clock-inter-copy-remainder)
+measures 2,356 excess clocks in six intervals with no bitplane or
+Copper waits. Posted payload stores occupy the first 30 clocks of
+the apparent register restore in the matched LBA 2073 interval.
+The [LBA 2069 Timer B trace](CD32.md#cia-a-timer-b-and-the-lba-2069-copy)
+places the extra interrupt in the gap between LBA 2069 and 2070
+after two CPU trials move the copy burst into the next NTSC field.
+The [stock write deadline trace](CD32.md#stock-paula-fetch-and-decoder-write-deadlines)
+places the two low-byte CPU requests 191 and 188 clocks after
+the first Paula fetches. Neither request waits on another DMA owner.
+The [full Timer B service trace](CD32.md#full-timer-b-interrupt-service-and-return)
+finds the same rollover vector in WinUAE and CopperScreen, with
+640 extra clocks across 111 shared instruction intervals and a
+148-clock Exec reschedule check on the CopperScreen path.
+The [matched bus activity](CD32.md#bus-activity-in-the-640-clock-matched-difference)
+accounts for 1,149 clocks of serialized transfers and 265 clocks outside
+transfers. It groups the prologue's posted stack writes with the following
+ROM fetch so those writes can be traced across the instruction boundary.
+The [ROM fill trace](CD32.md#rom-longword-fills-in-the-445-clock-estimate)
+counts 89 complete aligned fills in the matched intervals and identifies
+the Chip RAM trampoline that displaces two ROM cache lines.
+The [Flipper startup trace](CD32.md#the-earlier-flipper-handoff-starts-in-the-kickstart-checksum)
+finds the first large timing shift in the cache-disabled Kickstart checksum.
+The eight-field lead is present by the first Flipper signal.
+The [cache-enabled startup trace](CD32.md#from-the-cache-enable-to-flippers-five-field-advance)
+preserves the checksum and finds the first timing difference immediately
+after cache enable. The CD and UI phases move early enough for the stop
+request to miss Flipper's current signal check.
+The [queued ROM trace](CD32.md#why-the-younger-fetch-rule-recovers-zero-clocks-at-tick-2526)
+finds zero eligible younger-fetch waits in the Timer B handler.
+The [decoder return and grant trace](CD32.md#decoder-return-and-chip-ram-grants-after-the-eor-credit)
+places the first Paula reads during the preceding byte's stack return.
+Both final writes reach arbitration after the corresponding Paula fetch.
+The [matched decoder block trace](CD32.md#decoder-entry-sets-the-preceding-rts-phase)
+places most of the preceding return's phase difference before decoder entry.
 The [OCS completion record](OCS_COMPLETION.md) retains earlier evidence and scoped
 performance exceptions. Scope is the [supported PAL A500 profiles with OCS/ECS Denise](../../CopperMod.Amiga.Lightweight/README.md).
 This is a focused follow-up register, not an exhaustive emulator conformance audit.
