@@ -4,9 +4,9 @@ The [Planet Rocklobster polygon follow-up](PLANET_ROCKLOBSTER_POLYGONS_2026-12-0
 identifies an indexed `MOVE.W` destination timing defect in the shared CPU.
 The correction, published in Copper68k **1.5.27**, reproduces both reported polygon images
 and 370/381 dense reference images; eleven dense polygon images remain open.
-The full demo completes with 119/120 standard reference images exact. The app
-package pin is now **1.5.27**; see the [release validation](COPPER68K_1_5_27_RELEASE_2026-12-04.md)
-and the report for remaining unqualified physical bus phases.
+That revision completes the full demo with 119/120 standard reference images
+exact. See its [release validation](COPPER68K_1_5_27_RELEASE_2026-12-04.md) and
+the report for remaining unqualified physical bus phases.
 The [remaining raster investigation](PLANET_ROCKLOBSTER_RASTER_2026-12-05.md)
 reproduces all 2,198 residual pixels through measured CPU palette-write timing.
 The [earlier timing follow-up](PLANET_ROCKLOBSTER_EARLIER_TIMING_2026-12-05.md)
@@ -39,7 +39,8 @@ identifies MC68000 immediate-tail and word address-arithmetic bus timing
 defects. With the corrected development CPU package and matched clear
 launch, all CPU and destination slots agree through the first queued
 blit. The normal patched replay exits Voxel after 304 passes at 1,203.
-The verified source corrections await a Copper68k release and pin update.
+CopperScreen now pins Copper68k **1.5.28**. The [public-package replay](COPPER68K_1_5_28_RELEASE_2026-12-05.md)
+matches all 5,080 fields of the qualified Voxel replay.
 
 Updated 2026-09-19 for accepted `67c13f6`, the current OCS gap audit and the
 ERSY optimization follow-up, accepted on 2026-09-19 with a scoped hires

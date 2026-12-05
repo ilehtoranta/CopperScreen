@@ -88,7 +88,6 @@ The engine baseline for the replays is CopperScreen `167d19e` with
 opt-in tracing. The test package is Copper68k
 `1.5.28-dev.voxel-address.1`, built from `42cc9e4`. Its source includes the
 immediate-tail correction and the upstream short-register ALU IPL
-sampling change. The public app pin remains `1.5.27` pending a release
-of the verified CPU source. Captures, fixture metadata, and the proof
+sampling change. The app now uses the [public Copper68k 1.5.28 release](COPPER68K_1_5_28_RELEASE_2026-12-05.md). Captures, fixture metadata, and the proof
 script are retained under
 `artifacts/demo-accuracy/rocklobster-voxel-clear-retained/`.
