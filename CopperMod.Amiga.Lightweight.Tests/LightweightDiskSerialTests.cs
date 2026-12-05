@@ -127,6 +127,32 @@ public sealed class LightweightDiskSerialTests
     }
 
     [Fact]
+    public void ArmingIdleDmaAtAnyBitPhaseKeepsTheNextWordBoundary()
+    {
+        const int phasePerCck = 146 * LightweightClock.CpuCyclesPerColorClock;
+        const int fastWindowPhase = 2048;
+        static long CellBoundary(int bitCount) =>
+            ((bitCount * fastWindowPhase + phasePerCck - 1) / phasePerCck) *
+            LightweightClock.CpuCyclesPerColorClock;
+
+        var firstWord = CellBoundary(16);
+        for (var phase = 0; phase < 16; phase++)
+        {
+            using var machine = new LightweightA500Machine();
+            machine.WriteCustomRegisterFromCopper(0x09E, 0x8100, machine.Cycle);
+            machine.WriteCustomRegisterFromCopper(0x096, 0x8210, machine.Cycle);
+            machine.WriteCustomRegisterFromCopper(0x024, 0x8002, machine.Cycle);
+            machine.AdvanceHardwareTo(CellBoundary(phase) + LightweightClock.CpuCyclesPerColorClock);
+            machine.WriteCustomRegisterFromCopper(0x024, 0x8002, machine.Cycle);
+
+            machine.AdvanceHardwareTo(firstWord - LightweightClock.CpuCyclesPerColorClock);
+            Assert.True(machine.DiskDmaNextCycle == long.MaxValue, $"Phase {phase} queued an incomplete word.");
+            machine.AdvanceHardwareTo(firstWord);
+            Assert.True(machine.DiskDmaNextCycle != long.MaxValue, $"Phase {phase} delayed the first word.");
+        }
+    }
+
+    [Fact]
     public void EmptyWindowsCanAssembleASyncWordAfterDeselection()
     {
         using var machine = RunningMachine();

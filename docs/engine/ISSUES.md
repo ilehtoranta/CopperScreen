@@ -3006,10 +3006,21 @@ cancel/disable/rearm cases when a supported loader or LWA-DISK-002 evidence requ
 The second enabled DSKLEN strobe opens the DMA gate while Paula retains the
 partial receive word. `ArmingAnUnsynchronizedReadKeepsTheReceiversPartialWord`
 checks that the first DMA word includes bits received before the arm.
-Interference's phase-matched disk replay still places words at an 11-bit
-offset to WinUAE with gap jitter disabled. Established hardware coverage
-still needs a sweep across all 16 strobe positions and across selected,
-deselected and motor-off intervals.
+The idle-line DMA test verifies the next word boundary across all 16
+start phases in the nominal receiver model. Physical phase across
+selected, deselected and motor-off intervals still needs qualification.
+
+After the idle receive correction, the two Interference traces arm
+track zero at cell 10,637 with WinUAE gap jitter disabled. CopperScreen
+starts its buffer at cell 10,633 and WinUAE at cell 10,624. Each
+unmodified DMA buffer matches the saved 101,344-cell encoded track
+for all 117,728 requested bits from its respective starting position.
+The entire 117,719-bit overlap, including the index gap, is identical.
+The remaining nine-bit offset is present in the first RAM word
+and agrees with the four-bit and 13-bit receiver phases at arm.
+See `raw-word-phase-comparison.txt` under the idle receive fixture
+directory and the state in `warm-intro-receiver-phase-2884/` in
+the Interference audit.
 
 ### LWA-DISK-005 — Partial words and drive transitions
 
@@ -3411,6 +3422,15 @@ transfers in each of two consecutive fields, and the skull capture
 matches all 3,132 transfers. Both comparisons use the same two-field
 offset as the music handler and include raster, register, address
 and data.
+
+The repeat after the idle floppy receive change (`4d1e8e2`) matches
+the same 5,068 transfers, including horizontal slots after subtracting
+three CCKs from the WinUAE debugger position. The spacecraft fields
+7,989 and 7,990 pair with WinUAE fields 7,995 and 7,996. The skull
+field 13,190 pairs with WinUAE field 13,196. Registers, addresses,
+words and vertical positions agree in all three aligned fields.
+The bounded trace and comparison are in
+`artifacts/demo-accuracy/interference/main-4967be8-phase-audit/current-sprite-verification/`.
 
 With the matched one-drive profile, the reference stereo RMS envelope
 lags by 25.0 ms in 13 windows from fields 5,500 through 23,500.
