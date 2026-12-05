@@ -2799,6 +2799,43 @@ the native waveform leads WinUAE by 1,163–1,165 samples at 48 kHz
 input script details are in
 `artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5/`.
 
+The PAL OCS replay on `4967be8` with published Copper68k 1.5.27
+completes both routes without unsupported features. The main route
+is back in the silent disk intro at field 36,000, PC `$0016D8`.
+The hidden route reaches field 29,500, PC `$02170C`, with audio active.
+At 250-field intervals the main route matches 35 of 144 unwarped
+WinUAE 6.0.3 images and the hidden route matches 21 of 118.
+The new unwarped reference reproduces all 144 archived main-route images.
+All 786 white Sanity logo pixels match at the main-route endpoint.
+The dense reference saved images through field 36,006. Requests for
+fields 36,007–36,008 produced no image, and WinUAE faulted at shutdown
+after logging completion and saving the requested guest state.
+
+The returning intro differs while the guest is populating its
+background. Pairing native fields 24,519–24,523 with WinUAE fields
+three later gives exact images. The next three pairs differ in the
+same 102 gray pixels near the upper left. Native field 24,527 and
+WinUAE field 24,530 differ by 192 pixels in the background, and
+the differing area grows in the following pairs. For native fields
+24,553–24,720, the available WinUAE images within twelve fields
+contain no exact match. Near field 24,700, the saved drawing routine is
+byte-identical and the 244-byte drawing coordinate table differs in
+182 bytes. The terminal reference savestate was written after
+the field 36,000 capture request. That sample differs in 15,172 of
+51,200 background bitplane bytes and matches all 14,336 bytes in
+the separate logo area.
+The drawing loop reads the horizontal byte at `$DFF007`
+for its delay count and for its choice of coordinate update, then
+changes the five interleaved bitplanes directly.
+
+A separate PAL OCS boot fixture brackets each odd-byte read of
+`$DFF007` with word reads at `$DFF006` with DMACON enables cleared.
+The byte is correct for all 7,772 native and 7,771 WinUAE samples
+whose bracketing words are eight CCK apart on one line. The first
+different bus transfer in the actual drawing loop remains open.
+The full replays, dense captures and fixture are under
+`artifacts/demo-accuracy/interference/main-4967be8-phase-audit/`.
+
 Physical interrupt propagation and ECS final-slot timing remain open.
 
 ### LWA-DISK-003 — Cancellation and rearming
