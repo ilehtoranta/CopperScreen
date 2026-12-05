@@ -3744,6 +3744,47 @@ longword `$FFF441F9` at `$046592`. The runner used the same engine
 binary as the desktop Release build. The replay configuration, log,
 and screenshots are under `artifacts/1824-repaired-current-20261206-000423/`.
 
+### Ability Demo Disk BOX scroller on ECS
+
+WinUAE 6.0.3 and 6.1.0 beta 26 garble the top and bottom illustrated
+member scrollers in BOX when ECS Agnus is enabled. The text scrollers
+remain readable. A matched PAL 68000 control uses Kickstart 1.3, OCS
+Denise, 512 KiB Chip RAM and 512 KiB Slow RAM. In that pair, changing
+WinUAE's chipset from `ocs` to `ecs_agnus` introduces the corruption.
+Full ECS in beta 26 also reproduces it with 1 MiB Chip RAM under
+Kickstart 1.3 and on the A500+ profile under Kickstart 2.04.
+
+CopperScreen `90d0864` renders the member scrollers clearly in the same
+512 KiB Chip plus 512 KiB Slow RAM comparison. Its 1 MiB Chip runs with
+8372A Agnus and either Denise model match all 36 sampled images after
+accounting for the ECS capture width. Their captured PCM also matches.
+The full ECS runs in both emulators can proceed to BAT with a left
+click and exit to AmigaDOS with another left click. The initial
+comparison is under `artifacts/ability-demo-disk-20261206-003232/`.
+
+#### ECS data-fetch comparator correction
+
+BOX's Copper list writes `DDFSTRT=$30`, `DDFSTOP=$D2` and
+`BPL1MOD=BPL2MOD=$76` for both illustrated strips. OCS Agnus ignores
+bit 1 of both DDF registers. It compares the stop at `$D0` and fetches
+21 words per plane. ECS Agnus compares the stop at `$D2`, so the
+terminal fetch unit falls one eight-clock group later and every plane
+fetches 22 words. With the same modulo, the next row's pointer advances
+162 bytes on ECS instead of the 160 bytes expected by the artwork.
+WinUAE's DMA log confirms these counts and increments in both strips,
+including rasters 42–43 and 274–275. The vAmigaTS DDF probes document
+the comparator difference and include OCS and ECS hardware captures.
+[vAmigaTS DDF hardware probes](https://github.com/dirkwhoffmann/vAmigaTS/tree/master/Agnus/DDF/DDF/dmaslots)
+
+CopperScreen now keeps bit 1 in the ECS DDF comparators for both start
+and stop, including low resolution. The new tests assert fetch timing
+and pointer advancement for the 8371, 8372A and 8375. All three ECS
+cases fail before the correction and pass afterwards. The corrected
+8372A and A500+ replays reproduce the corrupted member strips in BOX.
+All 36 sampled OCS fields match the baseline in image, PCM, Chip RAM
+and cycle count. DMA traces, replay logs and captures are under
+`artifacts/ability-box-trace-20261206-005636/`.
+
 ### LWA-VIDEO-006 — Sprite comparator and control edges
 
 PAL OCS sprite control reload is eligible on the vertical-blank end raster.

@@ -129,6 +129,32 @@ public sealed class LightweightBitplaneTests
         }
     }
 
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371, 0x30, 0xD2, 0xD8, 21)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 0x30, 0xD2, 0xE0, 22)]
+    [InlineData(LightweightAgnusModel.Mos8375Pal2M, 0x30, 0xD2, 0xE0, 22)]
+    [InlineData(LightweightAgnusModel.Mos8371, 0x3A, 0x40, 0x48, 2)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 0x3A, 0x40, 0x4A, 2)]
+    public void LowResDdfComparatorsUseTheFittedAgnusMask(
+        LightweightAgnusModel agnus, ushort start, ushort stop, int lastFetch, int words)
+    {
+        const short modulo = 0x76;
+        using var machine = new LightweightA500Machine(new LightweightA500Configuration
+        {
+            AgnusModel = agnus,
+            ChipRamBytes = agnus == LightweightAgnusModel.Mos8375Pal2M ? 1024 * 1024 : 512 * 1024,
+            SlowRamBytes = 0
+        });
+        ConfigureLowRes(machine, planeCount: 1, ddfStop: stop, modulo1: modulo, ddfStart: start);
+
+        var lineStart = (long)DisplayLine * LightweightClock.CpuCyclesPerLine;
+        machine.AdvanceHardwareTo(lineStart + LightweightClock.CpuCyclesPerLine - 1);
+
+        Assert.Equal(lineStart + lastFetch * LightweightClock.CpuCyclesPerColorClock,
+            machine.BitplaneLastOutputCycle);
+        Assert.Equal(PlaneBase + (uint)(words * 2 + modulo), machine.GetLiveBitplanePointer(0));
+    }
+
     [Fact]
     public void OcsPlaneCountWriteLeavesTheAlreadySelectedDmaSlotUnchanged()
     {

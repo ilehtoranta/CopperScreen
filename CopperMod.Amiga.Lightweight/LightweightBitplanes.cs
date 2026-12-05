@@ -10,7 +10,8 @@ internal sealed class LightweightBitplanes
 {
     private const ushort DmaconMaster = 0x0200;
     private const ushort DmaconBitplane = 0x0100;
-    private const int DdfMask = 0x00FC;
+    private const int OcsDdfMask = 0x00FC;
+    private const int EnhancedDdfMask = 0x00FE;
     private const int DdfLimitReleaseHorizontal = 0x18;
     private const int DdfHardStopCompareHorizontal = 0xD7;
     private const int DdfHardStopTargetHorizontal = 0xD8;
@@ -21,12 +22,14 @@ internal sealed class LightweightBitplanes
     private int _fmode, _pendingFmode, _pendingMode;
     private long _pendingFmodeCycle = long.MaxValue;
     private int _fetchPeriod = 8, _fetchUnit = 8, _maxFetchPlanes = 8;
-    private int _ddfMask = DdfMask;
+    private int _ddfMask;
 
     internal LightweightBitplanes(uint addressMask = 0x0007_FFFEu, bool ecs = false, bool aga = false)
     {
         _addressMask = addressMask;
         _ecs = ecs; _aga = aga;
+        // ECS Agnus compares bit 1 of DDFSTRT and DDFSTOP in every resolution.
+        _ddfMask = ecs && !aga ? EnhancedDdfMask : OcsDdfMask;
     }
     // Three bits per CCK, storing plane + 1 (zero is the idle slot).
     // Lores: -1,3,5,1,-1,2,4,0; hires: 3,1,2,0,3,1,2,0.
@@ -98,7 +101,7 @@ internal sealed class LightweightBitplanes
         Array.Clear(_dataLatches);
         _effectiveBplcon0 = 0;
         _effectivePlaneCount = 0;
-        _ddfMask = DdfMask;
+        if (_aga) _ddfMask = OcsDdfMask;
         _fetchOrder = LowResFetchOrder;
         _terminalFetchOffset = 0;
         _pendingBplcon0 = 0;
@@ -307,9 +310,9 @@ internal sealed class LightweightBitplanes
             var super = (TPath.EnhancedDisplay && _ecs) && (_effectiveBplcon0 & 0x8040) == 0x40;
             _fetchOrder = super ? SuperHiresFetchOrder : hires ? HighResFetchOrder : LowResFetchOrder;
             _terminalFetchOffset = super ? 12 : hires ? 8 : 0;
-            _ddfMask = super ? 0xFE : DdfMask;
             if (TPath.Aga)
             {
+                _ddfMask = super ? EnhancedDdfMask : OcsDdfMask;
                 var res = super ? 2 : hires ? 1 : 0;
                 var fetch = _fmode & 3;
                 var mode = fetch == 3 ? 2 : fetch == 0 ? 0 : 1;
