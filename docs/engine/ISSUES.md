@@ -1852,6 +1852,53 @@ The published build passes 368 host, 494 desktop and 186 disk tests,
 with 87 optional host and desktop tests skipped. Evidence is under
 `current-50239ab-audio-window/aligned-spindle/line-zero/on-1527/`.
 
+#### Rampage IPL sampling during register arithmetic
+
+MC68000 byte and word `OR`, `SUB`, `CMP`, `EOR`, `AND` and `ADD`
+with data-register operands sample IPL when the queued successor is
+selected, before the final refill can stall on DMA. All 48 focused
+cases reproduce a late sample on the preceding CPU source and pass
+with the correction. They cover scalar and planned dispatch and
+both operand sizes.
+[Copper68k change](https://github.com/ilehtoranta/CopperMod/commit/a817bf948b99f529a5945761c040af0978d5d2e6) ·
+[WinUAE SUB.W timing](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L60062-L60089).
+
+In Rampage field 175, IPL1 arrives at raster 0 CCK 10. `SUB.W D4,D2`
+polls before IPL1 meets the setup interval and refills at CCK 22. The
+following `SUB.W D5,D1` refills at CCK 24 and recognizes IPL1. The
+interrupt stacks `$02C084` at CCK 30, matching WinUAE. All 26,879 CPU
+transfer slots in the field agree, with seven write-only modulo
+readback values still different. In the next field, all 12,117
+captured transfers agree. WinUAE's debugger fails at raster 278,
+leaving one uncaptured raster between the two matching windows.
+
+Field 177 matches its first 16,402 transfers. The following fetch
+at `$02BF2E`, after `CMP.L A0,D2` and during the untaken `BLT.B`,
+occurs at raster 301 CCK 5 natively and CCK 7 in WinUAE. Six standalone
+cases for contended `CMP.L` with register sources reproduce a missing
+two-clock internal phase after the refill.
+[WinUAE CMP.L timing](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L65197-L65226).
+
+The paired replays with the private `1.5.28-dev.short-alu-ipl.1`
+package and the preceding long-immediate fix both reach the Rampage
+credits at field 38,028. All 838 paired images and all 433 sampled
+WinUAE viewport images match. The paired soundtrack transition and
+its field markers match. The change in lag across the quiet passage
+remains 961 samples. Outside that window, the full recordings differ
+in 244,479 of 36,563,864 stereo sample values.
+
+Hardwired completes to the silent ending at field 42,000, matching
+all 13 paired images and the audio field markers. The paired PCM
+values differ in 220,877 stereo frames. The measured lag in 72 closely
+matching WinUAE audio windows agrees between the builds. Flexible
+Zoom visits all 128 angles and returns to the selector, matching all
+1,916 paired images. The 68010 Made in Croatia replay reaches the
+silent ending at field 34,000, matching the archived image, CPU cycle
+and PC. The development package passes 1,235 CPU tests and 1,737 engine
+diagnostics, with seven optional engine tests skipped. CopperScreen
+still pins published 1.5.27. Evidence is under
+`current-50239ab-audio-window/aligned-spindle/line-zero/on-1527/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
