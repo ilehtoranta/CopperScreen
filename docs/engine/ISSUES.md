@@ -2853,8 +2853,33 @@ clocks in CopperScreen and 1,648,182 in WinUAE. From the final write
 to the ROM's DSKLEN clear the intervals are 2,536 and 2,534 clocks.
 From the clear to the guest entry they are 238,012 and 237,994
 clocks. This places most of the beam offset before the read arms.
-The first diverging event in Kickstart's reset-to-arm sequence remains
-open. The full replays, dense captures, bus traces and fixture are under
+The post-reset register trace agrees on the first 216 CIAB writes,
+including all 96 drive-identification writes from `$FC49B6`.
+The next write, from `$FC6D86` to `$BFD800`, sets the low TOD byte
+to `$F2` in CopperScreen and `$F3` in the cold WinUAE runs.
+That instruction copies the vertical beam byte from `$DFF006`
+into TODLO. The WinUAE watchpoints show both accesses, placing
+the first differing write value upstream of TOD ticking.
+The ROM RAM scan near `$FC099C` is within 16 iterations of
+WinUAE on an alignment of three fields after reset. Later,
+the same alignment leaves about 13,000 more iterations in
+CopperScreen's `$FC3130` delay. Between two samples 15 fields apart,
+WinUAE executes 205,294 of those iterations and CopperScreen
+executes 205,310. The delay reaches the same instruction state
+about one field later, locating the offset near timer and
+resident initialization.
+
+A diagnostic-only CIA-A phase control moves the pulse to raster 6
+after the warm reset. It shifts two polling milestones in the ROM
+timer setup and changes the low timer byte read from `$80` to `$7A`.
+The CIA-B control moves its pulse to CCK 112. With either control
+or both enabled, the post-reset DF0 read arms at the original cycle.
+The captured native intro images still match the corresponding
+ordinary replay images byte for byte. The physical TOD phase
+difference is tracked separately in [LWA-CIA-001](#lwa-cia-001--tod-pulse-qualification).
+The one-field startup difference remains open.
+
+The full replays, dense captures, bus traces and fixtures are under
 `artifacts/demo-accuracy/interference/main-4967be8-phase-audit/`.
 
 Physical interrupt propagation and ECS final-slot timing remain open.
@@ -4110,9 +4135,26 @@ intro coverage, not gameplay or game-completion acceptance. See the
 
 CIA-B receives a pulse per completed PAL line and CIA-A per completed field;
 enabled alarms use the existing eight-CPU-cycle CIA-to-Paula visibility model.
-Board sync/TICK phase, interlace pulses, E-clock qualification and reported
-14–16 E-clock debounce need physical evidence. Close with pin-to-counter-to-ICR/IPL
-traces including boundary crossing/reset when sub-line timing affects a workload.
+The post-reset Interference traces expose the counter phase difference.
+A PAL OCS boot fixture polling TOD between beam reads sees CIA-A update
+around frame rollover in CopperScreen and around raster 5–6 in
+WinUAE. CIA-B updates near the start of each raster in CopperScreen
+and is visible later in the raster in WinUAE.
+
+The [vAmigaTS CIA-A test](https://github.com/dirkwhoffmann/vAmigaTS/tree/119af0adc097a93ce5b6d3bfd30f72efd44f0fa8/CIA/TOD/tod/todpulse1a)
+and [CIA-B test](https://github.com/dirkwhoffmann/vAmigaTS/tree/119af0adc097a93ce5b6d3bfd30f72efd44f0fa8/CIA/TOD/tod/todpulse1b)
+encode VHPOSR in Copper color bars after polling the first increment.
+In the physical PAL A500 ECS images, the CIA-A vertical byte is
+`$05` and the CIA-B horizontal high nibble is `$6`. CopperScreen with
+8372A Agnus and 8373 Denise gives `$0015` and `$1115` respectively.
+That confirms both phase differences at the tested guest reads.
+[Commodore's TOD description](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node013C.html)
+specifies the rising edge, and the
+[A500 schematic](https://amiga.net.au/files/Tech_Amiga/Commodore_A500_System_Schematics.pdf#page=22)
+shows the sync connection to TICK. The photographs bound the visible
+read phase. Exact pin-to-counter delay, E-clock qualification,
+interlace and alarm-to-IPL timing remain open. The fixture and
+decoded evidence are under `tod-edge/` in the Interference audit.
 
 ### LWA-CIA-002 — TOD comparator, writes and reset
 
