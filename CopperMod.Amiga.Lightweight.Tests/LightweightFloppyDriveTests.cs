@@ -208,6 +208,37 @@ public sealed class LightweightFloppyDriveTests
     }
 
     [Fact]
+    public void WarmResetKeepsStepAndSelectHighUntilCiaDrivesThePins()
+    {
+        using var machine = new LightweightA500Machine();
+        machine.MountAdf(new byte[LightweightFloppyDrive.StandardAdfBytes]);
+        long cycle = 0;
+        Write(machine, 0xBFD100, 0xF5, ref cycle);
+        Write(machine, 0xBFD300, 0xFF, ref cycle);
+        Write(machine, 0xBFD100, 0xF4, ref cycle);
+        Write(machine, 0xBFD100, 0xF5, ref cycle);
+        Assert.Equal(1, machine.DriveState.Cylinder);
+
+        machine.ResetExternalDevices(cycle);
+        cycle = machine.Cycle;
+        Write(machine, 0xBFD100, 0x00, ref cycle);
+        Assert.False(machine.DriveState.Selected);
+        Assert.Equal(0xFF, Read(machine, 0xBFD100, ref cycle));
+
+        // Kickstart sets PRB before DDRB. The reset latch's zero never drives STEP.
+        Write(machine, 0xBFD100, 0xFF, ref cycle);
+        Write(machine, 0xBFD300, 0xFF, ref cycle);
+        Assert.False(machine.DriveState.Selected);
+        Assert.Equal(1, machine.DriveState.Cylinder);
+
+        Write(machine, 0xBFD100, 0xF7, ref cycle);
+        Write(machine, 0xBFD100, 0xF6, ref cycle);
+        Assert.Equal(1, machine.DriveState.Cylinder);
+        Write(machine, 0xBFD100, 0xF7, ref cycle);
+        Assert.Equal(0, machine.DriveState.Cylinder);
+    }
+
+    [Fact]
     public void CiaDataDirectionControlsRealPinsAndStatusUsesInputBitsOnly()
     {
         using var machine = new LightweightA500Machine();

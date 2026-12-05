@@ -2908,12 +2908,51 @@ or both enabled, the post-reset DF0 read arms at the original cycle.
 The captured native intro images still match the corresponding
 ordinary replay images byte for byte. The physical TOD phase
 difference is tracked separately in [LWA-CIA-001](#lwa-cia-001--tod-pulse-qualification).
-The remaining phase difference predates preparation of the post-reset DF0 read.
+Most of the remaining phase difference comes from one extra outward DF0 step
+in WinUAE 6.0.3. On the first post-reset write of `$FF` to CIA-B PRB
+at `$FC48DC`, WinUAE logs the drive pins changing from `$00` to `$FF`
+and moves DF0 from cylinder 74 to 73. CopperScreen holds cylinder 74.
+Both versions use the rising STEP edge. The 8520 resets the latch to zero
+and clears the data direction register, so the passive pull-ups hold
+the input pins high. Kickstart writes PRB before setting DDRB to outputs.
+[Commodore 8520 specification, sections 1.3.7 and 1.5.1](https://retro-bobbel.de/zimmers/cbm/documents/chipdata/8520_datasheet.pdf)
+
+A paired WinUAE control changes only the saved PRB byte to `$FF` with
+DDRB still zero. WinUAE feeds that saved latch directly into disk selection
+on restore. The control suppresses the extra step and keeps cylinder 74
+until the ROM recalibrates DF0. Both replays reach the second `$9CBE`
+write at `$FEA22E` in the same field.
+
+| Replay | Second write, raster and CCK | Track-zero bit position at arm |
+|---|---:|---:|
+| WinUAE, original state | 47 / 150 | 7,460 |
+| WinUAE, high reset pins control | 107 / 150 | 9,406 |
+| CopperScreen | 107 / 163 | 7,791 |
+
+The WinUAE CCK values use the same three-CCK normalization as the bus
+trace. Suppressing the step moves the arm 27,240 CPU clocks later and
+leaves a 26-clock difference to CopperScreen. The paired control also
+retains the parked position of 1,653 cells in the reference state.
+Two further controls vary only that saved position. A parked position of
+zero gives an arm position of 7,753 and the CopperScreen first Y write
+of `$8340` at `$001758`, while the subsequent write to `$0000C6`
+is still `$0004` in WinUAE and `$000C` in CopperScreen. A parked
+position of 38 matches CopperScreen's arm position of 7,791, but gives
+an initial Y of `$44C0`. The two controls isolate sensitivity to spindle
+phase and leave the remaining ROM-to-intro timing open. The
+CopperScreen warm-reset test exercises the CIA latch, the pulled-up
+drive pins, and an outward STEP pulse through the machine bus.
+[WinUAE 6.0.3 CIA code](https://github.com/tonioni/WinUAE/blob/6030/cia.cpp)
+[WinUAE 6.0.3 disk code](https://github.com/tonioni/WinUAE/blob/6030/disk.cpp)
 
 The full replays, dense captures, bus traces and fixtures are under
 `artifacts/demo-accuracy/interference/main-4967be8-phase-audit/`.
 See `warm-clock-intervals.txt` and `warm-wake-comparison.txt` for the
-elapsed-clock comparison and decoded bus events.
+elapsed-clock comparison and decoded bus events. The paired DF0 runs are
+in `warm-drive-stock-comparison/` and `warm-drive-pin-comparison/`. The
+corresponding first intro seeds are in `warm-intro-stock-seed/` and
+`warm-intro-pin-seed/`. The parked position controls are in
+`warm-intro-parked-0/` and `warm-intro-parked-38/`.
 
 Physical interrupt propagation and ECS final-slot timing remain open.
 
