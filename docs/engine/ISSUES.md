@@ -9,8 +9,12 @@ package pin is now **1.5.27**; see the [release validation](COPPER68K_1_5_27_REL
 and the report for remaining unqualified physical bus phases.
 The [remaining raster investigation](PLANET_ROCKLOBSTER_RASTER_2026-12-05.md)
 reproduces all 2,198 residual pixels through measured CPU palette-write timing.
-The earlier execution phase difference remains open; a CIA-B phase control changes
-the bands without correcting them. No additional hardware timing adjustment is established.
+The [earlier timing follow-up](PLANET_ROCKLOBSTER_EARLIER_TIMING_2026-12-05.md)
+locates the three-tick scene lead in the preceding effect's computed exit deadline.
+A smaller matched-framework CIA phase offset is already present after music startup
+and stays stable through the tempo changes. Diagnostic deadline/scene and timer
+controls reach 379/381, with one original and one newly unmatched image. Their earlier
+execution origin remains open; no additional hardware timing adjustment is established.
 
 Updated 2026-09-19 for accepted `67c13f6`, the current OCS gap audit and the
 ERSY optimization follow-up, accepted on 2026-09-19 with a scoped hires
