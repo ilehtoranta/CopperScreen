@@ -467,9 +467,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _lightPenLatched = false;
         _input = default;
         foreach (var drive in _floppies) drive.ResetControl();
-        RefreshDiskSchedule();
         _diskSerial.Reset();
         _diskDma.Reset();
+        RefreshDiskSchedule();
         _video.Reset();
         _overlayEnabled = _romLoaded;
         InvalidateCpuMemoryMap();
@@ -1062,9 +1062,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _ciaB.Reset(preserveInputPins: true);
         foreach (var drive in _floppies) drive.ResetControl(cycle);
         _ciaBPortPins = 0xFF;
-        RefreshDiskSchedule();
         _diskSerial.Reset();
         _diskDma.Reset();
+        RefreshDiskSchedule();
         _video.Reset();
         _overlayEnabled = _romLoaded;
         _nextVerticalBlankLatchCycle = long.MaxValue;
@@ -1578,6 +1578,12 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         => _diskDma.ReceiveBit(shift, equal, wordComplete, cycle, this);
 
 #if LIGHTWEIGHT_DIAGNOSTICS
+    internal void UseInjectedDiskInput()
+    {
+        _diskSerial.UseInjectedInput();
+        RefreshDiskSchedule();
+    }
+
     internal void ReceiveDiskBit(ushort shift, bool equal, long cycle)
         => _diskSerial.InjectReceivedBit(shift, equal, cycle, this);
 #endif
@@ -1628,7 +1634,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
 
         if (cycle == _nextDiskCycle)
         {
-            if (_diskSerial.NextRecoveredCycle == cycle) _diskSerial.AdvanceReceiver(cycle, this);
+            if (_diskSerial.NextRecoveredCycle(this) == cycle) _diskSerial.AdvanceReceiver(cycle, this);
             if (_selectedReaders > 1 && !_diskDma.Writing)
                 _diskSerial.StepSharedReadLine(cycle, _floppies, this);
             else
@@ -2053,7 +2059,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                     (_clock.SyncStopped ? 0 : (_clock.ColorClock + LightweightClock.BeamReadbackLeadColorClocks) % _clock.ColorClocksPerLine)),
                 LightweightRegisters.Dmaconr =>
                     (ushort)(_registers.Dmacon | _blitter.ReadStatusBits(Cycle)),
-                LightweightRegisters.Dskbytr => _diskSerial.ReadByteStatus(_registers, _diskDma.Active),
+                LightweightRegisters.Dskbytr => ReadDiskByteStatus(Cycle),
                 LightweightRegisters.Clxdat => _sprites.PeekCollisionData,
                 LightweightRegisters.Serdatr => _serial.ReadData(_registers.Intreq),
                 // 8362 has no DENISEID. Model the undriven CPU read, never the
@@ -2352,10 +2358,16 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     {
         if (offset == LightweightRegisters.Dskbytr)
         {
-            _diskSerial.ReadByteStatus(_registers, _diskDma.Active);
+            ReadDiskByteStatus(cycle);
             return;
         }
         WriteCustomRegister(offset, value, cycle);
+    }
+
+    private ushort ReadDiskByteStatus(long cycle)
+    {
+        _diskSerial.AdvanceIdle(cycle, this);
+        return _diskSerial.ReadByteStatus(_registers, _diskDma.Active);
     }
 
     private void WriteCustomRegister(ushort offset, ushort value, long cycle, bool fromCopper = false)
@@ -2428,6 +2440,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             return;
         }
 
+        if (offset is LightweightRegisters.AdkconWrite or LightweightRegisters.Dsklen or LightweightRegisters.Dsksync)
+            _diskSerial.AdvanceIdle(cycle, this);
         if (offset == LightweightRegisters.AdkconWrite)
             _diskSerial.AdvanceReceiver(cycle, this);
         var previousDmacon = offset == LightweightRegisters.DmaconWrite
@@ -2724,8 +2738,10 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                 preserved |= drive.UsesPreservedReceiver;
             }
         }
-        _diskSerial.ConfigureReceiver(Cycle, (preserved || _selectedReaders > 1) && !_diskDma.Writing, (Adkcon & 0x100) != 0);
-        _nextDiskCycle = Math.Min(_nextDiskCycle, _diskSerial.NextRecoveredCycle);
+        var idle = _selectedReaders == 0 && !_diskDma.Writing;
+        var recover = (preserved || _selectedReaders > 1) && !_diskDma.Writing;
+        _diskSerial.ConfigureReceiver(Cycle, idle || recover, idle, this);
+        _nextDiskCycle = Math.Min(_nextDiskCycle, _diskSerial.NextRecoveredCycle(this));
     }
 
     private void AdvanceCiasTo(long cycle)

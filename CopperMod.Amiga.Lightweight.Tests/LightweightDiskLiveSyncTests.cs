@@ -153,6 +153,7 @@ public sealed class LightweightDiskLiveSyncTests
     private static LightweightA500Machine Running(int words, bool sync)
     {
         var m = new LightweightA500Machine();
+        m.UseInjectedDiskInput();
         Write(m, 0x096, 0x8210);
         if (sync) Write(m, 0x09E, 0x8400);
         Write(m, 0x022, 0x1000);

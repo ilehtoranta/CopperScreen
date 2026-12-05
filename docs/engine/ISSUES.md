@@ -3013,21 +3013,43 @@ deselected and motor-off intervals.
 
 ### LWA-DISK-005 — Partial words and drive transitions
 
-DMA disable preserves alignment while dropping incoming enqueue operations;
-drive deselection freezes receiver input while the medium keeps rotating.
-Selection/head changes do not restart the spindle. Retention of bit/byte/word/sync
-phase through disable, selection, head and seek transitions remains unverified.
-Close transition-related failures with phase-specific expectations preserving the
-shared clock and already accepted RAM effects.
+DMA disable preserves alignment while dropping incoming enqueue operations.
+The motor and head retain their independent spindle position through drive
+selection. When the read line has no pulses, the receiver continues shifting
+zeros on the canonical clock. DMA input and changing sync comparisons use
+scheduled inspection windows. The engine counts stable zero windows together
+when applying an observable read or drive or register change.
+[Commodore data separator description](https://patents.google.com/patent/US4780844A/en)
 
 The PAL A500 boot-block probe arms an unsynchronized read with DF0
 deselected and its motor off. WinUAE 6.0.3 writes four zero words and
-asserts DSKBLK. CopperScreen leaves the buffer's sentinel words and
-DSKBLK stays clear. Selecting the running drive produces DMA data in
-both engines, with opposite alignment on the repeated gap bits.
+asserts DSKBLK. The old CopperScreen path leaves the buffer untouched
+and DSKBLK clear. The corrected path transfers all four zero words and
+asserts DSKBLK in the same probe. A second version writes `$0000`
+instead of `$4000` to stop DMA. It observes new zero bytes before the
+arm in both engines with DF0 deselected. WinUAE's selected but
+motor-off path supplies synthetic noise during DMA. CopperScreen models
+a line with no transitions when the motor is off.
 The probe and raw status observations are in
 `artifacts/demo-accuracy/interference/main-4967be8-phase-audit/floppy-idle-receive-fixture/`.
-Physical verification of reception on an idle read line remains open.
+Physical phase through drive switching, coincidence with a strobe,
+motor-off read-line noise and exact zero-window timing remain open.
+
+The idle-input Release build completes both Interference routes. The main
+route returns to the silent intro in the 36,000-frame capture and the
+29,500-frame hidden route still has active audio. Both routes change
+their output fingerprints. In the main trace, warm reset moves from
+output frame 24,303 to 24,300. The elapsed time from the reset to the
+first DF0 DMA arm differs by 48 CPU clocks. The intro's starting Y
+and animation state become `$5DC0` and `$0004`, values also seen
+in the retained stock WinUAE restore. The 42,000-frame Hardwired replay
+matches its baseline fingerprints and final capture. The 38,028-frame
+Rampage replay matches its ending state, framebuffer and Chip RAM.
+Its output fingerprint first differs in frame 207 during an active
+disk read. The framebuffers match at the sampled frames 500 and 5,000.
+The comparison and both
+Interference endings are in `replay-comparison.txt` and
+`interference-endings.png` under the fixture directory above.
 
 ### LWA-DISK-006 — DMA-active readback
 
@@ -3241,8 +3263,9 @@ The retained replay uses the field 4,249 and OCS shifter corrections.
 ### LWA-DISK-010 — Recovery-window phase
 
 The implemented slow receiver consumes two/three nominal source cells sequentially
-and publishes at window completion. A pending window survives FAST writes and
-line/field wraps; deselection freezes receiver state while rotation continues.
+and publishes at window completion. A pending ADF recovery window survives
+FAST writes and line or field wraps. Deselection switches the shared receiver
+to empty inspection windows while the spindle continues rotating.
 A new selected spindle/media run discards an incomplete window; hardware reset also clears
 partial bytes. FAST input without a pending window uses the one-cell path.
 

@@ -77,6 +77,11 @@ fixed decoder-generated weak bytes are not used as the live signal. Mount-time
 arrays are cached per track; per-bit execution makes no media-interface calls,
 decodes nothing and allocates nothing in the measured active fixture.
 
+With no selected drive delivering pulses, Paula still receives empty inspection
+windows. DMA and sync edges use the canonical event clock. A settled run of
+zeros between observable edges uses the same phase accumulator to count the
+elapsed windows in bulk.
+
 The receiver follows Keller's phase/frequency transfer law, including the 11/12-bit
 accumulators, nominal increment 146 and bounded correction history. It is a
 patent-derived model, **not a silicon-certified PLL**. Fast-mode transitions,

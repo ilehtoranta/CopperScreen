@@ -20,7 +20,7 @@ public sealed class LightweightMultipleDriveTests
             Array.Fill(image, (byte)(0x31 + i * 0x23));
             m.MountAdf(i, image);
         }
-        Custom(m, 0x09E, 0x8100); // FAST; no WORDSYNC, capture from physical bit zero.
+        Custom(m, 0x09E, 0x8300); // MSBSYNC holds the receiver at bit zero until selection.
         Custom(m, 0x096, 0x8210);
         Custom(m, 0x022, 0x1000);
         const int capturedBytes = DiskFormatFixture.DoubleDensityGapBytes + 1088;
@@ -28,6 +28,7 @@ public sealed class LightweightMultipleDriveTests
         Custom(m, 0x024, readLength);
         Custom(m, 0x024, readLength);
         Pins(m, (byte)(0x7F & ~(8 << selected)));
+        Custom(m, 0x09E, 0x0200); // Capture the raw track from its first cell.
         for (var i = 0; i < 4; i++)
             Assert.Equal(i == selected, m.GetDriveState(i).ActiveDma);
         m.AdvanceHardwareTo(DiskFormatFixture.DoubleDensityCellCycle(m.DiskSerialNextCycle, (capturedBytes + 2) * 8) + 454);
