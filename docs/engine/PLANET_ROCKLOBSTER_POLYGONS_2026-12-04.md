@@ -105,7 +105,10 @@ residuals, the displayed 48 KiB page is byte-identical, including the two-pixel
 case. This separates these residuals from persistent geometry/angle errors;
 transfers during raster generation and reference capture phase remain possible
 causes. The responsible phase is not established, so no additional timing
-adjustment is justified. Later busy-frame/page overruns also remain open.
+adjustment is justified. The [2026-12-05 raster follow-up](PLANET_ROCKLOBSTER_RASTER_2026-12-05.md)
+subsequently reproduces every residual pixel through measured CPU palette-write
+timing and traces the remaining question to earlier execution phase differences.
+Later busy-frame/page overruns also remain open.
 
 ## Validation and retained evidence
 

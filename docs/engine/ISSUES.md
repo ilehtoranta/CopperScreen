@@ -7,6 +7,10 @@ and 370/381 dense reference images; eleven dense polygon images remain open.
 The full demo completes with 119/120 standard reference images exact. The app
 package pin is now **1.5.27**; see the [release validation](COPPER68K_1_5_27_RELEASE_2026-12-04.md)
 and the report for remaining unqualified physical bus phases.
+The [remaining raster investigation](PLANET_ROCKLOBSTER_RASTER_2026-12-05.md)
+reproduces all 2,198 residual pixels through measured CPU palette-write timing.
+The earlier execution phase difference remains open; a CIA-B phase control changes
+the bands without correcting them. No additional hardware timing adjustment is established.
 
 Updated 2026-09-19 for accepted `67c13f6`, the current OCS gap audit and the
 ERSY optimization follow-up, accepted on 2026-09-19 with a scoped hires
