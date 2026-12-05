@@ -1800,6 +1800,58 @@ solution build passes on Copper68k 1.5.24, and 1,729 engine diagnostics
 pass with seven optional diagnostics skipped. Evidence is under
 `current-50239ab-audio-window/aligned-spindle/line-zero/`.
 
+#### Rampage long-immediate register timing under DMA contention
+
+For `ORI.L`, `ANDI.L` and `EORI.L` to a data register, the MC68000
+executes four internal CPU clocks after the final instruction refill.
+`CMPI.L` to a data register executes two. The timed interpreter now
+measures those clocks from the refill's retirement, including DMA waits.
+The focused regressions exercise scalar and both planned dispatchers
+and the batched entry point. The published 1.5.27 source fails 14 cases
+with the contended refill. The corrected source passes all 23 cases.
+[Copper68k change](https://github.com/ilehtoranta/CopperMod/commit/e6bd9efe307ad75641a5d61893f242d692c86ab1) ·
+[WinUAE ORI.L](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L847-L884) ·
+[WinUAE CMPI.L](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L10950-L10986).
+
+In Rampage field 174, the refill at raster 178, CCK 19, is followed by
+the fetch of `$02C1D8` at CCK 23, matching WinUAE. The published
+build fetches it at CCK 22. All 28,923 CPU transfers in this field
+now occur in the same slots as WinUAE, with eleven differing values
+from reads of write-only blitter modulo registers. In field 175, both
+traces first see IPL1 at raster 0, CCK 10. CopperScreen takes the
+interrupt after the contended refill from `SUB.W D4,D2`, stacking
+`$02C082`. WinUAE executes the following subtract and stacks `$02C084`.
+The next standalone regression reproduces the late sample with byte
+and word register arithmetic across dispatch modes. A separate local
+trial moves the sample before the contended refill and matches all
+26,879 CPU transfer slots in field 175, with seven differing readbacks
+from write-only blitter modulo registers.
+
+With `1.5.28-dev.immediate-tail.1` and the published 1.5.27 control,
+Rampage reaches the credits at field 38,028. All 838 paired images and
+all 433 shared-viewport WinUAE images match at the same fields. The
+1,033,645 stereo samples and field markers in the soundtrack transition
+window match between the two native runs. The 961-sample change in lag
+across the quiet passage remains. Over the full run, 189,370 of
+36,563,864 stereo sample values differ between the native runs.
+
+Hardwired completes all 42,000 fields to the silent `$03D308` ending,
+with all 13 paired images matching. Its PCM values change in 2,628,688
+of 40,382,634 stereo frames, while all PCM field markers and the measured
+lag in 71 closely matching WinUAE audio windows agree between both builds.
+Flexible Zoom completes all 128 angles and returns to the selector.
+All 1,916 paired images match. At the seven-field reference offset there
+are 451 of 451 dense and 232 of 233 extended WinUAE grid matches. The
+last differing reference image corresponds to a field after the native
+exit click.
+
+The production Release solution builds with its published 1.5.27 pin.
+The development package passes 1,187 CPU behavior and MC68010 tests and
+1,737 engine diagnostics, with seven optional engine tests skipped.
+The published build passes 368 host, 494 desktop and 186 disk tests,
+with 87 optional host and desktop tests skipped. Evidence is under
+`current-50239ab-audio-window/aligned-spindle/line-zero/on-1527/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
