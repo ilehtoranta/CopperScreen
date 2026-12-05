@@ -28,7 +28,13 @@ The [Voxel exit trace](PLANET_ROCKLOBSTER_VOXEL_EXIT_2026-12-05.md) verifies
 the actual compare reads and the different foreground pass counts. It places
 the first large phase separation at a music IRQ and the following queued
 blit opportunity. Controls for the initial music phase leave both exit
-counts intact. Operation-level timing behind the remaining drift stays open.
+counts intact. The [queue timing follow-up](PLANET_ROCKLOBSTER_VOXEL_QUEUE_TIMING_2026-12-05.md)
+pairs the music by callback and Voxel interrupt count. The first large phase
+split then occurs before either music callback, when a busy poll skips the
+third queued blit for one render column. Advancing that job changes the first
+threshold poll while leaving the final 1,201 versus 1,203 counts intact.
+The isolated CPU and B+C+D replay agrees at the same launch beam. The
+earlier foreground phase difference remains open.
 
 Updated 2026-09-19 for accepted `67c13f6`, the current OCS gap audit and the
 ERSY optimization follow-up, accepted on 2026-09-19 with a scoped hires
