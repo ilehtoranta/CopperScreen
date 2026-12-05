@@ -1989,6 +1989,41 @@ pass 1,748 tests with seven optional tests skipped. Capture scripts,
 reference comparisons and traces are under
 `artifacts/demo-accuracy/flexible-zoom/main-55bec05-qualification/`.
 
+A separate PAL OCS probe starts four-pixel line blits from the Copper
+at 13 positions around refresh and raster wrap. It runs both ordinary
+and B-enabled lines with the CPU stopped and with the CPU polling VPOS.
+The `BLTSIZE` slots agree across both emulators. In five of the
+contended starts in each line mode, the previous engine clocks the
+first C or B transfer one CCK early and carries that lead through the
+line. Line startup now uses the same CPU yield rule as area startup
+when a waiting CPU has earned the slot.
+[Commodore blitter DMA priority](https://amigadev.elowar.com/read/ADCD_2.1/Hardware_Manual_guide/node012B.html)
+[WinUAE 6.0.3 blitter startup and arbitration](https://github.com/tonioni/WinUAE/blob/6030/blitter.cpp#L1744-L1780)
+
+The correction matches all 624 sampled transfers by raster, CCK,
+channel, address and data, including all 120 previously early
+transfers. The fixture writes all 208 expected destination words.
+The regression test covers both line modes with normal and nasty
+priority. The captured live grid bus trace for field 3,308 is
+byte-identical across the change. The absolute timing differences
+between that live trace and WinUAE remain open. The probe sources,
+bus traces and comparisons are under
+`artifacts/demo-accuracy/flexible-zoom/main-858dce4-slot-arbitration/`.
+
+All 1,916 Flexible Zoom field images and their execution records
+match the preceding replay. The three input schedules still visit
+all 128 angles and return to the Cool Fridge selector. The matched
+selector schedule preserves all 161 WinUAE images in its exit window.
+
+Hardwired, Rampage and both Interference routes reach their retained
+endpoints with identical final captures, CPU and hardware fingerprints.
+The full-run sampled output fingerprints also agree for Rampage and
+the Interference main route. Hardwired and the Interference hidden route
+have changed sampled output fingerprints. The changed picture or PCM
+samples have yet to be located. The Release build passes with 1,752
+engine tests, 186 disk tests and 371 host tests passing. Seven optional
+engine tests and 57 optional host tests were skipped.
+
 On main with Copper68k 1.5.19, the grid vector first appears at
 native field 3,079 and WinUAE field 3,098. With the exit click aligned
 to the end of the grid, all 451 consecutive images and all 233

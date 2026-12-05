@@ -829,10 +829,10 @@ internal sealed class LightweightBlitter
 
         if (_areaRetainedDestination) AdvanceAreaDestinationLatch();
 
-        // Startup requires an available control slot. Area startup also
-        // defers when a waiting CPU has earned the next output.
+        // The startup counter waits for an available control slot, including
+        // when a waiting CPU has earned the next output.
         if (!machine.CanBlitterAdvanceControl(cycle) ||
-            (!_lineMode && ShouldYieldToCpu(cycle, machine, ownedBusThisCycle)))
+            ShouldYieldToCpu(cycle, machine, ownedBusThisCycle))
         {
             if (_delayedModuloWrites != 0) ApplyDelayedAreaModulos(cycle, stalled: true, machine);
             return;
