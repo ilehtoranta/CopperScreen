@@ -202,8 +202,10 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             cpu is (M68kBackendKind.AccurateM68EC020 or M68kBackendKind.AccurateM68060) &&
             p.ChipRamSize == 2097152 && p.ExpansionRamSize == 0;
         if (minimal && ((!minimalA500 && !copperStartA500Plus && !minimalA1200) ||
-            p.RealFastRamSize != 0 || options.HardDrives.Count != 0 || options.HostDirectories.Count != 0))
-            return "CopperStart Mini requires a PAL A500 (OCS, 68000, 512 KiB Chip and optional 512 KiB slow RAM), A500+ (ECS, 68000, 1 MiB Chip RAM), or A1200 (Alice/Lisa, 68EC020 or 68060, 2 MiB Chip RAM). Fast RAM, hard drives and shared folders require an original Kickstart ROM.";
+            options.HardDrives.Count != 0 || options.HostDirectories.Count != 0))
+            return "CopperStart Mini requires a PAL A500 (OCS, 68000, 512 KiB Chip and optional 512 KiB slow RAM), A500+ (ECS, 68000, 1 MiB Chip RAM), or A1200 (Alice/Lisa, 68EC020 or 68060, 2 MiB Chip RAM). Hard drives and shared folders require an original Kickstart ROM.";
+        if (minimal && p.RealFastRamSize != 0 && (!minimalA1200 || p.RealFastRamSize != CopperScreenMachinePresets.MiniFastRamKiB * 1024))
+            return "CopperStart Mini supports 2 MiB of Fast RAM on PAL A1200. Use an original Kickstart ROM for other Fast RAM configurations.";
         var aga = p.Chipset.DisplayChip == DisplayChipModel.AgaLisa;
         if (aga != (p.Chipset.DmaChip == DmaChipModel.AgaAlice) ||
             aga && cpu is not (M68kBackendKind.AccurateM68EC020 or M68kBackendKind.AccurateM68020 or M68kBackendKind.AccurateM68030 or M68kBackendKind.AccurateM68040 or M68kBackendKind.JitM68040 or M68kBackendKind.AccurateM68060))

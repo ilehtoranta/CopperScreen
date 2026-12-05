@@ -478,7 +478,7 @@ completeness claim; undocumented combinations are separate from ordinary mode su
 | --- | --- |
 | Beam and synchronization | VHPOSW and VPOSW beam repositioning beyond LOF; external genlock source/pulse qualification and physical display synchronization. ERSY absent-source hold/recovery is implemented as a bounded first slice; see LWA-VIDEO-009. |
 | Nonstandard display and blitter modes | HAM/BPU combinations and priority codes 5–7 have a bounded display implementation. Line mode supports widths above two with all four channels disabled. Width one and other nonstandard combinations remain rejected. See [the investigation](NONSTANDARD_OCS.md). |
-| Disk-controller edge behavior | Active DSKLEN reprogramming without cancellation, WORDSYNC changes while waiting for first sync, FIFO overrun behavior and simultaneous selected read streams. Preserved-track writes and fully physical write splices/precompensation are absent. |
+| Disk-controller edge behavior | Active DSKLEN reprogramming without cancellation, WORDSYNC changes while waiting for first sync, FIFO overrun behavior and physical pulse overlap on the shared read line. Preserved-track writes and fully physical write splices/precompensation are absent. |
 | A500 board I/O | Digital keyboard startup/recovery, physical key state/reset chord, CIA serial/CNT and timer-port modes are implemented. MCU scan/debounce, reset electrical timing and CIA silicon pipelines remain unverified. Host parallel transports remain separate. |
 | Undocumented bus data | The 227-CCK wrap-dummy bus-data case remains explicitly unsupported. |
 
@@ -3139,13 +3139,35 @@ around pulse/window boundaries and recovered-bit, DSKBYTR, sync/IRQ and DMA evid
 DF0–DF3 standard ADF read support is implemented. CIA selects/control fan-out,
 combined active-low status, external DD identification, independent spindle phases
 and the single Paula receiver/DMA path have deterministic regression coverage.
-Simultaneous selected running mounted sources are explicitly unsupported; physical
-pulse overlap, drive-switch recovery phase and index pulse overlap are unverified.
+Selected running drives can contribute pulses to the single receiver. Coincident
+pulses in the same CCK are coalesced. Physical pulse overlap, drive-switch recovery
+phase and index pulse overlap are unverified.
 Native Workbench 1.3 has detected/read media in all four drives and handled external
 drive replacements/ejection; see the [native validation record](../NATIVE_VALIDATION.md#four-drive-verification-2026-09-17).
 Broad native multi-disk loader compatibility and physical switching phases remain
 unverified. Passing synthetic controller tests are separate from that native evidence.
 The newer writable-ADF implementation and its validation boundaries are LWA-DISK-012.
+
+A PAL A1200 cold boot with the qualified CopperStart Mini ROM (SHA-256 prefix
+`48023D94`) previously stopped in ROM at field 6 with the three *Turrican II AGA*
+ADFs in DF0–DF2. Three blank DD ADFs reproduced the same simultaneous-read stop.
+With Disk 1 alone and zero Fast RAM, Mini and Kickstart 3.0 both reach the game's
+Fast RAM error. Mini now offers 2 MiB Fast RAM on PAL A1200. Synthetic boot
+coverage verifies three inserted disks and a guest write to the configured bank
+on both supported A1200 CPUs. A replay through the desktop's saved PAL A1200
+profile with a 68EC020, 2 MiB Fast RAM and all three ADFs reached the v1.20 intro
+by field 10,793 and the title fade with audio by field 12,299. The title palette
+was still fading at field 14,500. A 22,000-field runner replay with repeated Fire
+inputs remained on the title fade. The Kickstart 3.0 control with the same RAM
+and media reached **Press Fire to Start** by field 5,750. The cause of the slower
+Mini title sequence was the disabled 68EC020 instruction cache. Kickstart 3.0
+entered the game with `CACR=$1` while the former Mini image left it at `$0`.
+The rebuilt Mini ROM (`BAD3C2AD`) clears and enables the instruction cache in
+its guest bootstrap after detecting a 68020 or 68EC020. On the same PAL A1200
+profile and disk set, the rebuilt ROM reached **Press Fire to Start** by field
+6,000. Port 2 Fire at field 6,501 opened the menu by field 6,750, and Fire at
+field 7,501 selected **Start Game**. The first level showed the player and HUD
+at field 11,250, with the timer advancing in subsequent captures.
 
 ## Display, interrupt and input edges
 

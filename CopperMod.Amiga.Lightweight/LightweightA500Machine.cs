@@ -420,7 +420,6 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         "physical paddle RC tolerances, controller adapters and mouse quadrature phase",
         "physical TOD pulse/debounce phases and comparator-write glitches (bounded raster-TOD model only)",
         "nonstandard spindle speed, silicon-exact analog disk recovery/precompensation and flux-preserving write splices",
-        "simultaneous read streams from multiple selected drives",
         "external genlock and chip-test beam-counter repositioning beyond VPOSW LOF",
         "undocumented 227-CCK wrap-dummy bus data"
     };
@@ -1624,12 +1623,13 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
 
         if (cycle == _nextDiskCycle)
         {
-            if (_selectedReaders > 1 && !_diskDma.Writing)
-                ReportUnsupportedFeature("simultaneous disk read streams from multiple selected drives");
             if (_diskSerial.NextRecoveredCycle == cycle) _diskSerial.AdvanceReceiver(cycle, this);
-            foreach (var drive in _floppies)
-                if (cycle == drive.NextBitCycle)
-                    _diskSerial.Step(cycle, drive, this, receive: _selectedReaders <= 1 && !_diskDma.Writing);
+            if (_selectedReaders > 1 && !_diskDma.Writing)
+                _diskSerial.StepSharedReadLine(cycle, _floppies, this);
+            else
+                foreach (var drive in _floppies)
+                    if (cycle == drive.NextBitCycle)
+                        _diskSerial.Step(cycle, drive, this, receive: !_diskDma.Writing);
             RefreshDiskSchedule();
         }
 
@@ -2711,7 +2711,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                 preserved |= drive.UsesPreservedReceiver;
             }
         }
-        _diskSerial.ConfigureReceiver(Cycle, preserved && _selectedReaders == 1 && !_diskDma.Writing, (Adkcon & 0x100) != 0);
+        _diskSerial.ConfigureReceiver(Cycle, (preserved || _selectedReaders > 1) && !_diskDma.Writing, (Adkcon & 0x100) != 0);
         _nextDiskCycle = Math.Min(_nextDiskCycle, _diskSerial.NextRecoveredCycle);
     }
 

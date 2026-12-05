@@ -143,6 +143,7 @@ internal sealed partial class MainWindow
                 controls.FastRam.IsChecked = draft.RealFastRamKb > 0;
                 controls.FastRam.IsEnabled = enabled && (canUseFast || draft.RealFastRamKb > 0);
                 var fastLimit = !canUseFast ? "Fast RAM requires an original Kickstart ROM."
+                    : draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot ? "CopperStart Mini supports 2 MiB of Fast RAM on PAL A1200."
                     : sizes[^1] <= 8192 ? "This CPU supports up to 8 MiB of Fast RAM."
                     : draft.RomVersion is KickstartVersion.Kickstart30 or KickstartVersion.Kickstart31
                         ? $"This configuration supports up to {sizes[^1] / 1024} MiB of Fast RAM."

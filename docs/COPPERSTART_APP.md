@@ -20,6 +20,10 @@ and waits for a compatible disk. With a bootable disk already inserted, Mini
 hands off directly after the splash. Mini supports standard PAL A500, A500+
 and A1200 and qualified takeover, OFS and FFS startup disks.
 
+On a PAL A1200 with Mini, **Configure Amiga…** offers an optional 2 MiB of
+Fast RAM. The guest ROM configures the bank through Zorro II Autoconfig and
+enables the 68EC020 instruction cache during CPU initialization.
+
 You can select the experimental Motorola 68060 in **Configure Amiga…** with
 any model or ROM selected. To start a 68060 session, use a PAL A1200 with
 CopperStart Mini or original Kickstart 3.1. The FPU starts disabled. Mini was
@@ -46,7 +50,7 @@ The official `main` GitHub Actions builds package the same qualified ROM and
 license for macOS and Linux. To configure those build inputs, run
 `scripts/set-ci-copperstart-mini-bundle.ps1` with the same `-Rom` and
 `-License` arguments. It verifies the ROM and stores the archive in the eight
-`COPPERSTART_MINI_BUNDLE_V2_01` through `COPPERSTART_MINI_BUNDLE_V2_08`
+`COPPERSTART_MINI_BUNDLE_V3_01` through `COPPERSTART_MINI_BUNDLE_V3_08`
 repository Actions secrets. Pull request and fork builds omit the bundle.
 
 Builds without the bundle use **Choose ROM…** for an original Kickstart.

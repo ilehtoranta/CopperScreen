@@ -344,8 +344,8 @@ Use
 `GetDriveState(drive)` with zero-based indices. Existing unindexed APIs refer to
 DF0. Disconnected or out-of-range indices are rejected. Each drive has separate
 media, head position, motor/ready/change state and spindle phase; all share one
-Paula receiver and DMA controller. Simultaneous selected read streams are reported
-unsupported; ordinary drive switching and multi-select control/status are supported.
+Paula receiver and DMA controller. Selected running drives share a digital read
+line. Pulses arriving on the same CCK are passed to the receiver as one assertion.
 See the [disk contract and verification boundaries](../docs/engine/ARCHITECTURE.md#floppy-drives).
 
 DSKBYTR DMA status follows the active transfer, including sync wait and write
