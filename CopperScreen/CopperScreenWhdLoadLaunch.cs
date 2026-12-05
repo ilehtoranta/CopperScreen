@@ -63,6 +63,9 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
             throw new InvalidDataException("The official WHDLoad download is not a valid LhA package.");
 
         var destination = Path.Combine(CopperScreenUserData.GetDirectory(userData), "WHDLoad", "WHDLoad_usr_small.lha");
+        var destinationDirectory = Path.GetDirectoryName(destination)!;
+        CopperScreenAtomicFile.ValidateDestination(destinationDirectory);
+        Directory.CreateDirectory(destinationDirectory);
         CopperScreenAtomicFile.Write(destination, package, overwrite: true);
         return destination;
     }
