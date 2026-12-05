@@ -23,6 +23,53 @@ public sealed class CopperStartMiniRomTests
             CopperScreenLightweightSession.GetValidationError(options));
     }
 
+    [Theory]
+    [InlineData(6, false)]
+    [InlineData(7, false)]
+    [InlineData(8, true)]
+    public void MiniOffersTwoMiBOfFastRamOnTheA1200(int startChoice, bool supportsFastRam)
+    {
+        var draft = CopperScreenLaunchWorkflow.SelectStartChoice(new(), startChoice);
+        Assert.Equal(supportsFastRam, CopperScreenMachinePresets.CanUseFastRam(draft));
+        Assert.Equal(supportsFastRam ? new[] { 0, 2048 } : new[] { 0 }, CopperScreenMachinePresets.FastRamChoices(draft));
+    }
+
+    [BundledMiniTheory]
+    [InlineData((int)M68kBackendKind.AccurateM68EC020)]
+    [InlineData((int)M68kBackendKind.AccurateM68060)]
+    public void A1200WithFastRamBootsWithThreeDisksInserted(int cpu)
+    {
+        var directory = Directory.CreateTempSubdirectory("copperscreen-mini-a1200-fast-");
+        try
+        {
+            var bootDisk = Path.Combine(directory.FullName, "boot.adf");
+            var dataDisk = Path.Combine(directory.FullName, "data.adf");
+            File.WriteAllBytes(bootDisk, TakeoverDisk("move.l #$CAFEBABE,$200000\n"));
+            File.WriteAllBytes(dataDisk, new byte[901120]);
+
+            var draft = CopperScreenLaunchWorkflow.SelectStartChoice(new(), 8);
+            CopperScreenMachinePresets.SetFastRam(draft, 2048);
+            CopperScreenMachinePresets.SetCpu(draft, (M68kBackendKind)cpu);
+            draft.FloppyDriveCount = 3;
+            draft.DriveDiskPaths[0] = bootDisk;
+            draft.DriveDiskPaths[1] = draft.DriveDiskPaths[2] = dataDisk;
+            var profilePath = CopperScreenProfileStore.Save(draft, directory.FullName, directory.FullName);
+            Assert.True(CopperScreenProfile.TryLoad(profilePath, directory.FullName, out var profile, out var error), error);
+            var restored = CopperScreenSettingsDraft.FromProfile(profile);
+
+            using var session = new CopperScreenLightweightSession(restored.ToStartupOptions(directory.FullName));
+            RunUntil(session, 0x800, 0x12345678);
+            Assert.All(Enumerable.Range(0, 3), drive => Assert.True(session.Machine.IsDriveMounted(drive)));
+            Assert.Equal(0x200000u, session.Machine.FastRamBase);
+            Assert.Equal(2 * 1024 * 1024, session.Machine.FastRam.Length);
+            Assert.Equal(0xCAFEBABEu, BinaryPrimitives.ReadUInt32BigEndian(session.Machine.FastRam.Span));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [BundledMiniTheory]
     [InlineData(0)]
     [InlineData(1)]
@@ -33,7 +80,7 @@ public sealed class CopperStartMiniRomTests
         try
         {
             var rom = CopperScreenBundledMiniRom.Read();
-            Assert.Equal("48023D94649757F319D14C8775841DDEC10D5B41D79EEAFEC2B48438FA230575",
+            Assert.Equal("BAD3C2ADB6F37167177479137D8FBFF399CA294429816A03C2C02E3323E3DB76",
                 Convert.ToHexString(SHA256.HashData(rom)));
             var path = Path.Combine(directory.FullName, "CopperStart-Mini.rom");
             File.WriteAllBytes(path, rom);
@@ -47,6 +94,8 @@ public sealed class CopperStartMiniRomTests
             using var bundled = new CopperScreenLightweightSession(bundledOptions);
             using var external = new CopperScreenLightweightSession(draft.ToStartupOptions(AppContext.BaseDirectory));
             var splashFrames = RunToScreen(bundled, Splash);
+            Assert.Equal(model == (int)CopperScreenMachineModel.Amiga1200 ? 1u : 0u,
+                bundled.Machine.Cpu.CacheControlRegister);
             Run(external, splashFrames);
             Assert.True(bundled.Framebuffer.AsSpan().SequenceEqual(external.Framebuffer), "Splash differs from the external ROM.");
             Assert.True(bundled.Framebuffer.Distinct().Count() > 2, "The ROM splash did not render.");
@@ -122,11 +171,11 @@ public sealed class CopperStartMiniRomTests
         return frames + 2;
     }
 
-    private static byte[] TakeoverDisk()
+    private static byte[] TakeoverDisk(string setup = "")
     {
         var disk = new byte[901120];
         "DOS\0"u8.CopyTo(disk);
-        new CopperScreenBootAssembler(12).Assemble("move.l #$12345678,$800\nloop:\nbra loop").CopyTo(disk, 12);
+        new CopperScreenBootAssembler(12).Assemble(setup + "move.l #$12345678,$800\nloop:\nbra loop").CopyTo(disk, 12);
         uint sum = 0;
         for (var i = 0; i < 1024; i += 4)
         {

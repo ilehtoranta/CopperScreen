@@ -59,6 +59,29 @@ internal struct LightweightDiskSerial
             }
         }
 
+        AdvanceDrive(cycle, drive, machine);
+    }
+
+    internal void StepSharedReadLine(long cycle, LightweightFloppyDrive[] drives, LightweightA500Machine machine)
+    {
+        // A selected drive can pull the shared read line low. Pulses sampled
+        // in the same CCK reach Paula as one assertion of that line.
+        var pulse = false;
+        foreach (var drive in drives)
+        {
+            if (drive.NextBitCycle != cycle) continue;
+            pulse |= drive.Selected && drive.ReadBit() != 0;
+            AdvanceDrive(cycle, drive, machine);
+        }
+        if (pulse)
+        {
+            AdvanceReceiver(cycle, machine);
+            _receiver.Pulse();
+        }
+    }
+
+    private static void AdvanceDrive(long cycle, LightweightFloppyDrive drive, LightweightA500Machine machine)
+    {
         if (drive.AdvanceRotation() && drive.Selected)
             machine.LatchDiskIndex(cycle);
     }

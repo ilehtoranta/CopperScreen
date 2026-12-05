@@ -153,7 +153,7 @@ public sealed class LightweightMultipleDriveTests
     }
 
     [Fact]
-    public void MultiSelectControlIsSupportedButConflictingReadStreamsAreReported()
+    public void MultiSelectStepsEverySelectedDrive()
     {
         using var m = FourDrives();
         Pins(m, 0x85); // All four selected, motor off; inward step.
@@ -162,12 +162,39 @@ public sealed class LightweightMultipleDriveTests
         Pins(m, 0x85);
         for (var i = 0; i < 4; i++) Assert.Equal(1, m.GetDriveState(i).Cylinder);
         Assert.Null(m.UnsupportedActiveFeature);
-        m.MountAdf(0, new byte[LightweightFloppyDrive.StandardAdfBytes]);
-        m.MountAdf(3, new byte[LightweightFloppyDrive.StandardAdfBytes]);
-        Pins(m, 0xFF);
+    }
+
+    [Fact]
+    public void SelectedDrivesCombineReadPulsesBeforeTheSharedReceiver()
+    {
+        using var m = FourDrives();
+        using var reference = FourDrives();
+        // The sources share one pulse and contribute one distinct pulse each.
+        m.MountIpf(0, PulseTrack(0x88));
+        m.MountIpf(3, PulseTrack(0xA0));
+        reference.MountIpf(0, PulseTrack(0xA8));
+        Custom(m, 0x09E, 0x8100);
+        Custom(reference, 0x09E, 0x8100);
         Pins(m, 0x37);
-        m.AdvanceHardwareTo(m.DiskSerialNextCycle);
-        Assert.Contains("simultaneous disk read streams", m.UnsupportedActiveFeature!);
+        Pins(reference, 0x77);
+
+        for (var cycle = 16; cycle <= 2048; cycle += 2)
+        {
+            m.AdvanceHardwareTo(cycle);
+            reference.AdvanceHardwareTo(cycle);
+            Assert.Equal(reference.DiskInputShift, m.DiskInputShift);
+        }
+        Assert.NotEqual(0, m.DiskInputShift);
+        Assert.Equal(reference.GetDiskBitPosition(0), m.GetDiskBitPosition(0));
+        Assert.Equal(reference.GetDiskBitPosition(0), m.GetDiskBitPosition(3));
+        Assert.Null(m.UnsupportedActiveFeature);
+
+        static byte[] PulseTrack(byte pattern)
+        {
+            var data = new byte[12_500];
+            Array.Fill(data, pattern);
+            return IpfFixture.Create(new IpfFixture.Track(data.Length * 8, data));
+        }
     }
 
     [Fact]
