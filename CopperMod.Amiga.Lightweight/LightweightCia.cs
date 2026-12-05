@@ -16,6 +16,7 @@ internal sealed class LightweightCia
     private byte _pendingInterrupts;
     private uint _tod;
     private uint _todAlarm;
+    private long _pendingTodAlarmCycle = long.MaxValue;
     private uint _todReadLatch;
     private bool _todReadLatched;
     internal bool TodRunning { get; private set; }
@@ -68,6 +69,7 @@ internal sealed class LightweightCia
         _pendingInterrupts = 0;
         InterruptAsserted = false;
         _tod = _todAlarm = _todReadLatch = 0;
+        _pendingTodAlarmCycle = long.MaxValue;
         _todReadLatched = false;
         TodRunning = false;
         _serialShift = _serialBits = 0;
@@ -196,7 +198,8 @@ internal sealed class LightweightCia
     internal long GetNextActiveInterruptCycle()
     {
         // The serial boundary is observable even when all CIA IRQs are masked.
-        var cycle = SerialActive ? _timerA.GetNextUnderflowCycle() : long.MaxValue;
+        var cycle = _pendingTodAlarmCycle;
+        if (SerialActive) cycle = Math.Min(cycle, _timerA.GetNextUnderflowCycle());
         cycle = Math.Min(cycle, _timerA.GetNextPortTransition());
         cycle = Math.Min(cycle, _timerB.GetNextPortTransition());
         if ((_interruptMask & TimerAInterrupt) != 0 &&
@@ -224,13 +227,23 @@ internal sealed class LightweightCia
     internal byte ReadPortLatch(int register)
         => _registers[register & 1];
 
-    // One accepted external pulse, not a second independently advancing clock.
-    // Board pulse placement / CIA debounce are tracked in LWA-CIA-001.
-    internal long PulseTod(long cycle)
+    // Board pulse placement and alarm qualification are tracked in LWA-CIA-001.
+    internal long PulseTod(long cycle, int alarmDelayCycles = 0)
     {
         if (!TodRunning) return long.MaxValue;
         _tod = (_tod + 1) & 0x00FF_FFFF;
-        return _tod == _todAlarm ? SetPending(TodInterrupt, cycle) : long.MaxValue;
+        if (_tod != _todAlarm) return long.MaxValue;
+        if (alarmDelayCycles == 0) return SetPending(TodInterrupt, cycle);
+        _pendingTodAlarmCycle = Math.Min(_pendingTodAlarmCycle, cycle + alarmDelayCycles);
+        return long.MaxValue;
+    }
+
+    internal long RetireTodAlarm(long cycle)
+    {
+        if (_pendingTodAlarmCycle > cycle || _pendingTodAlarmCycle == long.MaxValue) return long.MaxValue;
+        var alarmCycle = _pendingTodAlarmCycle;
+        _pendingTodAlarmCycle = long.MaxValue;
+        return SetPending(TodInterrupt, alarmCycle);
     }
 
     internal long GetNextTodInterruptCycle(long nextPulse, int interval)

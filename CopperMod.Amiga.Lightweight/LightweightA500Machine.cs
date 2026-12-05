@@ -363,6 +363,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     internal byte CiaBPendingInterrupts => _ciaB.PendingInterrupts;
     internal uint CiaATod => _ciaA.TodCounter;
     internal uint CiaBTod => _ciaB.TodCounter;
+    private long _ciaATodPulseCycle = long.MaxValue;
+    private long _ciaBTodPulseCycle = long.MaxValue;
+    private bool UsesPhasedPalTod => !IsAga && _clock.UsesFixedPalSync;
     internal long KeyboardNextCycle => _keyboard.NextCycle;
     internal bool KeyboardWaitingForHandshake => _keyboard.WaitingForHandshake;
     internal long NextCiaInterruptCycle => _nextCiaInterruptCycle;
@@ -441,6 +444,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _akiko?.Reset(0, cold: true);
         _cd32Pads?.Reset(cold: true);
         _cd32TodLines = 1;
+        _ciaATodPulseCycle = _ciaBTodPulseCycle = long.MaxValue;
         _rtc?.ResetControlRegisters();
         ResetEcsRegisters();
         _copper.Reset();
@@ -1067,6 +1071,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         InvalidateCpuMemoryMap();
         _nextDeviceCycle = long.MaxValue;
         _nextCiaInterruptCycle = _ciaATimedRequestCycle = _ciaBTimedRequestCycle = long.MaxValue;
+        _ciaATodPulseCycle = _ciaBTodPulseCycle = long.MaxValue;
         _nextInterruptPinEvaluationCycle = long.MaxValue;
         _blitterInterruptLatchCycle = long.MaxValue;
         Array.Fill(_interruptRequestVisibilityCycles, long.MaxValue);
@@ -1685,7 +1690,12 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     internal void OnLineCompleted(long cycle)
     {
         if (_clock.Line == 25) _lightPenLatched = false;
-        if (_ciaB.TodRunning)
+        if (UsesPhasedPalTod)
+        {
+            if (_ciaB.TodRunning) SchedulePalTodPulse(ciaA: false, cycle);
+            if (_clock.Line == 5 && _ciaA.TodRunning) SchedulePalTodPulse(ciaA: true, cycle);
+        }
+        else if (_ciaB.TodRunning)
             HandleCiaInterrupt(ciaA: false, _ciaB.PulseTod(cycle));
         if (_akiko is not null)
         {
@@ -1702,7 +1712,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _lightPenVhpos = (ushort)(((_clock.LinesThisField & 255) << 8) | 4);
             _lightPenLatched = true;
         }
-        if (_akiko is null) HandleCiaInterrupt(ciaA: true, _ciaA.PulseTod(cycle));
+        if (_akiko is null && !UsesPhasedPalTod) HandleCiaInterrupt(ciaA: true, _ciaA.PulseTod(cycle));
         var completedFieldLines = _clock.LinesThisField;
         CompleteAudioFrame(cycle);
         if (_unsynchronizedField)
@@ -2657,7 +2667,10 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private void WriteCiaRegister(bool ciaA, int register, byte value, long cycle)
     {
         var cia = ciaA ? _ciaA : _ciaB;
+        var startsTod = register == 8 && !cia.TodRunning;
         cia.WriteRegister(register, value, cycle, out var interruptCycle);
+        if (startsTod && cia.TodRunning && UsesPhasedPalTod && (!ciaA || _clock.Line == 5))
+            SchedulePalTodPulse(ciaA, _clock.LineStartCycle);
         if (ciaA && register == 1)
             ParallelDataWritten?.Invoke(value, ToBoardCycle(_cpu.State.Cycles), cycle);
         HandleCiaInterrupt(ciaA, interruptCycle);
@@ -2724,6 +2737,18 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         }
         AdvanceTimedCia(_ciaA, 0x0008, cycle, ref _ciaATimedRequestCycle);
         AdvanceTimedCia(_ciaB, 0x2000, cycle, ref _ciaBTimedRequestCycle);
+        HandleCiaInterrupt(ciaA: true, _ciaA.RetireTodAlarm(cycle));
+        HandleCiaInterrupt(ciaA: false, _ciaB.RetireTodAlarm(cycle));
+        if (_ciaATodPulseCycle <= cycle)
+        {
+            _ciaA.PulseTod(_ciaATodPulseCycle, PalTodAlarmDelayCycles);
+            _ciaATodPulseCycle = long.MaxValue;
+        }
+        if (_ciaBTodPulseCycle <= cycle)
+        {
+            _ciaB.PulseTod(_ciaBTodPulseCycle, PalTodAlarmDelayCycles);
+            _ciaBTodPulseCycle = long.MaxValue;
+        }
         _keyboard.HostDataChanged(_ciaA.SerialSpHigh, cycle);
         UpdateFloppyControlPins(cycle);
         if (cycle == _keyboard.NextCycle) _keyboard.Step(cycle, _ciaA, this);
@@ -2766,6 +2791,26 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             cpuVisibilityDelay: 8);
     }
 
+    private const int PalTodAlarmDelayCycles = 4 * LightweightCia.CpuCyclesPerTick;
+
+    private void SchedulePalTodPulse(bool ciaA, long lineStart)
+    {
+        // The fixed PAL sync outputs rise within the line. In a long field
+        // VSYNC ends half a line later than in a short field. The CIA samples
+        // the input on its E-clock cadence before the counter becomes visible.
+        var syncEnd = ciaA ? (_clock.IsLongField ? 132 : 18) : 35;
+        var edge = lineStart + syncEnd * LightweightClock.CpuCyclesPerColorClock;
+        const int qualificationPeriod = 4 * LightweightCia.CpuCyclesPerTick;
+        const int propagationCycles = 8 * LightweightCia.CpuCyclesPerTick;
+        var pulse = edge - edge % qualificationPeriod + qualificationPeriod + propagationCycles;
+        if (pulse <= Cycle) return;
+
+        if (ciaA) _ciaATodPulseCycle = pulse;
+        else _ciaBTodPulseCycle = pulse;
+        _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, pulse);
+        _nextDeviceCycle = Math.Min(_nextDeviceCycle, pulse);
+    }
+
     private void RefreshCiaInterruptCycle()
     {
         _nextCiaInterruptCycle = Math.Min(
@@ -2773,17 +2818,26 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _ciaB.GetNextActiveInterruptCycle());
         _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle,
             Math.Min(_ciaATimedRequestCycle, _ciaBTimedRequestCycle));
-        if (_akiko is null)
+        if (UsesPhasedPalTod)
+        {
             _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle,
-                _ciaA.GetNextTodInterruptCycle(_clock.NextFrameCycle, 0));
-        else if (_ciaA.TodRunning)
-            _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, _clock.NextLineCycle);
-        var lineAlarm = _ciaB.GetNextTodInterruptCycle(_clock.NextLineCycle, LineCycles);
-        // NTSC alternates 227/228 CCK lines and restarts the parity each field.
-        // Revisit an enabled future alarm at the next real line boundary rather
-        // than extrapolating the current line period across that change.
-        if (_clock.AlternatingLines && lineAlarm != long.MaxValue) lineAlarm = _clock.NextLineCycle;
-        _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, lineAlarm);
+                Math.Min(_ciaATodPulseCycle, _ciaBTodPulseCycle));
+        }
+        else
+        {
+            _ciaATodPulseCycle = _ciaBTodPulseCycle = long.MaxValue;
+            if (_akiko is null)
+                _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle,
+                    _ciaA.GetNextTodInterruptCycle(_clock.NextFrameCycle, 0));
+            else if (_ciaA.TodRunning)
+                _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, _clock.NextLineCycle);
+            var lineAlarm = _ciaB.GetNextTodInterruptCycle(_clock.NextLineCycle, LineCycles);
+            // NTSC alternates 227/228 CCK lines and restarts the parity each field.
+            // Revisit an enabled future alarm at the next real line boundary rather
+            // than extrapolating the current line period across that change.
+            if (_clock.AlternatingLines && lineAlarm != long.MaxValue) lineAlarm = _clock.NextLineCycle;
+            _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, lineAlarm);
+        }
         _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, _keyboard.NextCycle);
         // UART shares this infrequent interface deadline; idle serial hardware
         // adds no extra check to every display/device tick.

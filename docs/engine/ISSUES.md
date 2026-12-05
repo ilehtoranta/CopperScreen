@@ -436,7 +436,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-VIDEO-006 | Sprite sequencing edges | Vertical match and partial field reload repaired | The Superfrog and Worms fixes cover early blanking, direct-position writes and fixed slot allocation. Interference verifies the vertical DMA latch and individual POS/CTL transfers. Physical timing around simultaneous writes and DMA arbitration remains open. |
 | LWA-VIDEO-008 | Dual-playfield edges | OCS/ECS dual HAM and priority codes 5–7 modeled. Lisa priority codes 5–7 have pixel tests and priority 7 has native game coverage. Physical phases OPEN. | See [nonstandard OCS modes](NONSTANDARD_OCS.md) and [Lisa priority verification](#lisa-dual-playfield-priorities-57). |
 | LWA-COPPER-001 | WAIT wake-up under bitplane DMA | Confirmed early colour write; repaired 2026-09-18 | WAIT wake-up now yields to higher-priority DMA. Six-plane Beast border starts at x288 instead of x272; see the [native record](../NATIVE_VALIDATION.md#copper-wait-wake-up-correction-2026-09-18). Other undocumented control-state edges remain unverified. |
-| LWA-CIA-001 | Board TOD pulse phase | Unverified; OPEN | Obtain board pulse-to-counter/IRQ evidence. |
+| LWA-CIA-001 | Board TOD pulse phase | Fixed PAL A500 timing calibrated. OPEN | Measure exact pin, counter and interrupt phases across revisions and raster modes. |
 | LWA-CIA-002 | TOD comparator / reset | Unverified; OPEN | Establish write-trigger and latch/reset behavior. |
 | LWA-CIA-003 | CIA-to-Paula synchronization | Lost held IRQ repaired; sub-CCK edges OPEN | Obtain acknowledgement/INTREQR/IPL phase evidence. |
 | LWA-IRQ-001 | Paula software request bit 14 | Implemented; bounded propagation | Software INTREQ bit 14 latches, reads back, acknowledges and asserts IPL6 under the existing master gate and one-CCK visibility model. Enabling the master alone creates no request; ordinary hardware source scheduling is unchanged. Four discriminating tests cover the latch, gate, delayed Copper set/clear and stopped-CPU wakeup. Brian's title input handler now runs. Physical propagation remains unverified; see [evidence](BRIAN_THE_LION_2026-10-03.md). |
@@ -4155,28 +4155,52 @@ intro coverage, not gameplay or game-completion acceptance. See the
 
 ### LWA-CIA-001 — TOD pulse qualification
 
-CIA-B receives a pulse per completed PAL line and CIA-A per completed field;
-enabled alarms use the existing eight-CPU-cycle CIA-to-Paula visibility model.
-The post-reset Interference traces expose the counter phase difference.
-A PAL OCS boot fixture polling TOD between beam reads sees CIA-A update
-around frame rollover in CopperScreen and around raster 5–6 in
-WinUAE. CIA-B updates near the start of each raster in CopperScreen
-and is visible later in the raster in WinUAE.
+CIA-B follows HSYNC and CIA-A follows VSYNC on the fixed PAL A500 path.
+HSYNC ends within each raster line. VSYNC ends on line 5 with a half-line
+offset in a long field. The model qualifies both edges on the canonical
+CPU-cycle clock, updates the counter, then latches a matching alarm four
+E clocks later. Paula-to-CPU visibility retains its eight CPU clocks.
+The fixed PAL timing is calibrated from guest observations. The exact
+pin-to-counter and counter-to-ICR delays remain open. Programmable sync,
+NTSC, external sync and AGA use their existing paths.
 
 The [vAmigaTS CIA-A test](https://github.com/dirkwhoffmann/vAmigaTS/tree/119af0adc097a93ce5b6d3bfd30f72efd44f0fa8/CIA/TOD/tod/todpulse1a)
 and [CIA-B test](https://github.com/dirkwhoffmann/vAmigaTS/tree/119af0adc097a93ce5b6d3bfd30f72efd44f0fa8/CIA/TOD/tod/todpulse1b)
 encode VHPOSR in Copper color bars after polling the first increment.
 In the physical PAL A500 ECS images, the CIA-A vertical byte is
-`$05` and the CIA-B horizontal high nibble is `$6`. CopperScreen with
-8372A Agnus and 8373 Denise gives `$0015` and `$1115` respectively.
-That confirms both phase differences at the tested guest reads.
+`$05` and the CIA-B horizontal high nibble is `$6`. Before the timing
+change, CopperScreen with 8372A Agnus and 8373 Denise gave `$0015`
+and `$1115` respectively.
 [Commodore's TOD description](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node013C.html)
 specifies the rising edge, and the
 [A500 schematic](https://amiga.net.au/files/Tech_Amiga/Commodore_A500_System_Schematics.pdf#page=22)
-shows the sync connection to TICK. The photographs bound the visible
-read phase. Exact pin-to-counter delay, E-clock qualification,
-interlace and alarm-to-IPL timing remain open. The fixture and
-decoded evidence are under `tod-edge/` in the Interference audit.
+shows the sync connection to TICK. The [vAmigaTS timing suite](https://github.com/dirkwhoffmann/vAmigaTS/tree/119af0adc097a93ce5b6d3bfd30f72efd44f0fa8/CIA/TOD/todtim)
+adds averaged horizontal reads and separate alarm handlers. The measured
+values are guest VHPOSR reads, which include polling or exception latency.
+
+| Fixture | Physical PAL A500 ECS | Previous CopperScreen | Fixed PAL timing |
+|---|---:|---:|---:|
+| `todcntA1` | `$05CF` | `$001D` | `$05D2` |
+| `todcntB1` | `$0571` | `$051E` | `$0574` |
+| `todirqA1` | `$0658` | `$037F` | `$0659` |
+| `todirqB1` | `$0669` | `$0571` | `$0669` |
+| `toddelay1`, `toddelay2`, `toddelay3` | `$0303` | `$0304` | `$0303` |
+
+The three `toddelay` fixtures record pairs of CIA-B counter reads at
+different fixed beam positions. The previous PAL OCS boot fixture also
+brackets the change on both engines. CopperScreen and WinUAE both see
+CIA-A around raster 5–6 and CIA-B within a line with the first timing
+trial. The separated counter and alarm stages improve agreement with
+the physical A500 guest tests. The captures and photo decoder are under
+`tod-edge/vamigats-physical/` in the Interference audit.
+
+With the staged timing, the native Interference main and hidden replays
+complete 36,000 and 29,500 fields respectively. The main path returns to
+the silent disk intro and the hidden path retains its active score. Both
+final framebuffers, chip-RAM snapshots and captured registers match their
+prior native endings byte for byte. The full-run output fingerprints differ.
+See `staged-current-main/` and `staged-current-hidden/` in the Interference
+audit. The post-reset startup phase remains a separate open issue.
 
 ### LWA-CIA-002 — TOD comparator, writes and reset
 
