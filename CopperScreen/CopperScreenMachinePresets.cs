@@ -63,7 +63,14 @@ internal static class CopperScreenMachinePresets
     }
 
     public static bool CanUseSlowRam(CopperScreenSettingsDraft draft)
-        => draft.ChipRamKb == 512 && draft.Chipset.DmaChip is DmaChipModel.OcsAgnus or DmaChipModel.Agnus8372A;
+        => CanUseSlowRam(draft.Chipset.DmaChip, draft.ChipRamKb);
+
+    public static bool CanUseSlowRam(DmaChipModel model, int chipRamKiB) => model switch
+    {
+        DmaChipModel.OcsAgnus => chipRamKiB == 512,
+        DmaChipModel.Agnus8372A => chipRamKiB is 512 or 1024,
+        _ => false
+    };
 
     public static bool CanUseFastRam(CopperScreenSettingsDraft draft) => draft.KickstartSource switch
     {

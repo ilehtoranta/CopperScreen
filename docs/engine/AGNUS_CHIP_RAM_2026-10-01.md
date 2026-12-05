@@ -6,6 +6,20 @@ slow. Copper68k remains the public `1.5.0` package. The source baseline is
 `eaf00f7aca0e971a12433c50140dab1fa8d37063`; source identities, pinned inputs and
 results are in the [JSON record](AGNUS_CHIP_RAM_2026-10-01.json).
 
+The layouts and results below record the original qualification. See the
+[current engine configuration](../../CopperMod.Amiga.Lightweight/README.md)
+for the 8372A layout with 1 MiB Chip RAM and 512 KiB CPU-visible Slow RAM.
+
+On 2026-12-05, the CopperScreen runner replayed Suspect's final release of
+*40kb Intro* with Kickstart 1.3 (34.5), a PAL 68000, 8372A Agnus, 8362 Denise,
+1 MiB Chip RAM and 512 KiB Slow RAM. The left mouse button was held for 20
+fields starting at fields 1800 and 15000. The intro reached its final mouse
+wait by field 9600. The second click exited the intro, and at field 15300
+the CPU was back in Kickstart ROM at `$FC0F94` with the floppy motor off.
+An exit probe against the Release engine observed the wait at field 9446,
+verified the lookup table in Slow RAM at `$C5A200`, and observed the final
+`RTS` at `$02B0E6` return to the saved caller at `$FF492E`.
+
 ## Implemented layouts
 
 | PAL Agnus | Engine enum / profile value | Chip KiB | Slow KiB |

@@ -16,6 +16,7 @@ public sealed class AgnusChipRamTests : IDisposable
     [InlineData("OcsAgnus", 512, 0, "8371", LightweightAgnusModel.Mos8371)]
     [InlineData("Agnus8372A", 512, 512, "8372a", LightweightAgnusModel.Mos8372A)]
     [InlineData("Agnus8372A", 1024, 0, "8372a", LightweightAgnusModel.Mos8372A)]
+    [InlineData("Agnus8372A", 1024, 512, "8372a", LightweightAgnusModel.Mos8372A)]
     [InlineData("Agnus8375Pal2M", 1024, 0, "8375-318069-10", LightweightAgnusModel.Mos8375Pal2M)]
     [InlineData("Agnus8375Pal2M", 2048, 0, "8375-318069-10", LightweightAgnusModel.Mos8375Pal2M)]
     public void ModelAndBanksSurviveSaveLoadSessionAndReset(string model, int chip, int slow, string serialized, LightweightAgnusModel expected)
@@ -42,6 +43,7 @@ public sealed class AgnusChipRamTests : IDisposable
         var restored = CopperScreenSettingsDraft.FromProfile(profile);
         Assert.Equal(draft.Chipset, restored.Chipset);
         Assert.Equal(chip, restored.ChipRamKb); Assert.Equal(slow, restored.PseudoFastRamKb);
+        Assert.Equal("$C00000", restored.PseudoFastBase);
         using var session = new CopperScreenLightweightSession(restored.ToStartupOptions(_directory));
         Assert.Equal(expected, session.Machine.AgnusModel);
         Assert.Equal(chip * 1024, session.Machine.ChipRam.Length);
@@ -55,7 +57,7 @@ public sealed class AgnusChipRamTests : IDisposable
     [Theory]
     [InlineData("OcsAgnus", 1024, 0)]
     [InlineData("Agnus8372A", 2048, 0)]
-    [InlineData("Agnus8372A", 1024, 512)]
+    [InlineData("Agnus8375Pal2M", 1024, 512)]
     [InlineData("Agnus8375Pal2M", 2048, 512)]
     [InlineData("EcsAgnus", 1024, 0)]
     public void AvailabilityRejectsImpossibleOrUnspecifiedModels(string model, int chip, int slow)

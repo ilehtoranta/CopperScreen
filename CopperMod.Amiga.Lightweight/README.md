@@ -145,11 +145,16 @@ select one of the implemented PAL memory layouts:
 | --- | --- | --- |
 | `Mos8371` (default) | 512 KiB | 0 or 512 KiB (default) |
 | `Mos8372A` | 512 KiB | 0 or 512 KiB |
-| `Mos8372A` | 1 MiB | 0 |
+| `Mos8372A` | 1 MiB | 0 or 512 KiB |
 | `Mos8375Pal2M` (8375, part 318069-10) | 1 or 2 MiB | 0 |
 | `Mos8374Alice` (initial A1200) | 2 MiB | 0 |
 
 Construction rejects other combinations. Model/size changes require a new machine.
+With 1 MiB Chip RAM on the 8372A, Agnus DMA sees both Chip RAM banks and the
+optional 512 KiB Slow RAM bank is CPU-visible at `$C00000–$C7FFFF`.
+With an original Kickstart ROM, select the 8372A and 1024 KiB Chip RAM in
+Settings > Memory, then enable 512 KiB Slow RAM in Setup > Optional features.
+In the runner, use `--agnus 8372a --chip-ram-kib 1024 --slow-ram-kib 512`.
 ECS Agnus choices include widened DMA addressing, PAL chip identification,
 extended blitter sizes, Copper danger access and DOFF output suppression.
 `DeniseModel` selects `Mos8362` (default) or `Mos8373`. ECS display adds SuperHires,

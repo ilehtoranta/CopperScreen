@@ -26,6 +26,8 @@ if (args.Contains("--help"))
           Use --hdf-rdb-writable to allow direct writes. The Full CopperStart pair mounts OFS/FFS and SFS partitions
           using TD64 offsets above 4 GiB and selects the highest signed boot priority stored in the RDB.
         --drives <1..4> --drive-type <0..3> <DD|HD>
+        --agnus 8372a --chip-ram-kib 1024 --slow-ram-kib 512
+          PAL 8372A with 1 MiB Chip RAM and a separate 512 KiB Slow RAM bank at $C00000.
         --robocop3-dongle fits the original dongle to controller port 2.
         --cpu 68040 --jit --cpu-clock-multiplier <power-of-two>
           Optional accelerated CPU clock and zero-wait Fast RAM and ROM with the original motherboard clock.
@@ -224,7 +226,7 @@ for (var i = 0; i < args.Length; i++)
     else if (args[i] == "--slow-ram-kib")
     {
         if (++i >= args.Length || !int.TryParse(args[i], out var parsedSlow) || parsedSlow is not (0 or 512))
-            throw new ArgumentException("--slow-ram-kib requires 0 or 512; larger Chip RAM layouts use 0.");
+            throw new ArgumentException("--slow-ram-kib requires 0 or 512.");
         slowRamKiB = parsedSlow;
     }
     else if (args[i] == "--fast-ram-kib")

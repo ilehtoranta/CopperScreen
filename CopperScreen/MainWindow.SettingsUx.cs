@@ -226,8 +226,10 @@ internal sealed partial class MainWindow
         {
             var choices = CopperScreenAvailability.ChipRamChoices(model);
             _chipRamBox.ItemsSource = choices;
-            _chipRamBox.SelectedItem = choices.Contains(previous) ? previous : choices[0];
-            if (_chipRamBox.SelectedItem is not "512") _pseudoFastRamBox.Text = "0";
+            var selectedChipRam = choices.Contains(previous) ? previous! : choices[0];
+            _chipRamBox.SelectedItem = selectedChipRam;
+            if (!CopperScreenMachinePresets.CanUseSlowRam(model, ParsePositiveInt(selectedChipRam, "Chip RAM (KiB)")))
+                _pseudoFastRamBox.Text = "0";
         }
         finally { _updatingSettingsUi = false; }
         MarkSettingsRestartRequired();
