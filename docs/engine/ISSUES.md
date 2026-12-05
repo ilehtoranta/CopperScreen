@@ -2862,6 +2862,10 @@ clocks in CopperScreen and 1,648,182 in WinUAE. From the final write
 to the ROM's DSKLEN clear the intervals are 2,536 and 2,534 clocks.
 From the clear to the guest entry they are 238,012 and 237,994
 clocks. This places most of the beam offset before the read arms.
+The preceding `$4000` write to DSKLEN at `$FEA1BE` is already at
+raster 81 CCK 38 in the retained CopperScreen trace and raster 21
+CCK 19 in WinUAE. From that write to the second `$9CBE` write,
+the two traces take 12,054 and 12,066 CPU clocks respectively.
 The post-reset register trace agrees on the first 216 CIAB writes,
 including all 96 drive-identification writes from `$FC49B6`.
 The next write, from `$FC6D86` to `$BFD800`, sets the low TOD byte
@@ -2870,13 +2874,27 @@ That instruction copies the vertical beam byte from `$DFF006`
 into TODLO. The WinUAE watchpoints show both accesses, placing
 the first differing write value upstream of TOD ticking.
 The ROM RAM scan near `$FC099C` is within 16 iterations of
-WinUAE on an alignment of three fields after reset. Later,
-the same alignment leaves about 13,000 more iterations in
-CopperScreen's `$FC3130` delay. Between two samples 15 fields apart,
-WinUAE executes 205,294 of those iterations and CopperScreen
-executes 205,310. The delay reaches the same instruction state
-about one field later, locating the offset near timer and
-resident initialization.
+WinUAE on an alignment of three output frames after reset.
+Kickstart then temporarily selects external sync. During that extended
+field, CopperScreen completes a bounded PCM output interval while the
+physical raster is still in the same field. The `--boot-probe` records
+the physical field count and its start cycle alongside the output-frame count.
+In the release replay, output frame 24,408 is captured at raster 308
+after 24,406 completed physical fields. The 36,000-frame main replay
+retains the prior ending framebuffer, Chip RAM and register capture.
+After the hold, the reference field number is two greater than the
+corresponding CopperScreen output-frame number.
+With that adjustment, the `$FC3130` loop counts in the sampled window
+differ by 23 to 54 iterations.
+
+WinUAE's `CYCS` savestate records show 9,618 additional CPU clocks
+in the extended field. Counting that interval, the time from the
+`$FC09BA` fetch to the `$FE4F86` CIA initialization fetch is 302,560
+CPU clocks in WinUAE and 302,514 in CopperScreen. The corresponding
+interval to `$FC3128` is 1,031,276 and 1,031,392 clocks. At the wake
+from `$FC0F90`, both level-3 vector reads use CCKs 20 and 22 after
+normalizing the WinUAE horizontal trace origin. An independent boot
+block calling Kickstart's sync-source probe returns zero in both emulators.
 
 A diagnostic-only CIA-A phase control moves the pulse to raster 6
 after the warm reset. It shifts two polling milestones in the ROM
@@ -2886,10 +2904,12 @@ or both enabled, the post-reset DF0 read arms at the original cycle.
 The captured native intro images still match the corresponding
 ordinary replay images byte for byte. The physical TOD phase
 difference is tracked separately in [LWA-CIA-001](#lwa-cia-001--tod-pulse-qualification).
-The one-field startup difference remains open.
+The remaining phase difference predates preparation of the post-reset DF0 read.
 
 The full replays, dense captures, bus traces and fixtures are under
 `artifacts/demo-accuracy/interference/main-4967be8-phase-audit/`.
+See `warm-clock-intervals.txt` and `warm-wake-comparison.txt` for the
+elapsed-clock comparison and decoded bus events.
 
 Physical interrupt propagation and ECS final-slot timing remain open.
 
