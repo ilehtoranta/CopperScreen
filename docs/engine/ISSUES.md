@@ -1961,6 +1961,34 @@ Fridge selector after a mouse click. The selector animation runs at a
 different phase in those captures. Physical bus measurements, active
 line register changes and other channel combinations remain open.
 
+The repeat on `55bec05` with Copper68k 1.5.27 preserves all 1,916
+retained native framebuffers, visits all 128 angles and returns to the
+selector at field 4,915 without unsupported features. All 451 dense
+WinUAE grid images and 232 of 233 extended samples match with the
+native capture seven fields later. Moving the exit input from field
+4,764 to 4,771 confirms the remaining extended grid image at the same
+offset. The alternate input schedule, with selection at 1,500 and exit
+at 4,765, matches all 161 samples against the separately matched WinUAE
+selector run at the same field labels. Those samples span the grid
+tail, exit blanking, composite transition and settled selector.
+
+Both standalone line fixtures match all 36 destination words from
+their WinUAE reference dumps. The bounded transfer traces also match
+all 144 ordered B, C and D transfers by channel, address, data and CCK
+relative to the `BLTSIZE` write. The two fixtures put the first B and C
+reads at +5 and +6 CCK, the second B read at +8 CCK and the first D
+write at +9 CCK. The full sequence includes raster crossings in the
+32-pixel fixture.
+
+The live grid trace pairs 3,086 of 3,101 sampled transfers in order by
+channel, address and data across five raster windows. Their absolute
+slot offsets vary between and within those windows. The source of
+those live timing differences and physical PAL OCS measurements
+remain open. The production Release build succeeds and diagnostics
+pass 1,748 tests with seven optional tests skipped. Capture scripts,
+reference comparisons and traces are under
+`artifacts/demo-accuracy/flexible-zoom/main-55bec05-qualification/`.
+
 On main with Copper68k 1.5.19, the grid vector first appears at
 native field 3,079 and WinUAE field 3,098. With the exit click aligned
 to the end of the grid, all 451 consecutive images and all 233
