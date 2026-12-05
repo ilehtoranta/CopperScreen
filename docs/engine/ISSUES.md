@@ -2038,6 +2038,28 @@ During those 144 CPU clocks, channel three has volume 32 instead of
 53. Integrating the new and old DAC levels reproduces the two changed
 left-channel samples at indices 717 and 718.
 
+A fresh WinUAE 6.0.3 replay with seed 1795535325 matches all 12
+tracked guest words at reference field 12,476 and all 18 Paula
+writes by register, value and writer. The `$0020` volume write
+occurs at raster 234, CCK 198 in the reference. It is 266 CCK
+earlier in the previous native build and 338 CCK earlier after
+the startup correction. The two volume writes are 380 CCK apart
+in the reference, 387 in the previous build and 371 after the
+correction. The 12 later writes occupy the same slots in both
+native replays and lead the reference by 434 to 448 CCK.
+
+The paired native bus captures reproduce the retained PCM and
+memory dumps. The first changed startup starts from a Copper
+`BLTSIZE=$0042` write at raster 71, CCK 177. The C/D transfers to
+`$053778` move from CCK 187/189 to 188/190, while the reference
+writes size at CCK 169 and transfers at CCK 181/185. Relative to
+the size write the correction brings C and D one CCK closer to
+the reference. The corresponding CPU fetch of `$3B41` at
+`$C6985E` and following write of `$0005` to `$040602` are already
+96 and 99 CCK later than the reference before the changed startup.
+The earlier CPU phase difference and the later Paula lead remain
+open. See `artifacts/demo-accuracy/hardwired/main-2de33ed-paula-reference/`.
+
 In the Interference hidden route, the first field-boundary PC
 difference is at field 19,142. The trace records two CPU startup
 grants in that field. PCM first differs at field 20,457, where one
