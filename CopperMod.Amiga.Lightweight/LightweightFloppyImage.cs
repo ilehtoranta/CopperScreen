@@ -25,6 +25,12 @@ public sealed class LightweightFloppyImage
     public static LightweightFloppyImage Prepare(ReadOnlySpan<byte> image, string name)
     {
         var extension = Path.GetExtension(name).ToLowerInvariant();
+        if (extension == ".gz")
+        {
+            if (image.Length < 2 || image[0] != 0x1F || image[1] != 0x8B)
+                throw new NotSupportedException("GZ files must contain a gzip-compressed ADF image.");
+            extension = ".adz";
+        }
         if (extension == ".zip")
             extension = image.StartsWith("CAPS"u8) ? ".ipf" : image.StartsWith("DMS!"u8) ? ".dms" :
                 image.StartsWith("SCP"u8) ? ".scp" : image.Length >= 2 && image[0] == 0x1F && image[1] == 0x8B ? ".adz" : ".adf";

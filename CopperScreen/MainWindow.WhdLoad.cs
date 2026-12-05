@@ -88,9 +88,9 @@ internal sealed partial class MainWindow
         var rom = AddFile(system, "Native Kickstart ROM", saved?.Rom ?? nativeRom,
             new("Kickstart ROM") { Patterns = ["*.rom", "*.bin", "*.kick", "*.zip"] });
         var currentWorkbench = current.DriveDiskPaths.FirstOrDefault(path => path != null &&
-            (Path.GetExtension(path).Equals(".adf", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase)));
+            Path.GetExtension(path).ToLowerInvariant() is ".adf" or ".adz" or ".gz" or ".zip");
         var workbench = AddFile(system, "Workbench system disk", saved?.Workbench ?? currentWorkbench,
-            new("Workbench ADF or ZIP") { Patterns = ["*.adf", "*.zip"] });
+            new("Workbench ADF or archive") { Patterns = ["*.adf", "*.adz", "*.gz", "*.zip"] });
         var downloadedLoader = Path.Combine(_recentSession.DataDirectory, "WHDLoad", "WHDLoad_usr_small.lha");
         var loader = AddFile(system, "WHDLoad executable or user package", saved?.Loader ?? (File.Exists(downloadedLoader) ? downloadedLoader : null),
             new("WHDLoad executable or LhA") { Patterns = ["WHDLoad", "*.lha"] });

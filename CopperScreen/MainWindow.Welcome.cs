@@ -214,7 +214,7 @@ internal sealed partial class MainWindow
                 var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 {
                     Title = "Choose qualified CopperOS system image (original is preserved)", AllowMultiple = false,
-                    FileTypeFilter = [new FilePickerFileType("CopperOS system image") { Patterns = ["*.adf"] }]
+                    FileTypeFilter = [new FilePickerFileType("CopperOS system image") { Patterns = ["*.adf", "*.gz"] }]
                 });
                 seed = files.FirstOrDefault()?.TryGetLocalPath();
                 if (seed == null) return;

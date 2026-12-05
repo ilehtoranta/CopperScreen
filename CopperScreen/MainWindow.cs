@@ -49,7 +49,7 @@ internal sealed partial class MainWindow : Window
 	private readonly TextBlock?[] _driveActionNotes = new TextBlock?[4];
 	private readonly TextBlock?[] _driveUnsavedNotes = new TextBlock?[4];
 	private readonly Control?[] _driveMediaRows = new Control?[4];
-	internal static readonly string[] AmigaDiskImagePickerPatterns = ["*.adf", "*.adz", "*.dms", "*.ipf", "*.scp", "*.zip"];
+	internal static readonly string[] AmigaDiskImagePickerPatterns = ["*.adf", "*.adz", "*.gz", "*.dms", "*.ipf", "*.scp", "*.zip"];
 	private sealed record ArchiveDiskAssignmentDialogResult(CopperScreenDriveDiskAssignment[] Assignments, int FloppyDriveCount);
 	private sealed record ArchiveEntryChoice(string Label, string? DiskPath)
 	{

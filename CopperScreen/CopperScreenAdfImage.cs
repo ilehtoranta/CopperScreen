@@ -32,7 +32,7 @@ internal sealed class CopperScreenAdfImage
     {
         machine.MountDisk(drive, Image);
     }
-    internal static bool IsSupported(string name) => Path.GetExtension(name).ToLowerInvariant() is ".adf" or ".adz" or ".dms" or ".ipf" or ".scp";
+    internal static bool IsSupported(string name) => Path.GetExtension(name).ToLowerInvariant() is ".adf" or ".adz" or ".gz" or ".dms" or ".ipf" or ".scp";
     internal static CopperScreenAdfImage Read(Stream input, long length, string name)
     {
         if (length <= 0 || length > MaximumImageSize) throw new NotSupportedException("Floppy image is empty or exceeds 32 MiB.");
