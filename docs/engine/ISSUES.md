@@ -24,6 +24,11 @@ The [City handoff trace](PLANET_ROCKLOBSTER_CITY_HANDOFF_2026-12-05.md) places
 the lead before City loads. Voxel adds two ticks at its foreground exit
 poll, and the last three track reads narrow the inherited lead. A controlled
 City load at the reference framework tick reaches its City entry bracket.
+The [Voxel exit trace](PLANET_ROCKLOBSTER_VOXEL_EXIT_2026-12-05.md) verifies
+the actual compare reads and the different foreground pass counts. It places
+the first large phase separation at a music IRQ and the following queued
+blit opportunity. Controls for the initial music phase leave both exit
+counts intact. Operation-level timing behind the remaining drift stays open.
 
 Updated 2026-09-19 for accepted `67c13f6`, the current OCS gap audit and the
 ERSY optimization follow-up, accepted on 2026-09-19 with a scoped hires
