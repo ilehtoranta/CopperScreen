@@ -207,6 +207,41 @@ public sealed class LightweightFloppyDriveTests
         Assert.False(drive.Selected);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WarmResetPreservesTheAngularPositionOfRunningAndParkedDrives(bool parkedBeforeReset)
+    {
+        var drive = MountedDrive();
+        drive.WriteControlPins(0x77, 0);
+        Assert.True(drive.UpdateRotation(0, mediaChanged: true));
+        for (var i = 0; i < drive.TrackBitLength + 631; i++) drive.AdvanceRotation();
+        var stop = drive.NextBitCycle - 6;
+        var position = drive.BitPosition;
+        var revolution = drive.Revolution;
+        var reset = stop;
+        if (parkedBeforeReset)
+        {
+            drive.WriteControlPins(0xFF, stop - 2);
+            drive.WriteControlPins(0xF7, stop);
+            Assert.False(drive.UpdateRotation(stop, mediaChanged: false));
+            reset += 100;
+        }
+
+        drive.ResetControl(reset);
+        Assert.False(drive.MotorOn);
+        Assert.Equal(long.MaxValue, drive.NextBitCycle);
+        Assert.Equal(position, drive.BitPosition);
+        Assert.Equal(revolution, drive.Revolution);
+
+        var restart = reset + 100;
+        drive.WriteControlPins(0x7F, restart - 2);
+        drive.WriteControlPins(0x77, restart);
+        Assert.True(drive.UpdateRotation(restart, mediaChanged: false));
+        Assert.Equal(position, drive.BitPosition);
+        Assert.Equal(restart + 6, drive.NextBitCycle);
+    }
+
     [Fact]
     public void WarmResetKeepsStepAndSelectHighUntilCiaDrivesThePins()
     {

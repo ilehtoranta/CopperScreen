@@ -1060,7 +1060,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _lightPenLatched = false;
         _ciaA.Reset(CiaAPortAResetLatch, CiaAPortAResetDataDirection, preserveInputPins: true);
         _ciaB.Reset(preserveInputPins: true);
-        foreach (var drive in _floppies) drive.ResetControl();
+        foreach (var drive in _floppies) drive.ResetControl(cycle);
         _ciaBPortPins = 0xFF;
         RefreshDiskSchedule();
         _diskSerial.Reset();

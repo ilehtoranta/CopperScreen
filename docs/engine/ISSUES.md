@@ -417,7 +417,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-DISK-001 | Request sampling / slots | OCS read grant positions measured; coincident edges OPEN | Stable read occupancies of one, two and three request the last one, two and three slots on the line. Six phase cases cover deferred arrivals and exact grants. Capture FIFO arrivals coincident with the H1 sample and DMA enables on hardware. ECS and write request sampling remain open. See [Paula bus capture](https://www.techtravels.org/2026/08/from-flux-to-filenames-335ms-inside-paula/). |
 | LWA-DISK-002 | Final word / completion IRQ | OCS final disk slot verified against WinUAE | Knin Peaks confirms the early completion case. Physical interrupt propagation and ECS slot timing remain open. |
 | LWA-DISK-003 | Cancel / rearm | Unverified; OPEN | Check accepted transfers across cancellation/disable/rearm. |
-| LWA-DISK-004 | Non-WORDSYNC alignment | Unverified; OPEN | Vary start strobe across all bit positions. |
+| LWA-DISK-004 | Non-WORDSYNC alignment | Partial receive word retained; physical phase OPEN | Vary the start strobe across all bit positions and measure the receiver through drive transitions. |
 | LWA-DISK-005 | Partial words / drive transitions | Unverified; OPEN | Investigate a transition-related read failure. |
 | LWA-DISK-006 | DMAON readback | Active-latch correction implemented; physical phases OPEN | First-strobe/completion status and zero-length sync gating have focused coverage; see [disk control edges](DISK_CONTROL_EDGES.md). |
 | LWA-DISK-007 | Sync / byte status / reset | Unverified; OPEN | Obtain reset and coincident-write expectations. |
@@ -2927,7 +2927,8 @@ write at `$FEA22E` in the same field.
 |---|---:|---:|
 | WinUAE, original state | 47 / 150 | 7,460 |
 | WinUAE, high reset pins control | 107 / 150 | 9,406 |
-| CopperScreen | 107 / 163 | 7,791 |
+| CopperScreen before spindle retention | 107 / 163 | 7,791 |
+| CopperScreen with spindle retention | 107 / 163 | 41,095 |
 
 The WinUAE CCK values use the same three-CCK normalization as the bus
 trace. Suppressing the step moves the arm 27,240 CPU clocks later and
@@ -2945,6 +2946,28 @@ drive pins, and an outward STEP pulse through the machine bus.
 [WinUAE 6.0.3 CIA code](https://github.com/tonioni/WinUAE/blob/6030/cia.cpp)
 [WinUAE 6.0.3 disk code](https://github.com/tonioni/WinUAE/blob/6030/disk.cpp)
 
+Warm reset now stops DF0 at its current angular position. The
+Interference control retains cell 33,303 during the post-reset hold
+and arms the first disk DMA at cycle 3,482,513,888 with cell 41,095.
+The motor restart and the DMA arm occur at the same cycles as before.
+A WinUAE control beginning with a parked cell of 33,342 matches
+the cell at DMA arm. It reaches the final ROM drive write at
+`$FEAA9C` 1,118 CPU clocks earlier than CopperScreen, using the
+aligned raster fields. The first intro Y write is still different.
+
+The captures taken before Kickstart rearranges the read buffer explain
+the apparent shift at its end. At the earlier matched arm position
+of 7,791, the raw sector stream matches across the gap after an 11-bit
+alignment with WinUAE's gap jitter disabled. With ordinary WinUAE
+jitter, the alignment starts at 12 bits and ends at 10 bits. The two
+bits correspond to a two-cell shortening of the encoded gap. Both
+streams have a 14,304-bit interval from the final sector sync to
+sector-zero sync with gap jitter disabled. The model still differs
+in the alignment of the first word received by Paula. With the new
+warm-reset angle matched at cell 41,095, the zero-jitter offset is
+13 bits on both sides of the gap.
+[WinUAE gap handling](https://github.com/tonioni/WinUAE/blob/6030/disk.cpp#L4239-L4261)
+
 The full replays, dense captures, bus traces and fixtures are under
 `artifacts/demo-accuracy/interference/main-4967be8-phase-audit/`.
 See `warm-clock-intervals.txt` and `warm-wake-comparison.txt` for the
@@ -2953,6 +2976,20 @@ in `warm-drive-stock-comparison/` and `warm-drive-pin-comparison/`. The
 corresponding first intro seeds are in `warm-intro-stock-seed/` and
 `warm-intro-pin-seed/`. The parked position controls are in
 `warm-intro-parked-0/` and `warm-intro-parked-38/`.
+The aligned raw buffers are in `warm-intro-buffer-window-38/`
+and `warm-intro-buffer-zero-jitter-38/`, with the matched warm-reset
+angle in the corresponding `33342` captures and
+`warm-reset-spindle-trace/`.
+
+The Release main route returns to the silent intro in the 36,000-frame
+capture. The retained angle changes its drawing seed and final image.
+The 29,500-frame hidden route retains its original CPU, hardware and
+output fingerprints, with its score still active. The Release captures
+and comparison are in `warm-spindle-final-main/`,
+`warm-spindle-final-hidden/` and `warm-spindle-final-replay-comparison.txt`.
+The 42,000-frame Hardwired and 38,028-frame Rampage controls keep their
+full-run fingerprints and final framebuffer, Chip RAM and state captures.
+See `warm-spindle-final-regression-comparison.txt`.
 
 Physical interrupt propagation and ECS final-slot timing remain open.
 
@@ -2966,10 +3003,13 @@ cancel/disable/rearm cases when a supported loader or LWA-DISK-002 evidence requ
 
 ### LWA-DISK-004 — Initial alignment without WORDSYNC
 
-The second enabled DSKLEN strobe starts a fresh 16-bit counter when WORDSYNC is
-disabled. Hardware may retain a free-running receiver phase instead. Establish
-first-word data/timing across all 16 strobe positions when unsynchronized reads
-matter. A continuous-DMA benchmark only exercises the current model.
+The second enabled DSKLEN strobe opens the DMA gate while Paula retains the
+partial receive word. `ArmingAnUnsynchronizedReadKeepsTheReceiversPartialWord`
+checks that the first DMA word includes bits received before the arm.
+Interference's phase-matched disk replay still places words at an 11-bit
+offset to WinUAE with gap jitter disabled. Established hardware coverage
+still needs a sweep across all 16 strobe positions and across selected,
+deselected and motor-off intervals.
 
 ### LWA-DISK-005 — Partial words and drive transitions
 
@@ -2979,6 +3019,15 @@ Selection/head changes do not restart the spindle. Retention of bit/byte/word/sy
 phase through disable, selection, head and seek transitions remains unverified.
 Close transition-related failures with phase-specific expectations preserving the
 shared clock and already accepted RAM effects.
+
+The PAL A500 boot-block probe arms an unsynchronized read with DF0
+deselected and its motor off. WinUAE 6.0.3 writes four zero words and
+asserts DSKBLK. CopperScreen leaves the buffer's sentinel words and
+DSKBLK stays clear. Selecting the running drive produces DMA data in
+both engines, with opposite alignment on the repeated gap bits.
+The probe and raw status observations are in
+`artifacts/demo-accuracy/interference/main-4967be8-phase-audit/floppy-idle-receive-fixture/`.
+Physical verification of reception on an idle read line remains open.
 
 ### LWA-DISK-006 — DMA-active readback
 

@@ -149,20 +149,31 @@ internal sealed class LightweightFloppyDrive
         DiskChanged = true;
     }
 
-    internal void ResetControl()
+    internal void ResetControl(long? warmCycle = null)
     {
+        if (warmCycle is { } cycle && Mounted)
+        {
+            if (NextBitCycle != long.MaxValue)
+                _parkedRevolutionCcks = ElapsedRevolutionCcks(cycle);
+        }
+        else
+        {
+            _parkedRevolutionCcks = 0;
+            _revolution = 0;
+            _revolutionSeed = _mediaSeed;
+        }
+
         _controlPins = 0xFF;
         _idBit = -1;
         SelectTrack(0, preservePhase: false);
         MotorOn = false;
         ReadyCycle = long.MaxValue;
         NextBitCycle = long.MaxValue;
-        BitPosition = _fraction = 0;
-        _parkedRevolutionCcks = 0;
-        _revolution = 0;
-        _revolutionSeed = _mediaSeed;
+        _parkedRevolutionCcks = Math.Min(_parkedRevolutionCcks, TrackRevolutionCcks - 1);
+        BitPosition = GetBitPositionAtRevolutionPhase(_parkedRevolutionCcks);
+        _fraction = 0;
         _writeTrack = -1;
-        // A reset does not remove media, move the head or clear disk change.
+        // The motor turns off. The media, cylinder and disk-change latch persist.
     }
 
     internal void WriteControlPins(byte pins, long cycle)
@@ -303,16 +314,24 @@ internal sealed class LightweightFloppyDrive
             ScheduleAtRevolutionPhase(ElapsedRevolutionCcks(cycle));
     }
 
-    private void ScheduleAtRevolutionPhase(int elapsed)
+    private int GetBitPositionAtRevolutionPhase(int elapsed)
     {
         if (_currentDeadlines is { } times)
         {
             var found = Array.BinarySearch(times, elapsed);
-            BitPosition = found >= 0 ? found : ~found - 1;
+            return found >= 0 ? found : ~found - 1;
+        }
+        return (int)((long)elapsed * _trackBits / RevolutionCcks);
+    }
+
+    private void ScheduleAtRevolutionPhase(int elapsed)
+    {
+        BitPosition = GetBitPositionAtRevolutionPhase(elapsed);
+        if (_currentDeadlines is not null)
+        {
             ScheduleFollowingBit();
             return;
         }
-        BitPosition = (int)((long)elapsed * _trackBits / RevolutionCcks);
         var ordinal = (long)BitPosition + 1;
         NextBitCycle = _revolutionStartCycle + 2 * ((ordinal * RevolutionCcks + _trackBits - 1) / _trackBits);
         _fraction = (int)((_bitRateDenominator - 1L + ordinal * _bitRemainder) % _bitRateDenominator);
