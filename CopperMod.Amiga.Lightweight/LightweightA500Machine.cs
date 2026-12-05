@@ -432,9 +432,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         ThrowIfDisposed();
         _autoconfig?.ResetConfiguration();
         _hdf?.Reset();
-        // PAL OCS ROM startup begins with LOF clear. ROM-free workloads
-        // retain their fixed long-field timing contract.
-        _clock.Reset(longField: !_romLoaded || IsEcsAgnus);
+        // The 8371 and 8372A start a PAL ROM boot with LOF clear.
+        // ROM-free workloads retain their fixed long-field timing.
+        var startsWithShortField = _romLoaded &&
+            AgnusModel is (LightweightAgnusModel.Mos8371 or LightweightAgnusModel.Mos8372A);
+        _clock.Reset(longField: !startsWithShortField);
         _adaptiveCpuClockMultiplier = 0;
         _adaptiveCpuCycleOffset = 0;
         _chipBusLatch = 0;

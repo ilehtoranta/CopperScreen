@@ -448,10 +448,20 @@ public sealed class LightweightA500MachineTests
         Assert.Equal(LightweightClock.PalLongFieldCycles + 5, cycle);
     }
 
-    [Fact]
-    public void PalOcsRomBootStartsShortUntilVposwSelectsLong()
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371, 512, 512)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 512, 512)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 1024, 0)]
+    public void PalA500RomBootStartsShortUntilVposwSelectsLong(
+        LightweightAgnusModel agnus, int chipRamKiB, int slowRamKiB)
     {
-        using var machine = new LightweightA500Machine();
+        using var machine = new LightweightA500Machine(new LightweightA500Configuration
+        {
+            AgnusModel = agnus,
+            ChipRamBytes = chipRamKiB * 1024,
+            SlowRamBytes = slowRamKiB * 1024
+        });
+        Assert.True(machine.IsLongField);
         var rom = new byte[0x40000];
         BinaryPrimitives.WriteUInt32BigEndian(rom, 0x00080000);
         BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), 0x00FC0008);

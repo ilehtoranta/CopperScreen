@@ -3529,6 +3529,221 @@ continued through field 28,500 with nonzero PCM and no unsupported-mode stop.
 All 135 shared state, raster and Chip RAM captures before field 22,402 matched
 the baseline byte for byte.
 
+### 1824 Overture closing screen
+
+The supplied Alarm / Warlock ADF overwrites its own closing-screen setup
+after the demo's depacker and AmigaDOS task stack share Chip RAM.
+The comparison uses a PAL A500, 68000, 8372A Agnus, 8362 Denise, 1 MiB Chip
+RAM, zero Slow and Fast RAM, Kickstart 1.3 rev 34.5, and read-only DF0.
+CopperScreen uses Release source `0e272b8` with Copper68k 1.5.27. WinUAE
+6.1.0 beta 26 uses cycle-exact CPU, memory, and blitter timing.
+
+#### First difference
+
+The depacker writes from the top of `$01F000–$06C2EB` down toward
+`$01F000`. The AmigaDOS task stack sits inside that destination in both
+original-image runs. During decompression its pointer is `$02F2FC` in
+CopperScreen and `$034D04` in WinUAE.
+
+In CopperScreen field 1,037, the depacker writes zero to `$02F2EA`. The
+Kickstart task-switch routine at `$FC0F28` writes `$78BC` there in field
+1,038 as part of saving CPU state. Later back-references copy those bytes
+into music patterns and the length of sample 20. Both emulators decode the
+same offset at the sample-length write, but the source byte is `$78` in
+CopperScreen and zero in WinUAE. The resulting length is `$1478` words in
+CopperScreen and `$1400` words in WinUAE.
+
+The music player adds the sample lengths to locate subsequent samples. The
+extra 240 bytes move its final sample initialization to `$046592`, where
+`CLR.L (A2)` erases the displacement of the closing routine's `DBF` and the
+opcode of the following `LEA`. WinUAE's player clears `$0464A2`. CopperScreen
+renders the earlier scenes and plays audio while its closing snapshots are
+black. WinUAE shows the ALARM closing screen.
+
+#### Disk repair
+
+The local ADF increases the executable's first Chip RAM allocation in
+`HUNK_HEADER` by 320 KiB, from `$40005AA7` to `$40019AA7`. The
+`HUNK_CODE` payload retains its original length. AmigaDOS defines the
+allocation and the loaded payload as separate sizes.
+[Amiga ROM Kernel Reference Manual, DOS §11.2.2](https://www.aminet.net/docs/misc/rkrm-dos.pdf#page=181)
+
+The executable header resides in OFS data sector 884. Repairing the
+sector checksum and the allocation longword changes four bytes in the ADF.
+The original SHA-256 is
+`6428A697C4F9DECA656CD09604D74C586FCC3092F443A99DF068B89FDD9ADEB8`.
+The repaired SHA-256 is
+`1995192924E9EE51ED9426E31B5AB7E63892BFC4C5C1333A9E19BA8657AFBE39`.
+
+The repaired CopperScreen run places the depacker's task stack at
+`$07F2FC`, beyond the unpacked image. Both replays produce the same bytes
+throughout the music module at `$02B3C2–$0464A1`, including sample 20's
+`$1400` length, and preserve the closing setup words `$FFF4 $41F9`.
+The module SHA-256 in both captures is
+`167A7528CD0D0920D5C961C0DF3ADAC4C5542074F58A960AF00A6EA32AC313F1`.
+
+#### Replay verification
+
+The original and repaired CopperScreen runs reached field 21,600 with audio.
+The original was entirely black at fields 18,000 and 21,600. The repaired
+run displayed the ALARM logo, animated background and text at both fields.
+WinUAE showed the closing screen with the repaired ADF at fields 17,910
+and 23,746. The screenshots use each emulator's output framing and sample
+different animation phases.
+
+The Release solution build succeeded. The isolated engine suite passed
+1,748 tests and skipped seven optional tests. Local ADF images, the repair
+script, traces, and captures are under `artifacts/1824-closing-20261205-221620/`.
+Physical hardware behavior and the cause of the initial stack placement
+difference remain unverified.
+
+#### Task-stack placement follow-up
+
+Both emulators report ExecBase at `$676`, `MaxLocMem = $100000` and the
+same first Chip RAM memory header at `$8C2` with bounds
+`[$8E8, $FE800)`. The first 572 traced allocator events agree on the
+function, size or result, relevant address registers, caller and stack.
+
+The first difference is the ordering between AmigaDOS process `$A880`
+allocating startup data and the Initial CLI task `$1970` exiting through
+`RemTask(NULL)` at `$FF4014`. Its `FreeEntry` releases 4,196 bytes at
+`$970` and the 24-byte allocation list at `$958`. CopperScreen releases
+them in field 296 after seven DOS allocations. The WinUAE access-watch run
+logs five allocations before the same free operations. A separate WinUAE
+single-stepping trace across allocator entries releases the blocks before
+those allocations. The resulting free-list order propagates through
+later DOS allocations. The large trace allocates the same `$16AA4` bytes
+for the executable at `$178B8` in CopperScreen and `$1D2C0` in WinUAE.
+
+With the original disk inserted at PAL field 200 after an empty-DF0
+reset, the CopperScreen depacker uses stack `$E36C`, below its output.
+Insertion at field 300 also places the stack below the output. Both
+controls preserve sample 20's `$1400` length and the closing setup words.
+Insertion at fields 100 and 137 reproduces the cold-mounted corruption.
+The successful insertion uses the original ADF and stock engine.
+The evidence identifies the startup-task ordering and its effect on the
+demo. It leaves the hardware-level source of the phase difference open.
+
+The allocator traces also show a phase shift before the first boot-block
+read. The ROM beam-measurement routine at `$FCAF96` enters at raster 265 in
+CopperScreen and raster 95 in the matched WinUAE probe. The second probe
+returns the same value `$4` at raster 271 on both runs. The first boot-block
+DMA start and stop were approximately 43,000 motherboard cycles later
+in CopperScreen, with similar elapsed transfer times. The boot-block entry
+at `$5C4C` has the same observed `D0`, `A0`, `A1`, `A6` and `A7` values
+on both runs, 37,730 motherboard cycles apart.
+
+The field-200 insertion cold replay completes 21,600 fields on the original
+ADF. It displays the animated ALARM credits with audio at fields 19,800 and
+21,600. The allocation, beam and insertion traces are under
+`artifacts/1824-stack-20261205-224055/`.
+
+#### Reset-phase follow-up
+
+On the matched PAL 8372A configuration with 1 MiB of Chip RAM, WinUAE
+6.1.0 beta 26 reported LOF clear during the initial Kickstart countdown.
+CopperScreen started with LOF set and a 313-line field. Reset now starts
+the 8372A ROM boot with LOF clear and a 312-line field. The reset tests
+cover the 8371 and both 8372A memory layouts, including the first field
+boundary and a guest write to `VPOSW`.
+
+The two countdown traces have the same 18 CPU cycles per decrement.
+In the matched reset trace, WinUAE's reported clock was already about
+15,034 cycles ahead during the countdown, and both emulators clear 1 MiB
+of Chip RAM within two cycles of each other. After the field correction,
+the relative clock reading at the end of the Kickstart graphics timing
+routine at `$FCB048` moves from 48,748 cycles apart to 1,186 cycles apart.
+The source of the remaining startup offset has not been established.
+
+With the original disk present at power-on, the corrected build still
+places the AmigaDOS task stack inside the depacker output. Sample 20 ends
+up with length `$14EF` instead of `$1400`, and the player's longword clear
+now erases the palette move at `$46680` in the closing Copper list. Two
+diagnostic runs with delayed CPU release also reproduce the guest stack
+corruption. The 21,600-field Release replay with the original disk
+present at power-on captures an entirely black closing frame with audio
+at fields 18,000, 19,800 and 21,600.
+
+At the first Kickstart `$FE9628` check of CIA-A port A, CopperScreen sees
+`D2.B = $E0` and WinUAE sees `$E4`. Bit 2 is the active-low disk-change
+signal. Clearing it on initial mount in a diagnostic build reproduces
+WinUAE's `$E4`, moves entry to the boot block 26,114 cycles later and
+preserves the sample length `$1400` and the palette move at `$46680`.
+The depacker's task stack is still `$02F2FC` in that run. Commodore's
+drive interface specifies a power-on disk-change indication until the
+selected drive receives a step with a disk present. The production
+build keeps that behavior. The traces and replays are under
+`artifacts/1824-reset-20261205-231320/`.
+
+#### Disk-change and spindle-phase follow-up
+
+WinUAE restores from a common pre-boot save with only DF0's change flag
+toggled. CopperScreen uses the corrected 8372A reset with either its
+power-on change state or an initial-mount override in a diagnostic build.
+Kickstart reads `$E0` for asserted `/CHNG` and pulses STEP at `$FE9678`
+and `$FE967E`. Stepping clears the latch and leaves the head on cylinder
+1, where the motor starts with CIA-B port value `$75`. With `/CHNG`
+clear, the ROM skips those writes and starts on cylinder 0 with `$77`.
+The subsequent track-zero seek takes one step in the asserted run and
+two steps in the clear run. The later motor start leads to an earlier
+first Paula arm and boot-block entry.
+
+| Asserted minus clear, in CPU clocks | CopperScreen | WinUAE |
+| --- | ---: | ---: |
+| First motor-start instruction at `$FEA112` | +21,580 | +21,620 |
+| First DMA arm instruction at `$FEA232` | −5,150 | −5,630 |
+| Boot-block entry at `$5C4C` | −26,114 | −28,826 |
+
+The first arm transfers the same length on cylinder 0. The native
+asserted and reference clear captures at `$5C4C` contain the same 1,024
+boot-block bytes. The raw track buffer starts at a different rotational
+position. The first complete native sector is 7 with `/CHNG` asserted
+and 8 with it clear. Swapping the raw buffers after DMA completion
+advances the clear run's boot-block entry by 20,780 clocks and delays the
+asserted run's entry by 17,058 clocks. The DMA completion cycles stay
+fixed. The stock runs differ by 20,802 clocks from completion to entry.
+
+A native parked-phase control brings the asserted first arm to within
+three bit cells of the asserted reference and its boot-block entry to
+within 404 CPU clocks. With both drives initially parked at cell zero,
+the asserted boot-block entries are 218 clocks apart. WinUAE also uses
+the task stack at `$02F2FC` in that run. The remaining interval
+differences do not isolate a disk timing error that explains the ending.
+
+In both emulators, the asserted change flag can cause the original demo
+to overwrite its own closing-screen data. Changing only WinUAE's parked
+position at the pre-boot save produces different cases on the original
+image. Cell 0 produces sample length `$14EF` and erases `$046680`, like
+the native cold run. Its reference continuation shows the same black
+ending with the standard audio configuration. Cell 20,000 preserves
+`$1400` and the palette move.
+Cell 50,000 produces `$1479` and erases part of the closing setup at
+`$046592`. At the original saved angle of 84,987, the sample becomes
+`$1478` and an unused order entry at `$02B7CF` becomes `$5D`. The player
+scans all 128 entries to calculate the sample-data start. That extra
+entry advances the start by `$AC00`, so the last sample clear lands at
+`$051192`. Setting the two already-unpacked bytes to the native values
+immediately before WinUAE's player initialization makes the guest clear
+`$046680` there as well. This isolates the guest write from the Copper's
+subsequent interpretation of the list. Traces and controls are retained
+under `artifacts/1824-chng-20261205-234152/`.
+
+#### Repaired ADF cold boot with the reset fix
+
+The December 6, 2026 Release replay used source `cb2f83a` with the
+8372A reset fix, Kickstart 1.3 rev 34.5, and a PAL 68000 A500 with
+8372A Agnus, 8362 Denise, 1 MiB Chip RAM, and zero Slow or Fast RAM.
+The repaired ADF was already in DF0 at power-on and was mounted
+read-only. The first captured field shows the ROM startup countdown
+with DF0 mounted and the disk-change latch asserted.
+
+The replay completed 21,600 fields. The ALARM closing credits were
+visible with nonzero audio at fields 18,000, 19,800, and 21,600. All
+three captures retain sample 20's `$1400` length and the closing setup
+longword `$FFF441F9` at `$046592`. The runner used the same engine
+binary as the desktop Release build. The replay configuration, log,
+and screenshots are under `artifacts/1824-repaired-current-20261206-000423/`.
+
 ### LWA-VIDEO-006 — Sprite comparator and control edges
 
 PAL OCS sprite control reload is eligible on the vertical-blank end raster.
