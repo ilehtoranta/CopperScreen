@@ -13,6 +13,42 @@ namespace CopperScreen.Tests;
 public sealed partial class LaunchWorkflowTests
 {
     [Fact]
+    public Task SlowRamRemainsSelectableWithOneMiBChipOn8372A() => Ui(() =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            window.SelectOriginalRom(DefaultRomFixture(0, "8372a-slow-ram"));
+            Click(Button(window, "Configure Amiga…"));
+            SettingsCall(window, "SelectSettingsPage", 2);
+            var agnus = SettingsField<ComboBox>(window, "_agnusModelBox");
+            var chipRam = SettingsField<ComboBox>(window, "_chipRamBox");
+            agnus.SelectedItem = "Agnus8372A";
+            chipRam.SelectedItem = "1024";
+            Assert.Equal(512, MenuDraft(window).PseudoFastRamKb);
+
+            SettingsCall(window, "SelectSettingsPage", 1);
+            var setup = SettingsField<Control[]>(window, "_settingsPages")[1];
+            var optionalFeatures = setup.GetLogicalDescendants().OfType<Expander>().Single(e => e.Header is "Optional features");
+            optionalFeatures.IsExpanded = true;
+            var slowRam = optionalFeatures.GetLogicalDescendants().OfType<CheckBox>().Single(box => box.Content is "512 KiB slow RAM expansion");
+            Assert.True(slowRam.IsEnabled);
+            slowRam.IsChecked = false;
+            Assert.Equal(0, MenuDraft(window).PseudoFastRamKb);
+            slowRam.IsChecked = true;
+            Assert.Equal(512, MenuDraft(window).PseudoFastRamKb);
+
+            SettingsCall(window, "SelectSettingsPage", 2);
+            agnus.SelectedItem = "Agnus8375Pal2M";
+            Assert.Equal("1024", chipRam.SelectedItem);
+            Assert.Equal(0, MenuDraft(window).PseudoFastRamKb);
+            Assert.False(slowRam.IsEnabled);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task ImageLayoutHintUpdatesAndWrapsAtMinimumSettingsSize() => UiAsync(async () =>
     {
         var window = new MainWindow([], new CopperScreenRecentSession(_root));
@@ -88,7 +124,7 @@ public sealed partial class LaunchWorkflowTests
             var hint = options.GetLogicalDescendants().OfType<TextBlock>().Single(t => Avalonia.Automation.AutomationProperties.GetName(t) == "RAM requirements");
             var draft = CopperScreenMachinePresets.Apply(MenuDraft(window), CopperScreenMachineModel.Amiga500Ecs);
             SetMenuDraft(window, draft);
-            Assert.Contains("Slow RAM requires 512 KiB", hint.Text);
+            Assert.Contains("an 8372A (512 KiB or 1 MiB Chip RAM)", hint.Text);
             Assert.Contains("CPU supports up to 8 MiB", hint.Text);
             SettingsField<ComboBox>(window, "_cpuBackendBox").SelectedItem = "AccurateM68020";
             Assert.Contains("above 8 MiB requires Kickstart 3.x", hint.Text);

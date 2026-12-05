@@ -149,7 +149,7 @@ internal sealed partial class MainWindow
                         ? $"This configuration supports up to {sizes[^1] / 1024} MiB of Fast RAM."
                         : "Fast RAM above 8 MiB requires Kickstart 3.x.";
                 controls.RamNote.Text = canUseSlow ? fastLimit
-                    : "Slow RAM requires 512 KiB of Chip RAM with an 8371 or 8372A Agnus. " + fastLimit;
+                    : "Slow RAM is available with an 8371 (512 KiB Chip RAM) or an 8372A (512 KiB or 1 MiB Chip RAM). " + fastLimit;
                 controls.Rtc.IsChecked = draft.RtcEnabled;
                 controls.Rtc.IsEnabled = controls.DriveSounds.IsEnabled = enabled;
                 controls.DriveSounds.IsChecked = draft.FloppyDriveAudio.Enabled;
