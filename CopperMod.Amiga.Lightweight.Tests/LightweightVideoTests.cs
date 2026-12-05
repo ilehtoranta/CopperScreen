@@ -54,6 +54,27 @@ public sealed class LightweightVideoTests
     }
 
     [Fact]
+    public void OcsVerticalWindowRemainsOpenAfterCopperMovesItsStartToALaterLine()
+    {
+        using var machine = CreateStoppedMachine();
+        ConfigureOnePlane(machine, diwStart: 0x2C81, firstWord: 0x8000);
+        var cycle = machine.Cycle;
+        Write(machine, 0x2004, 0x8000, ref cycle);
+        machine.Cpu.Cycles = cycle;
+
+        var moveCycle = 45L * LightweightClock.CpuCyclesPerLine +
+            32L * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(moveCycle);
+        machine.WriteCustomRegisterFromCopper(LightweightRegisters.Diwstrt, 0x3081, moveCycle);
+        machine.ExecuteFrame();
+
+        var frame = machine.Framebuffer.Span;
+        Assert.Equal(Black, Pixel(frame, 129, 43));
+        Assert.Equal(Red, Pixel(frame, 129, 44));
+        Assert.Equal(Red, Pixel(frame, 129, 45));
+    }
+
+    [Fact]
     public void DisablingOcsBitplanesLetsTheLoadedWordFinishShifting()
     {
         using var machine = CreateStoppedMachine();

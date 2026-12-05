@@ -1695,6 +1695,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal void OnLineCompleted(long cycle)
     {
+        if (!IsEcsAgnus) _bitplanes.CompareOcsVerticalWindow(_clock.Line, _clock.LinesThisField);
         if (_clock.Line == 25) _lightPenLatched = false;
         if (UsesPhasedPalTod)
         {
@@ -1733,6 +1734,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _clock.SelectLongField(!_clock.IsLongField);
             if (IsEcsAgnus) _clock.ConfigureEcs(this);
         }
+        if (!IsEcsAgnus) _bitplanes.CompareOcsVerticalWindow(0, _clock.LinesThisField);
         _bitplanes.OnFrameStart(cycle, this);
         _spriteDma.OnFrameStart(cycle, this);
         _copper.OnFrameStart(cycle, this);

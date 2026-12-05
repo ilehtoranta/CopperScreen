@@ -245,6 +245,7 @@ internal sealed partial class LightweightVideo
         {
             var finalRow = (completedFieldLines - 1) * PalRasterWidth;
             _renderLine = completedFieldLines - 1;
+            CompareOcsVerticalWindow(completedFieldLines);
             UpdateRenderLineState();
             RenderPixelPair(
                 completedFieldLines - 1,
@@ -282,6 +283,7 @@ internal sealed partial class LightweightVideo
         // Retain the last complete image and start afresh at the next VSYNC.
         ApplyPendingInputs(cycle, machine);
         Array.Clear(_rendering);
+        _renderLineVerticallyInWindow = false;
         _spriteOutputEnableLine = -1;
         _renderCursorInitialized = false;
         NextCycle = _active ? cycle + LightweightClock.CpuCyclesPerColorClock : long.MaxValue;
@@ -346,15 +348,21 @@ internal sealed partial class LightweightVideo
                     _effectiveDiwStart = _pendingControlValue;
                     _ecsDiwHighValid = false;
                     UpdateWindowBounds();
-                    if (!_ecsDisplay) RefreshOcsHorizontalWindow();
-                    refreshRenderLine = true;
+                    if (!_ecsDisplay)
+                    {
+                        RefreshOcsHorizontalWindow();
+                        CompareOcsVerticalWindow(machine.FieldLines);
+                    }
                     break;
                 case LightweightRegisters.Diwstop:
                     _effectiveDiwStop = _pendingControlValue;
                     _ecsDiwHighValid = false;
                     UpdateWindowBounds();
-                    if (!_ecsDisplay) RefreshOcsHorizontalWindow();
-                    refreshRenderLine = true;
+                    if (!_ecsDisplay)
+                    {
+                        RefreshOcsHorizontalWindow();
+                        CompareOcsVerticalWindow(machine.FieldLines);
+                    }
                     break;
                 case LightweightRegisters.Diwhigh:
                     _ecsDiwHigh = _pendingControlValue;
@@ -461,6 +469,7 @@ internal sealed partial class LightweightVideo
             _renderX = 0;
             // CompleteFrame has already advanced the window past the old field.
             if (++_renderLine > 0) BeginOcsHorizontalWindow();
+            CompareOcsVerticalWindow(machine.FieldLines);
             UpdateRenderLineState();
         }
     }
@@ -864,9 +873,16 @@ internal sealed partial class LightweightVideo
         var line = _renderLine;
         _renderLineVerticallyBlanked =
             line < VisibleRasterYStart || line >= VisibleRasterYStop;
-        _renderLineVerticallyInWindow =
-            line >= _verticalWindowStart && line < _verticalWindowStop;
         _renderLineSpriteOutputEnabled = IsSpriteOutputEnabled(line);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void CompareOcsVerticalWindow(int fieldLines)
+    {
+        // The render cursor trails Agnus, including the last pixels of a line.
+        _renderLineVerticallyInWindow = _renderLine < fieldLines - 1 &&
+            LightweightDisplayWindow.CompareVertical(
+                _renderLine, _verticalWindowStart, _verticalWindowStop, _renderLineVerticallyInWindow);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1002,16 +1018,8 @@ internal sealed partial class LightweightVideo
             _verticalWindowStop = window.VerticalStop;
             return;
         }
-        _verticalWindowStart = (_effectiveDiwStart >> 8) & 0x00FF;
-        _verticalWindowStop = (_effectiveDiwStop >> 8) & 0x00FF;
-        if (_verticalWindowStop < 0x80)
-        {
-            _verticalWindowStop += 0x100;
-        }
-        if (_verticalWindowStop <= _verticalWindowStart)
-        {
-            _verticalWindowStop += 0x100;
-        }
+        _verticalWindowStart = _effectiveDiwStart >> 8;
+        _verticalWindowStop = LightweightDisplayWindow.DecodeOcsVerticalStop(_effectiveDiwStop);
     }
 
     // Denise compares $1C6 and $1C7 before rollover, beyond the output buffer.

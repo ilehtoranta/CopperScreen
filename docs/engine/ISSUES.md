@@ -3425,6 +3425,21 @@ at field 11,250, with the timer advancing in subsequent captures.
 
 ## Display, interrupt and input edges
 
+### 9 Fingers opening on PAL OCS
+
+The demo opens the vertical window at line 46, then programs a new start
+at line 71. Agnus must keep the window open through the first bitplane fetch
+at line 70. The OCS DMA and rendering paths now retain their window state
+between comparator matches at their respective raster and register-write
+phases. ECS and AGA programmable vertical comparator timing remains open.
+
+The original Disk 1 opening matched both row parities of all 111 WinUAE 6.0.3
+captures covering CopperScreen fields 2199–2309, including 80 distinct moving
+images. Both runs used Kickstart 1.3, a PAL 68000 A500 with 8371 Agnus and
+8362 Denise, 512 KiB Chip RAM, 512 KiB Slow RAM and only DF0 fitted. Field
+2296 went from 3,526 differing RGB pixels to zero in the common 708 × 284
+raster. The noise visible in those fields is also present in WinUAE.
+
 ### LWA-HOST-002 — Residual interlace instability
 
 Host phosphor decay now stops at one expected field boundary when input pressure

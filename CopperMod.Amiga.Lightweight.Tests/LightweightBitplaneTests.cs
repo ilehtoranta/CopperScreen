@@ -35,6 +35,39 @@ public sealed class LightweightBitplaneTests
     }
 
     [Fact]
+    public void OcsVerticalDmaWindowChangesOnlyOnComparatorMatches()
+    {
+        using var machine = new LightweightA500Machine();
+        ConfigureLowRes(machine, planeCount: 1, ddfStop: 0x0040);
+        WriteWindow(0, LightweightRegisters.Diwstrt, 0x8081);
+        WriteWindow(0, LightweightRegisters.Diwstop, 0x8CC1);
+
+        WriteWindow(127, LightweightRegisters.Diwstrt, 0x7E81);
+        AssertPointerAfterLine(127, PlaneBase);
+        WriteWindow(128, LightweightRegisters.Diwstrt, 0x8081);
+        AssertPointerAfterLine(128, PlaneBase + 4);
+        WriteWindow(129, LightweightRegisters.Diwstrt, 0x8881);
+        AssertPointerAfterLine(129, PlaneBase + 8);
+        WriteWindow(130, LightweightRegisters.Diwstop, 0x82C1);
+        AssertPointerAfterLine(130, PlaneBase + 8);
+        WriteWindow(131, LightweightRegisters.Diwstop, 0x8CC1);
+        AssertPointerAfterLine(131, PlaneBase + 8);
+
+        void WriteWindow(int line, ushort register, ushort value)
+        {
+            var cycle = (long)line * LightweightClock.CpuCyclesPerLine + 64;
+            machine.AdvanceHardwareTo(cycle);
+            machine.WriteCustomRegisterFromCopper(register, value, cycle);
+        }
+
+        void AssertPointerAfterLine(int line, uint expected)
+        {
+            machine.AdvanceHardwareTo((long)(line + 1) * LightweightClock.CpuCyclesPerLine);
+            Assert.Equal(expected, machine.GetLiveBitplanePointer(0));
+        }
+    }
+
+    [Fact]
     public void DirectCurrentAndFollowingCckRefreshChecksMatchCanonicalSlotCalculation()
     {
         using var machine = new LightweightA500Machine();
