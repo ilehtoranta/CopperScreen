@@ -2831,9 +2831,30 @@ changes the five interleaved bitplanes directly.
 A separate PAL OCS boot fixture brackets each odd-byte read of
 `$DFF007` with word reads at `$DFF006` with DMACON enables cleared.
 The byte is correct for all 7,772 native and 7,771 WinUAE samples
-whose bracketing words are eight CCK apart on one line. The first
-different bus transfer in the actual drawing loop remains open.
-The full replays, dense captures and fixture are under
+whose bracketing words are eight CCK apart on one line.
+
+The cold guest bus capture places the initial difference before
+background drawing. Starting at the first fetch at `$001564`,
+both emulators perform the same first 141 transfers in order with
+identical data. At transfer 142, 600 CPU clocks after entry in
+both runs, the instruction at `$001738` reads `$35` from
+`$DFF007` in CopperScreen and `$2B` in WinUAE. Each value follows
+its beam position. They seed the first Y offset with `$8340` and
+`$44C0` respectively. A second unwarped cold replay records the
+same reference Y offset and reproduces all 13 viewport samples
+around the return. Restoring a pre-intro WinUAE savestate produces
+a different seed and cannot stand in for the cold replay.
+
+The beam offset is already present when the ROM arms the post-reset
+track-zero read, at raster 107 CCK 163 in CopperScreen and raster 47
+CCK 158 in WinUAE. Both read 7,358 words into Chip RAM through
+`$0059DE`. The time from arming to the final write is 1,648,172 CPU
+clocks in CopperScreen and 1,648,182 in WinUAE. From the final write
+to the ROM's DSKLEN clear the intervals are 2,536 and 2,534 clocks.
+From the clear to the guest entry they are 238,012 and 237,994
+clocks. This places most of the beam offset before the read arms.
+The first diverging event in Kickstart's reset-to-arm sequence remains
+open. The full replays, dense captures, bus traces and fixture are under
 `artifacts/demo-accuracy/interference/main-4967be8-phase-audit/`.
 
 Physical interrupt propagation and ECS final-slot timing remain open.
