@@ -34,7 +34,12 @@ split then occurs before either music callback, when a busy poll skips the
 third queued blit for one render column. Advancing that job changes the first
 threshold poll while leaving the final 1,201 versus 1,203 counts intact.
 The isolated CPU and B+C+D replay agrees at the same launch beam. The
-earlier foreground phase difference remains open.
+[initial-clear trace](PLANET_ROCKLOBSTER_VOXEL_CLEAR_TIMING_2026-12-05.md)
+identifies MC68000 immediate-tail and word address-arithmetic bus timing
+defects. With the corrected development CPU package and matched clear
+launch, all CPU and destination slots agree through the first queued
+blit. The normal patched replay exits Voxel after 304 passes at 1,203.
+The verified source corrections await a Copper68k release and pin update.
 
 Updated 2026-09-19 for accepted `67c13f6`, the current OCS gap audit and the
 ERSY optimization follow-up, accepted on 2026-09-19 with a scoped hires
