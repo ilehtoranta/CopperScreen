@@ -20,6 +20,10 @@ scene lead back through City and City fade. A separate boot-time CIA-B TOD
 rollover leaves EXT pending in WinUAE, adding a callback at music enable.
 The 222-clock phase difference first appears when pairing timer-driven music
 callbacks by player tick. Physical rollover qualification remains open.
+The [City handoff trace](PLANET_ROCKLOBSTER_CITY_HANDOFF_2026-12-05.md) places
+the lead before City loads. Voxel adds two ticks at its foreground exit
+poll, and the last three track reads narrow the inherited lead. A controlled
+City load at the reference framework tick reaches its City entry bracket.
 
 Updated 2026-09-19 for accepted `67c13f6`, the current OCS gap audit and the
 ERSY optimization follow-up, accepted on 2026-09-19 with a scoped hires
