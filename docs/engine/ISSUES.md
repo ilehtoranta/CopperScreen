@@ -2575,6 +2575,25 @@ profiles reach the ending loop at `$030CAA` with audio DMA and interrupt
 enables cleared. The fourteen ending captures from fields 30,750
 through 34,000 match the 68000 WinUAE reference on both profiles.
 
+The Release replay on `55bec05` with Copper68k 1.5.27 reaches
+field 34,000 on both CPU profiles. Both runs end at `$030CAA`
+with audio DMA and interrupts disabled. Each matches both title
+cards and all fourteen ending captures against its corresponding
+one-drive WinUAE run. All sampled reference starfield border
+locations are visible on both profiles. The MC68000 and MC68010
+reference images contribute 6,674 and 6,658 sampled locations, respectively.
+
+The expanded IPL fixture matches all 17 stacked return PCs on
+each CPU profile, including the first- and second-word interrupt
+cases. At identical field labels, 31 of 136 MC68000 images and
+19 of 136 MC68010 images match their references. The WinUAE
+MC68010 image at field 7,500 matches native field 7,498. No native
+MC68000 image from fields 7,484 through 7,516 matches its WinUAE
+field 7,500. Phase alignment for the remaining animation and
+physical IPL timing are still open. Replays, fixture results and
+the bounded phase comparison are under
+`artifacts/demo-accuracy/made-in-croatia/main-55bec05-idle-receive/`.
+
 The title card originally clipped a 96-output-pixel strip. All six guest
 bitplanes matched. Its horizontal stop comparator is beyond the PAL
 raster, so Denise retains the open window across scanlines. The OCS
