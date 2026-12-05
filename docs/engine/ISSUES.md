@@ -2019,11 +2019,31 @@ selector schedule preserves all 161 WinUAE images in its exit window.
 Hardwired, Rampage and both Interference routes reach their retained
 endpoints with identical final captures, CPU and hardware fingerprints.
 The full-run sampled output fingerprints also agree for Rampage and
-the Interference main route. Hardwired and the Interference hidden route
-have changed sampled output fingerprints. The changed picture or PCM
-samples have yet to be located. The Release build passes with 1,752
+the Interference main route. The Release build passes with 1,752
 engine tests, 186 disk tests and 371 host tests passing. Seven optional
 engine tests and 57 optional host tests were skipped.
+
+A paired audit of the line-startup correction uses Copper68k 1.5.27 on
+both sides and reproduces the original sampled fingerprints. Hashes of
+the complete framebuffers match across all 42,000 Hardwired fields and
+all 29,500 Interference hidden-route fields. Complete per-field PCM
+differs in 980 Hardwired fields and 22 hidden-route fields.
+
+Hardwired first differs at field 12,477, where the line trace first
+records the CPU winning a startup slot. The frame and Chip RAM match.
+The trace pairs all 18 Paula register writes in that field by
+register, value and writer. The write of `$0020` to `AUD3VOL` at
+`$C630EE` moves from cycle 1,772,726,790 to 1,772,726,646.
+During those 144 CPU clocks, channel three has volume 32 instead of
+53. Integrating the new and old DAC levels reproduces the two changed
+left-channel samples at indices 717 and 718.
+
+In the Interference hidden route, the first field-boundary PC
+difference is at field 19,142. The trace records two CPU startup
+grants in that field. PCM first differs at field 20,457, where one
+left-channel sample changes and the framebuffer remains identical.
+The audit scripts, captures and per-field results are under
+`artifacts/demo-accuracy/flexible-zoom/main-858dce4-slot-arbitration/output-audit/`.
 
 On main with Copper68k 1.5.19, the grid vector first appears at
 native field 3,079 and WinUAE field 3,098. With the exit click aligned
