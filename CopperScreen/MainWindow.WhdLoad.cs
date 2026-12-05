@@ -78,7 +78,7 @@ internal sealed partial class MainWindow
         form.Margin = new Thickness(20);
         var game = AddFile(form, "Game file", gamePath, new("WHDLoad games") { Patterns = ["*.slave", "*.lha"] });
         var data = AddTextSetting(form, "Data drawer (optional)", markRestart: false);
-        form.Children.Add(SettingsNote("Leave the data drawer blank to use the slave’s default. A bare slave needs its game files beside it."));
+        form.Children.Add(SettingsNote("Choose a preinstalled game archive that includes its data. Installer-only archives need the original game files and a separate install; CopperScreen does not run their Install scripts. Keep a bare slave’s game files beside it."));
         var system = CreateSettingsGroupForm();
         system.Children.Add(SettingsNote("Choose your own system files once. CopperScreen copies them into a temporary Amiga and launches the game automatically."));
         var machine = AddComboSetting(system, "Amiga model", ["Amiga 500 (68010)", "Amiga 1200 (AGA)"], markRestart: false);
