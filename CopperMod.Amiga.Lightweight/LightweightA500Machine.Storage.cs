@@ -1,3 +1,5 @@
+using CopperDisk;
+
 namespace CopperMod.Amiga.Lightweight;
 
 public sealed partial class LightweightA500Machine
@@ -33,4 +35,20 @@ public sealed partial class LightweightA500Machine
             if (!disk.ReadOnly) disk.Flush();
         _hdf.HostFs?.FlushPersistentStorage();
     }
+
+    /// <summary>Remove the medium from a copperhdf.device unit, between frames on the
+    /// machine owner. TD_CHANGENUM advances and TD_CHANGESTATE reports no disk;
+    /// media I/O fails with TDERR_DiskChanged (29) until <see cref="InsertHardfileMedia"/>.
+    /// TD_ADDCHANGEINT interrupts are not caused: handlers poll TD_CHANGENUM.</summary>
+    public void EjectHardfileMedia(int unit) => RequireCopperHdf().EjectMedia(unit);
+
+    /// <summary>Insert an image into an attached copperhdf.device unit (ejecting the
+    /// current one first if needed). TD_CHANGENUM advances once per eject and insert.</summary>
+    public void InsertHardfileMedia(AmigaHardfileConfiguration configuration) => RequireCopperHdf().InsertMedia(configuration);
+
+    /// <summary>The unit's TD_CHANGENUM value.</summary>
+    public uint HardfileChangeCount(int unit) => RequireCopperHdf().ChangeCount(unit);
+
+    private CopperHdfController RequireCopperHdf() =>
+        _hdf?.CopperHdf ?? throw new InvalidOperationException("No copperhdf.device units are attached.");
 }

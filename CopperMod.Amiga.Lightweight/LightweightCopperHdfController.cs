@@ -44,6 +44,7 @@ namespace CopperMod.Amiga.Lightweight
         private const byte IoErrBadAddress = 0xFB;
         private const byte IoErrBackingIo = 20;
         private const byte IoErrWriteProtected = 28;
+        private const byte TdErrDiskChanged = 29;
         private const byte IoErrUnsupported = 0xFD;
 
         private const ushort CmdRead = 2;
@@ -135,6 +136,10 @@ namespace CopperMod.Amiga.Lightweight
         private uint _deviceBase;
         private readonly Dictionary<int, uint> _unitAddresses = new Dictionary<int, uint>();
         private readonly HashSet<uint> _changeInterruptRequests = new HashSet<uint>();
+        // TD_CHANGENUM counters (one step per eject and per insert, as
+        // trackdisk.device counts them) and the units with no medium inserted.
+        private readonly Dictionary<int, uint> _changeCounts = new Dictionary<int, uint>();
+        private readonly HashSet<int> _ejectedUnits = new HashSet<int>();
 
         public CopperHdfController(IEnumerable<AmigaHardfileConfiguration> configurations, CopperHdfController? previous = null)
             : base(AutoconfigIdentity.CreateIoBoard(
@@ -188,6 +193,47 @@ namespace CopperMod.Amiga.Lightweight
 
         public IReadOnlyDictionary<int, AmigaHardfile> Hardfiles => _hardfiles;
 
+        /// <summary>TD_CHANGENUM for a unit: the number of media changes so far.</summary>
+        public uint ChangeCount(int unit) => _changeCounts.GetValueOrDefault(unit);
+
+        /// <summary>False between <see cref="EjectMedia"/> and <see cref="InsertMedia"/>.</summary>
+        public bool MediaPresent(int unit) => _hardfiles.ContainsKey(unit) && !_ejectedUnits.Contains(unit);
+
+        /// <summary>Remove the medium from a unit while the machine owner is stopped.
+        /// Media I/O then fails with TDERR_DiskChanged and TD_CHANGESTATE reports
+        /// no disk until a medium is inserted.</summary>
+        public void EjectMedia(int unit)
+        {
+            var hardfile = ChangeableUnit(unit);
+            if (!_ejectedUnits.Add(unit)) return;
+            if (!hardfile.ReadOnly) hardfile.Flush();
+            _changeCounts[unit] = ChangeCount(unit) + 1;
+        }
+
+        /// <summary>Insert a medium (another image, or the same one again) into an
+        /// existing unit, ejecting the current one first when it is still in.</summary>
+        public void InsertMedia(AmigaHardfileConfiguration configuration)
+        {
+            ArgumentNullException.ThrowIfNull(configuration);
+            var current = ChangeableUnit(configuration.Unit);
+            EjectMedia(configuration.Unit);
+            var sameFile = string.Equals(System.IO.Path.GetFullPath(configuration.Path), current.Path, StringComparison.OrdinalIgnoreCase);
+            var inserted = sameFile ? current.PrepareReplacement(configuration) : AmigaHardfile.Open(configuration);
+            _hardfiles[configuration.Unit] = inserted;
+            current.Dispose();
+            _ejectedUnits.Remove(configuration.Unit);
+            _changeCounts[configuration.Unit] = ChangeCount(configuration.Unit) + 1;
+        }
+
+        private AmigaHardfile ChangeableUnit(int unit)
+        {
+            if (!_hardfiles.TryGetValue(unit, out var hardfile))
+                throw new ArgumentOutOfRangeException(nameof(unit), $"CopperHDF unit {unit} is not attached.");
+            foreach (var timed in _timedUnits)
+                if (timed.Number == unit) throw new InvalidOperationException("Timed CopperHDF units have fixed media.");
+            return hardfile;
+        }
+
         public override bool ContainsBoardAddress(uint address)
         {
             return IsPresent &&
@@ -238,6 +284,13 @@ namespace CopperMod.Amiga.Lightweight
 
             var command = bus.ReadWord(ioRequestAddress + IoCommandOffset);
             hardfile.IoHook?.ObserveCommand(command);
+            if (_ejectedUnits.Contains(unit) && command is CmdRead or CmdWrite or TdRead64 or TdWrite64 or TdFormat64 or
+                TdSeek64 or TdProtStatus or HdScsiCmd)
+            {
+                // No medium: trackdisk.device's TDERR_DiskChanged.
+                CompleteIo(bus, ioRequestAddress, TdErrDiskChanged, 0);
+                return true;
+            }
             try
             {
                 switch (command)
@@ -267,9 +320,10 @@ namespace CopperMod.Amiga.Lightweight
                         CompleteIo(bus, ioRequestAddress, 0, 0);
                         return true;
                     case TdChangeNum:
+                        CompleteIo(bus, ioRequestAddress, 0, ChangeCount(unit));
+                        return true;
                     case TdChangeState:
-                        CompleteIo(bus, ioRequestAddress, 0, 0);
-                        bus.WriteLong(ioRequestAddress + IoActualOffset, 0);
+                        CompleteIo(bus, ioRequestAddress, 0, _ejectedUnits.Contains(unit) ? 1u : 0u);
                         return true;
                     case TdProtStatus:
                         CompleteIo(bus, ioRequestAddress, 0, hardfile.ReadOnly ? 1u : 0u);
