@@ -352,6 +352,31 @@ public sealed class LightweightBitplaneTests
     }
 
     [Fact]
+    public void EcsBitplaneDmaEnabledBetweenHardStartAndDdfStartFetchesOnTheSameLine()
+    {
+        using var machine = new LightweightA500Machine(new LightweightA500Configuration
+        {
+            AgnusModel = LightweightAgnusModel.Mos8372A,
+            DeniseModel = LightweightDeniseModel.Mos8373,
+            SlowRamBytes = 0
+        });
+        ConfigureLowRes(machine, planeCount: 1, ddfStop: 0x0058, enableBitplaneDma: false);
+        var cycle = machine.Cycle;
+        Write(machine, LightweightA500Machine.CustomBase + LightweightRegisters.Bplcon0, 0x1240, ref cycle);
+
+        var lineStart = (long)DisplayLine * LightweightClock.CpuCyclesPerLine;
+        var enable = lineStart + 0x20 * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(enable);
+        machine.WriteCustomRegisterFromCopper(LightweightRegisters.DmaconWrite, 0x8100, enable);
+
+        var output = lineStart + 0x3A * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(output);
+        Assert.Equal(output, machine.BitplaneLastOutputCycle);
+        Assert.Equal(PlaneBase, machine.BitplaneLastAddress);
+        Assert.Equal((ushort)0x8000, machine.GetBitplaneDataLatch(0));
+    }
+
+    [Fact]
     public void EnablingBitplanesAfterDdfStartWaitsForNextRasterline()
     {
         using var machine = new LightweightA500Machine();

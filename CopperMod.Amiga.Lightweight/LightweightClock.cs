@@ -39,6 +39,7 @@ internal sealed class LightweightClock
     internal bool IsLongField => _longField;
     internal int ColorClocksPerLine { get; private set; } = 227;
     internal int PreviousLineColorClocks { get; private set; } = 227;
+    internal bool PreviousLineWasLong { get; private set; }
     internal bool AlternatingLines { get; private set; }
     internal bool IsLongLine { get; private set; }
     internal long LineStartCycle => Cycle - ColorClock * 2 - _cpuPhase;
@@ -96,6 +97,7 @@ internal sealed class LightweightClock
         _horizontalLimit = CpuCyclesPerLine / CpuCyclesPerColorClock;
         ColorClocksPerLine = 227;
         PreviousLineColorClocks = 227;
+        PreviousLineWasLong = false;
         AlternatingLines = false;
         IsLongLine = false;
         _longField = longField;
@@ -279,6 +281,7 @@ internal sealed class LightweightClock
             else
             {
                 PreviousLineColorClocks = ColorClocksPerLine;
+                if (TPath.EnhancedDisplay) PreviousLineWasLong = IsLongLine;
                 ColorClock = 0;
                 if (!TPath.EnhancedDisplay && _externalSync) _horizontalLimit = OcsSyncStopColorClock;
                 Line++;

@@ -15,9 +15,10 @@ internal sealed partial class LightweightSprites
     private bool _agaScanDouble;
     private ulong _agaPendingPayload;
 
-    internal LightweightSprites(bool aga = false)
+    internal LightweightSprites(bool aga = false, bool ecsDenise = false)
     {
         _aga = aga;
+        _ecsDenise = ecsDenise;
         _agaChannels = aga ? new AgaChannel[8] : [];
         _agaCollisionMatches = aga ? new byte[256] : [];
     }

@@ -367,6 +367,51 @@ The [ECS-required media replay](ECS_REQUIRED_MEDIA_2026-10-01.md) covers Final
 Fight: Enhanced — Final Edition's opening level, 2 MiB Chip RAM and ECS border
 blanking with matching normal/scalar captures and OCS Denise/1 MiB controls.
 Third-party SuperHires/programmable-raster coverage remains open.
+The 8373 SuperHires output path decodes palette pairs (0, 2) and (1, 3),
+combines hires sprite samples per four-pixel group, and clocks collision
+inputs at lores speed. Sprites 4–7 retain lores collision timing with their
+color output disabled. The diagnostics cover the four-pixel order, sprite
+priority and attachment, and CLXDAT sampling. Exact priority and collision
+edges on a physical 8373 remain open. The
+[WinUAE SuperHires research](https://github.com/tonioni/WinUAE/commit/24abfe8cb8458ab29103c23d2c1d7ccf7facd5e5)
+reports possible temperature sensitivity in collision timing.
+
+The [native ECS sprite probe](../../scripts/probes/EcsDisplay/README.md#superhires-sprites-and-clxdat)
+initially differed from WinUAE 6.1 beta 25 at six pixels across the
+behind-playfield and invisible sprite 4 cases, and at CLXDAT bit 0 in three
+cases. The 8373 path now clears playfield codes from raw sprite occupancy,
+including masked and invisible sprites. The palette and the
+playfield-to-playfield latch use the cleared codes. Sprite-to-playfield
+collisions use the original first playfield code. The same fixture now
+matches all 474,320 shared RGB pixels and all 32 guest CLXDAT words against
+beta 25. Physical 8373 comparison of these cases remains open.
+[Reference composition and collision sampling](https://github.com/tonioni/WinUAE/blob/334f090bcd189151867a604d836418f806d9135b/drawing.cpp#L4800-L4890)
+
+Attachment on either hires sample selects the four-pixel group's palette
+input. The mixed-pair diagnostic places an unattached pair on the left
+sample and toggles attachment on the right, checking both decoded colors.
+This edge follows the emulator reference and still needs a physical capture.
+[Reference attachment and palette selection](https://github.com/tonioni/WinUAE/blob/334f090bcd189151867a604d836418f806d9135b/drawing.cpp#L4759-L4832)
+
+The extended PAL SuperHires floppy exposed a missed ECS DDF hard-start edge.
+With `BPLEN` clear at horizontal `$18`, the inactive bitplane scheduler
+could miss the release. Setting `BPLEN` before `DDFSTRT` then left the first
+test line unfetched. Lightweight now schedules the release independently of
+`BPLEN` and retains the existing fetch start at `DDFSTRT`. The focused
+diagnostic enables DMA at `$20` and checks the first output at `$3A` with
+`DDFSTRT=$38`. With the original Copper schedule, all 474,320 shared RGB
+pixels and all 54 saved CLXDAT reads match WinUAE 6.1 beta 25 in both
+Lightweight interpreter paths. Physical ECS timing remains unverified.
+Evidence is retained under `artifacts/ecs-superhires-pal-ddf-release-2026-12-06`.
+[WinUAE ECS hard-limit handling](https://github.com/tonioni/WinUAE/blob/334f090bcd189151867a604d836418f806d9135b/custom.cpp#L9129-L9144)
+
+The 8373 SuperHires renderer now applies the STRLONG output phase. An NTSC
+long line delays the composed output by one lores sample, including the
+last CCKs rendered after the beam has advanced to the next line. The
+diagnostic covers the phase reversal across fields, LOLDIS, and programmable
+228-CCK lines. Both field phases of the programmed NTSC probe match the
+shared raster from cycle-exact WinUAE 6.1 beta 25 using the same integer
+raster origin for both fields. [Reference output timing](https://github.com/tonioni/WinUAE/blob/334f090bcd189151867a604d836418f806d9135b/genlinetoscr.cpp#L729-L750)
 
 The Lisa manual-data probe uses the PAL A1200 profile, an original reset ROM,
 and a Copper list with bitplane and sprite DMA off. The pinned WinUAE 6.1

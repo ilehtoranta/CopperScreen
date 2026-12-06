@@ -175,7 +175,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _bitplanes = new(_registers.DmaAddressMask, IsEcsAgnus, IsAga);
         _blitter = new(_registers.DmaAddressMask, IsAga);
         _spriteDma = new(_registers.DmaAddressMask);
-        _sprites = new(IsAga);
+        _sprites = new(IsAga, _configuration.DeniseModel == LightweightDeniseModel.Mos8373);
         // ECS pointer storage is separate from the physical DRAM decoder.
         // With 512 KiB Chip, JP2 still selects CPU A23 for
         // the second bank; DMA A19 can address a fitted slow-RAM bank directly.
@@ -281,6 +281,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     public int FramebufferHeight => _video.FramebufferHeight;
     internal int ColorClocksPerLine => _clock.ColorClocksPerLine;
     internal int PreviousLineColorClocks => _clock.PreviousLineColorClocks;
+    internal bool PreviousRasterLineWasLong => _clock.PreviousLineWasLong;
+    internal bool IsLongRasterLine => _clock.IsLongLine;
     internal int MaximumLineColorClocks => _clock.AlternatingLines ? 228 : ColorClocksPerLine;
     internal int LineCycles => _clock.ColorClocksPerLine * 2;
     internal long LineStartCycle => _clock.LineStartCycle;
@@ -1489,6 +1491,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             placement, out first, out second);
 
     internal void SetSpriteSuperHires(bool enabled) => _sprites.SetSuperHires(enabled);
+
+    internal int ComposeEcsSuperHiresSprites(int line, int x, int first, int second, int third, int fourth,
+        int placement, bool sampleCollisions, bool showSprites, out int visiblePixels, out int clearedPlayfield)
+        => _sprites.ComposeEcsSuperHires(line, x, first, second, third, fourth, placement,
+            sampleCollisions, showSprites, out visiblePixels, out clearedPlayfield);
 
     /// <summary>Digital genlock blank input, sampled by ECS Denise when enabled.</summary>
     public void SetExternalBlank(bool blank) => _video.SetExternalBlank(blank);

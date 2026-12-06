@@ -37,3 +37,137 @@ are not throughput acceptance measurements.
 result (ULONG), OpenScreenTagList result (ULONG), and returned width/height
 (UWORD each, zero when no screen opens). It never turns a failed screen request
 into a passing proof.
+
+## SuperHires sprites and CLXDAT
+
+Prepare a fresh fixture with `--mode super-sprites` and the same Workbench,
+NDK and Kickstart inputs. Use a PAL 68000, full ECS, 2 MiB Chip RAM and no
+Fast RAM. Run Lightweight for 1200 fields, with extended captures every
+300 fields. The guest opens a native 1280×256 screen and writes its DOS proof,
+then programs its own Copper list. Each probe row has a fresh bitplane pointer
+and explicit sprite register data. The cases cover even and odd sprite
+priority, attached and unattached color selection, the four bitplane sampling
+positions, sprite pairs, and collision participation by invisible sprite 4.
+
+The CPU clears CLXDAT before each case and saves two consecutive reads
+after it. A committed `ECSCLX01` marker identifies the complete record in
+Chip RAM. In WinUAE 6.1 beta 25, boot a fresh copy from IDE with cycle-exact
+CPU, memory and blitter enabled. Set the graphics resolution to SuperHires,
+line mode to none, and enable original-size screenshots. Load
+`capture_sprites.lua` in the WinUAE configuration. It saves the guest record
+as `clxdat.bin` and triggers a PNG screenshot at field 1200.
+
+```powershell
+python scripts/probes/EcsDisplay/compare_sprites.py <frame-001200.bmp> <frame-001200.chipram> <winuae.png> <clxdat.bin>
+```
+
+The comparison requires Pillow. It aligns the RGB captures from a sprite-free
+bitplane stripe, compares the shared raster, and reports exact pixels and both
+CLXDAT reads for each case. The DOS proof, RGB comparison and collision record
+verify distinct parts of the replay.
+
+## Physical 8373 capture
+
+### Bootable PAL floppy
+
+Write `Ecs8373Probe-PAL.adf` to an 880 KiB DD floppy and boot it in `DF0:` on a
+PAL ECS Amiga with Kickstart 3.1. Leave the floppy write-enabled. The probe
+starts automatically, holds the test pattern for about six seconds, and saves
+`DF0:ecs-clxdat.bin`. Leave the floppy inserted until the Shell shows
+`Saved PROGDIR:ecs-clxdat.bin` and the drive light goes out. The same image
+can be mounted write-enabled in WinUAE. Use a copy to preserve a clean image
+for each run.
+
+To rebuild the floppy from the standalone executable described below, use
+`xdftool` from amitools and a fresh output filename.
+
+```powershell
+[IO.File]::WriteAllText((Join-Path $PWD 'Startup-Sequence'), "SYS:Ecs8373Probe`n", [Text.Encoding]::ASCII)
+xdftool Ecs8373Probe-PAL.adf format ECS8373 DOS0 + boot install + makedir S + write Startup-Sequence S/Startup-Sequence + write Ecs8373Probe Ecs8373Probe
+```
+
+The floppy contains the boot block, startup script and probe executable.
+Kickstart supplies the Shell and filesystem. [amitools `xdftool` manual](https://amitools.readthedocs.io/en/latest/tools/xdftool.html)
+
+### Extended PAL floppy
+
+Generate the executable with `--mode super-sprites-hardware-extended` and
+package it using the same commands with a fresh ADF name, such as
+`Ecs8373Probe-PAL-Extended.adf`. It retains the original 16 cases and adds
+11 rows. Sprite 0 supplies a visible control. Sprites 5, 6 and 7 each run
+alone and overlapping sprite 0, with sprite priority ahead of the playfield.
+The dual-playfield cases use two bitplanes and compare `BPLCON0.DPF` clear
+and set, both without a sprite and with a sprite under conflicting playfield
+priorities. The extended disk record starts with `ECSCLX02` and holds 27
+pairs of reads (116 bytes total). Its rows are seven scanlines apart.
+
+Boot a fresh copy in each emulator with a writable `DF0:` and no hardfile.
+In Lightweight, use `--writable-drive 0 --export-adf 0 after-boot.adf` with
+`--boot-probe-interval 100` and capture through 1200 fields. In WinUAE,
+take an original-size SuperHires screenshot during the hold and allow DOS
+to finish writing before closing the emulator. Extract `ecs-clxdat.bin`
+from each post-run ADF. The comparison selects the original or extended row
+layout from the WinUAE disk record.
+
+```powershell
+python scripts/probes/EcsDisplay/compare_sprites.py lightweight.bmp lightweight-clxdat.bin winuae.png winuae-clxdat.bin --disk-record
+```
+
+### Standalone executable
+
+Build the standalone probe with the supplied NDK FD directory. No hardfile is
+needed for this build.
+
+```powershell
+python scripts/probes/EcsDisplay/prepare_native.py --program-only Ecs8373Probe --mode super-sprites-hardware --ndk $ndk
+```
+
+Copy `Ecs8373Probe` to a writable Amiga volume and launch it by path from the
+Amiga Shell (for example, `DF0:Ecs8373Probe`). Use an idle PAL Amiga fitted with
+an ECS Agnus and a physical 8373 Denise, booted into Kickstart/Workbench 3.1.
+The probe checks the ECS Denise ID and requests a PAL progressive SuperHires
+screen before taking over the display. Start the RGB recording before launch.
+The test pattern holds for about six seconds, then the system display returns
+and the probe saves `PROGDIR:ecs-clxdat.bin` beside the executable. Leave the
+volume mounted and writable through the Shell confirmation. Each run replaces
+the previous file. Keep the binary with the corresponding recording.
+The original 72-byte file starts with `ECSCLX01`, followed by 16 pairs of
+big-endian 16-bit CLXDAT reads in display order. The extended file uses the
+same encoding. The second read in each pair tests read-to-clear.
+
+Use the Amiga's direct RGB and sync output with a digitizer that resolves
+individual SuperHires dots, or an appropriately buffered digital RGB tap. The
+PAL SuperHires dots are about 35 ns apart (roughly 28 MHz). Use a phase-locked
+sample clock or oversample and recover the dot clock. Preserve the raw RGB
+capture and choose a stable frame during the hold. Turn off scaling,
+interpolation, deinterlacing, line doubling and sharpening in the capture path.
+Composite video and standard-definition capture that merges adjacent dots can
+show the pattern but cannot support a pixel-exact comparison. [Commodore ECS
+SuperHires timing](https://amigadev.elowar.com/read/ADCD_2.1/Libraries_Manual_guide/node031A.html)
+
+Export a lossless RGB PNG with one column per dot and one row per scanline.
+For analog capture, sample near the center of each dot and map each channel's
+measured low and high levels to 0 and 255 using the same thresholds across the
+frame. The probe uses just those two levels per channel. Locate the first
+sprite-free stripe, which begins with green, green, cyan, cyan repeated four
+times. Use the zero-based coordinates of its leftmost green dot. In the
+uncropped Lightweight capture this is `(564, 64)`. Include all case rows
+(12 scanlines apart in the original probe and seven in the extended probe),
+four columns before the anchor and 20 columns starting at the anchor.
+Record the board and Denise markings, capture path, dot phase and
+normalization used alongside the original capture.
+If checking temperature sensitivity, keep the cold and warmed-up runs with
+their corresponding disk records in separate directories.
+
+Use the WinUAE 6.1 beta 25 PNG and collision record for the same probe layout.
+In this example, `$x` and `$y` are the measured anchor in the normalized
+hardware image.
+
+```powershell
+python scripts/probes/EcsDisplay/compare_sprites.py hardware.png ecs-clxdat.bin winuae.png clxdat.bin --hardware-anchor $x $y > comparison.json
+```
+
+The comparison applies one integer translation to the frame. Check each
+case's `rgbDifferences`, `hardwareClxdat` and `clxdatMatch`, alongside the
+shared raster totals. Differences in border capture can affect the shared
+raster totals outside the case rows.

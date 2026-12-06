@@ -306,10 +306,11 @@ internal sealed partial class LightweightVideo
             {
                 case LightweightRegisters.Bplcon0:
                     _effectiveBplcon0 = _pendingControlValue;
+                    var ecsSuperHires = !_aga && IsEcsSuperHires;
                     UpdateEffectiveScrolls();
                     _effectivePlaneCount = GetDecodePlaneCount(_effectiveBplcon0);
                     UpdateLowResColorMode();
-                    machine.SetCollisionMode((_effectiveBplcon0 & 0x0400) != 0, _effectivePlaneCount != 0);
+                    machine.SetCollisionMode(!ecsSuperHires && (_effectiveBplcon0 & 0x0400) != 0, _effectivePlaneCount != 0);
                     // OCS stops reloading disabled planes. Bits already in the
                     // shifters continue through the existing pixel lanes.
                     if (_ecsDisplay || _effectivePlaneCount != 0)
@@ -317,8 +318,7 @@ internal sealed partial class LightweightVideo
                     _effectivePlanePairMask = _effectivePlaneMask | (_effectivePlaneMask << 6);
                     UpdateUnsupportedMode();
                     if (_aga) machine.ConfigureAgaSprites(_effectiveBplcon0, _ecsBplcon3, _agaBplcon4, _agaFmode);
-                    if (_ecsDisplay && !_aga) machine.SetSpriteSuperHires(_ecsDenise &&
-                        (_effectiveBplcon0 & 0x8040) == 0x0040);
+                    if (_ecsDisplay && !_aga) machine.SetSpriteSuperHires(ecsSuperHires);
                     refreshRenderLine = true;
                     break;
                 case LightweightRegisters.Bplcon1:
