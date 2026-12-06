@@ -5630,6 +5630,76 @@ The diagnostic build, replays, and decoded traces are under
 `artifacts/jim-power-cracktro/full-phase/`. The two write chains are
 saved in `first-visible-785-chain.txt` and `first-visible-1673-chain.txt`.
 
+#### Glyph launch request and DMA grant
+
+The cold WinUAE phase-0 and phase-6 reruns agree on the beam position
+of all 176 glyph launches feeding update 785. For the blit that last
+writes `$003C` to `$050C3E`, the CPU requests `BLTSIZE` on raster 184,
+CCK 163 and receives the bus grant on CCK 164 in both. The preceding
+`$061828` blitter-busy poll returns idle on CCK 98 in both. The
+same-executable phase-6 rerun first differs from its archive at the
+field-107 CPU sample, during Kickstart's CIA-based video-rate
+measurement. The first sampled Chip RAM hash differs at field 110.
+Varying floppy speed aligns field 1281 and leaves the image clean.
+A live E-clock shift matches the archived
+scroller RAM hashes at updates 784 and 785 with a clean image. Adding
+the 1,884-CCK CPU wait to that case matches the archived glitch image
+and the update-785 scroller hash. The original source of the shift
+could be CPU readiness or DMA occupancy, and the archive lacks the
+bus trace needed to distinguish them.
+
+The reproducible update-1,673 split provides a measured example. The
+shifted CPU executes one more `$061488` raster poll. It samples raster
+288 at CCK 20 versus CCK 4, then enters the glyph loop 16 CCKs later.
+The sequence of CPU requests from the first to the last glyph launch
+matches. The shifted run takes 69 more CCKs and encounters 69 more
+occupied slots over that interval. The final `BLTSIZE` request reaches
+arbitration 85 CCKs later and receives its grant one CCK after the
+request in both runs. The CPU request and DMA breakdowns are in
+`glyph-785-cold-origin.txt` and `glyph-1673-origin.txt`.
+`glyph-785-archive-check.txt` lists the archived state comparisons
+and the startup controls.
+
+#### Kickstart startup and pinned WinUAE replay
+
+At field 107, the archived phase-6 run samples Kickstart at `$FE8F92`
+and the same-executable rerun samples `$FE8F98`. Those instructions
+alternate between reading CIA-A TOD low at `$BFE801` and Timer B high
+at `$BFE701` during video-rate detection. The clean trace sees TOD
+advance to 1 at field 107, raster 5, CCK 199 and to 2 at field 108,
+raster 5, CCK 208. The ROM reads Timer B as `$C87C` and selects PAL.
+The original has already left the polling loop at the field-109
+sample. The archive has no timed CIA reads from that interval. The
+first distinct common Chip RAM milestone appears at archive field
+113 and rerun field 111. The clean run first enables floppy read DMA
+via `DSKLEN` at field 192. Temporary E-clock shifts, suppression of TOD
+or VBL pulses, and host RTC adjustment did not recover the archived
+startup fingerprint.
+
+A cold replay pinned to seed 1796567001 and phase 6 with a diagnostic
+142,100-CCK CPU wait at the `$FE8F42` ROM fetch moves the first floppy
+read-DMA enable to field 194. The intro starts at the archive's field
+497. It matches 13 of 14 sampled Chip RAM hashes at fields
+107–120, all 100 logged early `BLTCON0` write positions, and all 804
+scroller RAM hashes through the capture. The archived full Chip RAM
+hashes still differ during the intro. Two separate cold runs with
+this setting produce identical update-785 glyph launch positions,
+CPU request sequences and DMA slot counts. Restoring a pre-floppy save
+reaches update 785 with a different scroller RAM history.
+
+In that startup replay, the glyph writes `$003C` to `$050C3E` at
+raster 184, CCK 181 and BPL2 reads it at raster 190, CCK 55. Adding
+the 1,884-CCK glyph wait recovers the archived image. It moves the
+same write to raster 193, CCK 28, so BPL2 reads the earlier `$0000`.
+That two-wait control matches every captured framebuffer and scroller
+hash through update 804. The ROM wait accounts for the two-field
+startup offset in the reconstruction.
+The original causes of the startup offset and glyph delay remain
+unmeasured. The run settings, startup controls, and bus trace are under
+`artifacts/jim-power-cracktro/full-phase/` in
+`kickstart-pin-verification.txt`, `kickstart-startup-controls.txt`,
+and `glyph-785-pinned-reconstruction.txt`.
+
 ### Seeing Is Believing foreground interrupt timing
 
 The PAL OCS 68000 replays use the Anarchy disk with SHA-256
