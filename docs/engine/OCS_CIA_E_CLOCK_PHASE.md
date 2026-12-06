@@ -88,6 +88,7 @@ calibrating CIA access against the beam after startup. The PAL 8371 question
 requires a cold-start capture of `/RST`, the CPU clock, E, `/HSYNC`, and DRAM
 refresh, paired with an early `VHPOSR` read to identify the raster. The two
 emulator traces provide clock landmarks for that capture.
+[Raster-reset ROM and capture instructions](../../scripts/probes/RasterReset/README.md)
 [Physical test machine](https://github.com/HakatomOy/amiga-hardware-probes/blob/main/docs/rom-timing-isolation-2026-10-14.md) ·
 [CIA phase measurements](https://github.com/HakatomOy/amiga-hardware-probes/blob/main/docs/cia-phase-investigation-2026-10-19.md) ·
 [Commodore Amiga Hardware Reference Manual, 3rd ed., table 7-5](https://www.ikod.se/wp-content/uploads/2020/08/Amiga_Hardware_Reference_Manual_3rd_Edition.pdf#page=230)

@@ -5440,50 +5440,27 @@ observed 3 and 7 CCK fetch-to-strobe intervals and the 10 and 14 CCK
 fetch-to-next-fetch intervals. The reference verification and captures are under
 `artifacts/jim-power-cracktro/ram-trace/eclock-reference/`.
 
-Matching CPU transfers backward from $0614C4 gives 8,900 consecutive
-addresses through the beam poll on raster 199. The first phase change
-in that matched run is the $06148A fetch on raster 199. WinUAE's
-BPL1 read of $050DD4 takes slot 211 and delays the fetch to 212.
-Lightweight grants the request after the normal two-CCK interval.
-The phase becomes equal again during subsequent stalls. At the final
-separation on raster 287, WinUAE's AUD3 read of $0652B4 takes slot 23
-and delays $06148C to 24. Lightweight takes two CCK for that fetch
-and services AUD3 outside the request. The two measured slips are
-from DMA contention within the matched polling run. Earlier execution
-histories differ, and a physical A500 capture remains open. The
-full-field captures and verifier are under
-`artifacts/jim-power-cracktro/ram-trace/eclock-origin/`.
-
-The AUD3 follow-up pairs Lightweight field 577 with WinUAE observer
-578. In that capture, 46 bitplane transfers align on raster
-287 and puts AUD3 at the same beam CCK 20 in both emulators.
-Lightweight raises its request on raster 286 at CCK 117 and
-WinUAE raises DR at CCK 126. WinUAE samples DR at raster 287
-CCK 1. Both requests qualify for the same grant. A
-diagnostic three-CCK CPU hold in Lightweight moves the $06148C
-request from CCK 17 to 20 and reproduces the one-CCK collision
-with the same Paula request and grant. WinUAE enters the beam
-poll at raster 198, 233 CCK before Lightweight on raster 199.
-The preceding music update reads $C5 and $C6 respectively at
-$062D5A and waits for the next raster. Two guest track counters
-expire during that Lightweight update, adding track-command
-processing before its beam read. The WinUAE counters stay
-nonzero on the next tracker update. Evidence is under
-`artifacts/jim-power-cracktro/aud3-origin/`.
-
-The tracker write trace identifies the pairing error. Both replays
-enter the first call to $062A9E with $063060=$00 and $0630D8=$06.
+The tracker write trace pairs fields by guest music update. Both
+replays enter the first call to $062A9E with $063060=$00 and $0630D8=$06.
 All 188 writes to those bytes match across the first 84 updates,
 with one update per field in each emulator. Lightweight field 577
 is update 83 and matches WinUAE field 576, captured by observer
 577. On that pairing both fetch $06148C at CCK 17 and grant AUD3
-at CCK 20 on raster 287. The earlier collision comparison used
-WinUAE update 84. On update 83, the CIA phase difference still
-appears at the same beam CCK 83 fetch of $0614C4 and predicts the
-observed 3 and 7 CCK waits. The WinUAE raster-309 trace still writes
-BLTDMOD before the D row boundary and skips $051786. The paired
-entries and writes are under
+at CCK 20 on raster 287. The CIA phase difference remains at the
+shared CCK 83 fetch of $0614C4 and predicts the observed 3 and 7 CCK
+waits. On raster 309, WinUAE writes BLTDMOD before the D row boundary
+and skips $051786. The paired entries and writes are under
 `artifacts/jim-power-cracktro/tracker-origin/`.
+
+The earlier backward comparison matched 8,900 consecutive CPU
+addresses and found contention around BPL1 and AUD3. It paired
+Lightweight update 83 with WinUAE update 84, where the preceding
+tracker work put the CPU at a different beam position. Holding the
+Lightweight CPU for three CCK reproduced the AUD3 collision with the
+same Paula request and grant. That control isolates the effect of
+CPU arrival in the earlier pairing. The traces and control are under
+`artifacts/jim-power-cracktro/ram-trace/eclock-origin/` and
+`artifacts/jim-power-cracktro/aud3-origin/`.
 
 The cold-reset trace gives both emulators E-clock phase zero.
 WinUAE advances VPOS at the hardwired trigger in raw slot 1 of
@@ -5508,7 +5485,7 @@ known state and leaves the beam counter values and the timing of
 the first vertical advance unspecified. Motorola's
 68000 manual documents an E divider that can power up in any state,
 so the physical E phase alone cannot identify the raster sequence.
-[Rev. 5 schematic, sheet 2](https://amiga.net.au/files/Tech_Amiga/Commodore_A500_System_Schematics.pdf#page=8)
+[Rev. 5 schematic, sheet 2](https://www.devili.iki.fi/pub/Commodore/docs/books/System%20Schematics%20A500%20Revisions%205%2C%206A%2C%207.pdf#page=7)
 [Commodore Fat Agnus specification](https://amiga.net.au/files/Tech_Amiga/Commodore_A500-A2000_Technical_Reference_Manual.pdf#page=198)
 [Motorola M68000 User's Manual, section 3.7](https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf#page=36)
 
@@ -5560,8 +5537,8 @@ words in stock Lightweight.
 All five Lightweight runs render the same framebuffer at field 578.
 The 3 and 7 CCK paths render identical framebuffers on every field from
 577 through 630. The first RAM difference is reproducible from the guest's
-live modulo write under two E-clock phases. Keep the hardware reset timing
-question open. The isolated replays and verifier are under
+live modulo write under two E-clock phases. Physical reset timing remains
+open. The isolated replays and verifier are under
 `artifacts/jim-power-cracktro/one-read-phase/`.
 
 #### Full five-phase cracktro replay
@@ -5586,7 +5563,7 @@ difference occurs as the trainer screen changes to the AmigaDOS screen.
 All five Chip RAM snapshots agree at that field, and all five images
 agree again in the following field.
 
-WinUAE 6.0.3 shows real scroller pixel differences at later updates.
+WinUAE 6.0.3 shows scroller pixel differences at later updates.
 Compared with phase 0, phases 2, 4, 6, and 8 differ on respectively
 42, 36, 46, and 43 of 9,102 paired intro updates, 95 distinct updates
 in total. The largest affected patch covers 408 pixels in its
@@ -5602,6 +5579,47 @@ produces remains unresolved.
 
 Captures, frame comparisons, and the update-2922 pixel comparison are
 under `artifacts/jim-power-cracktro/full-phase/`.
+
+#### First visible WinUAE scroller difference
+
+In the original cold-phase sweep, phase 6 first differs from phase 0
+at guest update 785 (WinUAE fields 1281 and 1282, respectively). The
+50 low-resolution pixels start at raster 190 in a single word column.
+A new trace reproduces the phase-0 framebuffer byte for byte. The
+original phase-6 run starts the intro two fields later than its rerun,
+including when rerun with the original executable, and its update-785
+glitch does not recur with just the cold-phase setting.
+
+The matching phase-0 trace reads `$003C` from `$050C3E` at the
+raster-190, CCK-55 BPL2 slot. The last writer is a glyph blit launched
+at `$061854`. Its D transfer at raster 184, CCK 181 replaces `$000C`
+with `$003C`. Minterm `$E2` selects A where B is set and C elsewhere.
+The shifted inputs `$7FFC`, `$0030`, and `$000C` produce `$003C`.
+The preceding clear, launched at `$0614B4`, wrote `$0000` to that word
+at raster 292, CCK 213 of the previous field. A diagnostic wait of
+1,884 CCKs before the CPU fetch of `$061854` at raster 182, CCK 199
+reproduces the archived phase-6 framebuffer byte for byte. The same
+glyph inputs produce the same `$003C` D write at raster 193, CCK 28.
+BPL2 now samples the clear's `$0000` at its unchanged slot. The live
+replay establishes that the write order alone reproduces all 200
+changed RGB pixels. The original cold phase-6 capture retained the
+framebuffer and snapshots, so its original write timestamps and the
+event that delayed the drawing remain unmeasured.
+
+The independently reproduced glitch at update 1,673 directly shows
+the race. Both runs launch the final glyph blit at `$061854` and
+compute `$FFFC` from the same `$E2` inputs (`$FFFC`, `$C000`, `$3FFC`).
+The D write to `$050C10` moves from raster 188, CCK 221 to raster 189,
+CCK 78. The BPL2 read at raster 189, CCK 55 lands between those events
+and sees the previous glyph's `$3FFC` in the shifted run. The later
+BPL1 read from the same address sees `$FFFC` in both runs. Substituting
+`$FFFC` only at the affected BPL2 fetch restores the complete phase-0
+framebuffer and preserves the shifted run's Chip RAM hash. PAL A500
+behavior still needs independent verification.
+
+The diagnostic build, replays, and decoded traces are under
+`artifacts/jim-power-cracktro/full-phase/`. The two write chains are
+saved in `first-visible-785-chain.txt` and `first-visible-1673-chain.txt`.
 
 ### Seeing Is Believing foreground interrupt timing
 
