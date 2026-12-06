@@ -64,9 +64,9 @@ calibration for that replay window.
 [WinUAE 6.0.3 phase calculation](https://github.com/tonioni/WinUAE/blob/6030/cia.cpp#L225-L250) ·
 [CIA wait calculation](https://github.com/tonioni/WinUAE/blob/6030/cia.cpp#L771-L789)
 
-The local diagnostic files live under `artifacts/ocs-cia-eclock-origin/`.
-`frame-phases.csv` records the paired refreshes, `hold-breakdown.txt`
-compares the two seeds, and `comparison.txt` records the matched CIA strobes.
+The paired refresh records, seed comparisons, and matched CIA strobe traces
+were removed with the temporary investigation directory
+`artifacts/ocs-cia-eclock-origin/`. The measured values are recorded above.
 
 ## What physical measurements establish
 

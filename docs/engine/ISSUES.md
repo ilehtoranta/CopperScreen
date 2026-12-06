@@ -5368,6 +5368,241 @@ pass 1,668 tests with seven optional skips.
 [Trap Dance replay](CHALLENGING_GAMES.md#trap-dance-part-two)
 [RoboCop 3 pursuit replay](CHALLENGING_GAMES.md#movie-adventure-pursuit)
 
+### TLC Jim Power cracktro blitter write ordering
+
+A PAL OCS A500 replay of the unmodified HUNK from a bootable OFS ADF
+renders the same shared viewport in 24 sampled scroller frames on
+CopperScreen `3bf8edf` and WinUAE 6.0.3. Denser captures use Copper68k
+1.5.28 and pin the reference to its original startup seed. The first
+difference in the compared scroller buffer is $051786, paired at
+CopperScreen field 578 and WinUAE callback 577 using the guest scroll
+state. On raster 309, WinUAE receives BLTDMOD=$002C before its zero-fill
+D transfer at $051784 and advances to $0517B2. CopperScreen receives
+the write after the same row boundary and clears $051786. At the
+earlier sparse checkpoint pair 630/629, WinUAE clears $0519EA before
+the live BLTCON0=$0FE2 write. CopperScreen receives that control
+write before the corresponding destination transfer and retains
+$1C00 at the snapshot.
+
+A CPU and DMA trace aligned to BLTSIZE locates the first shift in
+this clear at the raster-288 CIA-A port read at $0614BC. WinUAE
+takes four more CCKs of E-clock synchronization before the strobe.
+Lightweight subsequently makes one extra $DFF006 poll. Both take
+188 CCKs from the successful raster-309 poll to BLTDMOD. Extending
+only that Lightweight CIA read's CPU completion by eight CPU
+cycles reproduces the destination jump to $0517B2. Forcing the
+clear's minterm from $00 to $FF changes the output words while
+preserving all 5,518 traced event positions and addresses through
+the modulo-write window. The switch to $E2 is two rasters later.
+The reset-clock follow-up finds zero configured and internal E-clock
+phase offsets in the WinUAE reset and stock replay captures. At the
+target read both CPU requests have residue 4 modulo the ten-CPU-clock
+E-clock period. The Lightweight consecutive-transfer CIA path
+uses sync residue 4 and waits zero clocks. WinUAE's default
+uses sync residue 2 and waits eight CPU clocks. A reciprocal
+phase control removes the WinUAE wait with the preceding fetch
+and BLTSIZE slots held fixed. The CPU request residues were taken
+from each emulator's bus API and do not identify the phase of
+the preceding Chip RAM fetch.
+Local traces and controls are under
+`artifacts/jim-power-cracktro/ram-trace/eclock-reset/`.
+
+The published kind-57 measurements on a stock-68000 PAL A500 bracket
+a CIA-A PRA read with two VHPOSR reads. Two captures of 1,920 trials
+each report 19–23 CCK between the beam samples, with 384 observations
+at each duration per capture. The calibration runs from ROM with DMA
+disabled. Replaying its four instructions across all five E-clock
+phases reproduces that range in Lightweight with Copper68k 1.5.29
+and in WinUAE 6.0.3. In an isolated Lightweight diagnostic build,
+bypassing the consecutive-transfer adjustment gives 20–24 CCK.
+[Physical measurements and probe source](https://github.com/HakatomOy/amiga-hardware-probes/blob/main/docs/cia-phase-investigation-2026-10-19.md)
+
+The ROM measurement supports retaining the consecutive-transfer
+adjustment for the measured path. The Jim Power read follows a
+contended Chip RAM instruction fetch, so its physical VPA/VMA
+phase is still unknown. A stock diagnostic replay on 1.5.29
+reaches field 579 and reproduces the original ordering in field 577
+on raster 309. Blitter D clears $051784 at CCK 216 and $051786 at
+CCK 219, then the CPU writes BLTDMOD=$002C at CCK 222. The
+calibration logs and the updated replay are under
+`artifacts/jim-power-cracktro/ram-trace/hardware-qualification/`.
+
+The standalone Chip RAM probe reproduces the opening blitter, bitplane
+and CPU slots through the fetch at $0614C4. Grouping by the E phase of
+that fetch relative to a separate ROM-based CIA strobe gives identical
+CIA, following prefetch and VHPOSR timings in Lightweight and WinUAE
+in all five groups. In the original replay, the separate Kickstart
+`$BFE001` read at $FE5A72 on raster 4 is 64,462 CCK before the fetch
+in Lightweight and 64,458 CCK before the fetch in WinUAE. These
+intervals give phases 2 and 3. Two CIA-A TOD reads on raster 9 give
+the same classifications independently. The probe predicts the
+observed 3 and 7 CCK fetch-to-strobe intervals and the 10 and 14 CCK
+fetch-to-next-fetch intervals. The reference verification and captures are under
+`artifacts/jim-power-cracktro/ram-trace/eclock-reference/`.
+
+Matching CPU transfers backward from $0614C4 gives 8,900 consecutive
+addresses through the beam poll on raster 199. The first phase change
+in that matched run is the $06148A fetch on raster 199. WinUAE's
+BPL1 read of $050DD4 takes slot 211 and delays the fetch to 212.
+Lightweight grants the request after the normal two-CCK interval.
+The phase becomes equal again during subsequent stalls. At the final
+separation on raster 287, WinUAE's AUD3 read of $0652B4 takes slot 23
+and delays $06148C to 24. Lightweight takes two CCK for that fetch
+and services AUD3 outside the request. The two measured slips are
+from DMA contention within the matched polling run. Earlier execution
+histories differ, and a physical A500 capture remains open. The
+full-field captures and verifier are under
+`artifacts/jim-power-cracktro/ram-trace/eclock-origin/`.
+
+The AUD3 follow-up pairs Lightweight field 577 with WinUAE observer
+578. In that capture, 46 bitplane transfers align on raster
+287 and puts AUD3 at the same beam CCK 20 in both emulators.
+Lightweight raises its request on raster 286 at CCK 117 and
+WinUAE raises DR at CCK 126. WinUAE samples DR at raster 287
+CCK 1. Both requests qualify for the same grant. A
+diagnostic three-CCK CPU hold in Lightweight moves the $06148C
+request from CCK 17 to 20 and reproduces the one-CCK collision
+with the same Paula request and grant. WinUAE enters the beam
+poll at raster 198, 233 CCK before Lightweight on raster 199.
+The preceding music update reads $C5 and $C6 respectively at
+$062D5A and waits for the next raster. Two guest track counters
+expire during that Lightweight update, adding track-command
+processing before its beam read. The WinUAE counters stay
+nonzero on the next tracker update. Evidence is under
+`artifacts/jim-power-cracktro/aud3-origin/`.
+
+The tracker write trace identifies the pairing error. Both replays
+enter the first call to $062A9E with $063060=$00 and $0630D8=$06.
+All 188 writes to those bytes match across the first 84 updates,
+with one update per field in each emulator. Lightweight field 577
+is update 83 and matches WinUAE field 576, captured by observer
+577. On that pairing both fetch $06148C at CCK 17 and grant AUD3
+at CCK 20 on raster 287. The earlier collision comparison used
+WinUAE update 84. On update 83, the CIA phase difference still
+appears at the same beam CCK 83 fetch of $0614C4 and predicts the
+observed 3 and 7 CCK waits. The WinUAE raster-309 trace still writes
+BLTDMOD before the D row boundary and skips $051786. The paired
+entries and writes are under
+`artifacts/jim-power-cracktro/tracker-origin/`.
+
+The cold-reset trace gives both emulators E-clock phase zero.
+WinUAE advances VPOS at the hardwired trigger in raw slot 1 of
+its startup line. Its first refresh on raster 1 is at CPU clock
+6. Lightweight completes a full 227-CCK startup line and
+reaches the corresponding slot at clock 454. The difference
+is +2 CPU clocks modulo the ten-clock E period. That difference
+holds across all 578 paired frame origins. The later Kickstart
+raster hold adds 9,470 CPU clocks in Lightweight and 9,740 in
+WinUAE, a difference of 27 E periods. At update 83 both grant
+$0614C4 at raster 288 CCK 83. The respective board clocks are
+81,943,470 and 81,943,292, yielding the measured phases 2 and
+3 with the independent CIA reference. Captures and the verifier
+are under `artifacts/jim-power-cracktro/raster-clock-origin/`.
+
+#### Physical A500 raster startup
+
+On the Rev. 5 A500, `/RST` is shared by the MC68000 at U1 pin 18
+and the 8371 Agnus at U2 pin 16. The schematic establishes the
+wiring. Commodore's 8370 Fat Agnus reset description specifies a
+known state and leaves the beam counter values and the timing of
+the first vertical advance unspecified. Motorola's
+68000 manual documents an E divider that can power up in any state,
+so the physical E phase alone cannot identify the raster sequence.
+[Rev. 5 schematic, sheet 2](https://amiga.net.au/files/Tech_Amiga/Commodore_A500_System_Schematics.pdf#page=8)
+[Commodore Fat Agnus specification](https://amiga.net.au/files/Tech_Amiga/Commodore_A500-A2000_Technical_Reference_Manual.pdf#page=198)
+[Motorola M68000 User's Manual, section 3.7](https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf#page=36)
+
+The published One ROM measurements use a PAL A500 with an ECS
+8372A. The CIA phase test brackets guest reads after startup and
+does not capture the first raster at reset release. The evidence
+does not select a startup sequence for the PAL 8371.
+[Physical test machine](https://github.com/HakatomOy/amiga-hardware-probes/blob/main/docs/rom-timing-isolation-2026-10-14.md)
+[CIA phase measurements](https://github.com/HakatomOy/amiga-hardware-probes/blob/main/docs/cia-phase-investigation-2026-10-19.md)
+
+The discriminating measurement is a cold power-on capture on a
+PAL 8371 board. Trigger on `/RST` release and record the 7 MHz
+clock, E, `/HSYNC`, and DRAM refresh alongside an early ROM
+`VHPOSR` read to label the raster. Measure the first refresh
+at VPOS 1 and repeat across power cycles. The emulator reference
+points are 454 and 6 CPU clocks from their respective internal
+resets. A physical comparison needs the same reset and beam
+anchors. The original CIA handoff probe remains a separate test
+of what happens once the beam and E phase are known.
+[CIA handoff probe and predictions](../../scripts/probes/CiaChipHandoff/README.md)
+
+The 256 KiB raster reset ROM reads `VHPOSR` before any writes and
+continues sampling across several lines. It reproduces both VPOS 1
+refresh predictions and labels the WinUAE startup burst even when
+the seed delays the first CPU read until VPOS 65. Seed 9797 gives
+a direct VPOS 1 read with the same refresh burst. Physical timing
+remains open.
+[Raster reset probe and capture instructions](../../scripts/probes/RasterReset/README.md)
+
+#### Phase sensitivity of the Jim Power clear
+
+An isolated Lightweight replay swept the E-clock alignment of only the
+`$0614BC` read at music update 83. The same `$0614C4` fetch and the same
+CPU/DMA trace preceded all five trials. With a 3 or 4 CCK fetch-to-strobe
+interval, the row ends before the `BLTDMOD` write and the clear writes
+zero to `$051786`. At 5, 6, or 7 CCK, the register write precedes the
+row end and the next D output goes to `$0517B2`. The latter three cases
+match all 2,560 words in the paired stock WinUAE scroller snapshot.
+
+A reciprocal WinUAE 6.0.3 replay started with the stock phase and applied
+`eclockphase 8` at observer 576, before the matched clear captured by
+observer 577.
+It retained the same scroll variables, `BLTSIZE` slot and `$0614C4` slot.
+The CIA interval moved from 7 to 3 CCK. The modulo write moved from CCK
+191 to CCK 222, the D row end from 215 to 216, and the next D address
+became `$051786`. The resulting scroller snapshot matches all 2,560
+words in stock Lightweight.
+
+All five Lightweight runs render the same framebuffer at field 578.
+The 3 and 7 CCK paths render identical framebuffers on every field from
+577 through 630. The first RAM difference is reproducible from the guest's
+live modulo write under two E-clock phases. Keep the hardware reset timing
+question open. The isolated replays and verifier are under
+`artifacts/jim-power-cracktro/one-read-phase/`.
+
+#### Full five-phase cracktro replay
+
+Each replay used the original ADF, PAL OCS, Kickstart 1.3, a stock 68000,
+and 512 KiB each of Chip and Slow RAM. The five E-clock offsets were
+0, 2, 4, 6, and 8 CPU clocks. Each run completed a full text loop, opened
+the trainer on the first click and returned to AmigaDOS on the second.
+The diagnostic builds retained a framebuffer and RAM hashes for every
+field. Intro comparisons used the guest music-update ordinal and all
+five scroller words.
+
+Both Lightweight cold-boot sweeps, `447afb2` with Copper68k 1.5.31 and
+`3bf8edf` with 1.5.28, produce identical pixels and Chip RAM across
+all 9,104 paired intro updates. The update-83 CIA request moves in
+absolute clocks and reaches the same grant slot relative to the raster.
+A second sweep on `3bf8edf` applies the offset at the original update-83
+CIA request and keeps it through exit. It reproduces both `$051786`
+outcomes and varies scroller RAM on 9,020 of those updates, with the
+same rendered pixels on all 9,104. The one later framebuffer
+difference occurs as the trainer screen changes to the AmigaDOS screen.
+All five Chip RAM snapshots agree at that field, and all five images
+agree again in the following field.
+
+WinUAE 6.0.3 shows real scroller pixel differences at later updates.
+Compared with phase 0, phases 2, 4, 6, and 8 differ on respectively
+42, 36, 46, and 43 of 9,102 paired intro updates, 95 distinct updates
+in total. The largest affected patch covers 408 pixels in its
+line-doubled output. The original update-83 `$051786` difference
+still has identical rendered pixels. Comparing the shared 708 by 284
+viewport against Lightweight finds 22 to 30 visibly different updates
+per WinUAE phase. They occur alongside Chip RAM differences and are
+localized to the scroller's left edge. In a separate controlled
+WinUAE replay at update 1,673, bitplane 2 fetches `$FFFC` versus
+`$3FFC` from `$050C10` at raster 189, CCK 55. One low-resolution pixel
+on that line changes from gold to black. Which result the PAL 8371 A500
+produces remains unresolved.
+
+Captures, frame comparisons, and the update-2922 pixel comparison are
+under `artifacts/jim-power-cracktro/full-phase/`.
+
 ### Seeing Is Believing foreground interrupt timing
 
 The PAL OCS 68000 replays use the Anarchy disk with SHA-256
