@@ -2,9 +2,6 @@
 from typing import NamedTuple
 
 
-PLANE_WORD = 6  # DDFSTART $38 and zero scroll put this word at lores x=141.
-
-
 class Sprite(NamedTuple):
     channel: int
     control: int
@@ -14,22 +11,20 @@ class Sprite(NamedTuple):
 
 class Case(NamedTuple):
     name: str
-    plane: int | tuple[int, ...]
+    plane: int
     priority: int = 0
     sprites: tuple[Sprite, ...] = ()
-    plane2: int | tuple[int, ...] | None = None
+    plane2: int | None = None
     dual_playfield: bool = False
     clxcon: int = 0x0041
     bplcon1: int = 0
-    plane_word: int = PLANE_WORD
-    scroll_write: tuple[int, int] | None = None  # Copper horizontal WAIT and new BPLCON1.
 
 
 MARKER = b'ECSCLX01'
 EXTENDED_MARKER = b'ECSCLX02'
 SCROLL_MARKER = b'ECSCLX03'
-LIVE_SCROLL_MARKER = b'ECSCLX04'
 SPRITE_X = 141  # Lores coordinate in the uncropped Lightweight raster.
+PLANE_WORD = 6  # DDFSTART $38 and zero scroll put this word at lores x=141.
 FIRST_LINE = 64
 
 EVEN = Sprite(0, 0, 0x8000)
@@ -75,46 +70,17 @@ EXTENDED_CASES = CASES + (
 
 # Keep the first dot of the odd plane under sprite 0 at zero scroll. Shifting
 # only the odd plane moves that match to an even-plane dot clear of the sprite.
-DPF_SETTINGS = (('off', False), ('on', True))
 SCROLL_CASES = EXTENDED_CASES + tuple(
     Case(f'scroll-{profile}-dpf-{state}', 0x8440, SPRITES_IN_FRONT, (EVEN,),
          plane2=0x8880, dual_playfield=dual_playfield, clxcon=0x00C3, bplcon1=scroll)
     for profile, scroll in (('zero', 0x0000), ('odd', 0x0001), ('even', 0x0020), ('both', 0x0021))
-    for state, dual_playfield in DPF_SETTINGS
-)
-
-
-STATIC_SCROLL_CASES = tuple(
-    Case(f'scroll-{profile}-dpf-{state}', 0x8440, SPRITES_IN_FRONT, (EVEN,),
-         plane2=0x8880, dual_playfield=dual_playfield, clxcon=0x00C3, bplcon1=scroll)
-    for profile, scroll in (('odd-2', 0x0002), ('odd-3', 0x0003), ('even-1', 0x0010),
-                            ('even-3', 0x0030), ('odd-bit-2', 0x0004), ('even-bit-2', 0x0040))
-    for state, dual_playfield in DPF_SETTINGS
-)
-
-# The strip starts before the live write and ends after it. Only the word
-# under sprite 0 has bits in the first position of a four-dot group, so the
-# surrounding detail shows the transition without saturating CLXDAT bit 0.
-LIVE_ODD_WORDS = (0x4214, 0x2424, 0x5201, 0x8440, 0x4112, 0x2424, 0x1241, 0x2400)
-LIVE_EVEN_WORDS = (0x1421, 0x1412, 0x2454, 0x8880, 0x2141, 0x1242, 0x4142, 0x1200)
-LIVE_SCROLL_CASES = SCROLL_CASES + STATIC_SCROLL_CASES + tuple(
-    Case(f'live-{profile}-dpf-{state}', LIVE_ODD_WORDS, SPRITES_IN_FRONT, (EVEN,),
-         plane2=LIVE_EVEN_WORDS, dual_playfield=dual_playfield, clxcon=0x00C3,
-         bplcon1=initial, plane_word=PLANE_WORD - 3, scroll_write=(horizontal, new))
-    for profile, initial, horizontal, new in (
-        ('zero-control', 0x0000, 0x46, 0x0000),
-        ('odd-at-44', 0x0000, 0x44, 0x0003), ('odd-at-46', 0x0000, 0x46, 0x0003),
-        ('even-at-44', 0x0000, 0x44, 0x0030), ('even-at-46', 0x0000, 0x46, 0x0030),
-        ('both-at-46', 0x0000, 0x46, 0x0033), ('reset-at-46', 0x0033, 0x46, 0x0000),
-    )
-    for state, dual_playfield in DPF_SETTINGS
+    for state, dual_playfield in (('off', False), ('on', True))
 )
 
 
 class CaseLayout(NamedTuple):
     cases: tuple[Case, ...]
     spacing: int
-    rgb_window: tuple[int, int] = (-4, 20)
 
     def line_for(self, index):
         return FIRST_LINE + self.spacing * index
@@ -124,7 +90,6 @@ CASE_LAYOUTS = {
     MARKER: CaseLayout(CASES, 12),
     EXTENDED_MARKER: CaseLayout(EXTENDED_CASES, 7),
     SCROLL_MARKER: CaseLayout(SCROLL_CASES, 5),
-    LIVE_SCROLL_MARKER: CaseLayout(LIVE_SCROLL_CASES, 3, (-52, 100)),
 }
 
 
