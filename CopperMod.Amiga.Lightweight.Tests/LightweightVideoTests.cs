@@ -236,6 +236,70 @@ public sealed class LightweightVideoTests
         Assert.Equal(unchecked((int)0xFFFF9933), Pixel(frame, 131, 44));
     }
 
+    [Theory]
+    [InlineData(454, 4, 5)]
+    [InlineData(454, 5, 5)]
+    [InlineData(908, 6, 5)]
+    [InlineData(908, 7, 5)]
+    [InlineData(454, 4, 6)]
+    [InlineData(454, 7, 6)]
+    public void OcsSinglePlayfieldInvalidPrioritySelectsColor16WhenPlaneFiveIsSet(
+        int width, int priority, int planeCount)
+    {
+        using var machine = CreateStoppedMachine(width);
+        ConfigurePriorityPlayfield(machine, [17, 1, 16, 31, 33, 49], priority, planeCount);
+
+        machine.ExecuteFrame();
+
+        AssertPriorityPixel(machine, 0, priority < 5 ? Blue : Green);
+        AssertPriorityPixel(machine, 1, Red);
+        AssertPriorityPixel(machine, 2, Green);
+        AssertPriorityPixel(machine, 3, priority < 5 ? unchecked((int)0xFFFFFFFF) : Green);
+        if (planeCount == 6)
+        {
+            AssertPriorityPixel(machine, 4, unchecked((int)0xFF770000));
+            AssertPriorityPixel(machine, 5, priority < 5 ? unchecked((int)0xFF000077) : Green);
+        }
+    }
+
+    [Fact]
+    public void OcsSinglePlayfieldPriorityChangesAtTheLiveDeniseLatch()
+    {
+        using var machine = CreateStoppedMachine();
+        ConfigurePriorityPlayfield(machine, Enumerable.Repeat(17, 16).ToArray(), priority: 4, planeCount: 5);
+        var cycle = 44L * LightweightClock.CpuCyclesPerLine +
+            68L * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(cycle);
+        machine.WriteCustomRegisterFromCopper(LightweightRegisters.Bplcon2, 0x0038, cycle);
+        machine.AdvanceHardwareTo(cycle + 8);
+        machine.WriteCustomRegisterFromCopper(LightweightRegisters.Bplcon2, 0x0020, cycle + 8);
+
+        machine.ExecuteFrame();
+
+        AssertPriorityPixel(machine, 6, Blue);
+        AssertPriorityPixel(machine, 7, Green);
+        AssertPriorityPixel(machine, 14, Green);
+        AssertPriorityPixel(machine, 15, Blue);
+    }
+
+    [Fact]
+    public void OcsSinglePlayfieldInvalidPriorityDoesNotRemapSpriteColors()
+    {
+        using var machine = CreateStoppedMachine();
+        ConfigurePriorityPlayfield(machine, [17, 17], priority: 7, planeCount: 5);
+        const uint sprite = LightweightA500Machine.CustomBase + 0x140;
+        long cycle = machine.Cycle;
+        Write(machine, sprite, 0x2C40, ref cycle);
+        Write(machine, sprite + 2, 0x2D00, ref cycle);
+        Write(machine, sprite + 4, 0x8000, ref cycle);
+        machine.Cpu.Cycles = cycle;
+
+        machine.ExecuteFrame();
+
+        AssertPriorityPixel(machine, 0, Blue);
+        AssertPriorityPixel(machine, 1, Green);
+    }
+
     [Fact]
     public void LaceSelectsAlternatingLongAndShortPalFields()
     {
@@ -270,14 +334,52 @@ public sealed class LightweightVideoTests
         Assert.Equal("OCS hires output", machine.UnsupportedActiveFeature);
     }
 
-    private static LightweightA500Machine CreateStoppedMachine()
+    private static LightweightA500Machine CreateStoppedMachine(int width = Width)
     {
-        var machine = new LightweightA500Machine();
+        var machine = new LightweightA500Machine(new() { FramebufferWidth = width });
         long cycle = machine.Cycle;
         Write(machine, 0x1000, 0x4E72, ref cycle);
         Write(machine, 0x1002, 0x2700, ref cycle);
         machine.Reset();
         return machine;
+    }
+
+    private static void ConfigurePriorityPlayfield(LightweightA500Machine machine,
+        int[] pixels, int priority, int planeCount)
+    {
+        const uint custom = LightweightA500Machine.CustomBase;
+        long cycle = machine.Cycle;
+        for (var plane = 0; plane < planeCount; plane++)
+        {
+            var pointer = (ushort)(0x2000 + 0x10 * plane);
+            ushort data = 0;
+            for (var pixel = 0; pixel < pixels.Length; pixel++)
+                data |= (ushort)(((pixels[pixel] >> plane) & 1) << (15 - pixel));
+            Write(machine, pointer, data, ref cycle);
+            var register = custom + LightweightRegisters.BplPointerFirst + (uint)(4 * plane);
+            Write(machine, register, 0, ref cycle);
+            Write(machine, register + 2, pointer, ref cycle);
+        }
+        Write(machine, custom + 0x182, 0x0F00, ref cycle);
+        Write(machine, custom + 0x1A0, 0x00F0, ref cycle);
+        Write(machine, custom + 0x1A2, 0x000F, ref cycle);
+        Write(machine, custom + 0x1BE, 0x0FFF, ref cycle);
+        Write(machine, custom + LightweightRegisters.Diwstrt, 0x2C81, ref cycle);
+        Write(machine, custom + LightweightRegisters.Diwstop, 0x2CC1, ref cycle);
+        Write(machine, custom + LightweightRegisters.Ddfstrt, 0x0038, ref cycle);
+        Write(machine, custom + LightweightRegisters.Ddfstop, 0x0040, ref cycle);
+        Write(machine, custom + LightweightRegisters.Bplcon2, (ushort)(priority << 3), ref cycle);
+        Write(machine, custom + LightweightRegisters.Bplcon0, (ushort)(planeCount << 12), ref cycle);
+        Write(machine, custom + LightweightRegisters.DmaconWrite, 0x8300, ref cycle);
+        machine.Cpu.Cycles = cycle;
+    }
+
+    private static void AssertPriorityPixel(LightweightA500Machine machine, int offset, int color)
+    {
+        var scale = machine.FramebufferWidth / Width;
+        var index = 44 * machine.FramebufferWidth + (129 + offset) * scale;
+        for (var subpixel = 0; subpixel < scale; subpixel++)
+            Assert.Equal(color, machine.Framebuffer.Span[index + subpixel]);
     }
 
     private static void ConfigureOnePlane(

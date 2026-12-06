@@ -23,6 +23,8 @@ internal sealed partial class LightweightVideo
     private const ulong PlaneZeroLowMask = 0x1041_0410_4104_1041UL;
     private const uint PlaneZeroHighMask = 0x0410_4104u;
 
+    private enum LowResColorMode : byte { Normal, HamOrDual, PlaneFiveColor }
+
     private readonly int[] _bufferA;
     private readonly int[] _bufferB;
     private readonly int _outputScale;
@@ -41,6 +43,7 @@ internal sealed partial class LightweightVideo
     private int _hamColor;
     private int _effectiveSpritePlayfieldPlacement;
     private ushort _effectiveBplcon2;
+    private LowResColorMode _lowResColorMode;
     // Raw six-plane code -> palette index (low nibble), sprite placement (high).
     // Only the dual path reads this register-derived, 64-byte table.
     private readonly byte[] _dualPlayfieldPixels = new byte[64];
@@ -130,6 +133,7 @@ internal sealed partial class LightweightVideo
         _hamColor = unchecked((int)0xFF000000);
         _effectiveSpritePlayfieldPlacement = 0;
         _effectiveBplcon2 = 0;
+        _lowResColorMode = LowResColorMode.Normal;
         UpdateDualPlayfieldPixels();
         _effectiveDiwStart = 0;
         _effectiveDiwStop = 0;
@@ -310,6 +314,7 @@ internal sealed partial class LightweightVideo
                     _effectiveBplcon0 = _pendingControlValue;
                     UpdateEffectiveScrolls();
                     _effectivePlaneCount = GetDecodePlaneCount(_effectiveBplcon0);
+                    UpdateLowResColorMode();
                     machine.SetCollisionMode((_effectiveBplcon0 & 0x0400) != 0, _effectivePlaneCount != 0);
                     // OCS stops reloading disabled planes. Bits already in the
                     // shifters continue through the existing pixel lanes.
@@ -336,6 +341,7 @@ internal sealed partial class LightweightVideo
                     {
                         _effectiveBplcon2 = _pendingControlValue;
                         UpdateDualPlayfieldPixels();
+                        UpdateLowResColorMode();
                     }
                     if (agaPriorityChanged) UpdateAgaDualPixels();
                     _effectiveSpritePlayfieldPlacement = Math.Min(
@@ -621,11 +627,18 @@ internal sealed partial class LightweightVideo
         bool wide = false)
     {
         var playfieldPair = ShiftPlayfieldPair(x);
-        if ((_effectiveBplcon0 & 0x0C00) != 0)
+        if (_lowResColorMode != LowResColorMode.Normal)
         {
             RenderSpecialLowResPair(line, x, index, playfieldPair, machine, wide);
             return;
         }
+        RenderSingleLowResPair(line, x, index, playfieldPair, machine, wide, planeFiveColor: false);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void RenderSingleLowResPair(int line, int x, int index, int playfieldPair,
+        LightweightA500Machine machine, bool wide, bool planeFiveColor)
+    {
         var firstPlayfield = playfieldPair >> 6;
         var secondPlayfield = playfieldPair & 0x3F;
 
@@ -654,6 +667,11 @@ internal sealed partial class LightweightVideo
                 _effectiveSpritePlayfieldPlacement,
                 out var firstSprite,
                 out var secondSprite);
+            if (planeFiveColor)
+            {
+                firstPlayfield = SelectPlaneFiveColor(firstPlayfield);
+                secondPlayfield = SelectPlaneFiveColor(secondPlayfield);
+            }
             if (_renderLineSpriteOutputEnabled && firstSprite >= 0)
             {
                 firstPlayfield = firstSprite;
@@ -675,13 +693,19 @@ internal sealed partial class LightweightVideo
             firstPlayfield,
             secondPlayfield,
             machine,
-            wide);
+            wide,
+            planeFiveColor);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void RenderSpecialLowResPair(int line, int x, int index, int pair,
         LightweightA500Machine machine, bool wide)
     {
+        if (_lowResColorMode == LowResColorMode.PlaneFiveColor)
+        {
+            RenderSingleLowResPair(line, x, index, pair, machine, wide, planeFiveColor: true);
+            return;
+        }
         if ((_effectiveBplcon0 & 0x0800) == 0)
         {
             var first = RenderDualLowResPixel(line, x, pair >> 6, machine);
@@ -799,7 +823,8 @@ internal sealed partial class LightweightVideo
         int firstPlayfield,
         int secondPlayfield,
         LightweightA500Machine machine,
-        bool wide)
+        bool wide,
+        bool planeFiveColor)
     {
         var secondX = x + 1;
         var firstBlanked = x < VisibleRasterXStart;
@@ -810,6 +835,11 @@ internal sealed partial class LightweightVideo
             secondX >= _horizontalWindowStart && secondX < _horizontalWindowStop;
         var firstOutput = firstInWindow ? firstPlayfield : 0;
         var secondOutput = secondInWindow ? secondPlayfield : 0;
+        if (planeFiveColor)
+        {
+            firstOutput = SelectPlaneFiveColor(firstOutput);
+            secondOutput = SelectPlaneFiveColor(secondOutput);
+        }
         var firstSpriteEligible = !firstBlanked && firstInWindow;
         var secondSpriteEligible = !secondBlanked && secondInWindow;
         var spriteOutputEnabled = _renderLineSpriteOutputEnabled;
@@ -1005,6 +1035,20 @@ internal sealed partial class LightweightVideo
             scrolls = ((scrolls & 0x77) << 1) | 0x11;
         _effectiveScrolls = scrolls;
     }
+
+    private void UpdateLowResColorMode()
+    {
+        if ((_effectiveBplcon0 & 0x0C00) != 0)
+            _lowResColorMode = LowResColorMode.HamOrDual;
+        else if (!_aga && _effectivePlaneCount >= 5 && (_effectiveBplcon2 & 0x0038) >= 0x0028)
+            _lowResColorMode = LowResColorMode.PlaneFiveColor;
+        else
+            _lowResColorMode = LowResColorMode.Normal;
+    }
+
+    // OCS/ECS invalid PF2 priority makes plane five select COLOR16 by itself.
+    // The raw bitplane code still drives sprite opacity and collision detection.
+    private static int SelectPlaneFiveColor(int code) => (code & 16) != 0 ? 16 : code;
 
     private void UpdateWindowBounds()
     {

@@ -89,6 +89,7 @@ internal sealed partial class LightweightVideo
         var enabled = _ecsDenise && (_effectiveBplcon0 & 1) != 0;
         var dual = (_effectiveBplcon0 & 0x400) != 0;
         var ham = (_effectiveBplcon0 & 0x800) != 0 && !super;
+        var planeFiveColor = _lowResColorMode == LowResColorMode.PlaneFiveColor;
         var outputIndex = (line * _ecsLineClocks * 2 + x) * _outputScale;
         Span<int> codes = stackalloc int[8];
         Span<int> sprites = stackalloc int[8];
@@ -126,6 +127,7 @@ internal sealed partial class LightweightVideo
             var inside = InEcsWindow(line, lowX);
             var code = codes[i];
             var index = dual ? _dualPlayfieldPixels[code] & 15 : code;
+            if (planeFiveColor) index = SelectPlaneFiveColor(index);
             var sprite = sprites[i];
             var colorRegister = (sprite >= 0 ? sprite : index) & 31;
             if (!inside && !(enabled && (_ecsBplcon3 & 2) != 0)) sprite = -1;
