@@ -5379,6 +5379,10 @@ pass 1,668 tests with seven optional skips.
 
 ### TLC Jim Power cracktro blitter write ordering
 
+The artifact paths in this section identify generated working files
+from the investigation. The repository retains the findings and probe
+sources.
+
 A PAL OCS A500 replay of the unmodified HUNK from a bootable OFS ADF
 renders the same shared viewport in 24 sampled scroller frames on
 CopperScreen `3bf8edf` and WinUAE 6.0.3. Denser captures use Copper68k
@@ -5699,6 +5703,36 @@ unmeasured. The run settings, startup controls, and bus trace are under
 `artifacts/jim-power-cracktro/full-phase/` in
 `kickstart-pin-verification.txt`, `kickstart-startup-controls.txt`,
 and `glyph-785-pinned-reconstruction.txt`.
+
+#### Late CIA phase sweep on the pinned startup
+
+Five fresh phase-6 cold boots used the same ROM wait and seed. The
+diagnostic added 0, 2, 4, 6, or 8 CPU clocks to the CIA E-clock phase
+starting at the `$062A9E` fetch for update 784. The glyph wait was
+disabled. The five runs agree on the full Chip RAM hashes at intro
+entry and update 783. The `$BFE001` read request arrives at raster 288,
+CCK 91 in every run.
+
+| Added CPU clocks | CIA wait in CCKs | First glyph `BLTSIZE` request at raster 11 | Occupied CPU slots between first and last glyph launch |
+| ---: | ---: | ---: | ---: |
+| 0 | 4 | 15 | 12,206 |
+| 2 | 3 | 11 | 12,210 |
+| 4 | 2 | 15 | 12,206 |
+| 6 | 6 | 13 | 12,208 |
+| 8 | 5 | 15 | 12,206 |
+
+The first changed Chip RAM request is the `$0614C6` prefetch after the
+CIA read. Different contention during the drawing loop absorbs the
+four- and two-CCK advances at the first glyph. For the glyph that
+supplies `$050C3E`, the CPU requests `BLTSIZE` at raster 184, CCK 163
+and gets the slot at CCK 164 in all five cases. Blitter D commits
+`$003C` at CCK 181, 1,236 CCKs before BPL2 reads it at raster 190,
+CCK 55. All five update-785 framebuffers match the clean replay and
+differ from the archived phase-6 glitch by the same 200 RGB pixels.
+The clean framebuffer SHA-256 is
+`CFF905671A83385840CEDF72F92311FD434327092B13DA4B25744C5FA08E4525`.
+The archived glitch has SHA-256
+`3F2BA78DF79C7FAA7EB3B8F963F408503386B705397451FA5341F2EB07068698`.
 
 ### Seeing Is Believing foreground interrupt timing
 
