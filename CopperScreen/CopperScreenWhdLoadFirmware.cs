@@ -8,7 +8,8 @@ internal static class CopperScreenWhdLoadFirmware
     internal const string UnavailableMessage = "The CopperStart Full WHDLoad bundle is missing. Stage the qualified WHDLoad bundle or select an original Kickstart ROM in System files.";
     private static readonly (string Name, int Bytes, string Sha256)[] Files =
     [
-        ("CopperStart-Full.rom", 1048576, "5988054BD9C33F6745322E04F6906E494353C391795EF5758B3043156316C78D"),
+        // Universal ROM rebuilt from CopperStart main at 0a8886e (PR #22).
+        ("CopperStart-Full.rom", 1048576, "AE45FB580798983F10B6CBDEDDDC64A4F2E482D16D8BE178383CFC1C003C1C57"),
         ("CopperShell", 161840, "98FEC662934A4CC9E676104E80836264CAC3B3B6E9AF30EA4E09CFA97C54B1D5"),
         ("CopperDesktop", 351548, "229C299286C6E0D48EDF0AFB9BD925FC7388A2E8DA0F784F881B33FC5B8306A0"),
     ];
