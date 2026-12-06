@@ -3,6 +3,7 @@ from typing import NamedTuple
 
 
 PLANE_WORD = 6  # DDFSTART $38 and zero scroll put this word at lores x=141.
+SPRITE_X = 141  # Lores coordinate in the uncropped Lightweight raster.
 
 
 class Sprite(NamedTuple):
@@ -10,6 +11,7 @@ class Sprite(NamedTuple):
     control: int
     data: int
     datb: int = 0
+    x: int = SPRITE_X
 
 
 class Case(NamedTuple):
@@ -23,13 +25,14 @@ class Case(NamedTuple):
     bplcon1: int = 0
     plane_word: int = PLANE_WORD
     scroll_write: tuple[int, int] | None = None  # Copper horizontal WAIT and new BPLCON1.
+    reload_words: tuple[int, int] = (0x6124, 0x2461)  # BPL1DAT, BPL2DAT.
 
 
 MARKER = b'ECSCLX01'
 EXTENDED_MARKER = b'ECSCLX02'
 SCROLL_MARKER = b'ECSCLX03'
 LIVE_SCROLL_MARKER = b'ECSCLX04'
-SPRITE_X = 141  # Lores coordinate in the uncropped Lightweight raster.
+SWEEP_MARKER = b'ECSCLX05'
 FIRST_LINE = 64
 
 EVEN = Sprite(0, 0, 0x8000)
@@ -111,6 +114,31 @@ LIVE_SCROLL_CASES = SCROLL_CASES + STATIC_SCROLL_CASES + tuple(
 )
 
 
+# Leave the first dot of each DMA quad clear. CLXDAT then reports the matching
+# bits in the manual reloads, where sprites 0 and 2 have separate overlap sites.
+SWEEP_ODD_WORDS = tuple(word & 0x7777 for word in LIVE_ODD_WORDS)
+SWEEP_EVEN_WORDS = tuple(word & 0x7777 for word in LIVE_EVEN_WORDS)
+SWEEP_WAIT_POSITIONS = (0x54, 0x56, 0x58, 0x5A, 0x5C,
+                        0x62, 0x64, 0x66, 0x68,
+                        0x72, 0x74, 0x76, 0x78)
+SWEEP_OVERLAPS = (
+    ('clear', ()),
+    ('even', (Sprite(0, 0, 0xAAAA, x=221), Sprite(2, 0, 0xAAAA, x=277))),
+    ('odd', (Sprite(0, 0x10, 0xAAAA, x=221), Sprite(2, 0x10, 0xAAAA, x=277))),
+)
+SWEEP_WRITES = (('control', 0x70, 0),) + tuple(
+    (f'wait-{hpos:02x}', hpos, 0x0033) for hpos in SWEEP_WAIT_POSITIONS
+)
+SWEEP_CASES = (CASES[0],) + tuple(
+    Case(f'{profile}-{overlap}-dpf-{state}', SWEEP_ODD_WORDS, SPRITES_IN_FRONT, sprites,
+         plane2=SWEEP_EVEN_WORDS, dual_playfield=dual_playfield, clxcon=0x00C3,
+         plane_word=PLANE_WORD - 3, scroll_write=(horizontal, value), reload_words=(0xC484, 0xC888))
+    for profile, horizontal, value in SWEEP_WRITES
+    for overlap, sprites in SWEEP_OVERLAPS
+    for state, dual_playfield in DPF_SETTINGS
+)
+
+
 class CaseLayout(NamedTuple):
     cases: tuple[Case, ...]
     spacing: int
@@ -121,7 +149,7 @@ class CaseLayout(NamedTuple):
         case = self.cases[index]
         # PAL lines have an odd number of CCKs. Keep each timed off/on pair
         # on the same scanline parity for the Copper bus phase.
-        return line + int(case.scroll_write is not None and case.dual_playfield)
+        return line + (self.spacing & 1 if case.scroll_write is not None and case.dual_playfield else 0)
 
 
 CASE_LAYOUTS = {
@@ -129,6 +157,7 @@ CASE_LAYOUTS = {
     EXTENDED_MARKER: CaseLayout(EXTENDED_CASES, 7),
     SCROLL_MARKER: CaseLayout(SCROLL_CASES, 5),
     LIVE_SCROLL_MARKER: CaseLayout(LIVE_SCROLL_CASES, 3, (-52, 592)),
+    SWEEP_MARKER: CaseLayout(SWEEP_CASES, 2, (-52, 700)),
 }
 
 

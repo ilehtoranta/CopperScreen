@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from sprite_cases import CASE_LAYOUTS, EXTENDED_MARKER, FIRST_LINE, LIVE_SCROLL_MARKER, MARKER, SCROLL_MARKER, SPRITE_X
+from sprite_cases import CASE_LAYOUTS, EXTENDED_MARKER, FIRST_LINE, LIVE_SCROLL_MARKER, MARKER, SCROLL_MARKER, SPRITE_X, SWEEP_MARKER
 
 
 def read_results(path, chipram, *, extended=False, marker=None):
@@ -82,11 +82,14 @@ def compare(capture, capture_words, reference, reference_words, *, hardware_anch
         ours_rgb = [rgb_at(ours, x+i, capture_line) for i in range(start, end)]
         theirs_rgb = [rgb_at(theirs, rx+i, capture_line-dy) for i in range(start, end)]
         registers = {}
-        if marker in (SCROLL_MARKER, LIVE_SCROLL_MARKER):
+        if marker in (SCROLL_MARKER, LIVE_SCROLL_MARKER, SWEEP_MARKER):
             registers.update(bplcon1=f'{case.bplcon1:04X}', dualPlayfield=case.dual_playfield)
         if case.scroll_write is not None:
             horizontal, value = case.scroll_write
             registers.update(copperWaitHorizontal=f'{horizontal:02X}', newBplcon1=f'{value:04X}')
+        if marker == SWEEP_MARKER:
+            registers['sprites'] = [{'channel': sprite.channel, 'loresX': sprite.x, 'oddPhase': bool(sprite.control & 0x10)}
+                                    for sprite in case.sprites]
         cases.append({
             'case': case.name, 'line': line, 'firstSuperHiresPixel': x+start, **registers,
             **({'hardwareCaptureLine': capture_line} if hardware else {}),

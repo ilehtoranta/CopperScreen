@@ -180,6 +180,27 @@ The verifier checks the full shared RGB raster, both collision reads in
 every row, and each timed row's pixel changes relative to the zero
 rewrite. Physical 8373 verification remains open.
 
+### Horizontal scroll and sprite overlap sweep
+
+Generate the executable with `--mode super-sprites-hardware-scroll-sweep`
+and package it as `Ecs8373Probe-PAL-ScrollSweep.adf`. It uses a dedicated
+85-row layout with an alignment stripe, a zero-scroll rewrite control,
+and 13 Copper wait positions for the change from `$0000` to `$0033`.
+
+| Target | Horizontal Copper WAIT positions |
+| --- | --- |
+| `DDFSTOP=$58` | `$54`, `$56`, `$58`, `$5A`, `$5C` |
+| First manual reload at `$66` | `$62`, `$64`, `$66`, `$68` |
+| Second manual reload at `$76` | `$72`, `$74`, `$76`, `$78` |
+
+At a shared wait position the scroll MOVE precedes the reload MOVEs. Each
+setting runs sprite-free, with even-phase overlap, and with odd-phase overlap.
+Sprites 0 and 2 sit at lores x positions 221 and 277 near the manual reload
+patterns. Every combination runs with DPF clear and set, on lines with the
+same scanline parity. The disk record starts with `ECSCLX05` and contains
+85 pairs of reads (348 bytes total). Use the same ADF boot and disk comparison
+procedure as the earlier probes.
+
 ### Standalone executable
 
 Build the standalone probe with the supplied NDK FD directory. No hardfile is
@@ -219,8 +240,9 @@ frame. The probe uses just those two levels per channel. Locate the first
 sprite-free stripe, which begins with green, green, cyan, cyan repeated four
 times. Use the zero-based coordinates of its leftmost green dot. In the
 uncropped Lightweight capture this is `(564, 64)`. Include all case rows.
-For the timed-write probe, keep 52 columns before the anchor and 592
-columns starting at it so the comparison includes both manual reloads.
+For timed writes and the sweep, keep 52 columns before the anchor and,
+respectively, 592 or 700 columns starting at it so the comparison includes
+both manual reloads and the sprites that overlap them.
 For the earlier probes, keep four columns before the anchor and 20
 columns starting at it.
 Record the board and Denise markings, capture path, dot phase and
