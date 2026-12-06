@@ -197,10 +197,10 @@ public sealed class LightweightPaulaDmaTests
     }
 
     [Fact]
-    public void WordRequestOnDmalSampleCycleOwnsCurrentAudioSlot()
+    public void OcsOrdinaryRequestOnDmalSampleCycleOwnsCurrentAudioSlot()
     {
         using var m = new LightweightA500Machine();
-        Configure(m, period: 220);
+        Configure(m, length: 4, period: 220);
         Write(m, 0x096, 0x8201, 0);
 
         // The byte counter reaches the word boundary on the DMAL sample CCK.
@@ -208,6 +208,34 @@ public sealed class LightweightPaulaDmaTests
         var cpuCycle = 1390L;
         _ = m.ReadWord(0x2000, ref cpuCycle, Copper68k.M68kBusAccessKind.CpuDataRead);
         Assert.Equal(1394, cpuCycle);
+    }
+
+    [Theory]
+    [InlineData(0, 1, 219, 3, false)]
+    [InlineData(0, 1, 220, 3, true)]
+    [InlineData(1, 1, 219, 3, true)]
+    [InlineData(2, 1, 218, 3, true)]
+    [InlineData(3, 1, 217, 3, true)]
+    [InlineData(0, 3, 220, 3, true)]
+    [InlineData(1, 1, 332, 4, false)]
+    public void OcsLoopRestartNeedsOneColorClockBeforeDmalSample(
+        int channel, ushort length, ushort period, int requestLine, bool usesNextLine)
+    {
+        const int lineCycles = LightweightClock.CpuCyclesPerLine;
+        using var m = new LightweightA500Machine();
+        Configure(m, channel, length, period);
+        Write(m, 0x096, (ushort)(0x8200 | 1 << channel), 0);
+
+        // Cover a restart at the sample and on either of the preceding two color clocks.
+        var currentSlot = requestLine * lineCycles + 28L + channel * 4;
+        var cpuCycle = currentSlot;
+        _ = m.ReadWord(0x2000, ref cpuCycle, Copper68k.M68kBusAccessKind.CpuDataRead);
+        Assert.Equal(currentSlot + (usesNextLine ? 2 : 4), cpuCycle);
+
+        var nextSlot = currentSlot + lineCycles;
+        cpuCycle = nextSlot;
+        _ = m.ReadWord(0x2000, ref cpuCycle, Copper68k.M68kBusAccessKind.CpuDataRead);
+        Assert.Equal(nextSlot + (usesNextLine ? 4 : 2), cpuCycle);
     }
 
     [Fact]

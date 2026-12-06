@@ -5641,6 +5641,16 @@ observed grant split after a shared request and preceding grant is at line
 this pass. The traces and full replays are under
 `artifacts/the-company/drift-investigation/from-dev2/fill-deadline/grant-followup/`.
 
+The 40kb Tracktro follow-up distinguishes ordinary refill from last-word
+restart. OCS Paula makes the restart request visible one CCK later. A restart
+raised on the DMAL sample clock therefore uses the next raster. An ordinary
+refill raised on that clock can use the current raster. The four-channel boot
+probes agree with [WinUAE 6.0.3's restart timing](https://github.com/tonioni/WinUAE/blob/6030/audio.cpp#L1604-L1627)
+for all 108 captured transfers. The original Tracktro disk with only DF0
+fitted matches all 200,364 normalized RGB pixels of WinUAE frame 6651 with
+`BPLCON2=$0072` in both emulators. Independent electrical confirmation of the
+restart boundary on an OCS board remains open.
+
 A fresh WinUAE 6.0.3 replay finished at elapsed field 30,497. Compared
 field by field against the lossless WinUAE capture, the isolated Copper
 restart fix finished at 30,498 with 8,072 of 30,497 active images exact.
