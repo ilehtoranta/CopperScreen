@@ -10,10 +10,10 @@ internal sealed partial class LightweightSprites
     private readonly AgaChannel[] _agaChannels;
     private readonly byte[] _agaCollisionMatches;
     private ushort _agaCollisionControl, _agaBanks = 0x11;
-    private int _agaStep = 4, _agaFetch;
+    private int _agaStep = 4;
+    private ulong _agaSpriteShiftMask;
     private bool _agaScanDouble;
     private ulong _agaPendingPayload;
-    private int _agaPendingWidth;
 
     internal LightweightSprites(bool aga = false)
     {
@@ -26,9 +26,10 @@ internal sealed partial class LightweightSprites
     {
         Array.Clear(_agaChannels);
         _agaCollisionControl = 0; _agaBanks = 0x11;
-        _agaStep = 4; _agaFetch = 0;
+        _agaStep = 4;
+        _agaSpriteShiftMask = ~(1UL << 32);
         _agaScanDouble = false;
-        _agaPendingPayload = 0; _agaPendingWidth = 16;
+        _agaPendingPayload = 0;
     }
 
     internal void ConfigureAga(ushort bplcon0, ushort bplcon3, ushort bplcon4, ushort fmode)
@@ -37,7 +38,7 @@ internal sealed partial class LightweightSprites
         _agaStep = mode switch { 1 => 4, 2 => 2, 3 => 1,
             _ => (bplcon0 & 0x8040) == 0x40 ? 2 : 4 };
         _agaBanks = bplcon4;
-        _agaFetch = fmode >> 2 & 3;
+        _agaSpriteShiftMask = (fmode & 12) == 12 ? ulong.MaxValue : ~(1UL << 32);
         var scanDouble = (fmode & 0x8000) != 0;
         if (_agaScanDouble != scanDouble) _dirtyMask |= 255;
         _agaScanDouble = scanDouble;
@@ -47,8 +48,14 @@ internal sealed partial class LightweightSprites
     {
         QueueDmaInput(dataA ? PendingInputKind.DmaDataA : PendingInputKind.DmaDataB,
             sprite, (ushort)(value >> (bits - 16)), cycle);
-        _agaPendingPayload = value << (64 - bits);
-        _agaPendingWidth = bits;
+        _agaPendingPayload = LightweightAgaData.ExpandDma(value, bits);
+    }
+
+    internal bool OnAgaRegisterWrite(ushort offset, ushort value, long cycle, int mode, ushort busResidue)
+    {
+        if ((offset & 4) != 0)
+            _agaPendingPayload = LightweightAgaData.ExpandRegisterWord(value, mode, busResidue);
+        return OnRegisterWrite(offset, value, cycle);
     }
 
     private void ApplyAgaDmaData(int sprite, bool dataA)
@@ -56,22 +63,14 @@ internal sealed partial class LightweightSprites
         ref var state = ref _agaChannels[sprite];
         if (dataA) state.DataA = _agaPendingPayload;
         else state.DataB = _agaPendingPayload;
-        state.Bits = _agaPendingWidth;
     }
 
-    private void ApplyAgaRegister(LightweightA500Machine machine)
+    private void ApplyAgaRegister()
     {
         var relative = _pendingOffset - LightweightRegisters.SpritePosFirst;
         var register = relative & 7;
-        if (register != 4 && register != 6) return;
-        ref var state = ref _agaChannels[relative >> 3];
-        // A narrow CPU/Copper write in SPR32 mode repeats the word. Page-mode
-        // writes also involve bus residue, which has no verified oracle here.
-        if (_agaFetch >= 2) machine.ReportUnsupportedAgaSpriteWrite();
-        var payload = _agaFetch == 0 ? (ulong)_pendingValue << 48 :
-            (ulong)_pendingValue * 0x0001000100010001UL;
-        if (register == 4) state.DataA = payload; else state.DataB = payload;
-        state.Bits = _agaFetch == 0 ? 16 : _agaFetch == 3 ? 64 : 32;
+        if ((register & 4) != 0)
+            ApplyAgaDmaData(relative >> 3, register == 4);
     }
 
     // x is the existing raster position expressed in 35 ns units. Sampling
@@ -98,10 +97,15 @@ internal sealed partial class LightweightSprites
             active &= active - 1;
             ref var state = ref _agaChannels[sprite];
             var index = (x - state.Start) / state.Step;
-            if (index >= state.LatchedBits)
+            if (index >= 64)
             { _shiftingMask &= (byte)~(1 << sprite); continue; }
-            var pixel = (int)(state.LatchedA >> (63 - index) & 1) |
-                (int)(state.LatchedB >> (63 - index) & 1) << 1;
+            if (index >= state.NextIndex)
+            {
+                if ((state.ShiftA | state.ShiftB) == 0)
+                { _shiftingMask &= (byte)~(1 << sprite); continue; }
+                SampleAgaSprite(ref state, index);
+            }
+            var pixel = state.Pixel;
             pixels[sprite] = pixel;
             if (pixel != 0 && (_collisionSpriteEnable & (1 << sprite)) != 0)
                 groups |= 1 << (sprite >> 1);
@@ -129,6 +133,31 @@ internal sealed partial class LightweightSprites
             return bank * 16 + (attached ? pixel : group * 4 + pixel);
         }
         return -1;
+    }
+
+    private void SampleAgaSprite(ref AgaChannel state, int index)
+    {
+        var skipped = index - state.NextIndex;
+        if (skipped != 0)
+        {
+            var wide = _agaSpriteShiftMask == ulong.MaxValue;
+            state.ShiftA = AdvanceAgaSpriteAcrossGap(state.ShiftA, skipped, wide);
+            state.ShiftB = AdvanceAgaSpriteAcrossGap(state.ShiftB, skipped, wide);
+        }
+
+        state.Pixel = (int)(state.ShiftA >> 63) | (int)(state.ShiftB >> 63) << 1;
+        // Both halves continue shifting. Only the link from the low half
+        // into the high half is controlled by the live sprite FMODE.
+        state.ShiftA = (state.ShiftA << 1) & _agaSpriteShiftMask;
+        state.ShiftB = (state.ShiftB << 1) & _agaSpriteShiftMask;
+        state.NextIndex = index + 1;
+    }
+
+    private static ulong AdvanceAgaSpriteAcrossGap(ulong data, int clocks, bool wide)
+    {
+        if (wide) return data << clocks;
+        if (clocks >= 32) return 0;
+        return ((ulong)((uint)(data >> 32) << clocks) << 32) | ((uint)data << clocks);
     }
 
     internal void BeginAgaRasterLine(int line, int previousLineSamples)
@@ -189,7 +218,7 @@ internal sealed partial class LightweightSprites
                 { _lineArmedMask |= bit; _upcomingMask |= bit; }
                 if (begin)
                 {
-                    var visibleStart = NextAgaMatch(start, x - _agaChannels[sprite].Bits * _agaStep + 1);
+                    var visibleStart = NextAgaMatch(start, x - 64 * _agaStep + 1);
                     if (visibleStart < x) { _lineArmedMask |= bit; LatchAgaSprite(sprite, visibleStart); }
                 }
             }
@@ -215,8 +244,9 @@ internal sealed partial class LightweightSprites
     private void LatchAgaSprite(int sprite, int start)
     {
         ref var state = ref _agaChannels[sprite];
-        state.Start = start; state.Step = _agaStep; state.LatchedBits = state.Bits;
-        state.LatchedA = state.DataA; state.LatchedB = state.DataB;
+        state.Start = start; state.Step = _agaStep;
+        state.ShiftA = state.DataA; state.ShiftB = state.DataB;
+        state.NextIndex = state.Pixel = 0;
         var bit = (byte)(1 << sprite);
         _shiftingMask |= bit;
         if ((_channels[sprite].Ctl & 0x80) != 0) _latchedAttachedMask |= bit;
@@ -249,7 +279,7 @@ internal sealed partial class LightweightSprites
 
     private struct AgaChannel
     {
-        internal ulong DataA, DataB, LatchedA, LatchedB;
-        internal int Bits, LatchedBits, Start, Step;
+        internal ulong DataA, DataB, ShiftA, ShiftB;
+        internal int Start, Step, NextIndex, Pixel;
     }
 }

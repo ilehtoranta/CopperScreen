@@ -185,7 +185,7 @@ internal sealed partial class LightweightVideo
             offset <= (_aga ? LightweightRegisters.AgaBpldatLast : LightweightRegisters.BpldatLast) &&
             ((offset - LightweightRegisters.BpldatFirst) & 1) == 0)
         {
-            AcceptBitplaneWord(
+            AcceptStandardBitplaneWord(
                 (offset - LightweightRegisters.BpldatFirst) >> 1,
                 value,
                 cycle);
@@ -199,12 +199,6 @@ internal sealed partial class LightweightVideo
         {
             ActivateAfter(cycle);
         }
-    }
-
-    internal void AcceptBitplaneWord(int plane, ushort value, long outputCycle)
-    {
-        if (_aga) { AcceptAgaBitplane(plane, value, 16, outputCycle); return; }
-        AcceptStandardBitplaneWord(plane, value, outputCycle);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -682,7 +682,7 @@ internal sealed partial class LightweightSprites
         if (_pendingKind == PendingInputKind.Register)
         {
             ApplyPendingRegister();
-            if (_aga) ApplyAgaRegister(machine);
+            if (_aga) ApplyAgaRegister();
             return;
         }
 

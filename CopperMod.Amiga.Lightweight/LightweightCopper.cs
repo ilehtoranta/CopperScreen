@@ -62,6 +62,7 @@ internal sealed class LightweightCopper
     internal long NextCycle { get; private set; } = long.MaxValue;
     internal long PendingOutputCycle => _pendingOutputCycle;
     internal long LastOutputCycle { get; private set; } = long.MinValue;
+    internal ushort LastBusWord { get; private set; }
     internal long LastAcceptedInputCycle { get; private set; } = long.MinValue;
     internal long LastInstructionFirstInputCycle { get; private set; } = long.MinValue;
     internal long LastMoveCycle { get; private set; } = long.MinValue;
@@ -100,6 +101,7 @@ internal sealed class LightweightCopper
         _jumpDummyAddress = 0;
         NextCycle = long.MaxValue;
         LastOutputCycle = long.MinValue;
+        LastBusWord = 0;
         LastAcceptedInputCycle = long.MinValue;
         LastInstructionFirstInputCycle = long.MinValue;
         LastMoveCycle = long.MinValue;
@@ -362,7 +364,11 @@ internal sealed class LightweightCopper
         var generation = _pendingGeneration;
         _pendingOutputCycle = long.MaxValue;
         LastOutputCycle = cycle;
-        var value = machine.ReadChipWordBus(address);
+        // Alice's Copper words remain readable on the output slot, but they
+        // do not replace the residue used by Lisa's page-mode register load.
+        var value = machine.IsAga
+            ? LastBusWord = machine.ReadChipWordDma(address)
+            : machine.ReadChipWordBus(address);
         if (purpose == WordPurpose.WrapDummy || generation != _decodeGeneration)
         {
             return;

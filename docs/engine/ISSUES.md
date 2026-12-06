@@ -367,6 +367,23 @@ The [ECS-required media replay](ECS_REQUIRED_MEDIA_2026-10-01.md) covers Final
 Fight: Enhanced — Final Edition's opening level, 2 MiB Chip RAM and ECS border
 blanking with matching normal/scalar captures and OCS Denise/1 MiB controls.
 Third-party SuperHires/programmable-raster coverage remains open.
+
+The Lisa manual-data probe uses the PAL A1200 profile, an original reset ROM,
+and a Copper list with bitplane and sprite DMA off. The pinned WinUAE 6.1
+beta 26 capture and Lightweight agree on 64 sampled lores pixels in each
+of ten cases, covering all four manual load formats via Copper writes and
+a 64-bit to 16-bit to 64-bit switch during both kinds of output. The sprite
+switch drops the bits that reach the shifter link while it is closed. In
+the probed bitplane case, the loaded group finishes with the width selected
+by its BPL1DAT write. Separate diagnostics drive CPU word writes to BPL1DAT
+and SPR0DATA at each mode. The comparison and probe sources are retained
+under `artifacts/lisa-fmode-2026-12-06`. Physical Lisa comparison remains
+open for bitplane mode-switch edge timing, sprite transitions across blanking,
+and the residue source when other DMA masters share the write interval.
+[Load format research](https://github.com/tonioni/WinUAE/commit/695cee064f91bbb8a76fc52a36bb97a69080ef66) ·
+[Shifter research](https://github.com/tonioni/WinUAE/commit/bf48850c112da3669827a1919f89bc0962164f28) ·
+[Engine diagnostics](../../CopperMod.Amiga.Lightweight.Tests/LightweightAgaFmodeTests.cs)
+
 The [supplied-game follow-up](AGA_GAMEPLAY_2026-10-02.md) verifies bounded native
 UFO: Enemy Unknown strategy gameplay on the stock PAL A1200 profile: new game,
 difficulty selection, base placement/naming, advancing Geoscape and interception

@@ -1530,7 +1530,6 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         => _sprites.OnAgaDmaData(sprite, dataA, value, bits, cycle);
 
     internal void SetAgaCollisionControl(ushort value) => _sprites.SetAgaCollisionControl(value);
-    internal void ReportUnsupportedAgaSpriteWrite() => _video.ReportUnsupportedAgaSpriteWrite();
 
     internal void SetCollisionControl(ushort value) => _sprites.SetCollisionControl(value);
     internal void SetCollisionMode(bool dual, bool planesEnabled)
@@ -2033,7 +2032,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     }
 
     private ushort ReadUndrivenCustomBus()
-        => PreviousSlotHadDmaOutput() ? (ushort)_chipBusLatch : (ushort)0xFFFF;
+        => PreviousSlotHadDmaOutput() ? ReadPreviousDmaWord() : (ushort)0xFFFF;
+
+    private ushort ReadPreviousDmaWord()
+        => IsAga && _copper.LastOutputCycle == _clock.Cycle - LightweightBusArbiter.SlotCycles
+            ? _copper.LastBusWord : (ushort)_chipBusLatch;
 
     private ushort ReadWordRaw(uint address)
     {
@@ -2206,8 +2209,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private ushort StrobeAgaPointerRead(uint address, long cycle)
     {
         // Lisa drives zero into the selected pointer half on a CPU read.
-        var busWord = PreviousSlotHadDmaOutput() || (address & 2) != 0
-            ? (ushort)_chipBusLatch : (ushort)(_chipBusLatch >> 16);
+        var busWord = PreviousSlotHadDmaOutput() ? ReadPreviousDmaWord() :
+            (address & 2) != 0 ? (ushort)_chipBusLatch : (ushort)(_chipBusLatch >> 16);
         WriteCustomRegister((ushort)(address & 0x1FE), 0, cycle);
         return busWord;
     }
@@ -2519,7 +2522,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             {
                 _spriteDma.OnRegisterWrite(offset, cycle, this);
             }
-            if (_sprites.OnRegisterWrite(offset, value, cycle))
+            var accepted = IsAga
+                ? _sprites.OnAgaRegisterWrite(offset, value, cycle,
+                    (_registers.Read(LightweightRegisters.Fmode) >> 2) & 3, (ushort)_chipBusLatch)
+                : _sprites.OnRegisterWrite(offset, value, cycle);
+            if (accepted)
             {
                 _video.ActivateForSprite(cycle);
             }
@@ -2537,7 +2544,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         else if (offset >= LightweightRegisters.BpldatFirst &&
             offset <= (IsAga ? LightweightRegisters.AgaBpldatLast : LightweightRegisters.BpldatLast))
         {
-            _video.OnRegisterWrite(offset, value, cycle);
+            if (IsAga)
+                _video.AcceptAgaBitplaneRegister((offset - LightweightRegisters.BpldatFirst) >> 1,
+                    value, _registers.Read(LightweightRegisters.Fmode) & 3, (ushort)_chipBusLatch, cycle);
+            else
+                _video.OnRegisterWrite(offset, value, cycle);
         }
         else if (offset >= LightweightRegisters.Aud0lch &&
             offset <= LightweightRegisters.Aud3dat)
