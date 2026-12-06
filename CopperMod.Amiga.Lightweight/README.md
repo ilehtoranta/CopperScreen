@@ -353,6 +353,21 @@ Paula receiver and DMA controller. Selected running drives share a digital read
 line. Pulses arriving on the same CCK are passed to the receiver as one assertion.
 See the [disk contract and verification boundaries](../docs/engine/ARCHITECTURE.md#floppy-drives).
 
+For reproducible floppy timing tests, set the drive's `FloppyTimings` entry or
+pass any of these runner options. The first argument is the drive number, 0–3.
+
+- `--floppy-timing-seed 0 43` selects an initial spindle phase and a repeatable
+  sequence of READY delays for DF0.
+- `--floppy-phase-ccks 0 180000` sets the starting phase in color clocks since
+  the index pulse, wrapped at a full revolution.
+- `--floppy-ready-cycles 0 2665888` sets the READY delay in motherboard CPU
+  cycles, measured from motor start or from insertion if the motor is running.
+
+Each explicit setting overrides only its corresponding seeded value. With no
+options the drive starts at index and retains the standard READY delay. A cold
+reset restores the initial phase and restarts the seeded delay sequence. Motor
+restarts resume from the parked spindle phase.
+
 DSKBYTR DMA status follows the active transfer, including sync wait and write
 serialization. Zero-length WORDSYNC reads complete at the qualifying match without
 RAM transfer. See [disk control edges and limits](../docs/engine/DISK_CONTROL_EDGES.md).

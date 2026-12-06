@@ -6,8 +6,16 @@ namespace CopperMod.Amiga.Lightweight;
 /// <summary>Owned floppy tracks, control pins and independent spindle.</summary>
 internal sealed class LightweightFloppyDrive
 {
-    internal LightweightFloppyDrive(int index = 0, LightweightFloppyDriveType type = LightweightFloppyDriveType.DoubleDensity)
-        => (_selectMask, _highDensityDrive) = (8 << index, type == LightweightFloppyDriveType.HighDensity);
+    internal LightweightFloppyDrive(int index = 0,
+        LightweightFloppyDriveType type = LightweightFloppyDriveType.DoubleDensity,
+        LightweightFloppyTiming timing = default)
+    {
+        if (timing.SpindlePhaseCcks is < 0 || timing.MotorReadyDelayCycles is < 0)
+            throw new ArgumentOutOfRangeException(nameof(timing), "Floppy phase and READY delay must be nonnegative.");
+        _selectMask = 8 << index;
+        _highDensityDrive = type == LightweightFloppyDriveType.HighDensity;
+        _timing = timing;
+    }
     private readonly bool _highDensityDrive;
     private bool _highDensityMedia;
     private int _idBit = -1;
@@ -18,11 +26,14 @@ internal sealed class LightweightFloppyDrive
     private int _bitRemainder = LightweightPaulaAudio.PalCpuFrequency % (10 * LightweightDiskSerial.TrackBits);
     private int _fraction;
     private int _parkedRevolutionCcks;
+    private readonly LightweightFloppyTiming _timing;
+    private uint _readyStarts;
     internal const int StandardAdfBytes = 80 * 2 * 11 * 512;
     internal const int HighDensityAdfBytes = StandardAdfBytes * 2;
     private const int LastPreservedCylinder = 83;
-    // A deterministic midpoint of the reference's modeled READY interval.
-    internal const long MotorSpinUpCycles = 5_872L * LightweightClock.CpuCyclesPerLine;
+    // The opt-in model uses the reference's 512-line spread around the stock midpoint.
+    private const int MinimumSpinUpLines = 18 * 312;
+    internal const long MotorSpinUpCycles = (MinimumSpinUpLines + 256L) * LightweightClock.CpuCyclesPerLine;
     private byte[]? _image;
     private byte[][]? _tracks;
     private int[]? _trackLengths;
@@ -158,7 +169,7 @@ internal sealed class LightweightFloppyDrive
         }
         else
         {
-            _parkedRevolutionCcks = 0;
+            _readyStarts = 0;
             _revolution = 0;
             _revolutionSeed = _mediaSeed;
         }
@@ -166,6 +177,8 @@ internal sealed class LightweightFloppyDrive
         _controlPins = 0xFF;
         _idBit = -1;
         SelectTrack(0, preservePhase: false);
+        if (!warmCycle.HasValue || !Mounted)
+            _parkedRevolutionCcks = GetInitialSpindlePhase();
         MotorOn = false;
         ReadyCycle = long.MaxValue;
         NextBitCycle = long.MaxValue;
@@ -206,7 +219,7 @@ internal sealed class LightweightFloppyDrive
                 if (!motor && NextBitCycle != long.MaxValue)
                     _parkedRevolutionCcks = ElapsedRevolutionCcks(cycle);
                 MotorOn = motor;
-                ReadyCycle = motor && Mounted ? cycle + MotorSpinUpCycles : long.MaxValue;
+                ReadyCycle = motor && Mounted ? cycle + GetMotorReadyDelay() : long.MaxValue;
             }
         }
 
@@ -237,8 +250,9 @@ internal sealed class LightweightFloppyDrive
         {
             // A latched MOTOR request can precede insertion. READY follows
             // the startup of the newly mounted disk.
-            ReadyCycle = MotorOn && Mounted ? cycle + MotorSpinUpCycles : long.MaxValue;
-            _parkedRevolutionCcks = BitPosition = 0;
+            ReadyCycle = MotorOn && Mounted ? cycle + GetMotorReadyDelay() : long.MaxValue;
+            _parkedRevolutionCcks = GetInitialSpindlePhase();
+            BitPosition = GetBitPositionAtRevolutionPhase(_parkedRevolutionCcks);
             _revolution = 0;
             _revolutionSeed = _mediaSeed;
         }
@@ -260,6 +274,23 @@ internal sealed class LightweightFloppyDrive
     }
 
     private int TrackRevolutionCcks => _currentDeadlines?[^1] ?? RevolutionCcks;
+
+    private int GetInitialSpindlePhase()
+    {
+        if (!Mounted) return 0;
+        if (_timing.SpindlePhaseCcks is { } position) return position % TrackRevolutionCcks;
+        if (_timing.Seed is not { } seed) return 0;
+        var sample = Mix(seed ^ (uint)_selectMask ^ 0xA511E9B3u);
+        return (int)(((ulong)sample * (uint)TrackRevolutionCcks) >> 32);
+    }
+
+    private long GetMotorReadyDelay()
+    {
+        if (_timing.MotorReadyDelayCycles is { } delay) return delay;
+        if (_timing.Seed is not { } seed) return MotorSpinUpCycles;
+        var sample = Mix(unchecked(seed + 0x9E3779B9u * _readyStarts++) ^ (uint)_selectMask ^ 0x63D83595u);
+        return (MinimumSpinUpLines + (long)(sample & 0x1FF)) * LightweightClock.CpuCyclesPerLine;
+    }
 
     private int ElapsedRevolutionCcks(long cycle)
         => (int)Math.Clamp((cycle - _revolutionStartCycle) / 2, 0, TrackRevolutionCcks - 1);

@@ -5,6 +5,13 @@ namespace CopperMod.Amiga.Lightweight;
 
 public enum LightweightCd32Region { Pal, Ntsc }
 
+/// <summary>Optional reproducible floppy timing for regression runs.</summary>
+/// <param name="Seed">Seed for the initial spindle phase and successive READY delays. Null uses stock timing.</param>
+/// <param name="SpindlePhaseCcks">Override the initial elapsed color clocks since index, wrapped at one revolution.</param>
+/// <param name="MotorReadyDelayCycles">Override the delay until READY in motherboard CPU cycles.</param>
+public readonly record struct LightweightFloppyTiming(
+    uint? Seed = null, int? SpindlePhaseCcks = null, int? MotorReadyDelayCycles = null);
+
 /// <summary>Configuration for a Lightweight motherboard.</summary>
 public sealed record LightweightA500Configuration
 {
@@ -45,6 +52,8 @@ public sealed record LightweightA500Configuration
     public int FloppyDriveCount { get; init; } = 1;
     /// <summary>Fitted drive types in DF0–DF3 order. Unspecified connected drives are DD.</summary>
     public IReadOnlyList<LightweightFloppyDriveType> FloppyDriveTypes { get; init; } = [];
+    /// <summary>Timing overrides in DF0–DF3 order. Omitted drives use stock timing.</summary>
+    public IReadOnlyList<LightweightFloppyTiming> FloppyTimings { get; init; } = [];
     /// <summary>File-backed CopperHDF units, attached at construction. Changes require a new machine.</summary>
     public IReadOnlyList<AmigaHardfileConfiguration> Hardfiles { get; init; } = [];
     /// <summary>Optional synthetic timing per CopperHDF unit. Omitted units remain synchronous.</summary>
