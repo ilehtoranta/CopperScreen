@@ -167,21 +167,27 @@ public sealed class WhdLoadLaunchTests : IDisposable
     private static byte[] FakeLoader => [0, 0, 3, 0xf3, 0, 0, 0, 0];
     private static byte[] FakeSlave => [.. FakeLoader, .. "WHDLOADS"u8];
 
-    private CopperScreenWhdLoadSetup NewSetup(bool compressWorkbench = false)
+    private CopperScreenWhdLoadSetup NewSetup(bool compressWorkbench = false) => NewSetup(_root.FullName, compressWorkbench);
+
+    internal static CopperScreenWhdLoadSetup NewSetup(string root, bool compressWorkbench = false)
     {
-        var rom = Path.Combine(_root.FullName, "native-test.rom");
+        var rom = Path.Combine(root, "native-test.rom");
         var romBytes = new byte[524288];
+        BinaryPrimitives.WriteUInt32BigEndian(romBytes, 0x001ff000);
+        BinaryPrimitives.WriteUInt32BigEndian(romBytes.AsSpan(4), 0x00f80020);
         BinaryPrimitives.WriteUInt16BigEndian(romBytes.AsSpan(12), 40);
+        // STOP #$2700 gives the runtime a stable target without a guest ROM dependency.
+        BinaryPrimitives.WriteUInt32BigEndian(romBytes.AsSpan(0x20), 0x4e722700);
         File.WriteAllBytes(rom, romBytes);
-        var workbench = Path.Combine(_root.FullName, "workbench-test.adf");
+        var workbench = Path.Combine(root, "workbench-test.adf");
         using (var disk = File.Create(workbench))
         {
             disk.SetLength(901120);
             CopperScreenFileSystemFormatter.Format(disk, 0, disk.Length, CopperScreenHardDiskSetup.FileSystem.Ffs, "Test", default);
         }
-        var commands = Directory.CreateDirectory(Path.Combine(_root.FullName, "C")).FullName;
+        var commands = Directory.CreateDirectory(Path.Combine(root, "C")).FullName;
         foreach (var command in new[] { "Assign", "MakeDir", "LoadWB" }) File.WriteAllBytes(Path.Combine(commands, command), FakeLoader);
-        var scripts = Directory.CreateDirectory(Path.Combine(_root.FullName, "S")).FullName;
+        var scripts = Directory.CreateDirectory(Path.Combine(root, "S")).FullName;
         File.WriteAllText(Path.Combine(scripts, "Startup-Sequence"), "OLD-STARTUP");
         using (var image = DiskImageSession.Open(workbench))
         {
@@ -197,20 +203,22 @@ public sealed class WhdLoadLaunchTests : IDisposable
             using var gzip = new GZipStream(output, CompressionMode.Compress);
             input.CopyTo(gzip);
         }
-        var runtime = Path.Combine(_root.FullName, "WHDLoad_usr.lha");
+        var runtime = Path.Combine(root, "WHDLoad_usr.lha");
         WriteLha(runtime, ("WHDLoad/C/WHDLoad", FakeLoader), ("WHDLoad/C/WHDLoad.VFS", FakeLoader));
         return new(rom, workbench, runtime, "", UseOriginalKickstart: true);
     }
 
-    private string NewGame(bool archive)
+    private string NewGame(bool archive) => NewGame(_root.FullName, archive);
+
+    internal static string NewGame(string root, bool archive)
     {
         if (archive)
         {
-            var path = Path.Combine(_root.FullName, "game.lha");
+            var path = Path.Combine(root, "game.lha");
             WriteLha(path, ("Game/A title.slave", FakeSlave), ("Game/B alternate.slave", FakeSlave), ("Game/Data/Disk.1", [42]));
             return path;
         }
-        var folder = Directory.CreateDirectory(Path.Combine(_root.FullName, "Game", "Data")).Parent!.FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(root, "Game", "Data")).Parent!.FullName;
         var slave = Path.Combine(folder, "A title.slave");
         File.WriteAllBytes(slave, FakeSlave);
         File.WriteAllBytes(Path.Combine(folder, "Data", "Disk.1"), [42]);
@@ -248,6 +256,50 @@ public sealed class WhdLoadLaunchTests : IDisposable
 
 public sealed partial class LaunchWorkflowTests
 {
+    [Fact]
+    public Task WhdLoadRemembersTheGameOnlyAfterTheRuntimeStarts() => UiAsync(async () =>
+    {
+        var title = WhdLoadLaunchTests.NewGame(_root, archive: false);
+        var oldTitle = WhdLoadLaunchTests.NewGame(Path.Combine(_root, "Previous"), archive: false);
+        var previousGame = Path.Combine(Path.GetDirectoryName(oldTitle)!, "Previous title.slave");
+        File.Move(oldTitle, previousGame);
+        var setup = WhdLoadLaunchTests.NewSetup(_root);
+        var saved = setup with { Game = previousGame, Data = "Data", Slave = Path.GetFileName(previousGame) };
+        saved.Save(_root);
+        var window = new MainWindow([title], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            await Until(() => window.OwnedWindows.Any(w => w.Title == "Open WHDLoad game"));
+            var dialog = window.OwnedWindows.Single(w => w.Title == "Open WHDLoad game");
+            SettingsNamed<TextBox>(dialog, "Data drawer (optional)").Text = "Missing";
+            Click(dialog.GetLogicalDescendants().OfType<Button>().Single(b => b.Content is "Launch game"));
+            var status = Named<TextBlock>(window, "Startup guidance");
+            await Until(() => status.Text?.Contains("Data drawer 'Missing' was not found", StringComparison.Ordinal) == true);
+            Assert.Equal(saved, CopperScreenWhdLoadSetup.Load(_root));
+            Assert.True(Button(window, "Launch Previous title").IsEnabled);
+
+            Click(Button(window, "Open WHDLoad…"));
+            dialog = window.OwnedWindows.Single(w => w.Title == "Open WHDLoad game");
+            SettingsNamed<TextBox>(dialog, "Game file").Text = title;
+            var data = SettingsNamed<TextBox>(dialog, "Data drawer (optional)");
+            Assert.Empty(data.Text!);
+            data.Text = "Data";
+            Click(dialog.GetLogicalDescendants().OfType<Button>().Single(b => b.Content is "Launch game"));
+            await Until(() => CopperScreenWhdLoadSetup.Load(_root)?.Game == title);
+            var runtime = typeof(MainWindow).GetField("_runtime", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            Assert.IsType<CopperScreenRuntime>(runtime.GetValue(window));
+            Assert.Equal(setup with { Game = title, Data = "Data", Slave = Path.GetFileName(title) }, CopperScreenWhdLoadSetup.Load(_root));
+        }
+        finally
+        {
+            var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            window.Closed += (_, _) => closed.TrySetResult();
+            window.Close();
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+    });
+
     [WhdLoadHighwayReplayFact]
     public Task DesktopLaunchesHighwayWithFullAndF9RestoresShell() => UiAsync(async () =>
     {

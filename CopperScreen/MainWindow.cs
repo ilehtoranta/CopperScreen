@@ -2739,10 +2739,10 @@ internal sealed partial class MainWindow : Window
 		}
 	}
 
-	private async Task StartRuntimeFromSettingsAsync()
+	private async Task<bool> StartRuntimeFromSettingsAsync()
 	{
-		if (_applyingSettings) return;
-		if (!TryApplySettingsFromUi(out var error)) { SetSettingsError(error); return; }
+		if (_applyingSettings) return false;
+		if (!TryApplySettingsFromUi(out var error)) { SetSettingsError(error); return false; }
 		_applyingSettings = true;
 		UpdateSettingsStatus();
 		try
@@ -2753,7 +2753,7 @@ internal sealed partial class MainWindow : Window
 			var resumePreviousOnFailure = previous != null && !wasPaused;
 			if (previous != null)
 			{
-				if (!await PrepareLaunchTransitionAsync(previous)) return;
+				if (!await PrepareLaunchTransitionAsync(previous)) return false;
 			}
 			CopperScreenRuntime replacement;
             try { replacement = CopperScreenRuntime.Create(options, previous); }
@@ -2778,9 +2778,10 @@ internal sealed partial class MainWindow : Window
 			await _bench.RefreshAsync(_latestState.DiskPath);
 			RefreshDebuggerUi(_latestState.DebugSnapshot);
 			PresentNextFrame(forceStatus: true);
+			return true;
 		}
 		catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or IOException or InvalidDataException or UnauthorizedAccessException or OverflowException)
-		{ SetSettingsError(ex.Message); }
+		{ SetSettingsError(ex.Message); return false; }
 		finally { _applyingSettings = false; UpdateSettingsStatus(); }
 	}
 

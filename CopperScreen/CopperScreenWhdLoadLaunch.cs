@@ -8,7 +8,7 @@ using CopperDisk.FileSystem;
 namespace CopperScreen;
 
 internal sealed record CopperScreenWhdLoadSetup(string Rom, string Workbench, string Loader, string Kickstarts,
-    bool UseOriginalKickstart = false)
+    bool UseOriginalKickstart = false, string? Game = null, string? Data = null, string? Slave = null)
 {
     private static string SettingsPath(string userData) => Path.Combine(userData, "WHDLoad", "setup.json");
 
@@ -17,7 +17,7 @@ internal sealed record CopperScreenWhdLoadSetup(string Rom, string Workbench, st
         var path = SettingsPath(userData);
         if (!File.Exists(path)) return null;
         try { return JsonSerializer.Deserialize<CopperScreenWhdLoadSetup>(File.ReadAllText(path)); }
-        catch (JsonException) { return null; }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { return null; }
     }
 
     internal void Save(string userData) => CopperScreenUserData.WriteAtomically(SettingsPath(userData), JsonSerializer.Serialize(this));

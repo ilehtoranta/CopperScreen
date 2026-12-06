@@ -22,6 +22,7 @@ internal sealed partial class MainWindow
     private ComboBox _welcomeWorkspaces = null!, _welcomeProfiles = null!;
     private TextBox _welcomeWorkspaceName = null!;
     private Button _welcomeCreateWorkspace = null!, _welcomeResumeWorkspace = null!, _welcomeSaveProfile = null!;
+    private Button _welcomeLaunchLastWhdLoad = null!;
     private Expander _welcomeNewWorkspace = null!;
     private Control _welcomeResumeControls = null!;
 
@@ -77,11 +78,14 @@ internal sealed partial class MainWindow
         var whdLoad = CreatePanelButton("Open WHDLoad…", () => _ = OpenWhdLoadAsync());
         whdLoad.Background = Brushes.Transparent;
         whdLoad.BorderBrush = QuietBorder;
+        _welcomeLaunchLastWhdLoad = CreatePanelButton("Launch last WHDLoad game", () => _ = LaunchLastWhdLoadAsync());
+        _welcomeLaunchLastWhdLoad.Background = Brushes.Transparent;
+        _welcomeLaunchLastWhdLoad.BorderBrush = QuietBorder;
         content.Children.Add(new WrapPanel
         {
             ItemSpacing = 6,
             LineSpacing = 6,
-            Children = { _welcomeStart, customise, diskManager, whdLoad }
+            Children = { _welcomeStart, customise, diskManager, whdLoad, _welcomeLaunchLastWhdLoad }
         });
         _welcomeProfiles = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(_welcomeProfiles, "Saved launch profiles");
@@ -128,6 +132,7 @@ internal sealed partial class MainWindow
         var disk = _setupDiskBox.Text;
         var workspaceReady = !_welcomeCopperOs || CopperOsWorkspace.IsWorkspace(disk);
         _welcomeStart.IsEnabled = valid && workspaceReady && !_settingsVisible && !_applyingSettings;
+        RefreshLastWhdLoadButton();
         _welcomeStart.Content = _applyingSettings ? "Starting…" : (_welcomeCopperOs || hdf) ? "Start CopperOS" : copperStart ? "Start CopperStart" : "Start Amiga";
         _welcomeRomButton.IsEnabled = !_settingsVisible && !_applyingSettings;
         _welcomeUseBundledRom.IsVisible = CopperScreenBundledMiniRom.Included && !minimal;
