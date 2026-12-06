@@ -54,7 +54,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private readonly LightweightPaulaAudio _paula;
     private readonly LightweightPaulaSerial _serial = new();
     private readonly LightweightCia _ciaA = new();
-    private readonly LightweightCia _ciaB = new();
+    private readonly LightweightCia _ciaB;
     private readonly LightweightFloppyDrive[] _floppies;
     private long _nextDiskCycle = long.MaxValue;
     private long _nextSerialCycle = long.MaxValue;
@@ -124,6 +124,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     {
         _configuration = configuration ?? new LightweightA500Configuration();
         ValidateCd32Configuration(_configuration);
+        _ciaB = new(compareTodRollover: !IsAga);
         _beamChipIdentification = IsEcsAgnus
             ? (ushort)((IsAga ? 0x2300 : 0x2000) | (Cd32Region == LightweightCd32Region.Ntsc ? 0x1000 : 0))
             : (ushort)0;

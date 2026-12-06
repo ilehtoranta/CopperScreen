@@ -476,7 +476,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-VIDEO-008 | Dual-playfield edges | OCS/ECS dual HAM and priority codes 5–7 modeled. Lisa priority codes 5–7 have pixel tests and priority 7 has native game coverage. Physical phases OPEN. | See [nonstandard OCS modes](NONSTANDARD_OCS.md) and [Lisa priority verification](#lisa-dual-playfield-priorities-57). |
 | LWA-COPPER-001 | WAIT wake-up under bitplane DMA | Confirmed early colour write; repaired 2026-09-18 | WAIT wake-up now yields to higher-priority DMA. Six-plane Beast border starts at x288 instead of x272; see the [native record](../NATIVE_VALIDATION.md#copper-wait-wake-up-correction-2026-09-18). Other undocumented control-state edges remain unverified. |
 | LWA-CIA-001 | Board TOD pulse phase | Fixed PAL A500 timing calibrated. OPEN | Measure exact pin, counter and interrupt phases across revisions and raster modes. |
-| LWA-CIA-002 | TOD comparator / reset | Unverified; OPEN | Establish write-trigger and latch/reset behavior. |
+| LWA-CIA-002 | TOD comparator / reset | A500 CIA-B rollover verified and repaired. Write-trigger and latch/reset edges OPEN. | See [TOD comparator, writes and reset](#lwa-cia-002--tod-comparator-writes-and-reset). |
 | LWA-CIA-003 | CIA-to-Paula synchronization | Lost held IRQ repaired; sub-CCK edges OPEN | Obtain acknowledgement/INTREQR/IPL phase evidence. |
 | LWA-IRQ-001 | Paula software request bit 14 | Implemented; bounded propagation | Software INTREQ bit 14 latches, reads back, acknowledges and asserts IPL6 under the existing master gate and one-CCK visibility model. Enabling the master alone creates no request; ordinary hardware source scheduling is unchanged. Four discriminating tests cover the latch, gate, delayed Copper set/clear and stopped-CPU wakeup. Brian's title input handler now runs. Physical propagation remains unverified; see [evidence](BRIAN_THE_LION_2026-10-03.md). |
 | LWA-INPUT-001 | Keyboard startup / resync | Digital protocol implemented; MCU/electrical detail OPEN | See [keyboard/CIA record](KEYBOARD_CIA.md); verify physical scan/reset timing. |
@@ -4905,9 +4905,24 @@ The model has a binary 24-bit counter and separate write-only alarm. High-byte
 read latches until low-byte read; high-byte counter write stops, low-byte write
 starts, and middle-byte write preserves running state. Alarm writes do not change
 running state. Reset stops/clears; comparison occurs on an accepted pulse.
-Write-trigger comparison, intermediate carries/glitches, power-on behavior and
-writes during latched reads remain unverified. Close with evidence-backed register,
-pulse, latch and IRQ sequences; Legacy's always-running counter is not an oracle.
+The [vAmigaTS CIA-B probes](https://github.com/dirkwhoffmann/vAmigaTS/tree/119af0adc097a93ce5b6d3bfd30f72efd44f0fa8/CIA/TOD/tod)
+and their PAL A500 ECS captures show an alarm when the low 12 bits wrap to zero
+and the alarm matches the previous high 12 bits. For example, an alarm of
+`$000000` matches the carry from `$000FFF` to `$001000`. The counter reads
+`$001000` after the pulse. The A500 CIA-B path now recognizes both the transient
+and settled comparisons at the existing alarm phase. The four probes reproduce
+the hardware's observed alarm outcomes in the emulator.
+
+In Planet Rocklobster, the rollover queues Paula EXT during Kickstart. When the
+demo enables that interrupt at `$C06A20`, the first music tick runs at beam
+62:189, matching the WinUAE 6.0.3 capture. The 30,000-field replay with
+Copper68k 1.5.29 matches all 120 standard and all 68 Fractal captures. The exact
+polygon count moves from 371/381 to 370/381. Reference field 14,038 resolves and
+13,975 and 13,980 differ. The two large polygon differences at 13,883 and
+13,887 remain.
+
+Write-trigger comparison, other revisions, power-on behavior and writes during
+latched reads remain unverified.
 
 ### LWA-CIA-003 — Held interrupt synchronization
 

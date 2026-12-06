@@ -9,6 +9,10 @@ internal sealed class LightweightCia
     internal const byte TodInterrupt = 0x04;
     internal const int CpuCyclesPerTick = 10;
 
+    private const uint TodMask = 0x00FF_FFFF;
+    private const uint TodLowMask = 0x0000_0FFF;
+    private const uint TodHighMask = TodMask ^ TodLowMask;
+    private readonly bool _compareTodRollover;
     private readonly byte[] _registers = new byte[16];
     private readonly CiaTimer _timerA = new(isTimerB: false);
     private readonly CiaTimer _timerB = new(isTimerB: true);
@@ -57,6 +61,9 @@ internal sealed class LightweightCia
     internal bool InterruptAsserted { get; private set; }
     internal ushort TimerACounter => (ushort)_timerA.Counter;
     internal ushort TimerBCounter => (ushort)_timerB.Counter;
+
+    internal LightweightCia(bool compareTodRollover = false)
+        => _compareTodRollover = compareTodRollover;
 
     internal void Reset(byte initialPortA = 0, byte initialPortADataDirection = 0, bool preserveInputPins = false)
     {
@@ -231,8 +238,12 @@ internal sealed class LightweightCia
     internal long PulseTod(long cycle, int alarmDelayCycles = 0)
     {
         if (!TodRunning) return long.MaxValue;
-        _tod = (_tod + 1) & 0x00FF_FFFF;
-        if (_tod != _todAlarm) return long.MaxValue;
+        var previous = _tod;
+        _tod = (previous + 1) & TodMask;
+        // The fitted CIA-B can match after the low 12 bits wrap, before the high bits carry.
+        if (_tod != _todAlarm &&
+            !((_tod & TodLowMask) == 0 && _compareTodRollover && (previous & TodHighMask) == _todAlarm))
+            return long.MaxValue;
         if (alarmDelayCycles == 0) return SetPending(TodInterrupt, cycle);
         _pendingTodAlarmCycle = Math.Min(_pendingTodAlarmCycle, cycle + alarmDelayCycles);
         return long.MaxValue;
@@ -251,12 +262,22 @@ internal sealed class LightweightCia
         if (nextPulse == long.MaxValue || !TodRunning || (_interruptMask & TodInterrupt) == 0 ||
             (_pendingInterrupts & TodInterrupt) != 0)
             return long.MaxValue;
-        var pulses = (_todAlarm - _tod) & 0x00FF_FFFF;
-        if (pulses == 0) pulses = 0x0100_0000;
+        var pulses = PulsesUntilTod(_todAlarm);
+        if (_compareTodRollover && (_todAlarm & TodLowMask) == 0)
+        {
+            var rollover = (_todAlarm + TodLowMask + 1) & TodMask;
+            pulses = Math.Min(pulses, PulsesUntilTod(rollover));
+        }
         // A field length can change at VPOSW/LACE. Only predict the next
         // actual field boundary; frame completion revisits more distant alarms.
         if (interval == 0) return pulses == 1 ? nextPulse : long.MaxValue;
         return nextPulse + (pulses - 1L) * interval;
+    }
+
+    private uint PulsesUntilTod(uint target)
+    {
+        var pulses = (target - _tod) & TodMask;
+        return pulses != 0 ? pulses : TodMask + 1;
     }
 
     private byte ReadTod(int register)
