@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Reflection;
 using System.Text;
 using Avalonia.Controls;
@@ -37,7 +38,7 @@ public sealed class WhdLoadLaunchTests : IDisposable
     [InlineData(true)]
     public async Task PreparesBothInputsAsIsolatedGuestLaunchesWithPersistentSaves(bool archive)
     {
-        var setup = NewSetup();
+        var setup = NewSetup(compressWorkbench: archive);
         var data = Path.Combine(_root.FullName, "User");
         var title = NewGame(archive);
         var original = File.ReadAllBytes(title);
@@ -166,7 +167,7 @@ public sealed class WhdLoadLaunchTests : IDisposable
     private static byte[] FakeLoader => [0, 0, 3, 0xf3, 0, 0, 0, 0];
     private static byte[] FakeSlave => [.. FakeLoader, .. "WHDLOADS"u8];
 
-    private CopperScreenWhdLoadSetup NewSetup()
+    private CopperScreenWhdLoadSetup NewSetup(bool compressWorkbench = false)
     {
         var rom = Path.Combine(_root.FullName, "native-test.rom");
         var romBytes = new byte[524288];
@@ -187,6 +188,14 @@ public sealed class WhdLoadLaunchTests : IDisposable
             var volume = Assert.Single(image.Volumes);
             volume.Mount();
             image.Import(volume, volume.Root, [commands, scripts]);
+        }
+        if (compressWorkbench)
+        {
+            using var input = File.OpenRead(workbench);
+            workbench += ".gz";
+            using var output = File.Create(workbench);
+            using var gzip = new GZipStream(output, CompressionMode.Compress);
+            input.CopyTo(gzip);
         }
         var runtime = Path.Combine(_root.FullName, "WHDLoad_usr.lha");
         WriteLha(runtime, ("WHDLoad/C/WHDLoad", FakeLoader), ("WHDLoad/C/WHDLoad.VFS", FakeLoader));

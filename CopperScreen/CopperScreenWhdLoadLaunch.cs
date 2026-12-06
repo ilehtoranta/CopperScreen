@@ -284,6 +284,18 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
                 input.CopyTo(output);
             path = extracted;
         }
+        else if (Path.GetExtension(path).ToLowerInvariant() is ".gz" or ".adz")
+        {
+            using var input = File.OpenRead(path);
+            using var gzip = new GZipStream(input, CompressionMode.Decompress);
+            var expanded = new byte[2 * CopperScreenAdfImage.StandardAdfSize + 1];
+            var length = gzip.ReadAtLeast(expanded, expanded.Length, throwOnEndOfStream: false);
+            if (length is not (CopperScreenAdfImage.StandardAdfSize or 2 * CopperScreenAdfImage.StandardAdfSize))
+                throw new InvalidDataException("The compressed Workbench ADF must be a standard 880 KiB or 1760 KiB image.");
+            path = Path.Combine(Path.GetDirectoryName(system)!, "Workbench.adf");
+            using var output = File.Create(path);
+            output.Write(expanded.AsSpan(0, length));
+        }
         if (!Path.GetExtension(path).Equals(".adf", StringComparison.OrdinalIgnoreCase) || new FileInfo(path).Length is not (901120 or 1802240))
             throw new InvalidDataException("Choose the Workbench system disk as a standard ADF.");
         Directory.CreateDirectory(system);

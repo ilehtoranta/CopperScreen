@@ -102,9 +102,9 @@ internal sealed partial class MainWindow
         useOriginal.IsCheckedChanged += (_, _) => RefreshFirmwareChoice();
         RefreshFirmwareChoice();
         var currentWorkbench = current.DriveDiskPaths.FirstOrDefault(path => path != null &&
-            Path.GetExtension(path).ToLowerInvariant() is ".adf" or ".zip");
+            Path.GetExtension(path).ToLowerInvariant() is ".adf" or ".adz" or ".gz" or ".zip");
         var workbench = AddFile(system, "Workbench system disk", saved?.Workbench ?? currentWorkbench,
-            new("Workbench ADF or archive") { Patterns = ["*.adf", "*.zip"] });
+            new("Workbench ADF or archive") { Patterns = ["*.adf", "*.adz", "*.gz", "*.zip"] });
         var downloadedLoader = Path.Combine(_recentSession.DataDirectory, "WHDLoad", "WHDLoad_usr_small.lha");
         var loader = AddFile(system, "WHDLoad executable or user package", saved?.Loader ?? (File.Exists(downloadedLoader) ? downloadedLoader : null),
             new("WHDLoad executable or LhA") { Patterns = ["WHDLoad", "*.lha"] });
