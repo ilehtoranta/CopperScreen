@@ -4973,6 +4973,13 @@ first diverge in a CIA-A timer high-byte read at field 109. High-byte
 auto-start, live force-load, external timer input and their physical
 propagation still need phase-level qualification.
 
+### OCS CIA E-clock phase at reset
+
+The PAL 8371 A500's first raster-1 refresh relative to reset release and
+E remains unmeasured. The Tracktro traces account for the emulator phase
+difference through the first refresh and Kickstart's external-sync hold.
+[Reset and CIA phase measurements and sources](OCS_CIA_E_CLOCK_PHASE.md)
+
 ### LWA-INPUT-001 — Keyboard startup and recovery
 
 Digital cold synchronization, FD/held-key/FE startup, F9 retransmission, physical
