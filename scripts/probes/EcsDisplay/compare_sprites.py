@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from sprite_cases import CASE_LAYOUTS, EXTENDED_MARKER, FIRST_LINE, MARKER, SCROLL_MARKER, SPRITE_X
+from sprite_cases import CASE_LAYOUTS, EXTENDED_MARKER, FIRST_LINE, LIVE_SCROLL_MARKER, MARKER, SCROLL_MARKER, SPRITE_X
 
 
 def read_results(path, chipram, *, extended=False, marker=None):
@@ -62,8 +62,9 @@ def compare(capture, capture_words, reference, reference_words, *, hardware_anch
     if not hardware and (x, y) != (SPRITE_X * 4, FIRST_LINE):
         raise ValueError(f'bitplane stripe is at {(x, y)}, outside the programmed sprite position')
     last_row_offset = layout.line_for(len(layout.cases) - 1) - FIRST_LINE
+    start, end = layout.rgb_window
     for label, image, (anchor_x, anchor_y) in ((source, ours, (x, y)), ('WinUAE', theirs, (rx, ry))):
-        if not (4 <= anchor_x <= image.width - 20 and 0 <= anchor_y < image.height - last_row_offset):
+        if not (-start <= anchor_x <= image.width - end and 0 <= anchor_y < image.height - last_row_offset):
             raise ValueError(f'{label} capture at {(anchor_x, anchor_y)} must include all {len(layout.cases)} case rows '
                              'and the pixels around the stripe')
     dx, dy = x-rx, y-ry
@@ -78,11 +79,16 @@ def compare(capture, capture_words, reference, reference_words, *, hardware_anch
     for index, case in enumerate(layout.cases):
         line = layout.line_for(index)
         capture_line = y + line - FIRST_LINE
-        ours_rgb = [rgb_at(ours, x+i, capture_line) for i in range(-4, 20)]
-        theirs_rgb = [rgb_at(theirs, rx+i, capture_line-dy) for i in range(-4, 20)]
+        ours_rgb = [rgb_at(ours, x+i, capture_line) for i in range(start, end)]
+        theirs_rgb = [rgb_at(theirs, rx+i, capture_line-dy) for i in range(start, end)]
+        registers = {}
+        if marker in (SCROLL_MARKER, LIVE_SCROLL_MARKER):
+            registers.update(bplcon1=f'{case.bplcon1:04X}', dualPlayfield=case.dual_playfield)
+        if case.scroll_write is not None:
+            horizontal, value = case.scroll_write
+            registers.update(copperWaitHorizontal=f'{horizontal:02X}', newBplcon1=f'{value:04X}')
         cases.append({
-            'case': case.name, 'line': line, 'firstSuperHiresPixel': x-4,
-            **({'bplcon1': f'{case.bplcon1:04X}', 'dualPlayfield': case.dual_playfield} if marker == SCROLL_MARKER else {}),
+            'case': case.name, 'line': line, 'firstSuperHiresPixel': x+start, **registers,
             **({'hardwareCaptureLine': capture_line} if hardware else {}),
             'rgbDifferences': sum(a != b for a, b in zip(ours_rgb, theirs_rgb)),
             f'{source}Rgb': ours_rgb, 'winuaeRgb': theirs_rgb,

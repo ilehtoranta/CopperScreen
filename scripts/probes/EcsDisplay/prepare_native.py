@@ -12,7 +12,7 @@ import json
 import struct
 from pathlib import Path
 
-from sprite_cases import CASE_LAYOUTS, EXTENDED_MARKER, MARKER, PLANE_WORD, SCROLL_MARKER, SPRITE_X
+from sprite_cases import CASE_LAYOUTS, EXTENDED_MARKER, LIVE_SCROLL_MARKER, MARKER, SCROLL_MARKER, SPRITE_X
 
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('source', type=Path, nargs='?', help='Pristine FFS/RDB image, omitted with --program-only')
@@ -20,7 +20,7 @@ p.add_argument('output', type=Path)
 p.add_argument('--mode', choices=['super', 'super-lace', 'ntsc-super', 'productivity',
                                 'programmed-ntsc-super', 'programmed-productivity', 'super-sprites',
                                 'super-sprites-hardware', 'super-sprites-hardware-extended',
-                                'super-sprites-hardware-scroll'], default='super')
+                                'super-sprites-hardware-scroll', 'super-sprites-hardware-live-scroll'], default='super')
 p.add_argument('--program-only', action='store_true', help='Write only the original Amiga Hunk executable')
 p.add_argument('--ndk', type=Path, required=True, help='Directory containing supplied FD library definitions')
 p.add_argument('--diagnostics', action='store_true', help='Write native mode availability and screen return data')
@@ -40,13 +40,15 @@ mode, width, height = {
     'super-sprites-hardware': (0x29020, 1280, 256),
     'super-sprites-hardware-extended': (0x29020, 1280, 256),
     'super-sprites-hardware-scroll': (0x29020, 1280, 256),
+    'super-sprites-hardware-live-scroll': (0x29020, 1280, 256),
 }[a.mode]
 programmed = a.mode.startswith('programmed-')
 marker = {
     'super-sprites-hardware-extended': EXTENDED_MARKER,
     'super-sprites-hardware-scroll': SCROLL_MARKER,
+    'super-sprites-hardware-live-scroll': LIVE_SCROLL_MARKER,
 }.get(a.mode, MARKER)
-scroll = marker == SCROLL_MARKER
+scroll = marker in (SCROLL_MARKER, LIVE_SCROLL_MARKER)
 extended = marker != MARKER
 hardware = extended or a.mode == 'super-sprites-hardware'
 sprite_probe = hardware or a.mode == 'super-sprites'
@@ -326,7 +328,9 @@ if sprite_probe:
             bplcon0 = 0x1240 if case.plane2 is None else 0x2240
             if case.dual_playfield: bplcon0 |= 0x0400
             words(0x100, bplcon0, 0x098, case.clxcon)
-        if case.bplcon1 != bplcon1:
+        # Give both timed rows the same Copper setup even when one already
+        # inherits the initial scroll value from the preceding row.
+        if case.scroll_write is not None or case.bplcon1 != bplcon1:
             bplcon1 = case.bplcon1
             words(0x102, bplcon1)
         label(f'sprite-pointer-{index}')
@@ -338,6 +342,15 @@ if sprite_probe:
             words(base, (y << 8) | ((SPRITE_X-1) >> 1),
                   base+2, ((y+1) << 8) | ((SPRITE_X-1) & 1) | control,
                   base+6, datb, base+4, data)
+        if case.scroll_write is not None:
+            horizontal, bplcon1 = case.scroll_write
+            # Reload both planes after DDFSTOP so writes issued during DMA
+            # contention can still affect later dots on the same scanline.
+            moves = ((horizontal, (0x102, bplcon1)),
+                     (0x66, (0x112, 0x2461, 0x110, 0x6124)),
+                     (0x76, (0x112, 0x2461, 0x110, 0x6124)))
+            for hpos, registers in sorted(moves):
+                words(y << 8 | hpos | 1, 0xfffe, *registers)
         words((y+1) << 8 | 1, 0xfffe, 0x096, 0x0100)
         for sprite in case.sprites:
             words(0x142 + 8*sprite.channel, 0)
@@ -346,7 +359,10 @@ if sprite_probe:
         for plane, value in enumerate((case.plane, case.plane2)):
             if value is not None:
                 label(f'sprite-plane-{plane}-{index}')
-                words(*[value if i == PLANE_WORD else 0 for i in range(32)])
+                pattern = (value,) if isinstance(value, int) else value
+                plane_words = [0] * 32
+                plane_words[case.plane_word:case.plane_word + len(pattern)] = pattern
+                words(*plane_words)
     label('sprite-marker'); code.extend(bytes(len(marker)))
     label('sprite-results'); code.extend(bytes(len(cases)*4))
 for offset, name in fixes: struct.pack_into('>h', code, offset, labels[name] - offset)

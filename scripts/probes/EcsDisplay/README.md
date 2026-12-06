@@ -138,6 +138,48 @@ emulators produced the same RGB and collision data with DPF clear and set.
 All second reads returned `$8000`. Physical 8373 verification remains open.
 [Commodore hardware reference for the odd and even scroll fields](https://amigadev.elowar.com/read/ADCD_2.1/Hardware_Manual_guide/node008B.html)
 
+### Mid-scanline SuperHires scroll writes
+
+Generate the executable with `--mode super-sprites-hardware-live-scroll` and
+package it as `Ecs8373Probe-PAL-LiveScroll.adf`. It keeps the 35 scroll-probe
+cases and adds six static settings and seven timed-write cases, each with DPF
+clear and set. The additional static values are `$0002`, `$0003`, `$0010`,
+`$0030`, `$0004`, and `$0040`.
+
+The timed rows request a Copper `BPLCON1` write at horizontal `$44` during
+two-plane DMA or at `$6E` between manual reloads of both bitplanes. The
+reloads use Copper waits at `$66` and `$76` and provide visible samples after
+DMA. The timed rows cover odd-only and even-only changes, a change to both
+fields, a reset to zero, and a zero rewrite as a control. The disk record
+starts with `ECSCLX04` and contains 61 pairs of reads (252 bytes total). Timed
+DPF pairs use the same scanline parity and Copper setup so they can be
+compared at the same bus phase.
+
+On the PAL ECS profile above, Lightweight and WinUAE 6.1 beta 25 agree
+on all 61 rows. Writes requested at `$44` leave the DMA stripe unchanged
+and change both manual reloads. Writes requested at `$6E` change the
+second reload only. The reset case starts with both scroll fields set
+and restores the zero-scroll pattern at the second reload.
+
+The Copper traces agree on the register write slots after aligning
+WinUAE's raw horizontal origin, which is three CCKs ahead in this
+capture. The numbers below are decimal CCKs in Lightweight beam
+coordinates. The `BPL1DAT` writes trigger the two manual reloads.
+
+| Copper WAIT | `BPLCON1` write CCK | `BPL1DAT` write CCKs |
+| --- | ---: | --- |
+| `$44` | 105 | 121 and 137 |
+| `$6E` | 121 | 109 and 137 |
+
+```powershell
+python scripts/probes/EcsDisplay/compare_sprites.py lightweight.bmp lightweight-clxdat.bin winuae.png winuae-clxdat.bin --disk-record > comparison.json
+python scripts/probes/EcsDisplay/verify_live_scroll.py comparison.json
+```
+
+The verifier checks the full shared RGB raster, both collision reads in
+every row, and each timed row's pixel changes relative to the zero
+rewrite. Physical 8373 verification remains open.
+
 ### Standalone executable
 
 Build the standalone probe with the supplied NDK FD directory. No hardfile is
@@ -176,10 +218,11 @@ measured low and high levels to 0 and 255 using the same thresholds across the
 frame. The probe uses just those two levels per channel. Locate the first
 sprite-free stripe, which begins with green, green, cyan, cyan repeated four
 times. Use the zero-based coordinates of its leftmost green dot. In the
-uncropped Lightweight capture this is `(564, 64)`. Include all case rows
-(12 scanlines apart in the original probe, seven in the extended probe
-and five in the scroll probe), four columns before the anchor and 20
-columns starting at the anchor.
+uncropped Lightweight capture this is `(564, 64)`. Include all case rows.
+For the timed-write probe, keep 52 columns before the anchor and 592
+columns starting at it so the comparison includes both manual reloads.
+For the earlier probes, keep four columns before the anchor and 20
+columns starting at it.
 Record the board and Denise markings, capture path, dot phase and
 normalization used alongside the original capture.
 If checking temperature sensitivity, keep the cold and warmed-up runs with

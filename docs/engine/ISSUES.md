@@ -405,6 +405,15 @@ Lightweight interpreter paths. Physical ECS timing remains unverified.
 Evidence is retained under `artifacts/ecs-superhires-pal-ddf-release-2026-12-06`.
 [WinUAE ECS hard-limit handling](https://github.com/tonioni/WinUAE/blob/334f090bcd189151867a604d836418f806d9135b/custom.cpp#L9129-L9144)
 
+The [PAL ECS live-scroll probe](../../scripts/probes/EcsDisplay/README.md#mid-scanline-superhires-scroll-writes)
+compares timed Copper writes to `BPLCON1` with DPF clear and set. The writes
+requested at horizontal `$44` leave the DMA stripe unchanged and affect
+both manual reloads. The `$6E` writes affect the second reload only, and the
+reset case restores its zero-scroll pattern. Lightweight and WinUAE 6.1
+beta 25 agree on the RGB output and 122 CLXDAT reads from 61 rows.
+The Copper writes land at CCK 105 and 121 respectively in Lightweight
+beam coordinates after alignment. Physical 8373 verification remains open.
+
 The 8373 SuperHires renderer now applies the STRLONG output phase. An NTSC
 long line delays the composed output by one lores sample, including the
 last CCKs rendered after the beam has advanced to the next line. The
