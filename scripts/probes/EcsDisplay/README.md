@@ -106,12 +106,37 @@ In Lightweight, use `--writable-drive 0 --export-adf 0 after-boot.adf` with
 `--boot-probe-interval 100` and capture through 1200 fields. In WinUAE,
 take an original-size SuperHires screenshot during the hold and allow DOS
 to finish writing before closing the emulator. Extract `ecs-clxdat.bin`
-from each post-run ADF. The comparison selects the original or extended row
-layout from the WinUAE disk record.
+from each post-run ADF. The comparison selects the row layout from the
+marker in the WinUAE disk record.
 
 ```powershell
 python scripts/probes/EcsDisplay/compare_sprites.py lightweight.bmp lightweight-clxdat.bin winuae.png winuae-clxdat.bin --disk-record
 ```
+
+### Odd and even SuperHires scroll
+
+Generate the executable with `--mode super-sprites-hardware-scroll` and use
+the same packaging and comparison commands with a fresh ADF name, such as
+`Ecs8373Probe-PAL-Scroll.adf`. It retains the 27 extended cases and adds
+eight rows with distinct patterns in bitplanes 1 and 2. Each `BPLCON1`
+setting runs twice, with `BPLCON0.DPF` clear and set.
+
+| Scroll setting | `BPLCON1` | Odd-plane delay (dots) | Even-plane delay (dots) | First `CLXDAT` read |
+| --- | --- | ---: | ---: | --- |
+| Zero | `$0000` | 0 | 0 | `$8022` |
+| Odd bitplanes only | `$0001` | 4 | 0 | `$8021` |
+| Even bitplanes only | `$0020` | 0 | 8 | `$8000` |
+| Both | `$0021` | 4 | 8 | `$8000` |
+
+Sprite 0 keeps a fixed screen position so scrolling can move the collision
+match away from it. The disk record starts with `ECSCLX03` and contains
+35 pairs of reads (148 bytes total). Rows are five scanlines apart.
+
+The table gives the results from Lightweight and cycle-exact WinUAE 6.1
+beta 25 on a PAL ECS 68000 with 1 MiB Chip RAM and Kickstart 3.1. Both
+emulators produced the same RGB and collision data with DPF clear and set.
+All second reads returned `$8000`. Physical 8373 verification remains open.
+[Commodore hardware reference for the odd and even scroll fields](https://amigadev.elowar.com/read/ADCD_2.1/Hardware_Manual_guide/node008B.html)
 
 ### Standalone executable
 
@@ -132,8 +157,8 @@ and the probe saves `PROGDIR:ecs-clxdat.bin` beside the executable. Leave the
 volume mounted and writable through the Shell confirmation. Each run replaces
 the previous file. Keep the binary with the corresponding recording.
 The original 72-byte file starts with `ECSCLX01`, followed by 16 pairs of
-big-endian 16-bit CLXDAT reads in display order. The extended file uses the
-same encoding. The second read in each pair tests read-to-clear.
+big-endian 16-bit CLXDAT reads in display order. The extended and scroll
+files use the same encoding. The second read in each pair tests read-to-clear.
 
 Use the Amiga's direct RGB and sync output with a digitizer that resolves
 individual SuperHires dots, or an appropriately buffered digital RGB tap. The
@@ -152,8 +177,9 @@ frame. The probe uses just those two levels per channel. Locate the first
 sprite-free stripe, which begins with green, green, cyan, cyan repeated four
 times. Use the zero-based coordinates of its leftmost green dot. In the
 uncropped Lightweight capture this is `(564, 64)`. Include all case rows
-(12 scanlines apart in the original probe and seven in the extended probe),
-four columns before the anchor and 20 columns starting at the anchor.
+(12 scanlines apart in the original probe, seven in the extended probe
+and five in the scroll probe), four columns before the anchor and 20
+columns starting at the anchor.
 Record the board and Denise markings, capture path, dot phase and
 normalization used alongside the original capture.
 If checking temperature sensitivity, keep the cold and warmed-up runs with

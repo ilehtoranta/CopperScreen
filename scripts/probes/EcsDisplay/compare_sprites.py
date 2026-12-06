@@ -6,15 +6,17 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from sprite_cases import CASES, EXTENDED_CASES, EXTENDED_MARKER, MARKER, SPRITE_X, line_for
+from sprite_cases import CASE_LAYOUTS, EXTENDED_MARKER, FIRST_LINE, LIVE_SCROLL_MARKER, MARKER, SCROLL_MARKER, SPRITE_X
 
 
-def read_results(path, chipram, *, extended=False):
+def read_results(path, chipram, *, extended=False, marker=None):
     data = path.read_bytes()
-    marker = EXTENDED_MARKER if extended else MARKER
-    cases = EXTENDED_CASES if extended else CASES
+    if marker is None:
+        marker = EXTENDED_MARKER if extended else MARKER
+    if marker not in CASE_LAYOUTS:
+        raise ValueError(f'{path}: unknown guest result marker {marker!r}')
     start = data.find(marker) if chipram else 0
-    size = len(marker) + 4 * len(cases)
+    size = len(marker) + 4 * len(CASE_LAYOUTS[marker].cases)
     if (start < 0 or data[start:start+len(marker)] != marker or
             data.find(marker, start + 1) != -1 or start + size > len(data) or
             (not chipram and len(data) != size)):
@@ -27,11 +29,13 @@ def find_alignment(image):
     # Search near its expected PAL row so test stripe colors cannot align a run.
     pattern = bytes((0, 255, 0, 0, 255, 0, 0, 255, 255, 0, 255, 255)) * 4
     matches = []
-    for y in range(line_for(0) - 16, line_for(0) + 2):
+    for y in range(FIRST_LINE - 16, min(FIRST_LINE + 2, image.height)):
         row = image.crop((0, y, image.width, y + 1)).tobytes()
         start = row.find(pattern)
-        if start >= 0 and start % 3 == 0:
-            matches.append((start // 3, y))
+        while start >= 0:
+            if start % 3 == 0:
+                matches.append((start // 3, y))
+            start = row.find(pattern, start + 1)
     if len(matches) != 1:
         raise ValueError(f'expected one sprite-free alignment stripe, found {matches}')
     return matches[0]
@@ -49,17 +53,20 @@ def compare(capture, capture_words, reference, reference_words, *, hardware_anch
     with Image.open(reference) as image:
         theirs = image.convert('RGB')
     with reference_words.open('rb') as record:
-        extended = record.read(len(EXTENDED_MARKER)) == EXTENDED_MARKER
-    layout = EXTENDED_CASES if extended else CASES
-    ours_words = read_results(capture_words, chipram=not (hardware or disk_record), extended=extended)
-    theirs_words = read_results(reference_words, chipram=False, extended=extended)
+        marker = record.read(len(MARKER))
+    theirs_words = read_results(reference_words, chipram=False, marker=marker)
+    ours_words = read_results(capture_words, chipram=not (hardware or disk_record), marker=marker)
+    layout = CASE_LAYOUTS[marker]
     x, y = hardware_anchor if hardware else find_alignment(ours)
     rx, ry = find_alignment(theirs)
-    if not hardware and (x, y) != (SPRITE_X * 4, line_for(0)):
+    if not hardware and (x, y) != (SPRITE_X * 4, FIRST_LINE):
         raise ValueError(f'bitplane stripe is at {(x, y)}, outside the programmed sprite position')
-    last_row_offset = line_for(len(layout) - 1, extended=extended) - line_for(0)
-    if not (4 <= x <= ours.width - 20 and 0 <= y < ours.height - last_row_offset):
-        raise ValueError(f'capture at {(x, y)} must include all {len(layout)} case rows and the pixels around the stripe')
+    last_row_offset = layout.line_for(len(layout.cases) - 1) - FIRST_LINE
+    start, end = layout.rgb_window
+    for label, image, (anchor_x, anchor_y) in ((source, ours, (x, y)), ('WinUAE', theirs, (rx, ry))):
+        if not (-start <= anchor_x <= image.width - end and 0 <= anchor_y < image.height - last_row_offset):
+            raise ValueError(f'{label} capture at {(anchor_x, anchor_y)} must include all {len(layout.cases)} case rows '
+                             'and the pixels around the stripe')
     dx, dy = x-rx, y-ry
     left, top = max(0, dx), max(0, dy)
     right, bottom = min(ours.width, theirs.width+dx), min(ours.height, theirs.height+dy)
@@ -69,13 +76,19 @@ def compare(capture, capture_words, reference, reference_words, *, hardware_anch
     mask = ImageChops.lighter(ImageChops.lighter(red, green), blue)
 
     cases = []
-    for index, case in enumerate(layout):
-        line = line_for(index, extended=extended)
-        capture_line = y + line - line_for(0)
-        ours_rgb = [rgb_at(ours, x+i, capture_line) for i in range(-4, 20)]
-        theirs_rgb = [rgb_at(theirs, rx+i, capture_line-dy) for i in range(-4, 20)]
+    for index, case in enumerate(layout.cases):
+        line = layout.line_for(index)
+        capture_line = y + line - FIRST_LINE
+        ours_rgb = [rgb_at(ours, x+i, capture_line) for i in range(start, end)]
+        theirs_rgb = [rgb_at(theirs, rx+i, capture_line-dy) for i in range(start, end)]
+        registers = {}
+        if marker in (SCROLL_MARKER, LIVE_SCROLL_MARKER):
+            registers.update(bplcon1=f'{case.bplcon1:04X}', dualPlayfield=case.dual_playfield)
+        if case.scroll_write is not None:
+            horizontal, value = case.scroll_write
+            registers.update(copperWaitHorizontal=f'{horizontal:02X}', newBplcon1=f'{value:04X}')
         cases.append({
-            'case': case.name, 'line': line, 'firstSuperHiresPixel': x-4,
+            'case': case.name, 'line': line, 'firstSuperHiresPixel': x+start, **registers,
             **({'hardwareCaptureLine': capture_line} if hardware else {}),
             'rgbDifferences': sum(a != b for a, b in zip(ours_rgb, theirs_rgb)),
             f'{source}Rgb': ours_rgb, 'winuaeRgb': theirs_rgb,
