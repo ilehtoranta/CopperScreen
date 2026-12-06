@@ -1,5 +1,14 @@
 # A500 issues and limitations
 
+The [1824 Overture closing-screen investigation](#1824-overture-closing-screen)
+traces the blank ending under the 1 MiB Chip RAM profile to the demo’s
+depacker overlapping its AmigaDOS task stack. The local ADF repair moves
+the stack clear of the unpacked image.
+
+The [Expiration cube investigation](#expiration-cube-vblblitter-race) reproduces
+a race in the demo between its foreground blitter wait and its vertical blank
+handler. The one-shot wait retry was a diagnostic control.
+
 The [Planet Rocklobster polygon follow-up](PLANET_ROCKLOBSTER_POLYGONS_2026-12-04.md)
 identifies an indexed `MOVE.W` destination timing defect in the shared CPU.
 The correction, published in Copper68k **1.5.27**, reproduces both reported polygon images
@@ -3482,6 +3491,61 @@ images. Both runs used Kickstart 1.3, a PAL 68000 A500 with 8371 Agnus and
 2296 went from 3,526 differing RGB pixels to zero in the common 708 × 284
 raster. The noise visible in those fields is also present in WinUAE.
 
+### Expiration cube VBL/blitter race
+
+The 2026-12-06 replay reproduced a race in the demo. The foreground
+tests the blitter busy bit before masking vertical blank (VERTB). The VBL
+handler can run between those operations, launch another blit, and return
+while that blit is active. The foreground then reprograms the blitter using
+the result of its earlier poll.
+
+The reproduction uses CopperScreen `3bf8edf` with Copper68k 1.5.28, a PAL
+68000 A500 with 8371 Agnus and 8362 Denise, 512 KiB Chip RAM, 512 KiB Slow
+RAM, and Kickstart 1.3. DF0 boots the unmodified
+`Expiration (1994-04-16)(Mayhem).adf` with SHA-256
+`89F2B8EBA8E6B1C3EBA8CF185106DE95903F5ED872D5C799FBAE0ADCCE8146FA`.
+Run from the repository root with `$expirationRom` and `$expirationAdf`
+set to the local ROM and extracted ADF paths.
+
+```powershell
+dotnet CopperMod.Amiga.Lightweight.Runner/bin/Release/net10.0/CopperMod.Amiga.Lightweight.Runner.dll `
+  --rom $expirationRom --disk $expirationAdf --slow-ram-kib 512 `
+  --floppy-timing-seed 0 8 --frames 5804 `
+  --boot-probe artifacts/expiration/seed-8-release --boot-probe-interval 5804
+```
+
+Of DF0 timing seeds 8–39, 15 settled into 312-line non-interlaced fields
+and 17 settled into 313-line fields. Every 312-line replay reproduced the
+same overlap. The sweep stopped the 313-line runs after field-length
+classification. Default floppy timing also reproduced the overlap at
+beam field 5,797, three fields before the earlier trace window began.
+
+The seed 8 trace records the following events in 312-line beam field 5,801.
+Cycles are motherboard CPU cycles, and beam positions are line/CCK.
+
+| Cycle | Beam | Event |
+| ---: | --- | --- |
+| 822,079,076 | 0/1 | VERTB latches and IPL3 asserts. |
+| 822,079,094 | 0/10 | The foreground poll at `$036C44` reads `DMACONR=$03CF` with busy clear. |
+| 822,079,138 | 0/32 | The CPU begins the level-3 vector fetch at `$6C` for handler `$035C04`. |
+| 822,097,292 | 40/29 | The handler at `$035FDC` starts its final blit with `BLTSIZE=$2D14`. |
+| 822,097,854 | 41/83 | After `RTE`, the foreground at `$036C4C` clears the VERTB enable with busy still set. |
+| 822,097,872–822,098,206 | 41/92–42/32 | The foreground makes 16 blitter writes while busy, including `BLTADAT`, `BLTDPT`, and `BLTSIZE=$5001` at `$036C8C`. |
+
+The cube loses its fill in runner capture 5,804. The stock Release and
+observational trace builds produced byte-identical BMPs for that capture.
+The one-shot retry was diagnostic only. At the affected `RTE`, a separate
+diagnostic build cleared Z in the restored status word so the guest branch
+at `$036C4A` repeated its own busy wait. That control restored the fill
+in capture 5,804, changing 680 RGB pixels. The modified replay later
+encountered a separate overlap at beam field 5,853. The control isolates
+the cause of the first bad capture.
+
+Local evidence is under `artifacts/expiration/`. The sweep results are in
+`seed-sweep/results.csv`, the seed 8 trace is in
+`seed-8-confirmed/race-trace.txt`, and the cropped visual comparison is in
+`seed-8-visual/cube-race-comparison.png`.
+
 ### LWA-HOST-002 — Residual interlace instability
 
 Host phosphor decay now stops at one expected field boundary when input pressure
@@ -3528,6 +3592,63 @@ The corrected replay reached the face morph, credits and end screen, then
 continued through field 28,500 with nonzero PCM and no unsupported-mode stop.
 All 135 shared state, raster and Chip RAM captures before field 22,402 matched
 the baseline byte for byte.
+
+### Highway 1930 car dropout under WHDLoad
+
+With Kickstart and Workbench 2.04, PAL 8375 Agnus, OCS Denise, 2 MiB Chip
+RAM and 8 MiB Fast RAM, [the Highway 1930 v1.00 slave](https://whdload.de/demos/Fraxion_Highway1930.html)
+reaches the road scene using the original demo unpacked with `xfdDecrunch`.
+The silver car is visible at field 4,895, loses nearly all 231 sampled car
+pixels in each of fields 4,896–4,905, and is fully visible again at field
+4,906. In the 401-field comparison window (4,700–5,100), the silver car
+matches fewer than half of those pixels in 250 fields, on both the 68000
+and 68010. The brown car retains at least 98.5% of its sampled pixels.
+The original executable launched directly on the same 68010 profile
+retains all 231 silver car samples throughout that window.
+
+The original executable also retains visible flying-car pixels through
+all 8,351 sampled starfield fields on the 68000 profile.
+
+WinUAE 6.0.3 reproduces the road dropout using the same Kickstart 2.04 ROM,
+staged Workbench 2.04, WHDLoad 20.1 build 7190, slave, unpacked data, PAL
+68010 profile and memory sizes. CPU, memory and blitter cycle accuracy were
+enabled. In the 401-capture WinUAE window, 253 captures lost more than
+half of the silver car samples. A visible-car capture matches the
+CopperScreen road crop exactly after translation. Absolute capture numbers
+differ across the two host-directory boot paths.
+
+The v1.00 slave replaces the road loop's wait at `$2E060` with its
+`WaitRaster` routine, moving the update from raster 255 to just after
+raster 303. The guest restores the background over the old car, then
+redraws the car into the displayed bitplanes with the blitter. At the
+first bad CopperScreen field (4,896), the silver car's background restore
+completes at raster 45, CCK 29. The redraw starts at raster 218, CCK 2
+(BLTSIZE instruction entry at `$2F326`) and completes by raster 282,
+CCK 64. The display fetches most car rows before the redraw reaches
+them. The differing car pixels occupy rasters 243–274. This explains
+why the car can be present in a Chip RAM snapshot taken after the field.
+
+Restoring only the original wait in guest RAM, with the other slave
+patches active, fixes the measured symptom. WinUAE matches all 231 car
+samples in every one of the 401 captures. CopperScreen's aligned field
+4,896 completes the silver redraw by raster 211, CCK 100, ahead of the
+car rows. The stock instruction probe reproduces the previous native
+field pixel for pixel. The correction belongs in the WHDLoad slave's road
+timing. Local comparison images, traces and probe source are under
+`artifacts/highway1930-sprite/`.
+
+A local patched v1.00 slave omits the two patch-list commands that replace
+the road wait at offsets `$21060` and `$21066`. The list base, subsequent
+code offsets, and remaining patches are preserved. The patched slave has
+SHA-256 `F5D11F40723DA94A0122F05C234CE42E4DE72ACC74FF992550B0F240859DE418`.
+Both cold replays loaded this installed file together with the same unpacked
+demo used above, without an in-memory override. The silver car matched all
+231 sampled pixels in each of 2,701 consecutive CopperScreen fields
+(4,550–7,250) and all 832 WinUAE captures in two windows (4,550–5,170 and
+7,060–7,270). These windows cover the previous dropout and the late road
+scene on the matching PAL 68010 profiles. Replay measurements and a visual
+comparison are retained as `installed-fix-replay.json` and
+`installed-fix-both-emulators.png` in the same artifact directory.
 
 ### 1824 Overture closing screen
 

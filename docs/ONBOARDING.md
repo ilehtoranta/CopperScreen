@@ -23,15 +23,17 @@ archives still require the original game media and an installation.
 
 WHDLoad always uses a **PAL Amiga 1200 with a 68040, 2 MiB Chip RAM and
 128 MiB Fast RAM**. **CopperStart Full** is the default firmware. Choose a
-Workbench system disk as an ADF or a ZIP containing one ADF. An original A1200
-Kickstart 3.0 or 3.1 remains available through the **Use an original Kickstart
-ROM** option in System files.
+Workbench system disk as an ADF, a gzip-compressed ADF, or a ZIP containing one
+ADF. An original A1200 Kickstart 3.0 or 3.1 remains available through the
+**Use an original Kickstart ROM** option in System files.
 
 Choose **Download official WHDLoad user package…** to fetch the small USR LhA
 package for this and later launches. You can also choose a local package or an
 extracted Amiga executable. [WHDLoad downloads](https://www.whdload.de/)
 
-CopperScreen remembers the system files. For a title that uses Kickstart
+CopperScreen remembers the last game file, selected slave, data drawer, ROM,
+Workbench disk, loader and Kickstarts drawer. Once saved, **Launch <game>**
+on the main screen starts that setup directly. For a title that uses Kickstart
 emulation, supply its ROM and relocation files in **Kickstarts drawer**.
 If a title needs a data drawer override, enter its path relative to the slave.
 CopperScreen offers a choice when the archive has several slaves.
