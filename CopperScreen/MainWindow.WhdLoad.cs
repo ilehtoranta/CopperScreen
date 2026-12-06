@@ -76,21 +76,35 @@ internal sealed partial class MainWindow
         };
         var form = CreateSettingsGroupForm();
         form.Margin = new Thickness(20);
+        form.Children.Add(SettingsNote("Amiga 1200 (PAL) · 68040 · 128 MiB Fast RAM · Workbench HDF"));
         var game = AddFile(form, "Game file", gamePath, new("WHDLoad games") { Patterns = ["*.slave", "*.lha"] });
         var data = AddTextSetting(form, "Data drawer (optional)", markRestart: false);
         form.Children.Add(SettingsNote("Choose a preinstalled game archive that includes its data. Installer-only archives need the original game files and a separate install; CopperScreen does not run their Install scripts. Keep a bare slave’s game files beside it."));
         var system = CreateSettingsGroupForm();
-        system.Children.Add(SettingsNote("Choose your own system files once. CopperScreen copies them into a temporary Amiga and launches the game automatically."));
-        var machine = AddComboSetting(system, "Amiga model", ["Amiga 500 (68010)", "Amiga 1200 (AGA)"], markRestart: false);
-        machine.SelectedIndex = (saved?.Aga ?? (CopperScreenMachinePresets.Identify(current) == CopperScreenMachineModel.Amiga1200)) ? 1 : 0;
+        system.Children.Add(SettingsNote("Choose your system files once. CopperScreen creates a temporary bootable HDF and starts the game automatically."));
         var nativeRom = current.KickstartSource is CopperScreenKickstartSource.KickstartRom or CopperScreenKickstartSource.Kickstart31Rom
             ? current.KickstartRomPath : null;
-        var rom = AddFile(system, "Native Kickstart ROM", saved?.Rom ?? nativeRom,
+        var useOriginal = new CheckBox { Content = "Use an original Kickstart ROM", IsChecked = saved?.UseOriginalKickstart == true };
+        system.Children.Add(useOriginal);
+        var original = CreateSettingsGroupForm();
+        var rom = AddFile(original, "Amiga 1200 Kickstart 3.0 or 3.1 ROM", saved?.Rom is { Length: > 0 } savedRom ? savedRom : nativeRom,
             new("Kickstart ROM") { Patterns = ["*.rom", "*.bin", "*.kick", "*.zip"] });
+        var fullStatus = SettingsNote(CopperScreenWhdLoadFirmware.IsAvailable(AppContext.BaseDirectory)
+            ? "CopperStart Full is selected."
+            : CopperScreenWhdLoadFirmware.UnavailableMessage);
+        system.Children.Add(fullStatus);
+        system.Children.Add(original);
+        void RefreshFirmwareChoice()
+        {
+            original.IsVisible = useOriginal.IsChecked == true;
+            fullStatus.IsVisible = !original.IsVisible;
+        }
+        useOriginal.IsCheckedChanged += (_, _) => RefreshFirmwareChoice();
+        RefreshFirmwareChoice();
         var currentWorkbench = current.DriveDiskPaths.FirstOrDefault(path => path != null &&
-            Path.GetExtension(path).ToLowerInvariant() is ".adf" or ".adz" or ".gz" or ".zip");
+            Path.GetExtension(path).ToLowerInvariant() is ".adf" or ".zip");
         var workbench = AddFile(system, "Workbench system disk", saved?.Workbench ?? currentWorkbench,
-            new("Workbench ADF or archive") { Patterns = ["*.adf", "*.adz", "*.gz", "*.zip"] });
+            new("Workbench ADF or archive") { Patterns = ["*.adf", "*.zip"] });
         var downloadedLoader = Path.Combine(_recentSession.DataDirectory, "WHDLoad", "WHDLoad_usr_small.lha");
         var loader = AddFile(system, "WHDLoad executable or user package", saved?.Loader ?? (File.Exists(downloadedLoader) ? downloadedLoader : null),
             new("WHDLoad executable or LhA") { Patterns = ["WHDLoad", "*.lha"] });
@@ -119,7 +133,7 @@ internal sealed partial class MainWindow
             var folders = await dialog.StorageProvider.OpenFolderPickerAsync(new() { Title = "Choose Kickstarts drawer" });
             if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path) kickstarts.Text = path;
         }));
-        form.Children.Add(new Expander { Header = "System files and Amiga model", Content = system, IsExpanded = saved == null });
+        form.Children.Add(new Expander { Header = "System files", Content = system, IsExpanded = saved == null });
         form.Children.Add(SettingsNote("Press F9 to quit WHDLoad inside the Amiga. CopperScreen keeps game saves between launches."));
         form.Children.Add(status);
         form.Children.Add(CommandGroup(CreatePanelButton("Cancel", () => dialog.Close()), CreatePanelButton("Launch game", () =>
@@ -128,10 +142,12 @@ internal sealed partial class MainWindow
             {
                 var source = RequiredPath(game.Text, "Choose an installed .slave or a .lha archive.");
                 if (!CopperScreenWhdLoadLaunch.IsGame(source)) throw new ArgumentException("Choose an installed .slave or a .lha archive.");
-                var setup = new CopperScreenWhdLoadSetup(RequiredPath(rom.Text, "Choose a Kickstart ROM matching the Amiga model."),
+                var overrideRom = useOriginal.IsChecked == true;
+                var romPath = overrideRom ? RequiredPath(rom.Text, "Choose an Amiga 1200 Kickstart 3.0 or 3.1 ROM.") : OptionalPath(rom.Text) ?? "";
+                var setup = new CopperScreenWhdLoadSetup(romPath,
                     RequiredPath(workbench.Text, "Choose the Workbench system ADF."),
                     RequiredPath(loader.Text, "Choose WHDLoad or its user package."),
-                    OptionalPath(kickstarts.Text) ?? "", machine.SelectedIndex == 1);
+                    OptionalPath(kickstarts.Text) ?? "", UseOriginalKickstart: overrideRom);
                 dialog.Close(new WhdLoadRequest(source, data.Text?.Trim() ?? "", setup));
             }
             catch (ArgumentException ex) { status.Text = ex.Message; }

@@ -26,6 +26,7 @@
     <DefineConstants Condition="'$(CopperScreenEnableCopperStart)' == 'true'">$(DefineConstants);COPPERSCREEN_ENABLE_COPPERSTART</DefineConstants>
     <CopperOsBundleDirectory Condition="'$(CopperOsBundleDirectory)' == ''">$(MSBuildProjectDirectory)/../artifacts/copperos-bundle</CopperOsBundleDirectory>
     <CopperStartMiniBundleDirectory Condition="'$(CopperStartMiniBundleDirectory)' == ''">$(MSBuildProjectDirectory)/../artifacts/copperstart-mini-bundle</CopperStartMiniBundleDirectory>
+    <CopperStartWhdLoadBundleDirectory Condition="'$(CopperStartWhdLoadBundleDirectory)' == ''">$(MSBuildProjectDirectory)/../artifacts/copperstart-whdload-bundle</CopperStartWhdLoadBundleDirectory>
     <CopperScreenIncludeMiniRom Condition="'$(CopperScreenIncludeMiniRom)' == '' And Exists('$(CopperStartMiniBundleDirectory)/CopperStart-Mini.rom')">true</CopperScreenIncludeMiniRom>
     <CopperScreenIncludeMiniRom Condition="'$(CopperScreenIncludeMiniRom)' == ''">false</CopperScreenIncludeMiniRom>
   </PropertyGroup>
@@ -82,6 +83,9 @@
 
   <ItemGroup>
     <AssemblyMetadata Include="CopperScreen.ItchProjectUrl" Value="$(CopperScreenItchProjectUrl)" Condition="'$(CopperScreenItchProjectUrl)' != ''" />
+    <None Condition="Exists('$(CopperStartWhdLoadBundleDirectory)/CopperStart-Full.rom') And Exists('$(CopperStartWhdLoadBundleDirectory)/CopperShell') And Exists('$(CopperStartWhdLoadBundleDirectory)/CopperDesktop')"
+          Include="$(CopperStartWhdLoadBundleDirectory)/CopperStart-Full.rom;$(CopperStartWhdLoadBundleDirectory)/CopperShell;$(CopperStartWhdLoadBundleDirectory)/CopperDesktop"
+          Link="ROM/WHDLoad/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Presets\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Firmware/CopperStart-LICENSE.txt" Link="CopperStart-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Condition="'$(CopperScreenIncludeMiniRom)' == 'true'" Include="Firmware/CopperStartMini.sha256" LogicalName="CopperScreen.Firmware.CopperStartMini.sha256" />

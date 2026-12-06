@@ -81,6 +81,7 @@ internal static class CopperScreenMachinePresets
 
     public static string[] CpuChoices(CopperScreenSettingsDraft draft)
     {
+        if (draft.WhdLoadFull) return [nameof(M68kBackendKind.AccurateM68040)];
         var a1200 = Identify(draft) == CopperScreenMachineModel.Amiga1200;
         if (draft.KickstartSource is CopperScreenKickstartSource.CopperStart or CopperScreenKickstartSource.MinimalDiskBoot)
             return [a1200 ? "AccurateM68EC020" : "AccurateM68000", "AccurateM68060"];
@@ -99,7 +100,8 @@ internal static class CopperScreenMachinePresets
         => CopperMod.Amiga.Lightweight.LightweightA500Configuration.MaximumFastRamBytes(CopperScreenLightweightSession.GetCpuModel(cpu)) / 1024;
 
     public static int[] FastRamChoices(CopperScreenSettingsDraft draft)
-        => !CanUseFastRam(draft) ? [0]
+        => draft.WhdLoadFull ? [CopperScreenWhdLoadFirmware.FastRamKiB]
+            : !CanUseFastRam(draft) ? [0]
             : draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot ? [0, MiniFastRamKiB]
             : new[] { 0, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576 }
                 .Where(size => size <= MaximumFastRamKb(draft.CpuBackend)).ToArray();

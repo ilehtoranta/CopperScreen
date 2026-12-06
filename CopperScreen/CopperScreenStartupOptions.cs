@@ -83,6 +83,7 @@ internal sealed class CopperScreenStartupOptions
 	public CopperScreenProfile Profile { get; }
 
 	public CopperScreenEngine Engine { get; }
+	internal bool WhdLoadFull { get; private init; }
 
 	public string? DiskPath { get; }
 
@@ -171,7 +172,8 @@ internal sealed class CopperScreenStartupOptions
 		bool cpuWaitSlotReference = false,
 		bool hardwareSpecialization = true,
 		AgnusBusArbitrationMode agnusBusArbitration = AgnusBusArbitrationMode.Legacy,
-		CopperScreenEngine engine = CopperScreenEngine.Lightweight)
+		CopperScreenEngine engine = CopperScreenEngine.Lightweight,
+		bool whdLoadFull = false)
 	{
 		var normalizedDriveDiskPaths = NormalizeDrivePaths(driveDiskPaths, baseDirectory);
 		var normalizedWriteProtected = NormalizeDriveWriteProtected(driveWriteProtected);
@@ -208,7 +210,7 @@ internal sealed class CopperScreenStartupOptions
 			deferredCpuChipInstructionFetchBatch,
 			deferredCpuChipInstructionFetchShadow,
 			deferredCpuChipInstructionFetchShadow,
-			agnusBusArbitration, engine);
+			agnusBusArbitration, engine) { WhdLoadFull = whdLoadFull };
 	}
 
 	public static CopperScreenStartupOptions Default(string baseDirectory, string? userDataDirectory = null)

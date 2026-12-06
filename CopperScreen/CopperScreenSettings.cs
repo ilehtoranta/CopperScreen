@@ -55,6 +55,7 @@ internal sealed class CopperScreenSettingsDraft
 	public CopperScreenKickstartSource KickstartSource { get; set; } = CopperScreenKickstartSource.Kickstart13Rom;
 
 	public string? KickstartRomPath { get; set; }
+	internal bool WhdLoadFull { get; set; }
 
 	public FloppyDriveAudioOptions FloppyDriveAudio { get; set; } = FloppyDriveAudioOptions.Default;
 
@@ -75,6 +76,7 @@ internal sealed class CopperScreenSettingsDraft
 	{
 		var draft = FromProfile(options.Profile);
 		draft.Engine = options.Engine;
+		draft.WhdLoadFull = options.WhdLoadFull;
 		draft.KickstartRomPath = options.KickstartRomPath;
 		draft.CpuBackend = options.CpuBackendOverride ?? options.Profile.CpuBackend;
 		draft.CpuFastestPossible &= draft.CpuBackend == M68kBackendKind.JitM68040;
@@ -150,12 +152,13 @@ internal sealed class CopperScreenSettingsDraft
 	{
 		var copy = FromProfile(ToProfile());
 		copy.Engine = Engine;
+		copy.WhdLoadFull = WhdLoadFull;
 		copy.RequiresRestart = RequiresRestart;
 		return copy;
 	}
 
 	public bool NeedsRestartComparedWith(CopperScreenSettingsDraft active)
-		=> Engine != active.Engine || Chipset != active.Chipset || RomVersion != active.RomVersion ||
+		=> Engine != active.Engine || Chipset != active.Chipset || RomVersion != active.RomVersion || WhdLoadFull != active.WhdLoadFull ||
 			KickstartSource != active.KickstartSource || !string.Equals(KickstartRomPath, active.KickstartRomPath, StringComparison.Ordinal) ||
 			CpuBackend != active.CpuBackend || CpuFastestPossible != active.CpuFastestPossible ||
 			ChipRamKb != active.ChipRamKb || PseudoFastRamKb != active.PseudoFastRamKb ||
@@ -175,7 +178,7 @@ internal sealed class CopperScreenSettingsDraft
 			null,
 			FloppyDriveAudio,
 			Input,
-			baseDirectory, engine: Engine);
+			baseDirectory, engine: Engine, whdLoadFull: WhdLoadFull);
 	}
 
     public string RestartChangeSummary(CopperScreenSettingsDraft active)
