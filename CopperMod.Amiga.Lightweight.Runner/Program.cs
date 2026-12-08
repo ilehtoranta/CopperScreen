@@ -26,6 +26,12 @@ if (args.Contains("--help"))
           Use --hdf-rdb-writable to allow direct writes. The Full CopperStart pair mounts OFS/FFS and SFS partitions
           using TD64 offsets above 4 GiB and selects the highest signed boot priority stored in the RDB.
         --drives <1..4> --drive-type <0..3> <DD|HD>
+        --floppy-timing-seed <0..3> <uint32> varies spindle phase and READY delay reproducibly.
+        --floppy-phase-ccks <0..3> <count> sets the starting color clocks since index.
+        --floppy-ready-cycles <0..3> <count> sets the READY delay in motherboard CPU cycles.
+          Explicit values override their corresponding seeded value independently.
+        --agnus 8372a --chip-ram-kib 1024 --slow-ram-kib 512
+          PAL 8372A with 1 MiB Chip RAM and a separate 512 KiB Slow RAM bank at $C00000.
         --robocop3-dongle fits the original dongle to controller port 2.
         --cpu 68040 --jit --cpu-clock-multiplier <power-of-two>
           Optional accelerated CPU clock and zero-wait Fast RAM and ROM with the original motherboard clock.
@@ -54,6 +60,7 @@ var adfPath = (string?)null;
 var extraAdfPaths = new string?[3];
 var driveCount = 1;
 var driveTypes = new Dictionary<int, LightweightFloppyDriveType>();
+var floppyTimings = new Dictionary<int, LightweightFloppyTiming>();
 var hardfiles = new List<AmigaHardfileConfiguration>();
 var hostDirectories = new List<LightweightHostDirectoryConfiguration>();
 var hostBootPriorities = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -181,6 +188,20 @@ for (var i = 0; i < args.Length; i++)
         if (++i >= args.Length || !int.TryParse(args[i], out driveCount) || driveCount is < 1 or > 4)
             throw new ArgumentException("--drives requires a count from 1 to 4.");
     }
+    else if (args[i] is "--floppy-timing-seed" or "--floppy-phase-ccks" or "--floppy-ready-cycles")
+    {
+        var option = args[i];
+        if (i + 2 >= args.Length || !int.TryParse(args[++i], out var unit) || unit is < 0 or > 3 ||
+            !uint.TryParse(args[++i], out var value) || (option != "--floppy-timing-seed" && value > int.MaxValue))
+            throw new ArgumentException($"{option} requires a drive number from 0 to 3 and a nonnegative integer in range.");
+        var timing = floppyTimings.GetValueOrDefault(unit);
+        floppyTimings[unit] = option switch
+        {
+            "--floppy-timing-seed" => timing with { Seed = value },
+            "--floppy-phase-ccks" => timing with { SpindlePhaseCcks = (int)value },
+            _ => timing with { MotorReadyDelayCycles = (int)value }
+        };
+    }
     else if (args[i] == "--drive-type")
     {
         if (i + 2 >= args.Length || !int.TryParse(args[++i], out var unit) || unit is < 0 or > 3)
@@ -224,7 +245,7 @@ for (var i = 0; i < args.Length; i++)
     else if (args[i] == "--slow-ram-kib")
     {
         if (++i >= args.Length || !int.TryParse(args[i], out var parsedSlow) || parsedSlow is not (0 or 512))
-            throw new ArgumentException("--slow-ram-kib requires 0 or 512; larger Chip RAM layouts use 0.");
+            throw new ArgumentException("--slow-ram-kib requires 0 or 512.");
         slowRamKiB = parsedSlow;
     }
     else if (args[i] == "--fast-ram-kib")
@@ -332,7 +353,7 @@ if (cd32)
     if (args.Any(a => a is "--cpu" or "--jit" or "--cpu-clock-multiplier" or "--agnus" or "--denise" or
         "--chip-ram-kib" or "--slow-ram-kib" or "--rtc" or "--drives" or "--drive-type") ||
         adfPath is not null || extraAdfPaths.Any(p => p is not null) || hardfiles.Count != 0 || hostDirectories.Count != 0 ||
-        diskSerial || ciaTod)
+        diskSerial || ciaTod || floppyTimings.Count != 0)
         throw new ArgumentException("The stock CD32 owns its CPU, memory and drives. Remove incompatible hardware and floppy options.");
     if (romPath is null && !syntheticRom)
         throw new ArgumentException("--cd32 requires a ROM (--rom) or a synthetic workload.");
@@ -406,6 +427,8 @@ if (writableDrives.Any(d => d < 0 || d >= driveCount) || exportDisks.Any(d => d.
     throw new ArgumentException("Writable/export drive must be connected.");
 if (driveTypes.Keys.Any(unit => unit >= driveCount))
     throw new ArgumentException("--drive-type requires a connected drive; increase --drives.");
+if (floppyTimings.Keys.Any(unit => unit >= driveCount))
+    throw new ArgumentException("Floppy timing requires a connected drive; increase --drives.");
 if (syntheticPaulaDma) syntheticSpriteDma = true;
 if (cpuClockMultiplier != 1)
     acceleratedCpu = ConfigureAcceleratedCpu(cpuModel, cpuExecutionMode, cpuClockMultiplier);
@@ -424,6 +447,7 @@ var machineConfiguration = cd32Configuration ?? (acceleratedCpu ?? new Lightweig
 {
     FramebufferWidth = deniseModel != LightweightDeniseModel.Mos8362 ? 1816 : romPath is null && !wideOutput ? 454 : 908,
     FloppyDriveCount = driveCount, FloppyDriveTypes = Enumerable.Range(0, driveCount).Select(unit => driveTypes.GetValueOrDefault(unit)).ToArray(),
+    FloppyTimings = floppyTimings.Count == 0 ? [] : Enumerable.Range(0, driveCount).Select(unit => floppyTimings.GetValueOrDefault(unit)).ToArray(),
     Hardfiles = hardfiles, HostDirectories = hostDirectories, CpuModel = cpuModel, CpuExecutionMode = cpuExecutionMode, FastRamBytes = fastRamKiB * 1024,
     AgnusModel = agnusModel, DeniseModel = deniseModel, ChipRamBytes = chipRamKiB * 1024,
     SlowRamBytes = (slowRamKiB ?? (chipRamKiB == 512 ? 512 : 0)) * 1024, RtcEnabled = rtcEnabled
@@ -442,6 +466,9 @@ else
 if (agnusModel != LightweightAgnusModel.Mos8371 || deniseModel != LightweightDeniseModel.Mos8362 || chipRamKiB != 512 || slowRamKiB == 0)
     Console.WriteLine($"machine agnus={agnusModel} chipRamKiB={chipRamKiB} slowRamKiB={slowRamKiB ?? (chipRamKiB == 512 ? 512 : 0)} denise={deniseModel} video=pal");
 if (driveTypes.Count != 0) Console.WriteLine("floppyDriveTypes=" + string.Join(",", Enumerable.Range(0, driveCount).Select(unit => $"DF{unit}:{(driveTypes.GetValueOrDefault(unit) == LightweightFloppyDriveType.HighDensity ? "HD" : "DD")}")));
+foreach (var (unit, timing) in floppyTimings.OrderBy(entry => entry.Key))
+    Console.WriteLine($"floppyTiming=DF{unit} seed={timing.Seed?.ToString() ?? "default"} " +
+        $"phaseCcks={timing.SpindlePhaseCcks?.ToString() ?? "auto"} readyCycles={timing.MotorReadyDelayCycles?.ToString() ?? "auto"}");
 if (rtcEnabled) Console.WriteLine("rtc=a501 host-local-time session-offset");
 foreach (var hardfile in hardfiles.Where(h => h.MountMode == AmigaHardfileMountMode.Partition))
 {

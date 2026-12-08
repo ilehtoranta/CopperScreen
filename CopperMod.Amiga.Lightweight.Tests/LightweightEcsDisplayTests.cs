@@ -83,6 +83,35 @@ public sealed class LightweightEcsDisplayTests
     }
 
     [Theory]
+    [InlineData(0, true)]
+    [InlineData(0x0800, false)]
+    [InlineData(0x0080, false)]
+    public void SuperHiresLongLineDelaysSpriteOutputOneLoresSample(ushort beam, bool alternating)
+    {
+        using var m = CreateEcsDisplayProbe(0x0040);
+        Write(m, 0x1C0, 227); // Programmable 228 CCK lines carry no STRLONG phase.
+        Write(m, 0x1DC, beam);
+        Write(m, 0x1A2, 0xC00);
+        ArmDisplaySprite(m, 0, 0, 0x8000, 0);
+        m.ExecuteFrame();
+        AssertSpriteAt(line: 44, x: 201);
+        AssertSpriteAt(line: 45, x: alternating ? 202 : 201);
+
+        m.ExecuteFrame();
+        AssertSpriteAt(line: 44, x: alternating ? 202 : 201);
+        AssertSpriteAt(line: 45, x: 201);
+
+        void AssertSpriteAt(int line, int x)
+        {
+            var row = m.Framebuffer.Span.Slice(line * m.FramebufferWidth, m.FramebufferWidth);
+            Assert.Equal(0xFF000000u, (uint)row[x * 4 - 1]);
+            Assert.Equal(0xFFFF0000u, (uint)row[x * 4]);
+            Assert.Equal(0xFFFF0000u, (uint)row[x * 4 + 1]);
+            Assert.Equal(0xFF000000u, (uint)row[x * 4 + 2]);
+        }
+    }
+
+    [Theory]
     [InlineData(32)]
     [InlineData(33)]
     public void NtscLineLatchFollowsHorizontalBoundariesAndVposw(int switchLine)
@@ -247,15 +276,20 @@ public sealed class LightweightEcsDisplayTests
         m.Cpu.Cycles = m.Cycle; m.ExecuteFrame();
         Assert.Equal(0x8000, m.GetCustomRegister(0x00E));
     }
-    [Fact]
-    public void SuperHiresPaletteMultiplexProducesIndependentAdjacentPixels()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0x0400)]
+    public void SuperHiresPaletteMultiplexPairsPixelsZeroAndTwoAndOneAndThree(ushort dualPlayfield)
     {
         using var m = Create(); Write(m, 0x08E, 0x2C81); Write(m, 0x090, 0x2CC1);
-        Write(m, 0x100, 0x1040); Write(m, 0x182, 0x0C03); Write(m, 0x188, 0x030C);
-        m.AdvanceHardwareTo(44 * 454 + 128); Write(m, 0x110, 0xAAAA); m.ExecuteFrame();
-        var row = m.Framebuffer.Span.Slice(44 * 1816 + 129 * 4, 64).ToArray();
-        Assert.Contains(unchecked((int)0xFFFF0000), row); Assert.Contains(unchecked((int)0xFF0000FF), row);
-        Assert.Contains(Enumerable.Range(0, row.Length - 1), i => row[i] == unchecked((int)0xFFFF0000) && row[i + 1] == unchecked((int)0xFF0000FF));
+        Write(m, 0x100, (ushort)(0x2040 | dualPlayfield));
+        Write(m, 0x19A, 0xC03); // COLOR13 supplies red at pixel 0 and blue at pixel 2.
+        Write(m, 0x184, 0x0F3); // COLOR02 supplies green at pixel 1 and cyan at pixel 3.
+        Write(m, 0x112, 0x6666);
+        m.AdvanceHardwareTo(44 * 454 + 128);
+        Write(m, 0x110, 0xAAAA); // Raw codes [1, 2, 3, 0].
+        m.ExecuteFrame();
+        Assert.Equal([0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFF00FFFF], ReadProbeQuad(m, 132));
     }
     [Theory]
     [InlineData(0, 0x20, 0xFFFF0000u)] [InlineData(1, 0x20, 0x00000000u)] [InlineData(1, 0x10, 0xFFFF0000u)]
@@ -275,16 +309,168 @@ public sealed class LightweightEcsDisplayTests
 
     [Theory]
     [InlineData(0, 804)] [InlineData(0x10, 806)]
+    [InlineData(0x08, 804)] [InlineData(0x18, 806)]
     public void SuperHiresSpritesHave70nsPixelsAndPositionIncrement(ushort fine, int start)
     {
         using var m = Create(); Write(m, 0x08E, 0x2C81); Write(m, 0x090, 0x2CC1);
-        Write(m, 0x100, 0x0040); Write(m, 0x1AA, 0xFFF);
+        Write(m, 0x100, 0x0040);
+        Write(m, 0x1A2, 0xFFF); Write(m, 0x1A8, 0xFFF); Write(m, 0x1AA, 0xFFF);
         Write(m, 0x140, 0x2C64); Write(m, 0x142, (ushort)(0x2D00 | fine));
         Write(m, 0x146, 0); Write(m, 0x144, 0xFFFF); m.ExecuteFrame();
         var row = m.Framebuffer.Span.Slice(44 * 1816, 1816).ToArray();
         var white = Enumerable.Range(0, row.Length).Where(i => row[i] == unchecked((int)0xFFFFFFFF)).ToArray();
         Assert.Equal(Enumerable.Range(start, 32), white);
     }
+
+    [Theory]
+    [InlineData(0, 0, 0x08, 0xFFFF0000u, 0xFF00FF00u)]
+    [InlineData(0, 0x10, 0x08, 0xFF000000u, 0xFFFF0000u)]
+    [InlineData(0, 0, 0, 0xFF000000u, 0xFF00FF00u)]
+    [InlineData(0x0400, 0, 0x08, 0xFFFF0000u, 0xFF00FF00u)]
+    public void SuperHiresSpriteSamplesClearPlayfieldCodesEvenWhenMasked(
+        ushort dualPlayfield, ushort fine, ushort priority, uint left, uint right)
+    {
+        using var m = CreateEcsDisplayProbe((ushort)(0x1040 | dualPlayfield));
+        Write(m, 0x104, priority);
+        Write(m, 0x188, 0x030); // COLOR04 supplies the surviving right-half playfield.
+        Write(m, 0x18A, 0x0F3); // COLOR05 differs from COLOR04 in the right half.
+        Write(m, 0x1A2, 0xC00); Write(m, 0x1A8, 0x300);
+        ArmDisplaySprite(m, 0, fine, 0x8000, 0);
+        m.AdvanceHardwareTo(44 * 454 + 200);
+        Write(m, 0x110, 0xFFFF);
+        m.ExecuteFrame();
+        Assert.Equal([left, left, right, right], ReadProbeQuad(m, 201));
+    }
+
+    [Theory]
+    [InlineData(0, 0xFF00FF00u, 0xFF00FFFFu)]
+    [InlineData(0x80, 0xFFFF0000u, 0xFF0000FFu)]
+    public void SuperHiresSpritePaletteCombinesTheTwoHiresSamples(ushort attach, uint left, uint right)
+    {
+        using var m = CreateEcsDisplayProbe(0x0040);
+        Write(m, 0x1B2, 0x0F3); // Unattached: 16 + 4*2 + 1.
+        Write(m, 0x1B6, 0xC03); // Attached: 16 + 4*2 + (1|2).
+        ArmDisplaySprite(m, 0, 0, 0x8000, 0x4000);
+        ArmDisplaySprite(m, 1, attach, 0x4000, 0x8000);
+        m.ExecuteFrame();
+        Assert.Equal([left, left, right, right], ReadProbeQuad(m, 201));
+    }
+
+    [Theory]
+    [InlineData(0, 0xFF00FF00u, 0xFF00FFFFu)]
+    [InlineData(0x80, 0xFFFF0000u, 0xFF0000FFu)]
+    public void SuperHiresRightSampleAttachmentAlsoSelectsTheLeftSpriteColor(ushort attach, uint left, uint right)
+    {
+        using var m = CreateEcsDisplayProbe(0x0040);
+        Write(m, 0x1B2, 0x0F3); // COLOR25 for an unattached quad.
+        Write(m, 0x1B6, 0xC03); // COLOR27 when the right sample is attached.
+        ArmDisplaySprite(m, 0, 0, 0x8000, 0);
+        ArmDisplaySprite(m, 1, 0, 0, 0x8000);
+        ArmDisplaySprite(m, 2, 0x10, 0, 0x8000);
+        ArmDisplaySprite(m, 3, (ushort)(0x10 | attach), 0, 0);
+        m.ExecuteFrame();
+        Assert.Equal([left, left, right, right], ReadProbeQuad(m, 201));
+    }
+
+    [Theory]
+    [InlineData(0x8000, 0x8000, 0, 0x8022)]
+    [InlineData(0x8000, 0x8000, 0x10, 0x8000)]
+    [InlineData(0x4000, 0x8000, 0, 0x8020)]
+    [InlineData(0x2000, 0x8000, 0, 0x8020)]
+    [InlineData(0x1000, 0x8000, 0, 0x8020)]
+    [InlineData(0x8000, 0, 0, 0x8001)]
+    [InlineData(0x2000, 0, 0, 0x8000)]
+    public void SuperHiresClxdatUsesRawPlayfieldForSpritesAndClearedPlayfieldForBitZero(
+        ushort plane, ushort spriteData, ushort fine, ushort expected)
+    {
+        using var m = CreateEcsDisplayProbe(0x1040);
+        Write(m, 0x098, 0x0041); // Match a set bitplane 1.
+        ArmDisplaySprite(m, 0, fine, spriteData, 0);
+        m.AdvanceHardwareTo(44 * 454 + 200);
+        Write(m, 0x110, plane);
+        m.ExecuteFrame();
+        Assert.Equal(expected, m.GetCustomRegister(0x00E));
+    }
+
+    [Fact]
+    public void SuperHiresClxdatIgnoresTheDualPlayfieldBit()
+    {
+        using var m = CreateEcsDisplayProbe(0x1440);
+        Write(m, 0x098, 0x0082); // A bitplane 2 mismatch also prevents a playfield 1 match.
+        ArmDisplaySprite(m, 0, 0, 0x8000, 0);
+        m.ExecuteFrame();
+        Assert.Equal(0x8000, m.GetCustomRegister(0x00E));
+    }
+
+    [Theory]
+    [InlineData(0, 0x0200)]
+    [InlineData(0x10, 0)]
+    public void SuperHiresSpritePairCollisionsSampleEvenHiresPositions(ushort fine, ushort expected)
+    {
+        using var m = CreateEcsDisplayProbe(0x0040);
+        ArmDisplaySprite(m, 0, fine, 0x8000, 0);
+        ArmDisplaySprite(m, 2, fine, 0x8000, 0);
+        m.ExecuteFrame();
+        Assert.Equal(expected, m.GetCustomRegister(0x00E) & 0x0200);
+    }
+
+    [Fact]
+    public void SuperHiresSpriteFourIsInvisibleAndClearsPlayfieldAtLoresSpeed()
+    {
+        using var m = CreateEcsDisplayProbe(0x1040);
+        Write(m, 0x098, 0x0041);
+        Write(m, 0x182, 0xC00);
+        for (ushort color = 0x1A0; color <= 0x1BE; color += 2) Write(m, color, 0xFFF);
+        ArmDisplaySprite(m, 4, 0x10, 0x4000, 0);
+        m.AdvanceHardwareTo(44 * 454 + 200);
+        Write(m, 0x110, 0x0800); // Match at the first pixel of lores position 202.
+        m.ExecuteFrame();
+        Assert.Equal(0x8088, m.GetCustomRegister(0x00E));
+        Assert.Equal([0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000], ReadProbeQuad(m, 202));
+        Assert.DoesNotContain(0xFFFFFFFFu, ReadProbeQuad(m, 201));
+    }
+
+    [Theory]
+    [InlineData(0x1000, 0, 0x10, false)]
+    [InlineData(0x9000, 0, 0x10, false)]
+    [InlineData(0x1000, 0, 0, true)]
+    [InlineData(0x1000, 4, 0x10, true)]
+    public void EcsDeniseFirstSpritePixelIsSuppressedOutsideSuperHires(
+        ushort mode, int sprite, ushort fine, bool visible)
+    {
+        using var m = CreateEcsDisplayProbe(mode);
+        Write(m, 0x104, 0x20);
+        Write(m, 0x098, 0x0041);
+        Write(m, (ushort)(0x1A2 + (sprite / 2) * 8), 0xFFF);
+        ArmDisplaySprite(m, sprite, fine, 0x8000, 0);
+        m.AdvanceHardwareTo(44 * 454 + 192);
+        Write(m, 0x110, 0xFFFF);
+        m.ExecuteFrame();
+        var collisionBit = 1 << (1 + sprite / 2);
+        Assert.Equal(visible ? collisionBit : 0, m.GetCustomRegister(0x00E) & collisionBit);
+        Assert.All(ReadProbeQuad(m, 201), color => Assert.Equal(visible ? 0xFFFFFFFFu : 0xFF000000u, color));
+    }
+
+    private static LightweightA500Machine CreateEcsDisplayProbe(ushort mode)
+    {
+        var m = Create();
+        Write(m, 0x08E, 0x2C81);
+        Write(m, 0x090, 0x2DC1);
+        Write(m, 0x100, mode);
+        return m;
+    }
+
+    private static void ArmDisplaySprite(LightweightA500Machine m, int sprite, ushort control, ushort a, ushort b)
+    {
+        var offset = 0x140 + 8 * sprite;
+        Write(m, (ushort)offset, 0x2C64);
+        Write(m, (ushort)(offset + 2), (ushort)(0x2D00 | control));
+        Write(m, (ushort)(offset + 6), b);
+        Write(m, (ushort)(offset + 4), a);
+    }
+
+    private static uint[] ReadProbeQuad(LightweightA500Machine m, int x)
+        => m.Framebuffer.Span.Slice(44 * 1816 + x * 4, 4).ToArray().Select(pixel => (uint)pixel).ToArray();
 
     [Theory]
     [InlineData(0x1000)] [InlineData(0xA000)] [InlineData(0x6000)] [InlineData(0x6800)] [InlineData(0x2400)]

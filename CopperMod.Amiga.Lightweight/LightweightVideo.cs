@@ -23,6 +23,8 @@ internal sealed partial class LightweightVideo
     private const ulong PlaneZeroLowMask = 0x1041_0410_4104_1041UL;
     private const uint PlaneZeroHighMask = 0x0410_4104u;
 
+    private enum LowResColorMode : byte { Normal, HamOrDual, PlaneFiveColor }
+
     private readonly int[] _bufferA;
     private readonly int[] _bufferB;
     private readonly int _outputScale;
@@ -41,6 +43,7 @@ internal sealed partial class LightweightVideo
     private int _hamColor;
     private int _effectiveSpritePlayfieldPlacement;
     private ushort _effectiveBplcon2;
+    private LowResColorMode _lowResColorMode;
     // Raw six-plane code -> palette index (low nibble), sprite placement (high).
     // Only the dual path reads this register-derived, 64-byte table.
     private readonly byte[] _dualPlayfieldPixels = new byte[64];
@@ -130,6 +133,7 @@ internal sealed partial class LightweightVideo
         _hamColor = unchecked((int)0xFF000000);
         _effectiveSpritePlayfieldPlacement = 0;
         _effectiveBplcon2 = 0;
+        _lowResColorMode = LowResColorMode.Normal;
         UpdateDualPlayfieldPixels();
         _effectiveDiwStart = 0;
         _effectiveDiwStop = 0;
@@ -181,7 +185,7 @@ internal sealed partial class LightweightVideo
             offset <= (_aga ? LightweightRegisters.AgaBpldatLast : LightweightRegisters.BpldatLast) &&
             ((offset - LightweightRegisters.BpldatFirst) & 1) == 0)
         {
-            AcceptBitplaneWord(
+            AcceptStandardBitplaneWord(
                 (offset - LightweightRegisters.BpldatFirst) >> 1,
                 value,
                 cycle);
@@ -195,12 +199,6 @@ internal sealed partial class LightweightVideo
         {
             ActivateAfter(cycle);
         }
-    }
-
-    internal void AcceptBitplaneWord(int plane, ushort value, long outputCycle)
-    {
-        if (_aga) { AcceptAgaBitplane(plane, value, 16, outputCycle); return; }
-        AcceptStandardBitplaneWord(plane, value, outputCycle);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -245,6 +243,7 @@ internal sealed partial class LightweightVideo
         {
             var finalRow = (completedFieldLines - 1) * PalRasterWidth;
             _renderLine = completedFieldLines - 1;
+            CompareOcsVerticalWindow(completedFieldLines);
             UpdateRenderLineState();
             RenderPixelPair(
                 completedFieldLines - 1,
@@ -282,6 +281,7 @@ internal sealed partial class LightweightVideo
         // Retain the last complete image and start afresh at the next VSYNC.
         ApplyPendingInputs(cycle, machine);
         Array.Clear(_rendering);
+        _renderLineVerticallyInWindow = false;
         _spriteOutputEnableLine = -1;
         _renderCursorInitialized = false;
         NextCycle = _active ? cycle + LightweightClock.CpuCyclesPerColorClock : long.MaxValue;
@@ -306,9 +306,11 @@ internal sealed partial class LightweightVideo
             {
                 case LightweightRegisters.Bplcon0:
                     _effectiveBplcon0 = _pendingControlValue;
+                    var ecsSuperHires = !_aga && IsEcsSuperHires;
                     UpdateEffectiveScrolls();
                     _effectivePlaneCount = GetDecodePlaneCount(_effectiveBplcon0);
-                    machine.SetCollisionMode((_effectiveBplcon0 & 0x0400) != 0, _effectivePlaneCount != 0);
+                    UpdateLowResColorMode();
+                    machine.SetCollisionMode(!ecsSuperHires && (_effectiveBplcon0 & 0x0400) != 0, _effectivePlaneCount != 0);
                     // OCS stops reloading disabled planes. Bits already in the
                     // shifters continue through the existing pixel lanes.
                     if (_ecsDisplay || _effectivePlaneCount != 0)
@@ -316,8 +318,7 @@ internal sealed partial class LightweightVideo
                     _effectivePlanePairMask = _effectivePlaneMask | (_effectivePlaneMask << 6);
                     UpdateUnsupportedMode();
                     if (_aga) machine.ConfigureAgaSprites(_effectiveBplcon0, _ecsBplcon3, _agaBplcon4, _agaFmode);
-                    if (_ecsDisplay && !_aga) machine.SetSpriteSuperHires(_ecsDenise &&
-                        (_effectiveBplcon0 & 0x8040) == 0x0040);
+                    if (_ecsDisplay && !_aga) machine.SetSpriteSuperHires(ecsSuperHires);
                     refreshRenderLine = true;
                     break;
                 case LightweightRegisters.Bplcon1:
@@ -334,6 +335,7 @@ internal sealed partial class LightweightVideo
                     {
                         _effectiveBplcon2 = _pendingControlValue;
                         UpdateDualPlayfieldPixels();
+                        UpdateLowResColorMode();
                     }
                     if (agaPriorityChanged) UpdateAgaDualPixels();
                     _effectiveSpritePlayfieldPlacement = Math.Min(
@@ -346,15 +348,21 @@ internal sealed partial class LightweightVideo
                     _effectiveDiwStart = _pendingControlValue;
                     _ecsDiwHighValid = false;
                     UpdateWindowBounds();
-                    if (!_ecsDisplay) RefreshOcsHorizontalWindow();
-                    refreshRenderLine = true;
+                    if (!_ecsDisplay)
+                    {
+                        RefreshOcsHorizontalWindow();
+                        CompareOcsVerticalWindow(machine.FieldLines);
+                    }
                     break;
                 case LightweightRegisters.Diwstop:
                     _effectiveDiwStop = _pendingControlValue;
                     _ecsDiwHighValid = false;
                     UpdateWindowBounds();
-                    if (!_ecsDisplay) RefreshOcsHorizontalWindow();
-                    refreshRenderLine = true;
+                    if (!_ecsDisplay)
+                    {
+                        RefreshOcsHorizontalWindow();
+                        CompareOcsVerticalWindow(machine.FieldLines);
+                    }
                     break;
                 case LightweightRegisters.Diwhigh:
                     _ecsDiwHigh = _pendingControlValue;
@@ -461,6 +469,7 @@ internal sealed partial class LightweightVideo
             _renderX = 0;
             // CompleteFrame has already advanced the window past the old field.
             if (++_renderLine > 0) BeginOcsHorizontalWindow();
+            CompareOcsVerticalWindow(machine.FieldLines);
             UpdateRenderLineState();
         }
     }
@@ -612,11 +621,18 @@ internal sealed partial class LightweightVideo
         bool wide = false)
     {
         var playfieldPair = ShiftPlayfieldPair(x);
-        if ((_effectiveBplcon0 & 0x0C00) != 0)
+        if (_lowResColorMode != LowResColorMode.Normal)
         {
             RenderSpecialLowResPair(line, x, index, playfieldPair, machine, wide);
             return;
         }
+        RenderSingleLowResPair(line, x, index, playfieldPair, machine, wide, planeFiveColor: false);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void RenderSingleLowResPair(int line, int x, int index, int playfieldPair,
+        LightweightA500Machine machine, bool wide, bool planeFiveColor)
+    {
         var firstPlayfield = playfieldPair >> 6;
         var secondPlayfield = playfieldPair & 0x3F;
 
@@ -645,6 +661,11 @@ internal sealed partial class LightweightVideo
                 _effectiveSpritePlayfieldPlacement,
                 out var firstSprite,
                 out var secondSprite);
+            if (planeFiveColor)
+            {
+                firstPlayfield = SelectPlaneFiveColor(firstPlayfield);
+                secondPlayfield = SelectPlaneFiveColor(secondPlayfield);
+            }
             if (_renderLineSpriteOutputEnabled && firstSprite >= 0)
             {
                 firstPlayfield = firstSprite;
@@ -666,13 +687,19 @@ internal sealed partial class LightweightVideo
             firstPlayfield,
             secondPlayfield,
             machine,
-            wide);
+            wide,
+            planeFiveColor);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void RenderSpecialLowResPair(int line, int x, int index, int pair,
         LightweightA500Machine machine, bool wide)
     {
+        if (_lowResColorMode == LowResColorMode.PlaneFiveColor)
+        {
+            RenderSingleLowResPair(line, x, index, pair, machine, wide, planeFiveColor: true);
+            return;
+        }
         if ((_effectiveBplcon0 & 0x0800) == 0)
         {
             var first = RenderDualLowResPixel(line, x, pair >> 6, machine);
@@ -790,7 +817,8 @@ internal sealed partial class LightweightVideo
         int firstPlayfield,
         int secondPlayfield,
         LightweightA500Machine machine,
-        bool wide)
+        bool wide,
+        bool planeFiveColor)
     {
         var secondX = x + 1;
         var firstBlanked = x < VisibleRasterXStart;
@@ -801,6 +829,11 @@ internal sealed partial class LightweightVideo
             secondX >= _horizontalWindowStart && secondX < _horizontalWindowStop;
         var firstOutput = firstInWindow ? firstPlayfield : 0;
         var secondOutput = secondInWindow ? secondPlayfield : 0;
+        if (planeFiveColor)
+        {
+            firstOutput = SelectPlaneFiveColor(firstOutput);
+            secondOutput = SelectPlaneFiveColor(secondOutput);
+        }
         var firstSpriteEligible = !firstBlanked && firstInWindow;
         var secondSpriteEligible = !secondBlanked && secondInWindow;
         var spriteOutputEnabled = _renderLineSpriteOutputEnabled;
@@ -864,9 +897,16 @@ internal sealed partial class LightweightVideo
         var line = _renderLine;
         _renderLineVerticallyBlanked =
             line < VisibleRasterYStart || line >= VisibleRasterYStop;
-        _renderLineVerticallyInWindow =
-            line >= _verticalWindowStart && line < _verticalWindowStop;
         _renderLineSpriteOutputEnabled = IsSpriteOutputEnabled(line);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void CompareOcsVerticalWindow(int fieldLines)
+    {
+        // The render cursor trails Agnus, including the last pixels of a line.
+        _renderLineVerticallyInWindow = _renderLine < fieldLines - 1 &&
+            LightweightDisplayWindow.CompareVertical(
+                _renderLine, _verticalWindowStart, _verticalWindowStop, _renderLineVerticallyInWindow);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -990,6 +1030,20 @@ internal sealed partial class LightweightVideo
         _effectiveScrolls = scrolls;
     }
 
+    private void UpdateLowResColorMode()
+    {
+        if ((_effectiveBplcon0 & 0x0C00) != 0)
+            _lowResColorMode = LowResColorMode.HamOrDual;
+        else if (!_aga && _effectivePlaneCount >= 5 && (_effectiveBplcon2 & 0x0038) >= 0x0028)
+            _lowResColorMode = LowResColorMode.PlaneFiveColor;
+        else
+            _lowResColorMode = LowResColorMode.Normal;
+    }
+
+    // OCS/ECS invalid PF2 priority makes plane five select COLOR16 by itself.
+    // The raw bitplane code still drives sprite opacity and collision detection.
+    private static int SelectPlaneFiveColor(int code) => (code & 16) != 0 ? 16 : code;
+
     private void UpdateWindowBounds()
     {
         if (_ecsDisplay)
@@ -1002,16 +1056,8 @@ internal sealed partial class LightweightVideo
             _verticalWindowStop = window.VerticalStop;
             return;
         }
-        _verticalWindowStart = (_effectiveDiwStart >> 8) & 0x00FF;
-        _verticalWindowStop = (_effectiveDiwStop >> 8) & 0x00FF;
-        if (_verticalWindowStop < 0x80)
-        {
-            _verticalWindowStop += 0x100;
-        }
-        if (_verticalWindowStop <= _verticalWindowStart)
-        {
-            _verticalWindowStop += 0x100;
-        }
+        _verticalWindowStart = _effectiveDiwStart >> 8;
+        _verticalWindowStop = LightweightDisplayWindow.DecodeOcsVerticalStop(_effectiveDiwStop);
     }
 
     // Denise compares $1C6 and $1C7 before rollover, beyond the output buffer.

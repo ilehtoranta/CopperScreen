@@ -1,4 +1,55 @@
-# Lightweight A500 issues and limitations
+# A500 issues and limitations
+
+The [1824 Overture closing-screen investigation](#1824-overture-closing-screen)
+traces the blank ending under the 1 MiB Chip RAM profile to the demo’s
+depacker overlapping its AmigaDOS task stack. The local ADF repair moves
+the stack clear of the unpacked image.
+
+The [Expiration cube investigation](#expiration-cube-vblblitter-race) reproduces
+a race in the demo between its foreground blitter wait and its vertical blank
+handler. The one-shot wait retry was a diagnostic control.
+
+The [Planet Rocklobster polygon follow-up](PLANET_ROCKLOBSTER_POLYGONS_2026-12-04.md)
+identifies an indexed `MOVE.W` destination timing defect in the shared CPU.
+The correction, published in Copper68k **1.5.27**, reproduces both reported polygon images
+and 370/381 dense reference images; eleven dense polygon images remain open.
+That revision completes the full demo with 119/120 standard reference images
+exact. See its [release validation](COPPER68K_1_5_27_RELEASE_2026-12-04.md) and
+the report for remaining unqualified physical bus phases.
+The [remaining raster investigation](PLANET_ROCKLOBSTER_RASTER_2026-12-05.md)
+reproduces all 2,198 residual pixels through measured CPU palette-write timing.
+The [earlier timing follow-up](PLANET_ROCKLOBSTER_EARLIER_TIMING_2026-12-05.md)
+locates the three-tick scene lead in the preceding effect's computed exit deadline.
+A smaller matched-framework CIA phase offset is already present after music startup
+and stays stable through the tempo changes. Diagnostic deadline/scene and timer
+controls reach 379/381, with one original and one newly unmatched image. Their earlier
+execution origin remains open; no additional hardware timing adjustment is established.
+The [startup trace](PLANET_ROCKLOBSTER_STARTUP_TIMING_2026-12-05.md) follows the
+scene lead back through City and City fade. A separate boot-time CIA-B TOD
+rollover leaves EXT pending in WinUAE, adding a callback at music enable.
+The 222-clock phase difference first appears when pairing timer-driven music
+callbacks by player tick. Physical rollover qualification remains open.
+The [City handoff trace](PLANET_ROCKLOBSTER_CITY_HANDOFF_2026-12-05.md) places
+the lead before City loads. Voxel adds two ticks at its foreground exit
+poll, and the last three track reads narrow the inherited lead. A controlled
+City load at the reference framework tick reaches its City entry bracket.
+The [Voxel exit trace](PLANET_ROCKLOBSTER_VOXEL_EXIT_2026-12-05.md) verifies
+the actual compare reads and the different foreground pass counts. It places
+the first large phase separation at a music IRQ and the following queued
+blit opportunity. Controls for the initial music phase leave both exit
+counts intact. The [queue timing follow-up](PLANET_ROCKLOBSTER_VOXEL_QUEUE_TIMING_2026-12-05.md)
+pairs the music by callback and Voxel interrupt count. The first large phase
+split then occurs before either music callback, when a busy poll skips the
+third queued blit for one render column. Advancing that job changes the first
+threshold poll while leaving the final 1,201 versus 1,203 counts intact.
+The isolated CPU and B+C+D replay agrees at the same launch beam. The
+[initial-clear trace](PLANET_ROCKLOBSTER_VOXEL_CLEAR_TIMING_2026-12-05.md)
+identifies MC68000 immediate-tail and word address-arithmetic bus timing
+defects. With the corrected development CPU package and matched clear
+launch, all CPU and destination slots agree through the first queued
+blit. The normal patched replay exits Voxel after 304 passes at 1,203.
+CopperScreen now pins Copper68k **1.5.28**. The [public-package replay](COPPER68K_1_5_28_RELEASE_2026-12-05.md)
+matches all 5,080 fields of the qualified Voxel replay.
 
 Updated 2026-09-19 for accepted `67c13f6`, the current OCS gap audit and the
 ERSY optimization follow-up, accepted on 2026-09-19 with a scoped hires
@@ -110,6 +161,157 @@ later bus work finishes. Correcting those waits in the diagnostic
 preserves the 490-clock difference. Limiting prefetch to the first
 successor longword during word multiply keeps tick 2529 clear and plays
 four samples early per channel at tick 2526.
+The [ERSY and Paula trace](CD32.md#boot-raster-phase-and-the-early-stereo-pair-at-tick-2526)
+ties the early playback to the preceding ring words reaching Paula
+before its reads. Earlier Kickstart ERSY release shifts the DMA slots
+before audio starts. Restoring the control phase in a diagnostic keeps
+tick 2529 clear and still plays three samples early at tick 2526.
+The [Kickstart beam polling trace](CD32.md#beam-polling-before-the-cia-countdown)
+locates 2,287 excess clocks before CIA setup. Accounting for the VHPOSR
+read and cached branch overlap reduces this to 55 clocks, with the CIA
+countdown already within 28 clocks of WinUAE. The change shifts downstream
+DMA deadlines and still fails the stereo checks at ticks 2529 and 2535.
+The [sector acknowledgement trace](CD32.md#sector-acknowledgement-before-the-decoder)
+places both delays before the decoder, during vertical-blank work.
+The [CD32 TOD trace](CD32.md#cia-time-of-day-clocks-during-external-sync)
+also shows that stopping both CIA TOD clocks with the beam makes
+Kickstart select the longer timer.device E-clock routine. Restoring
+the strobes changes the boot read schedule with the published CPU.
+The [sector phase trace](CD32.md#sector-phase-with-the-tod-clocks-running)
+finds that the ROM acknowledges LBA 2102 before vertical blank.
+Exec then runs `input.device` during the decoder's DMA window.
+The experimental sector timing changes still miss the stereo
+reference at one or more ticks.
+The [input timer trace](CD32.md#input-timer-rearm-during-cd32-boot)
+locates the phase change at boot, when `input.device` waits on
+the CD32 boot UI semaphore and then calls `WaitTOF` before
+submitting its next E-clock timer request.
+The [boot UI trace](CD32.md#boot-ui-semaphore-and-the-flipper-exit)
+ties the later intro to the `Flipper` task's three-field signal
+polling interval. WinUAE observes the same interval. The shorter
+CopperScreen control handoff depends on the earlier animation phase.
+The [tick 2526 deadline trace](CD32.md#tick-2526-deadline-with-the-flipper-phase-fixed)
+confirms that both DMA requests were pending before horizontal sync.
+The writes miss the reads by 82 and 94 clocks. The uninterrupted
+decoder loop is already slightly faster than the matching WinUAE
+trace, leaving startup and interrupt placement to account for
+the missed deadline.
+The [CIA-A Timer B trace](CD32.md#cia-a-timer-b-at-tick-2526) confirms
+that the stock interrupt suspends the decoder before Paula's reads.
+WinUAE services Timer B later in the same field. The reload
+correction preserves the four Flipper milestones and leaves the
+stereo gap. Reproducing WinUAE's late interrupt phase in a
+diagnostic makes the cue begin early in both channels. The
+Timer B rollover also takes a longer Kickstart vector in CopperScreen.
+The [early-cue trace](CD32.md#why-the-winuae-timer-b-phase-plays-the-cue-early)
+identifies three preceding word pairs that Paula fetches before the
+intended onset. Moving LBA 2081's DMA earlier leaves the nine early
+samples if the interrupt stays late. Moving its interrupt with the
+transfer stalls the decoder long enough to miss 96 samples per channel.
+The [full LBA 2081 pause trace](CD32.md#lba-2081-interrupt-through-decoder-resume)
+measures 12,878 clocks in CopperScreen and 9,024 in WinUAE.
+Most of the excess precedes the payload copy or lies in the
+dispatch back to the decoder. The final exception return takes
+26 clocks in both traces. The current decoder entry leaves
+insufficient time even with the reference interrupt duration.
+The [decoder entry trace](CD32.md#decoder-entry-after-the-lba-2081-command)
+puts the 23-line difference before the staging copy. In the
+line-24 WinUAE run, the ROM has already armed the read at vertical
+blank. CopperScreen is still processing the command and its
+response. Advancing only the ROM command path preserves the
+Flipper timestamps and makes the cue play early, while a faster
+transmit trial moves response interrupts into the movie task.
+The [cached-sector trace](CD32.md#cached-sectors-before-the-lba-2081-arm)
+follows the arm back to the preceding video return. Stock CopperScreen
+enters the 32 KiB read 67 scanlines later, crosses vertical blank
+before the first cached copy and takes 19,258 extra clocks between
+the first and last copy entries. Accelerating this ROM path alone
+leaves the first sector arrival fixed and plays the cue early.
+The [preceding video trace](CD32.md#vertical-blank-preemption-in-the-preceding-video-decode)
+attributes 18,302 clocks to the longer vertical-blank pause. The
+E-clock request is due in CopperScreen and Exec dispatches
+`input.device`. The matched WinUAE deadline is still in the future.
+Moving the wakeup by one field makes the video return earlier and
+puts `input.device` in the following cached copy burst.
+The [input phase trace](CD32.md#input-timer-phase-from-boot-to-the-intro)
+finds seven fields between E-clock requests in both emulators through
+the intro. The phase differs from the first movie requests and varies
+across cold WinUAE boots with different movie start fields.
+The [early interrupt timing trace](CD32.md#timing-of-the-earlier-lba-2081-interrupt)
+locates 2,624 of the 3,812 excess clocks before the sector copy and
+972 after it. CopperScreen and WinUAE execute the same interrupt
+and worker path through the start of the copy.
+The [shortened interrupt trace](CD32.md#remaining-timing-in-the-shortened-lba-2081-interrupt)
+locates the remaining 1,338 clocks in the worker, payload transfer,
+and movie task dispatch. The sampled arithmetic and register-restore
+intervals account for part of the remaining pre-copy time.
+The [combined interrupt trace](CD32.md#the-932-clock-residual-after-combining-the-timing-trials)
+places the largest remaining interval before the copy and records
+distinct costs in the CD worker, transfer loop, and decoder return.
+The [Paula deadline trace](CD32.md#decoder-writes-at-the-tick-2526-paula-deadline)
+measures both CPU interruptions, compares the decoder at the same
+instruction boundaries and establishes the write margin on stock NTSC.
+The [ROM timing trials from reset](CD32.md#five-clock-rom-timing-from-reset)
+move the first boot read and Flipper's shutdown handoff, and
+regress the stereo comparison beyond tick 2526.
+The [stock Timer B budget](CD32.md#stock-timer-b-interrupt-budget-at-tick-2526)
+measures the 192- and 188-clock misses against accepted Paula
+requests and records the common timer.device prefix before the
+guest interrupt paths diverge.
+The [rollover vector trace](CD32.md#timer-b-rollover-vector-selection)
+connects the longer path to the held-beam CIA-A TOD probe and
+records the shared selection of the rollover and vertical-blank
+vectors in both emulators.
+The [Chip RAM grant trace](CD32.md#chip-ram-grants-after-the-shorter-timer-b-rollover)
+shows both decoder stores arriving after Paula's fetches even
+before bitplane DMA adds another 16 clocks to the right store.
+The [matched decoder checkpoints](CD32.md#decoder-progress-before-the-tick-2526-stores)
+measure the smaller budget from decoder entry to Paula's fetch
+and locate 446 clocks of the remaining delay across the
+transition into active display DMA.
+The [CD worker timing trace](CD32.md#cd-worker-timing-before-decoder-entry-at-tick-2526)
+follows the video return through the LBA 2081 arm in one WinUAE
+run. The work between cached-sector payloads accounts for 16,066
+of the approximately 19,000 extra clocks in that copy burst.
+The [inter-copy bus budget](CD32.md#bus-budget-between-cached-sector-copies)
+accounts for the ROM refills, Chip RAM grants and register
+writes across all 13 intervals. The nominal ROM transfer
+difference accounts for 9,880 clocks at the same refill count.
+The [remaining inter-copy trace](CD32.md#the-6104-clock-inter-copy-remainder)
+measures 2,356 excess clocks in six intervals with no bitplane or
+Copper waits. Posted payload stores occupy the first 30 clocks of
+the apparent register restore in the matched LBA 2073 interval.
+The [LBA 2069 Timer B trace](CD32.md#cia-a-timer-b-and-the-lba-2069-copy)
+places the extra interrupt in the gap between LBA 2069 and 2070
+after two CPU trials move the copy burst into the next NTSC field.
+The [stock write deadline trace](CD32.md#stock-paula-fetch-and-decoder-write-deadlines)
+places the two low-byte CPU requests 191 and 188 clocks after
+the first Paula fetches. Neither request waits on another DMA owner.
+The [full Timer B service trace](CD32.md#full-timer-b-interrupt-service-and-return)
+finds the same rollover vector in WinUAE and CopperScreen, with
+640 extra clocks across 111 shared instruction intervals and a
+148-clock Exec reschedule check on the CopperScreen path.
+The [matched bus activity](CD32.md#bus-activity-in-the-640-clock-matched-difference)
+accounts for 1,149 clocks of serialized transfers and 265 clocks outside
+transfers. It groups the prologue's posted stack writes with the following
+ROM fetch so those writes can be traced across the instruction boundary.
+The [ROM fill trace](CD32.md#rom-longword-fills-in-the-445-clock-estimate)
+counts 89 complete aligned fills in the matched intervals and identifies
+the Chip RAM trampoline that displaces two ROM cache lines.
+The [Flipper startup trace](CD32.md#the-earlier-flipper-handoff-starts-in-the-kickstart-checksum)
+finds the first large timing shift in the cache-disabled Kickstart checksum.
+The eight-field lead is present by the first Flipper signal.
+The [cache-enabled startup trace](CD32.md#from-the-cache-enable-to-flippers-five-field-advance)
+preserves the checksum and finds the first timing difference immediately
+after cache enable. The CD and UI phases move early enough for the stop
+request to miss Flipper's current signal check.
+The [queued ROM trace](CD32.md#why-the-younger-fetch-rule-recovers-zero-clocks-at-tick-2526)
+finds zero eligible younger-fetch waits in the Timer B handler.
+The [decoder return and grant trace](CD32.md#decoder-return-and-chip-ram-grants-after-the-eor-credit)
+places the first Paula reads during the preceding byte's stack return.
+Both final writes reach arbitration after the corresponding Paula fetch.
+The [matched decoder block trace](CD32.md#decoder-entry-sets-the-preceding-rts-phase)
+places most of the preceding return's phase difference before decoder entry.
 The [OCS completion record](OCS_COMPLETION.md) retains earlier evidence and scoped
 performance exceptions. Scope is the [supported PAL A500 profiles with OCS/ECS Denise](../../CopperMod.Amiga.Lightweight/README.md).
 This is a focused follow-up register, not an exhaustive emulator conformance audit.
@@ -165,6 +367,77 @@ The [ECS-required media replay](ECS_REQUIRED_MEDIA_2026-10-01.md) covers Final
 Fight: Enhanced — Final Edition's opening level, 2 MiB Chip RAM and ECS border
 blanking with matching normal/scalar captures and OCS Denise/1 MiB controls.
 Third-party SuperHires/programmable-raster coverage remains open.
+The 8373 SuperHires output path decodes palette pairs (0, 2) and (1, 3),
+combines hires sprite samples per four-pixel group, and clocks collision
+inputs at lores speed. Sprites 4–7 retain lores collision timing with their
+color output disabled. The diagnostics cover the four-pixel order, sprite
+priority and attachment, and CLXDAT sampling. Exact priority and collision
+edges on a physical 8373 remain open. The
+[WinUAE SuperHires research](https://github.com/tonioni/WinUAE/commit/24abfe8cb8458ab29103c23d2c1d7ccf7facd5e5)
+reports possible temperature sensitivity in collision timing.
+
+The [native ECS sprite probe](../../scripts/probes/EcsDisplay/README.md#superhires-sprites-and-clxdat)
+initially differed from WinUAE 6.1 beta 25 at six pixels across the
+behind-playfield and invisible sprite 4 cases, and at CLXDAT bit 0 in three
+cases. The 8373 path now clears playfield codes from raw sprite occupancy,
+including masked and invisible sprites. The palette and the
+playfield-to-playfield latch use the cleared codes. Sprite-to-playfield
+collisions use the original first playfield code. The same fixture now
+matches all 474,320 shared RGB pixels and all 32 guest CLXDAT words against
+beta 25. Physical 8373 comparison of these cases remains open.
+[Reference composition and collision sampling](https://github.com/tonioni/WinUAE/blob/334f090bcd189151867a604d836418f806d9135b/drawing.cpp#L4800-L4890)
+
+Attachment on either hires sample selects the four-pixel group's palette
+input. The mixed-pair diagnostic places an unattached pair on the left
+sample and toggles attachment on the right, checking both decoded colors.
+This edge follows the emulator reference and still needs a physical capture.
+[Reference attachment and palette selection](https://github.com/tonioni/WinUAE/blob/334f090bcd189151867a604d836418f806d9135b/drawing.cpp#L4759-L4832)
+
+The extended PAL SuperHires floppy exposed a missed ECS DDF hard-start edge.
+With `BPLEN` clear at horizontal `$18`, the inactive bitplane scheduler
+could miss the release. Setting `BPLEN` before `DDFSTRT` then left the first
+test line unfetched. Lightweight now schedules the release independently of
+`BPLEN` and retains the existing fetch start at `DDFSTRT`. The focused
+diagnostic enables DMA at `$20` and checks the first output at `$3A` with
+`DDFSTRT=$38`. With the original Copper schedule, all 474,320 shared RGB
+pixels and all 54 saved CLXDAT reads match WinUAE 6.1 beta 25 in both
+Lightweight interpreter paths. Physical ECS timing remains unverified.
+Evidence is retained under `artifacts/ecs-superhires-pal-ddf-release-2026-12-06`.
+[WinUAE ECS hard-limit handling](https://github.com/tonioni/WinUAE/blob/334f090bcd189151867a604d836418f806d9135b/custom.cpp#L9129-L9144)
+
+The [PAL ECS live-scroll probe](../../scripts/probes/EcsDisplay/README.md#mid-scanline-superhires-scroll-writes)
+compares timed Copper writes to `BPLCON1` with DPF clear and set. The writes
+requested at horizontal `$44` leave the DMA stripe unchanged and affect
+both manual reloads. The `$6E` writes affect the second reload only, and the
+reset case restores its zero-scroll pattern. Lightweight and WinUAE 6.1
+beta 25 agree on the RGB output and 122 CLXDAT reads from 61 rows.
+The Copper writes land at CCK 105 and 121 respectively in Lightweight
+beam coordinates after alignment. Physical 8373 verification remains open.
+
+The 8373 SuperHires renderer now applies the STRLONG output phase. An NTSC
+long line delays the composed output by one lores sample, including the
+last CCKs rendered after the beam has advanced to the next line. The
+diagnostic covers the phase reversal across fields, LOLDIS, and programmable
+228-CCK lines. Both field phases of the programmed NTSC probe match the
+shared raster from cycle-exact WinUAE 6.1 beta 25 using the same integer
+raster origin for both fields. [Reference output timing](https://github.com/tonioni/WinUAE/blob/334f090bcd189151867a604d836418f806d9135b/genlinetoscr.cpp#L729-L750)
+
+The Lisa manual-data probe uses the PAL A1200 profile, an original reset ROM,
+and a Copper list with bitplane and sprite DMA off. The pinned WinUAE 6.1
+beta 26 capture and Lightweight agree on 64 sampled lores pixels in each
+of ten cases, covering all four manual load formats via Copper writes and
+a 64-bit to 16-bit to 64-bit switch during both kinds of output. The sprite
+switch drops the bits that reach the shifter link while it is closed. In
+the probed bitplane case, the loaded group finishes with the width selected
+by its BPL1DAT write. Separate diagnostics drive CPU word writes to BPL1DAT
+and SPR0DATA at each mode. The comparison and probe sources are retained
+under `artifacts/lisa-fmode-2026-12-06`. Physical Lisa comparison remains
+open for bitplane mode-switch edge timing, sprite transitions across blanking,
+and the residue source when other DMA masters share the write interval.
+[Load format research](https://github.com/tonioni/WinUAE/commit/695cee064f91bbb8a76fc52a36bb97a69080ef66) ·
+[Shifter research](https://github.com/tonioni/WinUAE/commit/bf48850c112da3669827a1919f89bc0962164f28) ·
+[Engine diagnostics](../../CopperMod.Amiga.Lightweight.Tests/LightweightAgaFmodeTests.cs)
+
 The [supplied-game follow-up](AGA_GAMEPLAY_2026-10-02.md) verifies bounded native
 UFO: Enemy Unknown strategy gameplay on the stock PAL A1200 profile: new game,
 difficulty selection, base placement/naming, advancing Geoscape and interception
@@ -241,7 +514,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-DISK-001 | Request sampling / slots | OCS read grant positions measured; coincident edges OPEN | Stable read occupancies of one, two and three request the last one, two and three slots on the line. Six phase cases cover deferred arrivals and exact grants. Capture FIFO arrivals coincident with the H1 sample and DMA enables on hardware. ECS and write request sampling remain open. See [Paula bus capture](https://www.techtravels.org/2026/08/from-flux-to-filenames-335ms-inside-paula/). |
 | LWA-DISK-002 | Final word / completion IRQ | OCS final disk slot verified against WinUAE | Knin Peaks confirms the early completion case. Physical interrupt propagation and ECS slot timing remain open. |
 | LWA-DISK-003 | Cancel / rearm | Unverified; OPEN | Check accepted transfers across cancellation/disable/rearm. |
-| LWA-DISK-004 | Non-WORDSYNC alignment | Unverified; OPEN | Vary start strobe across all bit positions. |
+| LWA-DISK-004 | Non-WORDSYNC alignment | Partial receive word retained; physical phase OPEN | Vary the start strobe across all bit positions and measure the receiver through drive transitions. |
 | LWA-DISK-005 | Partial words / drive transitions | Unverified; OPEN | Investigate a transition-related read failure. |
 | LWA-DISK-006 | DMAON readback | Active-latch correction implemented; physical phases OPEN | First-strobe/completion status and zero-length sync gating have focused coverage; see [disk control edges](DISK_CONTROL_EDGES.md). |
 | LWA-DISK-007 | Sync / byte status / reset | Unverified; OPEN | Obtain reset and coincident-write expectations. |
@@ -262,7 +535,7 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-CPU-011 | Stock AGA 68EC020 interrupt recognition | VERTB polling verified against WinUAE | Prepare the pending interrupt after the pin is stable and enter after the next instruction boundary. The synthetic poll and original Alien Breed 3D fade and first room pass. Physical 14 MHz sampling and mask-transition cases remain open. See [the game and probe evidence](CHALLENGING_GAMES.md#alien-breed-3d). |
 | LWA-AUDIO-004 | CPU-fed word after DMAOFF | Fixed bounded transition | Queued AUDxDAT now survives the last DMA word and raises its manual-playback IRQ. Four discriminating channel/byte-phase cases and Thunderbolt gameplay pass. Exact physical interrupt phase remains within the audio uncertainties above. |
 | LWA-MEM-001 | True Fast RAM | Implemented; bounded native validation | Optional 512 KiB–8 MiB Zorro II RAM, guest Autoconfig, CPU-only mapping, settings and runner support. Published CPU `.54` includes `.53`'s PC-indexed LEA and the subsequent [020/EC020 native allocation and OFS proof](COPPERHDF_020_2026-09-27.md). See [initial evidence and limits](FAST_RAM_2026-09-27.md). Virtual Zorro III RAM up to 1 GiB is now available with full 32-bit CPUs on A500 and A1200; see [CPU/memory upgrade verification](CPU_MEMORY_UPGRADES.md). Physical accelerator-local topology remains unmodeled. |
-| LWA-MEM-002 | Explicit Agnus / configurable Chip RAM | Implemented; native boot and bounded DMA validation | PAL 8371 / 512 KiB, 8372A / 512 KiB or 1 MiB, and 8375 part 318069-10 / 1 or 2 MiB; larger Chip layouts use no slow bank. Native KS 3.1 discovers correct memory and boots/writes/reopens seven configurations. KS 1.3 OFS controls and unchanged default captures pass; see [evidence](AGNUS_CHIP_RAM_2026-10-01.md). ECS display and DOFF are implemented in the [subsequent record](ECS_DISPLAY_2026-10-01.md). Electrical unfitted-bank readback and revision-specific 8372A internal A20 rollover remain unverified. Generic unspecified ECS profiles remain unavailable. |
+| LWA-MEM-002 | Explicit Agnus / configurable Chip RAM | Implemented; native boot and bounded DMA validation | PAL 8371 / 512 KiB, 8372A / 512 KiB or 1 MiB, and 8375 part 318069-10 / 1 or 2 MiB. The 8372A with 1 MiB Chip RAM also supports 512 KiB of CPU-visible Slow RAM at `$C00000`. Native KS 3.1 discovers correct memory and boots/writes/reopens seven configurations from the original qualification. KS 1.3 OFS controls and unchanged default captures pass; see [evidence](AGNUS_CHIP_RAM_2026-10-01.md). ECS display and DOFF are implemented in the [subsequent record](ECS_DISPLAY_2026-10-01.md). Electrical unfitted-bank readback and revision-specific 8372A internal A20 rollover remain unverified. Generic unspecified ECS profiles remain unavailable. |
 | LWA-ECS-001 | ECS display | Implemented; bounded native and diagnostic coverage | Explicit 8373, SuperHires palette/sprites/DMA, DIWHIGH, programmable blank/sync/beam, DOFF and safe host resizing. Native stock PAL SuperHires (progressive/interlaced), guest-programmed NTSC SuperHires, HD boot/write/reopen and programmed 640x480 have evidence. Stock NTSC/VGA monitor launchers are absent from supplied media; analog genlock, A2024 and broad silicon-edge coverage remain outside this record. See [ECS evidence](ECS_DISPLAY_2026-10-01.md). |
 | LWA-AGA-001 | Alien Breed 3D II completed-raster intermittence | Observed; cause and continuous visual stability OPEN | The 2 MiB opening level responds to movement, turning and firing. Some completed rasters omit most of the viewport or HUD in both modes; field 70,000 has the scene/HUD, while 69,500 and 72,000 are incomplete. Retain the original captures and establish guest/Copper/window/IRQ ordering against an independent reference before changing timing. See [bounded gameplay evidence](AGA_GAMEPLAY_2026-10-02.md). |
 | LWA-AGA-002 | Kick Off 3 completed-raster intermittence | Historical cause OPEN; current bounded Practice replay stable | The [October 3 replay](AGA_ADDITIONAL_MEDIA_FIXES_2026-10-03.md) showed Practice at field 9,500 and mostly blank output at 12,000. Its original input/captures are unavailable. The [October 8 investigation](KICK_OFF_3_BLANK_FIELDS_2026-10-08.md), using current source and Copper68k 1.5.3, confirms guest palette blanking for 11 transition fields followed by visible Practice through field 15,000; all 907 capture files match the production scalar runner. WinUAE also renders Practice, without field alignment. No engine timing change was made; changed input/build prevent attribution of the historical observation to a specific fix. Football gameplay remains unverified. |
@@ -273,8 +546,8 @@ its branch-local LWA-NATIVE-011 label collided with Nitro's existing mainline ID
 | LWA-VIDEO-006 | Sprite sequencing edges | Vertical match and partial field reload repaired | The Superfrog and Worms fixes cover early blanking, direct-position writes and fixed slot allocation. Interference verifies the vertical DMA latch and individual POS/CTL transfers. Physical timing around simultaneous writes and DMA arbitration remains open. |
 | LWA-VIDEO-008 | Dual-playfield edges | OCS/ECS dual HAM and priority codes 5–7 modeled. Lisa priority codes 5–7 have pixel tests and priority 7 has native game coverage. Physical phases OPEN. | See [nonstandard OCS modes](NONSTANDARD_OCS.md) and [Lisa priority verification](#lisa-dual-playfield-priorities-57). |
 | LWA-COPPER-001 | WAIT wake-up under bitplane DMA | Confirmed early colour write; repaired 2026-09-18 | WAIT wake-up now yields to higher-priority DMA. Six-plane Beast border starts at x288 instead of x272; see the [native record](../NATIVE_VALIDATION.md#copper-wait-wake-up-correction-2026-09-18). Other undocumented control-state edges remain unverified. |
-| LWA-CIA-001 | Board TOD pulse phase | Unverified; OPEN | Obtain board pulse-to-counter/IRQ evidence. |
-| LWA-CIA-002 | TOD comparator / reset | Unverified; OPEN | Establish write-trigger and latch/reset behavior. |
+| LWA-CIA-001 | Board TOD pulse phase | Fixed PAL A500 timing calibrated. OPEN | Measure exact pin, counter and interrupt phases across revisions and raster modes. |
+| LWA-CIA-002 | TOD comparator / reset | A500 CIA-B rollover verified and repaired. Write-trigger and latch/reset edges OPEN. | See [TOD comparator, writes and reset](#lwa-cia-002--tod-comparator-writes-and-reset). |
 | LWA-CIA-003 | CIA-to-Paula synchronization | Lost held IRQ repaired; sub-CCK edges OPEN | Obtain acknowledgement/INTREQR/IPL phase evidence. |
 | LWA-IRQ-001 | Paula software request bit 14 | Implemented; bounded propagation | Software INTREQ bit 14 latches, reads back, acknowledges and asserts IPL6 under the existing master gate and one-CCK visibility model. Enabling the master alone creates no request; ordinary hardware source scheduling is unchanged. Four discriminating tests cover the latch, gate, delayed Copper set/clear and stopped-CPU wakeup. Brian's title input handler now runs. Physical propagation remains unverified; see [evidence](BRIAN_THE_LION_2026-10-03.md). |
 | LWA-INPUT-001 | Keyboard startup / resync | Digital protocol implemented; MCU/electrical detail OPEN | See [keyboard/CIA record](KEYBOARD_CIA.md); verify physical scan/reset timing. |
@@ -315,7 +588,7 @@ completeness claim; undocumented combinations are separate from ordinary mode su
 | --- | --- |
 | Beam and synchronization | VHPOSW and VPOSW beam repositioning beyond LOF; external genlock source/pulse qualification and physical display synchronization. ERSY absent-source hold/recovery is implemented as a bounded first slice; see LWA-VIDEO-009. |
 | Nonstandard display and blitter modes | HAM/BPU combinations and priority codes 5–7 have a bounded display implementation. Line mode supports widths above two with all four channels disabled. Width one and other nonstandard combinations remain rejected. See [the investigation](NONSTANDARD_OCS.md). |
-| Disk-controller edge behavior | Active DSKLEN reprogramming without cancellation, WORDSYNC changes while waiting for first sync, FIFO overrun behavior and simultaneous selected read streams. Preserved-track writes and fully physical write splices/precompensation are absent. |
+| Disk-controller edge behavior | Active DSKLEN reprogramming without cancellation, WORDSYNC changes while waiting for first sync, FIFO overrun behavior and physical pulse overlap on the shared read line. Preserved-track writes and fully physical write splices/precompensation are absent. |
 | A500 board I/O | Digital keyboard startup/recovery, physical key state/reset chord, CIA serial/CNT and timer-port modes are implemented. MCU scan/debounce, reset electrical timing and CIA silicon pipelines remain unverified. Host parallel transports remain separate. |
 | Undocumented bus data | The 227-CCK wrap-dummy bus-data case remains explicitly unsupported. |
 
@@ -1641,6 +1914,105 @@ solution build passes on Copper68k 1.5.24, and 1,729 engine diagnostics
 pass with seven optional diagnostics skipped. Evidence is under
 `current-50239ab-audio-window/aligned-spindle/line-zero/`.
 
+#### Rampage long-immediate register timing under DMA contention
+
+For `ORI.L`, `ANDI.L` and `EORI.L` to a data register, the MC68000
+executes four internal CPU clocks after the final instruction refill.
+`CMPI.L` to a data register executes two. The timed interpreter now
+measures those clocks from the refill's retirement, including DMA waits.
+The focused regressions exercise scalar and both planned dispatchers
+and the batched entry point. The published 1.5.27 source fails 14 cases
+with the contended refill. The corrected source passes all 23 cases.
+[Copper68k change](https://github.com/ilehtoranta/CopperMod/commit/e6bd9efe307ad75641a5d61893f242d692c86ab1) ·
+[WinUAE ORI.L](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L847-L884) ·
+[WinUAE CMPI.L](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L10950-L10986).
+
+In Rampage field 174, the refill at raster 178, CCK 19, is followed by
+the fetch of `$02C1D8` at CCK 23, matching WinUAE. The published
+build fetches it at CCK 22. All 28,923 CPU transfers in this field
+now occur in the same slots as WinUAE, with eleven differing values
+from reads of write-only blitter modulo registers. In field 175, both
+traces first see IPL1 at raster 0, CCK 10. CopperScreen takes the
+interrupt after the contended refill from `SUB.W D4,D2`, stacking
+`$02C082`. WinUAE executes the following subtract and stacks `$02C084`.
+The next standalone regression reproduces the late sample with byte
+and word register arithmetic across dispatch modes. A separate local
+trial moves the sample before the contended refill and matches all
+26,879 CPU transfer slots in field 175, with seven differing readbacks
+from write-only blitter modulo registers.
+
+With `1.5.28-dev.immediate-tail.1` and the published 1.5.27 control,
+Rampage reaches the credits at field 38,028. All 838 paired images and
+all 433 shared-viewport WinUAE images match at the same fields. The
+1,033,645 stereo samples and field markers in the soundtrack transition
+window match between the two native runs. The 961-sample change in lag
+across the quiet passage remains. Over the full run, 189,370 of
+36,563,864 stereo sample values differ between the native runs.
+
+Hardwired completes all 42,000 fields to the silent `$03D308` ending,
+with all 13 paired images matching. Its PCM values change in 2,628,688
+of 40,382,634 stereo frames, while all PCM field markers and the measured
+lag in 71 closely matching WinUAE audio windows agree between both builds.
+Flexible Zoom completes all 128 angles and returns to the selector.
+All 1,916 paired images match. At the seven-field reference offset there
+are 451 of 451 dense and 232 of 233 extended WinUAE grid matches. The
+last differing reference image corresponds to a field after the native
+exit click.
+
+The production Release solution builds with its published 1.5.27 pin.
+The development package passes 1,187 CPU behavior and MC68010 tests and
+1,737 engine diagnostics, with seven optional engine tests skipped.
+The published build passes 368 host, 494 desktop and 186 disk tests,
+with 87 optional host and desktop tests skipped. Evidence is under
+`current-50239ab-audio-window/aligned-spindle/line-zero/on-1527/`.
+
+#### Rampage IPL sampling during register arithmetic
+
+MC68000 byte and word `OR`, `SUB`, `CMP`, `EOR`, `AND` and `ADD`
+with data-register operands sample IPL when the queued successor is
+selected, before the final refill can stall on DMA. All 48 focused
+cases reproduce a late sample on the preceding CPU source and pass
+with the correction. They cover scalar and planned dispatch and
+both operand sizes.
+[Copper68k change](https://github.com/ilehtoranta/CopperMod/commit/a817bf948b99f529a5945761c040af0978d5d2e6) ·
+[WinUAE SUB.W timing](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L60062-L60089).
+
+In Rampage field 175, IPL1 arrives at raster 0 CCK 10. `SUB.W D4,D2`
+polls before IPL1 meets the setup interval and refills at CCK 22. The
+following `SUB.W D5,D1` refills at CCK 24 and recognizes IPL1. The
+interrupt stacks `$02C084` at CCK 30, matching WinUAE. All 26,879 CPU
+transfer slots in the field agree, with seven write-only modulo
+readback values still different. In the next field, all 12,117
+captured transfers agree. WinUAE's debugger fails at raster 278,
+leaving one uncaptured raster between the two matching windows.
+
+Field 177 matches its first 16,402 transfers. The following fetch
+at `$02BF2E`, after `CMP.L A0,D2` and during the untaken `BLT.B`,
+occurs at raster 301 CCK 5 natively and CCK 7 in WinUAE. Six standalone
+cases for contended `CMP.L` with register sources reproduce a missing
+two-clock internal phase after the refill.
+[WinUAE CMP.L timing](https://github.com/tonioni/WinUAE/blob/6030/cpuemu_13.cpp#L65197-L65226).
+
+The paired replays with the private `1.5.28-dev.short-alu-ipl.1`
+package and the preceding long-immediate fix both reach the Rampage
+credits at field 38,028. All 838 paired images and all 433 sampled
+WinUAE viewport images match. The paired soundtrack transition and
+its field markers match. The change in lag across the quiet passage
+remains 961 samples. Outside that window, the full recordings differ
+in 244,479 of 36,563,864 stereo sample values.
+
+Hardwired completes to the silent ending at field 42,000, matching
+all 13 paired images and the audio field markers. The paired PCM
+values differ in 220,877 stereo frames. The measured lag in 72 closely
+matching WinUAE audio windows agrees between the builds. Flexible
+Zoom visits all 128 angles and returns to the selector, matching all
+1,916 paired images. The 68010 Made in Croatia replay reaches the
+silent ending at field 34,000, matching the archived image, CPU cycle
+and PC. The development package passes 1,235 CPU tests and 1,737 engine
+diagnostics, with seven optional engine tests skipped. CopperScreen
+still pins published 1.5.27. Evidence is under
+`current-50239ab-audio-window/aligned-spindle/line-zero/on-1527/`.
+
 ### Flexible Zoom on PAL OCS
 
 The [Cool Fridge archive](https://archive.scene.org/pub/mirrors/amigascne/Groups/U/Upfront/Upfront-CoolFridge.dms)
@@ -1669,6 +2041,111 @@ fields. Both runs visit all 128 grid angles and return to the Cool
 Fridge selector after a mouse click. The selector animation runs at a
 different phase in those captures. Physical bus measurements, active
 line register changes and other channel combinations remain open.
+
+The repeat on `55bec05` with Copper68k 1.5.27 preserves all 1,916
+retained native framebuffers, visits all 128 angles and returns to the
+selector at field 4,915 without unsupported features. All 451 dense
+WinUAE grid images and 232 of 233 extended samples match with the
+native capture seven fields later. Moving the exit input from field
+4,764 to 4,771 confirms the remaining extended grid image at the same
+offset. The alternate input schedule, with selection at 1,500 and exit
+at 4,765, matches all 161 samples against the separately matched WinUAE
+selector run at the same field labels. Those samples span the grid
+tail, exit blanking, composite transition and settled selector.
+
+Both standalone line fixtures match all 36 destination words from
+their WinUAE reference dumps. The bounded transfer traces also match
+all 144 ordered B, C and D transfers by channel, address, data and CCK
+relative to the `BLTSIZE` write. The two fixtures put the first B and C
+reads at +5 and +6 CCK, the second B read at +8 CCK and the first D
+write at +9 CCK. The full sequence includes raster crossings in the
+32-pixel fixture.
+
+The live grid trace pairs 3,086 of 3,101 sampled transfers in order by
+channel, address and data across five raster windows. Their absolute
+slot offsets vary between and within those windows. The source of
+those live timing differences and physical PAL OCS measurements
+remain open. The production Release build succeeds and diagnostics
+pass 1,748 tests with seven optional tests skipped. Capture scripts,
+reference comparisons and traces are under
+`artifacts/demo-accuracy/flexible-zoom/main-55bec05-qualification/`.
+
+A separate PAL OCS probe starts four-pixel line blits from the Copper
+at 13 positions around refresh and raster wrap. It runs both ordinary
+and B-enabled lines with the CPU stopped and with the CPU polling VPOS.
+The `BLTSIZE` slots agree across both emulators. In five of the
+contended starts in each line mode, the previous engine clocks the
+first C or B transfer one CCK early and carries that lead through the
+line. Line startup now uses the same CPU yield rule as area startup
+when a waiting CPU has earned the slot.
+[Commodore blitter DMA priority](https://amigadev.elowar.com/read/ADCD_2.1/Hardware_Manual_guide/node012B.html)
+[WinUAE 6.0.3 blitter startup and arbitration](https://github.com/tonioni/WinUAE/blob/6030/blitter.cpp#L1744-L1780)
+
+The correction matches all 624 sampled transfers by raster, CCK,
+channel, address and data, including all 120 previously early
+transfers. The fixture writes all 208 expected destination words.
+The regression test covers both line modes with normal and nasty
+priority. The captured live grid bus trace for field 3,308 is
+byte-identical across the change. The absolute timing differences
+between that live trace and WinUAE remain open. The probe sources,
+bus traces and comparisons are under
+`artifacts/demo-accuracy/flexible-zoom/main-858dce4-slot-arbitration/`.
+
+All 1,916 Flexible Zoom field images and their execution records
+match the preceding replay. The three input schedules still visit
+all 128 angles and return to the Cool Fridge selector. The matched
+selector schedule preserves all 161 WinUAE images in its exit window.
+
+Hardwired, Rampage and both Interference routes reach their retained
+endpoints with identical final captures, CPU and hardware fingerprints.
+The full-run sampled output fingerprints also agree for Rampage and
+the Interference main route. The Release build passes with 1,752
+engine tests, 186 disk tests and 371 host tests passing. Seven optional
+engine tests and 57 optional host tests were skipped.
+
+A paired audit of the line-startup correction uses Copper68k 1.5.27 on
+both sides and reproduces the original sampled fingerprints. Hashes of
+the complete framebuffers match across all 42,000 Hardwired fields and
+all 29,500 Interference hidden-route fields. Complete per-field PCM
+differs in 980 Hardwired fields and 22 hidden-route fields.
+
+Hardwired first differs at field 12,477, where the line trace first
+records the CPU winning a startup slot. The frame and Chip RAM match.
+The trace pairs all 18 Paula register writes in that field by
+register, value and writer. The write of `$0020` to `AUD3VOL` at
+`$C630EE` moves from cycle 1,772,726,790 to 1,772,726,646.
+During those 144 CPU clocks, channel three has volume 32 instead of
+53. Integrating the new and old DAC levels reproduces the two changed
+left-channel samples at indices 717 and 718.
+
+A fresh WinUAE 6.0.3 replay with seed 1795535325 matches all 12
+tracked guest words at reference field 12,476 and all 18 Paula
+writes by register, value and writer. The `$0020` volume write
+occurs at raster 234, CCK 198 in the reference. It is 266 CCK
+earlier in the previous native build and 338 CCK earlier after
+the startup correction. The two volume writes are 380 CCK apart
+in the reference, 387 in the previous build and 371 after the
+correction. The 12 later writes occupy the same slots in both
+native replays and lead the reference by 434 to 448 CCK.
+
+The paired native bus captures reproduce the retained PCM and
+memory dumps. The first changed startup starts from a Copper
+`BLTSIZE=$0042` write at raster 71, CCK 177. The C/D transfers to
+`$053778` move from CCK 187/189 to 188/190, while the reference
+writes size at CCK 169 and transfers at CCK 181/185. Relative to
+the size write the correction brings C and D one CCK closer to
+the reference. The corresponding CPU fetch of `$3B41` at
+`$C6985E` and following write of `$0005` to `$040602` are already
+96 and 99 CCK later than the reference before the changed startup.
+The earlier CPU phase difference and the later Paula lead remain
+open. See `artifacts/demo-accuracy/hardwired/main-2de33ed-paula-reference/`.
+
+In the Interference hidden route, the first field-boundary PC
+difference is at field 19,142. The trace records two CPU startup
+grants in that field. PCM first differs at field 20,457, where one
+left-channel sample changes and the framebuffer remains identical.
+The audit scripts, captures and per-field results are under
+`artifacts/demo-accuracy/flexible-zoom/main-858dce4-slot-arbitration/output-audit/`.
 
 On main with Copper68k 1.5.19, the grid vector first appears at
 native field 3,079 and WinUAE field 3,098. With the exit click aligned
@@ -2256,6 +2733,25 @@ profiles reach the ending loop at `$030CAA` with audio DMA and interrupt
 enables cleared. The fourteen ending captures from fields 30,750
 through 34,000 match the 68000 WinUAE reference on both profiles.
 
+The Release replay on `55bec05` with Copper68k 1.5.27 reaches
+field 34,000 on both CPU profiles. Both runs end at `$030CAA`
+with audio DMA and interrupts disabled. Each matches both title
+cards and all fourteen ending captures against its corresponding
+one-drive WinUAE run. All sampled reference starfield border
+locations are visible on both profiles. The MC68000 and MC68010
+reference images contribute 6,674 and 6,658 sampled locations, respectively.
+
+The expanded IPL fixture matches all 17 stacked return PCs on
+each CPU profile, including the first- and second-word interrupt
+cases. At identical field labels, 31 of 136 MC68000 images and
+19 of 136 MC68010 images match their references. The WinUAE
+MC68010 image at field 7,500 matches native field 7,498. No native
+MC68000 image from fields 7,484 through 7,516 matches its WinUAE
+field 7,500. Phase alignment for the remaining animation and
+physical IPL timing are still open. Replays, fixture results and
+the bounded phase comparison are under
+`artifacts/demo-accuracy/made-in-croatia/main-55bec05-idle-receive/`.
+
 The title card originally clipped a 96-output-pixel strip. All six guest
 bitplanes matched. Its horizontal stop comparator is beyond the PAL
 raster, so Denise retains the open window across scanlines. The OCS
@@ -2537,6 +3033,185 @@ the native waveform leads WinUAE by 1,163–1,165 samples at 48 kHz
 input script details are in
 `artifacts/demo-accuracy/interference/croatia-ipl-main-5eac5d5/`.
 
+The PAL OCS replay on `4967be8` with published Copper68k 1.5.27
+completes both routes without unsupported features. The main route
+is back in the silent disk intro at field 36,000, PC `$0016D8`.
+The hidden route reaches field 29,500, PC `$02170C`, with audio active.
+At 250-field intervals the main route matches 35 of 144 unwarped
+WinUAE 6.0.3 images and the hidden route matches 21 of 118.
+The new unwarped reference reproduces all 144 archived main-route images.
+All 786 white Sanity logo pixels match at the main-route endpoint.
+The dense reference saved images through field 36,006. Requests for
+fields 36,007–36,008 produced no image, and WinUAE faulted at shutdown
+after logging completion and saving the requested guest state.
+
+The returning intro differs while the guest is populating its
+background. Pairing native fields 24,519–24,523 with WinUAE fields
+three later gives exact images. The next three pairs differ in the
+same 102 gray pixels near the upper left. Native field 24,527 and
+WinUAE field 24,530 differ by 192 pixels in the background, and
+the differing area grows in the following pairs. For native fields
+24,553–24,720, the available WinUAE images within twelve fields
+contain no exact match. Near field 24,700, the saved drawing routine is
+byte-identical and the 244-byte drawing coordinate table differs in
+182 bytes. The terminal reference savestate was written after
+the field 36,000 capture request. That sample differs in 15,172 of
+51,200 background bitplane bytes and matches all 14,336 bytes in
+the separate logo area.
+The drawing loop reads the horizontal byte at `$DFF007`
+for its delay count and for its choice of coordinate update, then
+changes the five interleaved bitplanes directly.
+
+A separate PAL OCS boot fixture brackets each odd-byte read of
+`$DFF007` with word reads at `$DFF006` with DMACON enables cleared.
+The byte is correct for all 7,772 native and 7,771 WinUAE samples
+whose bracketing words are eight CCK apart on one line.
+
+The cold guest bus capture places the initial difference before
+background drawing. Starting at the first fetch at `$001564`,
+both emulators perform the same first 141 transfers in order with
+identical data. At transfer 142, 600 CPU clocks after entry in
+both runs, the instruction at `$001738` reads `$35` from
+`$DFF007` in CopperScreen and `$2B` in WinUAE. Each value follows
+its beam position. They seed the first Y offset with `$8340` and
+`$44C0` respectively. A second unwarped cold replay records the
+same reference Y offset and reproduces all 13 viewport samples
+around the return. Restoring a pre-intro WinUAE savestate produces
+a different seed and cannot stand in for the cold replay.
+
+The beam offset is already present when the ROM arms the post-reset
+track-zero read, at raster 107 CCK 163 in CopperScreen and raster 47
+CCK 158 in WinUAE. Both read 7,358 words into Chip RAM through
+`$0059DE`. The time from arming to the final write is 1,648,172 CPU
+clocks in CopperScreen and 1,648,182 in WinUAE. From the final write
+to the ROM's DSKLEN clear the intervals are 2,536 and 2,534 clocks.
+From the clear to the guest entry they are 238,012 and 237,994
+clocks. This places most of the beam offset before the read arms.
+The preceding `$4000` write to DSKLEN at `$FEA1BE` is already at
+raster 81 CCK 38 in the retained CopperScreen trace and raster 21
+CCK 19 in WinUAE. From that write to the second `$9CBE` write,
+the two traces take 12,054 and 12,066 CPU clocks respectively.
+The post-reset register trace agrees on the first 216 CIAB writes,
+including all 96 drive-identification writes from `$FC49B6`.
+The next write, from `$FC6D86` to `$BFD800`, sets the low TOD byte
+to `$F2` in CopperScreen and `$F3` in the cold WinUAE runs.
+That instruction copies the vertical beam byte from `$DFF006`
+into TODLO. The WinUAE watchpoints show both accesses, placing
+the first differing write value upstream of TOD ticking.
+The ROM RAM scan near `$FC099C` is within 16 iterations of
+WinUAE on an alignment of three output frames after reset.
+Kickstart then temporarily selects external sync. During that extended
+field, CopperScreen completes a bounded PCM output interval while the
+physical raster is still in the same field. The `--boot-probe` records
+the physical field count and its start cycle alongside the output-frame count.
+In the release replay, output frame 24,408 is captured at raster 308
+after 24,406 completed physical fields. The 36,000-frame main replay
+retains the prior ending framebuffer, Chip RAM and register capture.
+After the hold, the reference field number is two greater than the
+corresponding CopperScreen output-frame number.
+With that adjustment, the `$FC3130` loop counts in the sampled window
+differ by 23 to 54 iterations.
+
+WinUAE's `CYCS` savestate records show 9,618 additional CPU clocks
+in the extended field. Counting that interval, the time from the
+`$FC09BA` fetch to the `$FE4F86` CIA initialization fetch is 302,560
+CPU clocks in WinUAE and 302,514 in CopperScreen. The corresponding
+interval to `$FC3128` is 1,031,276 and 1,031,392 clocks. At the wake
+from `$FC0F90`, both level-3 vector reads use CCKs 20 and 22 after
+normalizing the WinUAE horizontal trace origin. An independent boot
+block calling Kickstart's sync-source probe returns zero in both emulators.
+
+A diagnostic-only CIA-A phase control moves the pulse to raster 6
+after the warm reset. It shifts two polling milestones in the ROM
+timer setup and changes the low timer byte read from `$80` to `$7A`.
+The CIA-B control moves its pulse to CCK 112. With either control
+or both enabled, the post-reset DF0 read arms at the original cycle.
+The captured native intro images still match the corresponding
+ordinary replay images byte for byte. The physical TOD phase
+difference is tracked separately in [LWA-CIA-001](#lwa-cia-001--tod-pulse-qualification).
+Most of the remaining phase difference comes from one extra outward DF0 step
+in WinUAE 6.0.3. On the first post-reset write of `$FF` to CIA-B PRB
+at `$FC48DC`, WinUAE logs the drive pins changing from `$00` to `$FF`
+and moves DF0 from cylinder 74 to 73. CopperScreen holds cylinder 74.
+Both versions use the rising STEP edge. The 8520 resets the latch to zero
+and clears the data direction register, so the passive pull-ups hold
+the input pins high. Kickstart writes PRB before setting DDRB to outputs.
+[Commodore 8520 specification, sections 1.3.7 and 1.5.1](https://retro-bobbel.de/zimmers/cbm/documents/chipdata/8520_datasheet.pdf)
+
+A paired WinUAE control changes only the saved PRB byte to `$FF` with
+DDRB still zero. WinUAE feeds that saved latch directly into disk selection
+on restore. The control suppresses the extra step and keeps cylinder 74
+until the ROM recalibrates DF0. Both replays reach the second `$9CBE`
+write at `$FEA22E` in the same field.
+
+| Replay | Second write, raster and CCK | Track-zero bit position at arm |
+|---|---:|---:|
+| WinUAE, original state | 47 / 150 | 7,460 |
+| WinUAE, high reset pins control | 107 / 150 | 9,406 |
+| CopperScreen before spindle retention | 107 / 163 | 7,791 |
+| CopperScreen with spindle retention | 107 / 163 | 41,095 |
+
+The WinUAE CCK values use the same three-CCK normalization as the bus
+trace. Suppressing the step moves the arm 27,240 CPU clocks later and
+leaves a 26-clock difference to CopperScreen. The paired control also
+retains the parked position of 1,653 cells in the reference state.
+Two further controls vary only that saved position. A parked position of
+zero gives an arm position of 7,753 and the CopperScreen first Y write
+of `$8340` at `$001758`, while the subsequent write to `$0000C6`
+is still `$0004` in WinUAE and `$000C` in CopperScreen. A parked
+position of 38 matches CopperScreen's arm position of 7,791, but gives
+an initial Y of `$44C0`. The two controls isolate sensitivity to spindle
+phase and leave the remaining ROM-to-intro timing open. The
+CopperScreen warm-reset test exercises the CIA latch, the pulled-up
+drive pins, and an outward STEP pulse through the machine bus.
+[WinUAE 6.0.3 CIA code](https://github.com/tonioni/WinUAE/blob/6030/cia.cpp)
+[WinUAE 6.0.3 disk code](https://github.com/tonioni/WinUAE/blob/6030/disk.cpp)
+
+Warm reset now stops DF0 at its current angular position. The
+Interference control retains cell 33,303 during the post-reset hold
+and arms the first disk DMA at cycle 3,482,513,888 with cell 41,095.
+The motor restart and the DMA arm occur at the same cycles as before.
+A WinUAE control beginning with a parked cell of 33,342 matches
+the cell at DMA arm. It reaches the final ROM drive write at
+`$FEAA9C` 1,118 CPU clocks earlier than CopperScreen, using the
+aligned raster fields. The first intro Y write is still different.
+
+The captures taken before Kickstart rearranges the read buffer explain
+the apparent shift at its end. At the earlier matched arm position
+of 7,791, the raw sector stream matches across the gap after an 11-bit
+alignment with WinUAE's gap jitter disabled. With ordinary WinUAE
+jitter, the alignment starts at 12 bits and ends at 10 bits. The two
+bits correspond to a two-cell shortening of the encoded gap. Both
+streams have a 14,304-bit interval from the final sector sync to
+sector-zero sync with gap jitter disabled. The model still differs
+in the alignment of the first word received by Paula. With the new
+warm-reset angle matched at cell 41,095, the zero-jitter offset is
+13 bits on both sides of the gap.
+[WinUAE gap handling](https://github.com/tonioni/WinUAE/blob/6030/disk.cpp#L4239-L4261)
+
+The full replays, dense captures, bus traces and fixtures are under
+`artifacts/demo-accuracy/interference/main-4967be8-phase-audit/`.
+See `warm-clock-intervals.txt` and `warm-wake-comparison.txt` for the
+elapsed-clock comparison and decoded bus events. The paired DF0 runs are
+in `warm-drive-stock-comparison/` and `warm-drive-pin-comparison/`. The
+corresponding first intro seeds are in `warm-intro-stock-seed/` and
+`warm-intro-pin-seed/`. The parked position controls are in
+`warm-intro-parked-0/` and `warm-intro-parked-38/`.
+The aligned raw buffers are in `warm-intro-buffer-window-38/`
+and `warm-intro-buffer-zero-jitter-38/`, with the matched warm-reset
+angle in the corresponding `33342` captures and
+`warm-reset-spindle-trace/`.
+
+The Release main route returns to the silent intro in the 36,000-frame
+capture. The retained angle changes its drawing seed and final image.
+The 29,500-frame hidden route retains its original CPU, hardware and
+output fingerprints, with its score still active. The Release captures
+and comparison are in `warm-spindle-final-main/`,
+`warm-spindle-final-hidden/` and `warm-spindle-final-replay-comparison.txt`.
+The 42,000-frame Hardwired and 38,028-frame Rampage controls keep their
+full-run fingerprints and final framebuffer, Chip RAM and state captures.
+See `warm-spindle-final-regression-comparison.txt`.
+
 Physical interrupt propagation and ECS final-slot timing remain open.
 
 ### LWA-DISK-003 — Cancellation and rearming
@@ -2549,19 +3224,64 @@ cancel/disable/rearm cases when a supported loader or LWA-DISK-002 evidence requ
 
 ### LWA-DISK-004 — Initial alignment without WORDSYNC
 
-The second enabled DSKLEN strobe starts a fresh 16-bit counter when WORDSYNC is
-disabled. Hardware may retain a free-running receiver phase instead. Establish
-first-word data/timing across all 16 strobe positions when unsynchronized reads
-matter. A continuous-DMA benchmark only exercises the current model.
+The second enabled DSKLEN strobe opens the DMA gate while Paula retains the
+partial receive word. `ArmingAnUnsynchronizedReadKeepsTheReceiversPartialWord`
+checks that the first DMA word includes bits received before the arm.
+The idle-line DMA test verifies the next word boundary across all 16
+start phases in the nominal receiver model. Physical phase across
+selected, deselected and motor-off intervals still needs qualification.
+
+After the idle receive correction, the two Interference traces arm
+track zero at cell 10,637 with WinUAE gap jitter disabled. CopperScreen
+starts its buffer at cell 10,633 and WinUAE at cell 10,624. Each
+unmodified DMA buffer matches the saved 101,344-cell encoded track
+for all 117,728 requested bits from its respective starting position.
+The entire 117,719-bit overlap, including the index gap, is identical.
+The remaining nine-bit offset is present in the first RAM word
+and agrees with the four-bit and 13-bit receiver phases at arm.
+See `raw-word-phase-comparison.txt` under the idle receive fixture
+directory and the state in `warm-intro-receiver-phase-2884/` in
+the Interference audit.
 
 ### LWA-DISK-005 — Partial words and drive transitions
 
-DMA disable preserves alignment while dropping incoming enqueue operations;
-drive deselection freezes receiver input while the medium keeps rotating.
-Selection/head changes do not restart the spindle. Retention of bit/byte/word/sync
-phase through disable, selection, head and seek transitions remains unverified.
-Close transition-related failures with phase-specific expectations preserving the
-shared clock and already accepted RAM effects.
+DMA disable preserves alignment while dropping incoming enqueue operations.
+The motor and head retain their independent spindle position through drive
+selection. When the read line has no pulses, the receiver continues shifting
+zeros on the canonical clock. DMA input and changing sync comparisons use
+scheduled inspection windows. The engine counts stable zero windows together
+when applying an observable read or drive or register change.
+[Commodore data separator description](https://patents.google.com/patent/US4780844A/en)
+
+The PAL A500 boot-block probe arms an unsynchronized read with DF0
+deselected and its motor off. WinUAE 6.0.3 writes four zero words and
+asserts DSKBLK. The old CopperScreen path leaves the buffer untouched
+and DSKBLK clear. The corrected path transfers all four zero words and
+asserts DSKBLK in the same probe. A second version writes `$0000`
+instead of `$4000` to stop DMA. It observes new zero bytes before the
+arm in both engines with DF0 deselected. WinUAE's selected but
+motor-off path supplies synthetic noise during DMA. CopperScreen models
+a line with no transitions when the motor is off.
+The probe and raw status observations are in
+`artifacts/demo-accuracy/interference/main-4967be8-phase-audit/floppy-idle-receive-fixture/`.
+Physical phase through drive switching, coincidence with a strobe,
+motor-off read-line noise and exact zero-window timing remain open.
+
+The idle-input Release build completes both Interference routes. The main
+route returns to the silent intro in the 36,000-frame capture and the
+29,500-frame hidden route still has active audio. Both routes change
+their output fingerprints. In the main trace, warm reset moves from
+output frame 24,303 to 24,300. The elapsed time from the reset to the
+first DF0 DMA arm differs by 48 CPU clocks. The intro's starting Y
+and animation state become `$5DC0` and `$0004`, values also seen
+in the retained stock WinUAE restore. The 42,000-frame Hardwired replay
+matches its baseline fingerprints and final capture. The 38,028-frame
+Rampage replay matches its ending state, framebuffer and Chip RAM.
+Its output fingerprint first differs in frame 207 during an active
+disk read. The framebuffers match at the sampled frames 500 and 5,000.
+The comparison and both
+Interference endings are in `replay-comparison.txt` and
+`interference-endings.png` under the fixture directory above.
 
 ### LWA-DISK-006 — DMA-active readback
 
@@ -2775,8 +3495,9 @@ The retained replay uses the field 4,249 and OCS shifter corrections.
 ### LWA-DISK-010 — Recovery-window phase
 
 The implemented slow receiver consumes two/three nominal source cells sequentially
-and publishes at window completion. A pending window survives FAST writes and
-line/field wraps; deselection freezes receiver state while rotation continues.
+and publishes at window completion. A pending ADF recovery window survives
+FAST writes and line or field wraps. Deselection switches the shared receiver
+to empty inspection windows while the spindle continues rotating.
 A new selected spindle/media run discards an incomplete window; hardware reset also clears
 partial bytes. FAST input without a pending window uses the one-cell path.
 
@@ -2794,15 +3515,107 @@ around pulse/window boundaries and recovered-bit, DSKBYTR, sync/IRQ and DMA evid
 DF0–DF3 standard ADF read support is implemented. CIA selects/control fan-out,
 combined active-low status, external DD identification, independent spindle phases
 and the single Paula receiver/DMA path have deterministic regression coverage.
-Simultaneous selected running mounted sources are explicitly unsupported; physical
-pulse overlap, drive-switch recovery phase and index pulse overlap are unverified.
+Selected running drives can contribute pulses to the single receiver. Coincident
+pulses in the same CCK are coalesced. Physical pulse overlap, drive-switch recovery
+phase and index pulse overlap are unverified.
 Native Workbench 1.3 has detected/read media in all four drives and handled external
 drive replacements/ejection; see the [native validation record](../NATIVE_VALIDATION.md#four-drive-verification-2026-09-17).
 Broad native multi-disk loader compatibility and physical switching phases remain
 unverified. Passing synthetic controller tests are separate from that native evidence.
 The newer writable-ADF implementation and its validation boundaries are LWA-DISK-012.
 
+A PAL A1200 cold boot with the qualified CopperStart Mini ROM (SHA-256 prefix
+`48023D94`) previously stopped in ROM at field 6 with the three *Turrican II AGA*
+ADFs in DF0–DF2. Three blank DD ADFs reproduced the same simultaneous-read stop.
+With Disk 1 alone and zero Fast RAM, Mini and Kickstart 3.0 both reach the game's
+Fast RAM error. Mini now offers 2 MiB Fast RAM on PAL A1200. Synthetic boot
+coverage verifies three inserted disks and a guest write to the configured bank
+on both supported A1200 CPUs. A replay through the desktop's saved PAL A1200
+profile with a 68EC020, 2 MiB Fast RAM and all three ADFs reached the v1.20 intro
+by field 10,793 and the title fade with audio by field 12,299. The title palette
+was still fading at field 14,500. A 22,000-field runner replay with repeated Fire
+inputs remained on the title fade. The Kickstart 3.0 control with the same RAM
+and media reached **Press Fire to Start** by field 5,750. The cause of the slower
+Mini title sequence was the disabled 68EC020 instruction cache. Kickstart 3.0
+entered the game with `CACR=$1` while the former Mini image left it at `$0`.
+The rebuilt Mini ROM (`BAD3C2AD`) clears and enables the instruction cache in
+its guest bootstrap after detecting a 68020 or 68EC020. On the same PAL A1200
+profile and disk set, the rebuilt ROM reached **Press Fire to Start** by field
+6,000. Port 2 Fire at field 6,501 opened the menu by field 6,750, and Fire at
+field 7,501 selected **Start Game**. The first level showed the player and HUD
+at field 11,250, with the timer advancing in subsequent captures.
+
 ## Display, interrupt and input edges
+
+### 9 Fingers opening on PAL OCS
+
+The demo opens the vertical window at line 46, then programs a new start
+at line 71. Agnus must keep the window open through the first bitplane fetch
+at line 70. The OCS DMA and rendering paths now retain their window state
+between comparator matches at their respective raster and register-write
+phases. ECS and AGA programmable vertical comparator timing remains open.
+
+The original Disk 1 opening matched both row parities of all 111 WinUAE 6.0.3
+captures covering CopperScreen fields 2199–2309, including 80 distinct moving
+images. Both runs used Kickstart 1.3, a PAL 68000 A500 with 8371 Agnus and
+8362 Denise, 512 KiB Chip RAM, 512 KiB Slow RAM and only DF0 fitted. Field
+2296 went from 3,526 differing RGB pixels to zero in the common 708 × 284
+raster. The noise visible in those fields is also present in WinUAE.
+
+### Expiration cube VBL/blitter race
+
+The 2026-12-06 replay reproduced a race in the demo. The foreground
+tests the blitter busy bit before masking vertical blank (VERTB). The VBL
+handler can run between those operations, launch another blit, and return
+while that blit is active. The foreground then reprograms the blitter using
+the result of its earlier poll.
+
+The reproduction uses CopperScreen `3bf8edf` with Copper68k 1.5.28, a PAL
+68000 A500 with 8371 Agnus and 8362 Denise, 512 KiB Chip RAM, 512 KiB Slow
+RAM, and Kickstart 1.3. DF0 boots the unmodified
+`Expiration (1994-04-16)(Mayhem).adf` with SHA-256
+`89F2B8EBA8E6B1C3EBA8CF185106DE95903F5ED872D5C799FBAE0ADCCE8146FA`.
+Run from the repository root with `$expirationRom` and `$expirationAdf`
+set to the local ROM and extracted ADF paths.
+
+```powershell
+dotnet CopperMod.Amiga.Lightweight.Runner/bin/Release/net10.0/CopperMod.Amiga.Lightweight.Runner.dll `
+  --rom $expirationRom --disk $expirationAdf --slow-ram-kib 512 `
+  --floppy-timing-seed 0 8 --frames 5804 `
+  --boot-probe artifacts/expiration/seed-8-release --boot-probe-interval 5804
+```
+
+Of DF0 timing seeds 8–39, 15 settled into 312-line non-interlaced fields
+and 17 settled into 313-line fields. Every 312-line replay reproduced the
+same overlap. The sweep stopped the 313-line runs after field-length
+classification. Default floppy timing also reproduced the overlap at
+beam field 5,797, three fields before the earlier trace window began.
+
+The seed 8 trace records the following events in 312-line beam field 5,801.
+Cycles are motherboard CPU cycles, and beam positions are line/CCK.
+
+| Cycle | Beam | Event |
+| ---: | --- | --- |
+| 822,079,076 | 0/1 | VERTB latches and IPL3 asserts. |
+| 822,079,094 | 0/10 | The foreground poll at `$036C44` reads `DMACONR=$03CF` with busy clear. |
+| 822,079,138 | 0/32 | The CPU begins the level-3 vector fetch at `$6C` for handler `$035C04`. |
+| 822,097,292 | 40/29 | The handler at `$035FDC` starts its final blit with `BLTSIZE=$2D14`. |
+| 822,097,854 | 41/83 | After `RTE`, the foreground at `$036C4C` clears the VERTB enable with busy still set. |
+| 822,097,872–822,098,206 | 41/92–42/32 | The foreground makes 16 blitter writes while busy, including `BLTADAT`, `BLTDPT`, and `BLTSIZE=$5001` at `$036C8C`. |
+
+The cube loses its fill in runner capture 5,804. The stock Release and
+observational trace builds produced byte-identical BMPs for that capture.
+The one-shot retry was diagnostic only. At the affected `RTE`, a separate
+diagnostic build cleared Z in the restored status word so the guest branch
+at `$036C4A` repeated its own busy wait. That control restored the fill
+in capture 5,804, changing 680 RGB pixels. The modified replay later
+encountered a separate overlap at beam field 5,853. The control isolates
+the cause of the first bad capture.
+
+Local evidence is under `artifacts/expiration/`. The sweep results are in
+`seed-sweep/results.csv`, the seed 8 trace is in
+`seed-8-confirmed/race-trace.txt`, and the cropped visual comparison is in
+`seed-8-visual/cube-race-comparison.png`.
 
 ### LWA-HOST-002 — Residual interlace instability
 
@@ -2850,6 +3663,319 @@ The corrected replay reached the face morph, credits and end screen, then
 continued through field 28,500 with nonzero PCM and no unsupported-mode stop.
 All 135 shared state, raster and Chip RAM captures before field 22,402 matched
 the baseline byte for byte.
+
+### Highway 1930 car dropout under WHDLoad
+
+With Kickstart and Workbench 2.04, PAL 8375 Agnus, OCS Denise, 2 MiB Chip
+RAM and 8 MiB Fast RAM, [the Highway 1930 v1.00 slave](https://whdload.de/demos/Fraxion_Highway1930.html)
+reaches the road scene using the original demo unpacked with `xfdDecrunch`.
+The silver car is visible at field 4,895, loses nearly all 231 sampled car
+pixels in each of fields 4,896–4,905, and is fully visible again at field
+4,906. In the 401-field comparison window (4,700–5,100), the silver car
+matches fewer than half of those pixels in 250 fields, on both the 68000
+and 68010. The brown car retains at least 98.5% of its sampled pixels.
+The original executable launched directly on the same 68010 profile
+retains all 231 silver car samples throughout that window.
+
+The original executable also retains visible flying-car pixels through
+all 8,351 sampled starfield fields on the 68000 profile.
+
+WinUAE 6.0.3 reproduces the road dropout using the same Kickstart 2.04 ROM,
+staged Workbench 2.04, WHDLoad 20.1 build 7190, slave, unpacked data, PAL
+68010 profile and memory sizes. CPU, memory and blitter cycle accuracy were
+enabled. In the 401-capture WinUAE window, 253 captures lost more than
+half of the silver car samples. A visible-car capture matches the
+CopperScreen road crop exactly after translation. Absolute capture numbers
+differ across the two host-directory boot paths.
+
+The v1.00 slave replaces the road loop's wait at `$2E060` with its
+`WaitRaster` routine, moving the update from raster 255 to just after
+raster 303. The guest restores the background over the old car, then
+redraws the car into the displayed bitplanes with the blitter. At the
+first bad CopperScreen field (4,896), the silver car's background restore
+completes at raster 45, CCK 29. The redraw starts at raster 218, CCK 2
+(BLTSIZE instruction entry at `$2F326`) and completes by raster 282,
+CCK 64. The display fetches most car rows before the redraw reaches
+them. The differing car pixels occupy rasters 243–274. This explains
+why the car can be present in a Chip RAM snapshot taken after the field.
+
+Restoring only the original wait in guest RAM, with the other slave
+patches active, fixes the measured symptom. WinUAE matches all 231 car
+samples in every one of the 401 captures. CopperScreen's aligned field
+4,896 completes the silver redraw by raster 211, CCK 100, ahead of the
+car rows. The stock instruction probe reproduces the previous native
+field pixel for pixel. The correction belongs in the WHDLoad slave's road
+timing. Local comparison images, traces and probe source are under
+`artifacts/highway1930-sprite/`.
+
+A local patched v1.00 slave omits the two patch-list commands that replace
+the road wait at offsets `$21060` and `$21066`. The list base, subsequent
+code offsets, and remaining patches are preserved. The patched slave has
+SHA-256 `F5D11F40723DA94A0122F05C234CE42E4DE72ACC74FF992550B0F240859DE418`.
+Both cold replays loaded this installed file together with the same unpacked
+demo used above, without an in-memory override. The silver car matched all
+231 sampled pixels in each of 2,701 consecutive CopperScreen fields
+(4,550–7,250) and all 832 WinUAE captures in two windows (4,550–5,170 and
+7,060–7,270). These windows cover the previous dropout and the late road
+scene on the matching PAL 68010 profiles. Replay measurements and a visual
+comparison are retained as `installed-fix-replay.json` and
+`installed-fix-both-emulators.png` in the same artifact directory.
+
+### 1824 Overture closing screen
+
+The supplied Alarm / Warlock ADF overwrites its own closing-screen setup
+after the demo's depacker and AmigaDOS task stack share Chip RAM.
+The comparison uses a PAL A500, 68000, 8372A Agnus, 8362 Denise, 1 MiB Chip
+RAM, zero Slow and Fast RAM, Kickstart 1.3 rev 34.5, and read-only DF0.
+CopperScreen uses Release source `0e272b8` with Copper68k 1.5.27. WinUAE
+6.1.0 beta 26 uses cycle-exact CPU, memory, and blitter timing.
+
+#### First difference
+
+The depacker writes from the top of `$01F000–$06C2EB` down toward
+`$01F000`. The AmigaDOS task stack sits inside that destination in both
+original-image runs. During decompression its pointer is `$02F2FC` in
+CopperScreen and `$034D04` in WinUAE.
+
+In CopperScreen field 1,037, the depacker writes zero to `$02F2EA`. The
+Kickstart task-switch routine at `$FC0F28` writes `$78BC` there in field
+1,038 as part of saving CPU state. Later back-references copy those bytes
+into music patterns and the length of sample 20. Both emulators decode the
+same offset at the sample-length write, but the source byte is `$78` in
+CopperScreen and zero in WinUAE. The resulting length is `$1478` words in
+CopperScreen and `$1400` words in WinUAE.
+
+The music player adds the sample lengths to locate subsequent samples. The
+extra 240 bytes move its final sample initialization to `$046592`, where
+`CLR.L (A2)` erases the displacement of the closing routine's `DBF` and the
+opcode of the following `LEA`. WinUAE's player clears `$0464A2`. CopperScreen
+renders the earlier scenes and plays audio while its closing snapshots are
+black. WinUAE shows the ALARM closing screen.
+
+#### Disk repair
+
+The local ADF increases the executable's first Chip RAM allocation in
+`HUNK_HEADER` by 320 KiB, from `$40005AA7` to `$40019AA7`. The
+`HUNK_CODE` payload retains its original length. AmigaDOS defines the
+allocation and the loaded payload as separate sizes.
+[Amiga ROM Kernel Reference Manual, DOS §11.2.2](https://www.aminet.net/docs/misc/rkrm-dos.pdf#page=181)
+
+The executable header resides in OFS data sector 884. Repairing the
+sector checksum and the allocation longword changes four bytes in the ADF.
+The original SHA-256 is
+`6428A697C4F9DECA656CD09604D74C586FCC3092F443A99DF068B89FDD9ADEB8`.
+The repaired SHA-256 is
+`1995192924E9EE51ED9426E31B5AB7E63892BFC4C5C1333A9E19BA8657AFBE39`.
+
+The repaired CopperScreen run places the depacker's task stack at
+`$07F2FC`, beyond the unpacked image. Both replays produce the same bytes
+throughout the music module at `$02B3C2–$0464A1`, including sample 20's
+`$1400` length, and preserve the closing setup words `$FFF4 $41F9`.
+The module SHA-256 in both captures is
+`167A7528CD0D0920D5C961C0DF3ADAC4C5542074F58A960AF00A6EA32AC313F1`.
+
+#### Replay verification
+
+The original and repaired CopperScreen runs reached field 21,600 with audio.
+The original was entirely black at fields 18,000 and 21,600. The repaired
+run displayed the ALARM logo, animated background and text at both fields.
+WinUAE showed the closing screen with the repaired ADF at fields 17,910
+and 23,746. The screenshots use each emulator's output framing and sample
+different animation phases.
+
+The Release solution build succeeded. The isolated engine suite passed
+1,748 tests and skipped seven optional tests. Local ADF images, the repair
+script, traces, and captures are under `artifacts/1824-closing-20261205-221620/`.
+Physical hardware behavior and the cause of the initial stack placement
+difference remain unverified.
+
+#### Task-stack placement follow-up
+
+Both emulators report ExecBase at `$676`, `MaxLocMem = $100000` and the
+same first Chip RAM memory header at `$8C2` with bounds
+`[$8E8, $FE800)`. The first 572 traced allocator events agree on the
+function, size or result, relevant address registers, caller and stack.
+
+The first difference is the ordering between AmigaDOS process `$A880`
+allocating startup data and the Initial CLI task `$1970` exiting through
+`RemTask(NULL)` at `$FF4014`. Its `FreeEntry` releases 4,196 bytes at
+`$970` and the 24-byte allocation list at `$958`. CopperScreen releases
+them in field 296 after seven DOS allocations. The WinUAE access-watch run
+logs five allocations before the same free operations. A separate WinUAE
+single-stepping trace across allocator entries releases the blocks before
+those allocations. The resulting free-list order propagates through
+later DOS allocations. The large trace allocates the same `$16AA4` bytes
+for the executable at `$178B8` in CopperScreen and `$1D2C0` in WinUAE.
+
+With the original disk inserted at PAL field 200 after an empty-DF0
+reset, the CopperScreen depacker uses stack `$E36C`, below its output.
+Insertion at field 300 also places the stack below the output. Both
+controls preserve sample 20's `$1400` length and the closing setup words.
+Insertion at fields 100 and 137 reproduces the cold-mounted corruption.
+The successful insertion uses the original ADF and stock engine.
+The evidence identifies the startup-task ordering and its effect on the
+demo. It leaves the hardware-level source of the phase difference open.
+
+The allocator traces also show a phase shift before the first boot-block
+read. The ROM beam-measurement routine at `$FCAF96` enters at raster 265 in
+CopperScreen and raster 95 in the matched WinUAE probe. The second probe
+returns the same value `$4` at raster 271 on both runs. The first boot-block
+DMA start and stop were approximately 43,000 motherboard cycles later
+in CopperScreen, with similar elapsed transfer times. The boot-block entry
+at `$5C4C` has the same observed `D0`, `A0`, `A1`, `A6` and `A7` values
+on both runs, 37,730 motherboard cycles apart.
+
+The field-200 insertion cold replay completes 21,600 fields on the original
+ADF. It displays the animated ALARM credits with audio at fields 19,800 and
+21,600. The allocation, beam and insertion traces are under
+`artifacts/1824-stack-20261205-224055/`.
+
+#### Reset-phase follow-up
+
+On the matched PAL 8372A configuration with 1 MiB of Chip RAM, WinUAE
+6.1.0 beta 26 reported LOF clear during the initial Kickstart countdown.
+CopperScreen started with LOF set and a 313-line field. Reset now starts
+the 8372A ROM boot with LOF clear and a 312-line field. The reset tests
+cover the 8371 and both 8372A memory layouts, including the first field
+boundary and a guest write to `VPOSW`.
+
+The two countdown traces have the same 18 CPU cycles per decrement.
+In the matched reset trace, WinUAE's reported clock was already about
+15,034 cycles ahead during the countdown, and both emulators clear 1 MiB
+of Chip RAM within two cycles of each other. After the field correction,
+the relative clock reading at the end of the Kickstart graphics timing
+routine at `$FCB048` moves from 48,748 cycles apart to 1,186 cycles apart.
+The source of the remaining startup offset has not been established.
+
+With the original disk present at power-on, the corrected build still
+places the AmigaDOS task stack inside the depacker output. Sample 20 ends
+up with length `$14EF` instead of `$1400`, and the player's longword clear
+now erases the palette move at `$46680` in the closing Copper list. Two
+diagnostic runs with delayed CPU release also reproduce the guest stack
+corruption. The 21,600-field Release replay with the original disk
+present at power-on captures an entirely black closing frame with audio
+at fields 18,000, 19,800 and 21,600.
+
+At the first Kickstart `$FE9628` check of CIA-A port A, CopperScreen sees
+`D2.B = $E0` and WinUAE sees `$E4`. Bit 2 is the active-low disk-change
+signal. Clearing it on initial mount in a diagnostic build reproduces
+WinUAE's `$E4`, moves entry to the boot block 26,114 cycles later and
+preserves the sample length `$1400` and the palette move at `$46680`.
+The depacker's task stack is still `$02F2FC` in that run. Commodore's
+drive interface specifies a power-on disk-change indication until the
+selected drive receives a step with a disk present. The production
+build keeps that behavior. The traces and replays are under
+`artifacts/1824-reset-20261205-231320/`.
+
+#### Disk-change and spindle-phase follow-up
+
+WinUAE restores from a common pre-boot save with only DF0's change flag
+toggled. CopperScreen uses the corrected 8372A reset with either its
+power-on change state or an initial-mount override in a diagnostic build.
+Kickstart reads `$E0` for asserted `/CHNG` and pulses STEP at `$FE9678`
+and `$FE967E`. Stepping clears the latch and leaves the head on cylinder
+1, where the motor starts with CIA-B port value `$75`. With `/CHNG`
+clear, the ROM skips those writes and starts on cylinder 0 with `$77`.
+The subsequent track-zero seek takes one step in the asserted run and
+two steps in the clear run. The later motor start leads to an earlier
+first Paula arm and boot-block entry.
+
+| Asserted minus clear, in CPU clocks | CopperScreen | WinUAE |
+| --- | ---: | ---: |
+| First motor-start instruction at `$FEA112` | +21,580 | +21,620 |
+| First DMA arm instruction at `$FEA232` | −5,150 | −5,630 |
+| Boot-block entry at `$5C4C` | −26,114 | −28,826 |
+
+The first arm transfers the same length on cylinder 0. The native
+asserted and reference clear captures at `$5C4C` contain the same 1,024
+boot-block bytes. The raw track buffer starts at a different rotational
+position. The first complete native sector is 7 with `/CHNG` asserted
+and 8 with it clear. Swapping the raw buffers after DMA completion
+advances the clear run's boot-block entry by 20,780 clocks and delays the
+asserted run's entry by 17,058 clocks. The DMA completion cycles stay
+fixed. The stock runs differ by 20,802 clocks from completion to entry.
+
+A native parked-phase control brings the asserted first arm to within
+three bit cells of the asserted reference and its boot-block entry to
+within 404 CPU clocks. With both drives initially parked at cell zero,
+the asserted boot-block entries are 218 clocks apart. WinUAE also uses
+the task stack at `$02F2FC` in that run. The remaining interval
+differences do not isolate a disk timing error that explains the ending.
+
+In both emulators, the asserted change flag can cause the original demo
+to overwrite its own closing-screen data. Changing only WinUAE's parked
+position at the pre-boot save produces different cases on the original
+image. Cell 0 produces sample length `$14EF` and erases `$046680`, like
+the native cold run. Its reference continuation shows the same black
+ending with the standard audio configuration. Cell 20,000 preserves
+`$1400` and the palette move.
+Cell 50,000 produces `$1479` and erases part of the closing setup at
+`$046592`. At the original saved angle of 84,987, the sample becomes
+`$1478` and an unused order entry at `$02B7CF` becomes `$5D`. The player
+scans all 128 entries to calculate the sample-data start. That extra
+entry advances the start by `$AC00`, so the last sample clear lands at
+`$051192`. Setting the two already-unpacked bytes to the native values
+immediately before WinUAE's player initialization makes the guest clear
+`$046680` there as well. This isolates the guest write from the Copper's
+subsequent interpretation of the list. Traces and controls are retained
+under `artifacts/1824-chng-20261205-234152/`.
+
+#### Repaired ADF cold boot with the reset fix
+
+The December 6, 2026 Release replay used source `cb2f83a` with the
+8372A reset fix, Kickstart 1.3 rev 34.5, and a PAL 68000 A500 with
+8372A Agnus, 8362 Denise, 1 MiB Chip RAM, and zero Slow or Fast RAM.
+The repaired ADF was already in DF0 at power-on and was mounted
+read-only. The first captured field shows the ROM startup countdown
+with DF0 mounted and the disk-change latch asserted.
+
+The replay completed 21,600 fields. The ALARM closing credits were
+visible with nonzero audio at fields 18,000, 19,800, and 21,600. All
+three captures retain sample 20's `$1400` length and the closing setup
+longword `$FFF441F9` at `$046592`. The runner used the same engine
+binary as the desktop Release build. The replay configuration, log,
+and screenshots are under `artifacts/1824-repaired-current-20261206-000423/`.
+
+### Ability Demo Disk BOX scroller on ECS
+
+WinUAE 6.0.3 and 6.1.0 beta 26 garble the top and bottom illustrated
+member scrollers in BOX when ECS Agnus is enabled. The text scrollers
+remain readable. A matched PAL 68000 control uses Kickstart 1.3, OCS
+Denise, 512 KiB Chip RAM and 512 KiB Slow RAM. In that pair, changing
+WinUAE's chipset from `ocs` to `ecs_agnus` introduces the corruption.
+Full ECS in beta 26 also reproduces it with 1 MiB Chip RAM under
+Kickstart 1.3 and on the A500+ profile under Kickstart 2.04.
+
+CopperScreen `90d0864` renders the member scrollers clearly in the same
+512 KiB Chip plus 512 KiB Slow RAM comparison. Its 1 MiB Chip runs with
+8372A Agnus and either Denise model match all 36 sampled images after
+accounting for the ECS capture width. Their captured PCM also matches.
+The full ECS runs in both emulators can proceed to BAT with a left
+click and exit to AmigaDOS with another left click. The initial
+comparison is under `artifacts/ability-demo-disk-20261206-003232/`.
+
+#### ECS data-fetch comparator correction
+
+BOX's Copper list writes `DDFSTRT=$30`, `DDFSTOP=$D2` and
+`BPL1MOD=BPL2MOD=$76` for both illustrated strips. OCS Agnus ignores
+bit 1 of both DDF registers. It compares the stop at `$D0` and fetches
+21 words per plane. ECS Agnus compares the stop at `$D2`, so the
+terminal fetch unit falls one eight-clock group later and every plane
+fetches 22 words. With the same modulo, the next row's pointer advances
+162 bytes on ECS instead of the 160 bytes expected by the artwork.
+WinUAE's DMA log confirms these counts and increments in both strips,
+including rasters 42–43 and 274–275. The vAmigaTS DDF probes document
+the comparator difference and include OCS and ECS hardware captures.
+[vAmigaTS DDF hardware probes](https://github.com/dirkwhoffmann/vAmigaTS/tree/master/Agnus/DDF/DDF/dmaslots)
+
+CopperScreen now keeps bit 1 in the ECS DDF comparators for both start
+and stop, including low resolution. The new tests assert fetch timing
+and pointer advancement for the 8371, 8372A and 8375. All three ECS
+cases fail before the correction and pass afterwards. The corrected
+8372A and A500+ replays reproduce the corrupted member strips in BOX.
+All 36 sampled OCS fields match the baseline in image, PCM, Chip RAM
+and cycle count. DMA traces, replay logs and captures are under
+`artifacts/ability-box-trace-20261206-005636/`.
 
 ### LWA-VIDEO-006 — Sprite comparator and control edges
 
@@ -2900,6 +4026,15 @@ transfers in each of two consecutive fields, and the skull capture
 matches all 3,132 transfers. Both comparisons use the same two-field
 offset as the music handler and include raster, register, address
 and data.
+
+The repeat after the idle floppy receive change (`4d1e8e2`) matches
+the same 5,068 transfers, including horizontal slots after subtracting
+three CCKs from the WinUAE debugger position. The spacecraft fields
+7,989 and 7,990 pair with WinUAE fields 7,995 and 7,996. The skull
+field 13,190 pairs with WinUAE field 13,196. Registers, addresses,
+words and vertical positions agree in all three aligned fields.
+The bounded trace and comparison are in
+`artifacts/demo-accuracy/interference/main-4967be8-phase-audit/current-sprite-verification/`.
 
 With the matched one-drive profile, the reference stereo RMS envelope
 lags by 25.0 ms in 13 windows from fields 5,500 through 23,500.
@@ -3788,11 +4923,52 @@ intro coverage, not gameplay or game-completion acceptance. See the
 
 ### LWA-CIA-001 — TOD pulse qualification
 
-CIA-B receives a pulse per completed PAL line and CIA-A per completed field;
-enabled alarms use the existing eight-CPU-cycle CIA-to-Paula visibility model.
-Board sync/TICK phase, interlace pulses, E-clock qualification and reported
-14–16 E-clock debounce need physical evidence. Close with pin-to-counter-to-ICR/IPL
-traces including boundary crossing/reset when sub-line timing affects a workload.
+CIA-B follows HSYNC and CIA-A follows VSYNC on the fixed PAL A500 path.
+HSYNC ends within each raster line. VSYNC ends on line 5 with a half-line
+offset in a long field. The model qualifies both edges on the canonical
+CPU-cycle clock, updates the counter, then latches a matching alarm four
+E clocks later. Paula-to-CPU visibility retains its eight CPU clocks.
+The fixed PAL timing is calibrated from guest observations. The exact
+pin-to-counter and counter-to-ICR delays remain open. Programmable sync,
+NTSC, external sync and AGA use their existing paths.
+
+The [vAmigaTS CIA-A test](https://github.com/dirkwhoffmann/vAmigaTS/tree/119af0adc097a93ce5b6d3bfd30f72efd44f0fa8/CIA/TOD/tod/todpulse1a)
+and [CIA-B test](https://github.com/dirkwhoffmann/vAmigaTS/tree/119af0adc097a93ce5b6d3bfd30f72efd44f0fa8/CIA/TOD/tod/todpulse1b)
+encode VHPOSR in Copper color bars after polling the first increment.
+In the physical PAL A500 ECS images, the CIA-A vertical byte is
+`$05` and the CIA-B horizontal high nibble is `$6`. Before the timing
+change, CopperScreen with 8372A Agnus and 8373 Denise gave `$0015`
+and `$1115` respectively.
+[Commodore's TOD description](https://www.amigascene.nl/AmigaDevDocs/Hardware_Manual/Hardware_Manual_guide/node013C.html)
+specifies the rising edge, and the
+[A500 schematic](https://amiga.net.au/files/Tech_Amiga/Commodore_A500_System_Schematics.pdf#page=22)
+shows the sync connection to TICK. The [vAmigaTS timing suite](https://github.com/dirkwhoffmann/vAmigaTS/tree/119af0adc097a93ce5b6d3bfd30f72efd44f0fa8/CIA/TOD/todtim)
+adds averaged horizontal reads and separate alarm handlers. The measured
+values are guest VHPOSR reads, which include polling or exception latency.
+
+| Fixture | Physical PAL A500 ECS | Previous CopperScreen | Fixed PAL timing |
+|---|---:|---:|---:|
+| `todcntA1` | `$05CF` | `$001D` | `$05D2` |
+| `todcntB1` | `$0571` | `$051E` | `$0574` |
+| `todirqA1` | `$0658` | `$037F` | `$0659` |
+| `todirqB1` | `$0669` | `$0571` | `$0669` |
+| `toddelay1`, `toddelay2`, `toddelay3` | `$0303` | `$0304` | `$0303` |
+
+The three `toddelay` fixtures record pairs of CIA-B counter reads at
+different fixed beam positions. The previous PAL OCS boot fixture also
+brackets the change on both engines. CopperScreen and WinUAE both see
+CIA-A around raster 5–6 and CIA-B within a line with the first timing
+trial. The separated counter and alarm stages improve agreement with
+the physical A500 guest tests. The captures and photo decoder are under
+`tod-edge/vamigats-physical/` in the Interference audit.
+
+With the staged timing, the native Interference main and hidden replays
+complete 36,000 and 29,500 fields respectively. The main path returns to
+the silent disk intro and the hidden path retains its active score. Both
+final framebuffers, chip-RAM snapshots and captured registers match their
+prior native endings byte for byte. The full-run output fingerprints differ.
+See `staged-current-main/` and `staged-current-hidden/` in the Interference
+audit. The post-reset startup phase remains a separate open issue.
 
 ### LWA-CIA-002 — TOD comparator, writes and reset
 
@@ -3800,9 +4976,24 @@ The model has a binary 24-bit counter and separate write-only alarm. High-byte
 read latches until low-byte read; high-byte counter write stops, low-byte write
 starts, and middle-byte write preserves running state. Alarm writes do not change
 running state. Reset stops/clears; comparison occurs on an accepted pulse.
-Write-trigger comparison, intermediate carries/glitches, power-on behavior and
-writes during latched reads remain unverified. Close with evidence-backed register,
-pulse, latch and IRQ sequences; Legacy's always-running counter is not an oracle.
+The [vAmigaTS CIA-B probes](https://github.com/dirkwhoffmann/vAmigaTS/tree/119af0adc097a93ce5b6d3bfd30f72efd44f0fa8/CIA/TOD/tod)
+and their PAL A500 ECS captures show an alarm when the low 12 bits wrap to zero
+and the alarm matches the previous high 12 bits. For example, an alarm of
+`$000000` matches the carry from `$000FFF` to `$001000`. The counter reads
+`$001000` after the pulse. The A500 CIA-B path now recognizes both the transient
+and settled comparisons at the existing alarm phase. The four probes reproduce
+the hardware's observed alarm outcomes in the emulator.
+
+In Planet Rocklobster, the rollover queues Paula EXT during Kickstart. When the
+demo enables that interrupt at `$C06A20`, the first music tick runs at beam
+62:189, matching the WinUAE 6.0.3 capture. The 30,000-field replay with
+Copper68k 1.5.29 matches all 120 standard and all 68 Fractal captures. The exact
+polygon count moves from 371/381 to 370/381. Reference field 14,038 resolves and
+13,975 and 13,980 differ. The two large polygon differences at 13,883 and
+13,887 remain.
+
+Write-trigger comparison, other revisions, power-on behavior and writes during
+latched reads remain unverified.
 
 ### LWA-CIA-003 — Held interrupt synchronization
 
@@ -3835,6 +5026,13 @@ reproduces a Kickstart disk startup failure in RoboCop 3. Native traces
 first diverge in a CIA-A timer high-byte read at field 109. High-byte
 auto-start, live force-load, external timer input and their physical
 propagation still need phase-level qualification.
+
+### OCS CIA E-clock phase at reset
+
+The PAL 8371 A500's first raster-1 refresh relative to reset release and
+E remains unmeasured. The Tracktro traces account for the emulator phase
+difference through the first refresh and Kickstart's external-sync hold.
+[Reset and CIA phase measurements and sources](OCS_CIA_E_CLOCK_PHASE.md)
 
 ### LWA-INPUT-001 — Keyboard startup and recovery
 
@@ -4178,6 +5376,363 @@ build succeeds without warnings. The separate engine diagnostics
 pass 1,668 tests with seven optional skips.
 [Trap Dance replay](CHALLENGING_GAMES.md#trap-dance-part-two)
 [RoboCop 3 pursuit replay](CHALLENGING_GAMES.md#movie-adventure-pursuit)
+
+### TLC Jim Power cracktro blitter write ordering
+
+The artifact paths in this section identify generated working files
+from the investigation. The repository retains the findings and probe
+sources.
+
+A PAL OCS A500 replay of the unmodified HUNK from a bootable OFS ADF
+renders the same shared viewport in 24 sampled scroller frames on
+CopperScreen `3bf8edf` and WinUAE 6.0.3. Denser captures use Copper68k
+1.5.28 and pin the reference to its original startup seed. The first
+difference in the compared scroller buffer is $051786, paired at
+CopperScreen field 578 and WinUAE callback 577 using the guest scroll
+state. On raster 309, WinUAE receives BLTDMOD=$002C before its zero-fill
+D transfer at $051784 and advances to $0517B2. CopperScreen receives
+the write after the same row boundary and clears $051786. At the
+earlier sparse checkpoint pair 630/629, WinUAE clears $0519EA before
+the live BLTCON0=$0FE2 write. CopperScreen receives that control
+write before the corresponding destination transfer and retains
+$1C00 at the snapshot.
+
+A CPU and DMA trace aligned to BLTSIZE locates the first shift in
+this clear at the raster-288 CIA-A port read at $0614BC. WinUAE
+takes four more CCKs of E-clock synchronization before the strobe.
+Lightweight subsequently makes one extra $DFF006 poll. Both take
+188 CCKs from the successful raster-309 poll to BLTDMOD. Extending
+only that Lightweight CIA read's CPU completion by eight CPU
+cycles reproduces the destination jump to $0517B2. Forcing the
+clear's minterm from $00 to $FF changes the output words while
+preserving all 5,518 traced event positions and addresses through
+the modulo-write window. The switch to $E2 is two rasters later.
+The reset-clock follow-up finds zero configured and internal E-clock
+phase offsets in the WinUAE reset and stock replay captures. At the
+target read both CPU requests have residue 4 modulo the ten-CPU-clock
+E-clock period. The Lightweight consecutive-transfer CIA path
+uses sync residue 4 and waits zero clocks. WinUAE's default
+uses sync residue 2 and waits eight CPU clocks. A reciprocal
+phase control removes the WinUAE wait with the preceding fetch
+and BLTSIZE slots held fixed. The CPU request residues were taken
+from each emulator's bus API and do not identify the phase of
+the preceding Chip RAM fetch.
+Local traces and controls are under
+`artifacts/jim-power-cracktro/ram-trace/eclock-reset/`.
+
+The published kind-57 measurements on a stock-68000 PAL A500 bracket
+a CIA-A PRA read with two VHPOSR reads. Two captures of 1,920 trials
+each report 19–23 CCK between the beam samples, with 384 observations
+at each duration per capture. The calibration runs from ROM with DMA
+disabled. Replaying its four instructions across all five E-clock
+phases reproduces that range in Lightweight with Copper68k 1.5.29
+and in WinUAE 6.0.3. In an isolated Lightweight diagnostic build,
+bypassing the consecutive-transfer adjustment gives 20–24 CCK.
+[Physical measurements and probe source](https://github.com/HakatomOy/amiga-hardware-probes/blob/main/docs/cia-phase-investigation-2026-10-19.md)
+
+The ROM measurement supports retaining the consecutive-transfer
+adjustment for the measured path. The Jim Power read follows a
+contended Chip RAM instruction fetch, so its physical VPA/VMA
+phase is still unknown. A stock diagnostic replay on 1.5.29
+reaches field 579 and reproduces the original ordering in field 577
+on raster 309. Blitter D clears $051784 at CCK 216 and $051786 at
+CCK 219, then the CPU writes BLTDMOD=$002C at CCK 222. The
+calibration logs and the updated replay are under
+`artifacts/jim-power-cracktro/ram-trace/hardware-qualification/`.
+
+The standalone Chip RAM probe reproduces the opening blitter, bitplane
+and CPU slots through the fetch at $0614C4. Grouping by the E phase of
+that fetch relative to a separate ROM-based CIA strobe gives identical
+CIA, following prefetch and VHPOSR timings in Lightweight and WinUAE
+in all five groups. In the original replay, the separate Kickstart
+`$BFE001` read at $FE5A72 on raster 4 is 64,462 CCK before the fetch
+in Lightweight and 64,458 CCK before the fetch in WinUAE. These
+intervals give phases 2 and 3. Two CIA-A TOD reads on raster 9 give
+the same classifications independently. The probe predicts the
+observed 3 and 7 CCK fetch-to-strobe intervals and the 10 and 14 CCK
+fetch-to-next-fetch intervals. The reference verification and captures are under
+`artifacts/jim-power-cracktro/ram-trace/eclock-reference/`.
+
+The tracker write trace pairs fields by guest music update. Both
+replays enter the first call to $062A9E with $063060=$00 and $0630D8=$06.
+All 188 writes to those bytes match across the first 84 updates,
+with one update per field in each emulator. Lightweight field 577
+is update 83 and matches WinUAE field 576, captured by observer
+577. On that pairing both fetch $06148C at CCK 17 and grant AUD3
+at CCK 20 on raster 287. The CIA phase difference remains at the
+shared CCK 83 fetch of $0614C4 and predicts the observed 3 and 7 CCK
+waits. On raster 309, WinUAE writes BLTDMOD before the D row boundary
+and skips $051786. The paired entries and writes are under
+`artifacts/jim-power-cracktro/tracker-origin/`.
+
+The earlier backward comparison matched 8,900 consecutive CPU
+addresses and found contention around BPL1 and AUD3. It paired
+Lightweight update 83 with WinUAE update 84, where the preceding
+tracker work put the CPU at a different beam position. Holding the
+Lightweight CPU for three CCK reproduced the AUD3 collision with the
+same Paula request and grant. That control isolates the effect of
+CPU arrival in the earlier pairing. The traces and control are under
+`artifacts/jim-power-cracktro/ram-trace/eclock-origin/` and
+`artifacts/jim-power-cracktro/aud3-origin/`.
+
+The cold-reset trace gives both emulators E-clock phase zero.
+WinUAE advances VPOS at the hardwired trigger in raw slot 1 of
+its startup line. Its first refresh on raster 1 is at CPU clock
+6. Lightweight completes a full 227-CCK startup line and
+reaches the corresponding slot at clock 454. The difference
+is +2 CPU clocks modulo the ten-clock E period. That difference
+holds across all 578 paired frame origins. The later Kickstart
+raster hold adds 9,470 CPU clocks in Lightweight and 9,740 in
+WinUAE, a difference of 27 E periods. At update 83 both grant
+$0614C4 at raster 288 CCK 83. The respective board clocks are
+81,943,470 and 81,943,292, yielding the measured phases 2 and
+3 with the independent CIA reference. Captures and the verifier
+are under `artifacts/jim-power-cracktro/raster-clock-origin/`.
+
+#### Physical A500 raster startup
+
+On the Rev. 5 A500, `/RST` is shared by the MC68000 at U1 pin 18
+and the 8371 Agnus at U2 pin 16. The schematic establishes the
+wiring. Commodore's 8370 Fat Agnus reset description specifies a
+known state and leaves the beam counter values and the timing of
+the first vertical advance unspecified. Motorola's
+68000 manual documents an E divider that can power up in any state,
+so the physical E phase alone cannot identify the raster sequence.
+[Rev. 5 schematic, sheet 2](https://www.devili.iki.fi/pub/Commodore/docs/books/System%20Schematics%20A500%20Revisions%205%2C%206A%2C%207.pdf#page=7)
+[Commodore Fat Agnus specification](https://amiga.net.au/files/Tech_Amiga/Commodore_A500-A2000_Technical_Reference_Manual.pdf#page=198)
+[Motorola M68000 User's Manual, section 3.7](https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf#page=36)
+
+The published One ROM measurements use a PAL A500 with an ECS
+8372A. The CIA phase test brackets guest reads after startup and
+does not capture the first raster at reset release. The evidence
+does not select a startup sequence for the PAL 8371.
+[Physical test machine](https://github.com/HakatomOy/amiga-hardware-probes/blob/main/docs/rom-timing-isolation-2026-10-14.md)
+[CIA phase measurements](https://github.com/HakatomOy/amiga-hardware-probes/blob/main/docs/cia-phase-investigation-2026-10-19.md)
+
+The discriminating measurement is a cold power-on capture on a
+PAL 8371 board. Trigger on `/RST` release and record the 7 MHz
+clock, E, `/HSYNC`, and DRAM refresh alongside an early ROM
+`VHPOSR` read to label the raster. Measure the first refresh
+at VPOS 1 and repeat across power cycles. The emulator reference
+points are 454 and 6 CPU clocks from their respective internal
+resets. A physical comparison needs the same reset and beam
+anchors. The original CIA handoff probe remains a separate test
+of what happens once the beam and E phase are known.
+[CIA handoff probe and predictions](../../scripts/probes/CiaChipHandoff/README.md)
+
+The 256 KiB raster reset ROM reads `VHPOSR` before any writes and
+continues sampling across several lines. It reproduces both VPOS 1
+refresh predictions and labels the WinUAE startup burst even when
+the seed delays the first CPU read until VPOS 65. Seed 9797 gives
+a direct VPOS 1 read with the same refresh burst. Physical timing
+remains open.
+[Raster reset probe and capture instructions](../../scripts/probes/RasterReset/README.md)
+
+#### Phase sensitivity of the Jim Power clear
+
+An isolated Lightweight replay swept the E-clock alignment of only the
+`$0614BC` read at music update 83. The same `$0614C4` fetch and the same
+CPU/DMA trace preceded all five trials. With a 3 or 4 CCK fetch-to-strobe
+interval, the row ends before the `BLTDMOD` write and the clear writes
+zero to `$051786`. At 5, 6, or 7 CCK, the register write precedes the
+row end and the next D output goes to `$0517B2`. The latter three cases
+match all 2,560 words in the paired stock WinUAE scroller snapshot.
+
+A reciprocal WinUAE 6.0.3 replay started with the stock phase and applied
+`eclockphase 8` at observer 576, before the matched clear captured by
+observer 577.
+It retained the same scroll variables, `BLTSIZE` slot and `$0614C4` slot.
+The CIA interval moved from 7 to 3 CCK. The modulo write moved from CCK
+191 to CCK 222, the D row end from 215 to 216, and the next D address
+became `$051786`. The resulting scroller snapshot matches all 2,560
+words in stock Lightweight.
+
+All five Lightweight runs render the same framebuffer at field 578.
+The 3 and 7 CCK paths render identical framebuffers on every field from
+577 through 630. The first RAM difference is reproducible from the guest's
+live modulo write under two E-clock phases. Physical reset timing remains
+open. The isolated replays and verifier are under
+`artifacts/jim-power-cracktro/one-read-phase/`.
+
+#### Full five-phase cracktro replay
+
+Each replay used the original ADF, PAL OCS, Kickstart 1.3, a stock 68000,
+and 512 KiB each of Chip and Slow RAM. The five E-clock offsets were
+0, 2, 4, 6, and 8 CPU clocks. Each run completed a full text loop, opened
+the trainer on the first click and returned to AmigaDOS on the second.
+The diagnostic builds retained a framebuffer and RAM hashes for every
+field. Intro comparisons used the guest music-update ordinal and all
+five scroller words.
+
+Both Lightweight cold-boot sweeps, `447afb2` with Copper68k 1.5.31 and
+`3bf8edf` with 1.5.28, produce identical pixels and Chip RAM across
+all 9,104 paired intro updates. The update-83 CIA request moves in
+absolute clocks and reaches the same grant slot relative to the raster.
+A second sweep on `3bf8edf` applies the offset at the original update-83
+CIA request and keeps it through exit. It reproduces both `$051786`
+outcomes and varies scroller RAM on 9,020 of those updates, with the
+same rendered pixels on all 9,104. The one later framebuffer
+difference occurs as the trainer screen changes to the AmigaDOS screen.
+All five Chip RAM snapshots agree at that field, and all five images
+agree again in the following field.
+
+WinUAE 6.0.3 shows scroller pixel differences at later updates.
+Compared with phase 0, phases 2, 4, 6, and 8 differ on respectively
+42, 36, 46, and 43 of 9,102 paired intro updates, 95 distinct updates
+in total. The largest affected patch covers 408 pixels in its
+line-doubled output. The original update-83 `$051786` difference
+still has identical rendered pixels. Comparing the shared 708 by 284
+viewport against Lightweight finds 22 to 30 visibly different updates
+per WinUAE phase. They occur alongside Chip RAM differences and are
+localized to the scroller's left edge. In a separate controlled
+WinUAE replay at update 1,673, bitplane 2 fetches `$FFFC` versus
+`$3FFC` from `$050C10` at raster 189, CCK 55. One low-resolution pixel
+on that line changes from gold to black. Which result the PAL 8371 A500
+produces remains unresolved.
+
+Captures, frame comparisons, and the update-2922 pixel comparison are
+under `artifacts/jim-power-cracktro/full-phase/`.
+
+#### First visible WinUAE scroller difference
+
+In the original cold-phase sweep, phase 6 first differs from phase 0
+at guest update 785 (WinUAE fields 1281 and 1282, respectively). The
+50 low-resolution pixels start at raster 190 in a single word column.
+A new trace reproduces the phase-0 framebuffer byte for byte. The
+original phase-6 run starts the intro two fields later than its rerun,
+including when rerun with the original executable, and its update-785
+glitch does not recur with just the cold-phase setting.
+
+The matching phase-0 trace reads `$003C` from `$050C3E` at the
+raster-190, CCK-55 BPL2 slot. The last writer is a glyph blit launched
+at `$061854`. Its D transfer at raster 184, CCK 181 replaces `$000C`
+with `$003C`. Minterm `$E2` selects A where B is set and C elsewhere.
+The shifted inputs `$7FFC`, `$0030`, and `$000C` produce `$003C`.
+The preceding clear, launched at `$0614B4`, wrote `$0000` to that word
+at raster 292, CCK 213 of the previous field. A diagnostic wait of
+1,884 CCKs before the CPU fetch of `$061854` at raster 182, CCK 199
+reproduces the archived phase-6 framebuffer byte for byte. The same
+glyph inputs produce the same `$003C` D write at raster 193, CCK 28.
+BPL2 now samples the clear's `$0000` at its unchanged slot. The live
+replay establishes that the write order alone reproduces all 200
+changed RGB pixels. The original cold phase-6 capture retained the
+framebuffer and snapshots, so its original write timestamps and the
+event that delayed the drawing remain unmeasured.
+
+The independently reproduced glitch at update 1,673 directly shows
+the race. Both runs launch the final glyph blit at `$061854` and
+compute `$FFFC` from the same `$E2` inputs (`$FFFC`, `$C000`, `$3FFC`).
+The D write to `$050C10` moves from raster 188, CCK 221 to raster 189,
+CCK 78. The BPL2 read at raster 189, CCK 55 lands between those events
+and sees the previous glyph's `$3FFC` in the shifted run. The later
+BPL1 read from the same address sees `$FFFC` in both runs. Substituting
+`$FFFC` only at the affected BPL2 fetch restores the complete phase-0
+framebuffer and preserves the shifted run's Chip RAM hash. PAL A500
+behavior still needs independent verification.
+
+The diagnostic build, replays, and decoded traces are under
+`artifacts/jim-power-cracktro/full-phase/`. The two write chains are
+saved in `first-visible-785-chain.txt` and `first-visible-1673-chain.txt`.
+
+#### Glyph launch request and DMA grant
+
+The cold WinUAE phase-0 and phase-6 reruns agree on the beam position
+of all 176 glyph launches feeding update 785. For the blit that last
+writes `$003C` to `$050C3E`, the CPU requests `BLTSIZE` on raster 184,
+CCK 163 and receives the bus grant on CCK 164 in both. The preceding
+`$061828` blitter-busy poll returns idle on CCK 98 in both. The
+same-executable phase-6 rerun first differs from its archive at the
+field-107 CPU sample, during Kickstart's CIA-based video-rate
+measurement. The first sampled Chip RAM hash differs at field 110.
+Varying floppy speed aligns field 1281 and leaves the image clean.
+A live E-clock shift matches the archived
+scroller RAM hashes at updates 784 and 785 with a clean image. Adding
+the 1,884-CCK CPU wait to that case matches the archived glitch image
+and the update-785 scroller hash. The original source of the shift
+could be CPU readiness or DMA occupancy, and the archive lacks the
+bus trace needed to distinguish them.
+
+The reproducible update-1,673 split provides a measured example. The
+shifted CPU executes one more `$061488` raster poll. It samples raster
+288 at CCK 20 versus CCK 4, then enters the glyph loop 16 CCKs later.
+The sequence of CPU requests from the first to the last glyph launch
+matches. The shifted run takes 69 more CCKs and encounters 69 more
+occupied slots over that interval. The final `BLTSIZE` request reaches
+arbitration 85 CCKs later and receives its grant one CCK after the
+request in both runs. The CPU request and DMA breakdowns are in
+`glyph-785-cold-origin.txt` and `glyph-1673-origin.txt`.
+`glyph-785-archive-check.txt` lists the archived state comparisons
+and the startup controls.
+
+#### Kickstart startup and pinned WinUAE replay
+
+At field 107, the archived phase-6 run samples Kickstart at `$FE8F92`
+and the same-executable rerun samples `$FE8F98`. Those instructions
+alternate between reading CIA-A TOD low at `$BFE801` and Timer B high
+at `$BFE701` during video-rate detection. The clean trace sees TOD
+advance to 1 at field 107, raster 5, CCK 199 and to 2 at field 108,
+raster 5, CCK 208. The ROM reads Timer B as `$C87C` and selects PAL.
+The original has already left the polling loop at the field-109
+sample. The archive has no timed CIA reads from that interval. The
+first distinct common Chip RAM milestone appears at archive field
+113 and rerun field 111. The clean run first enables floppy read DMA
+via `DSKLEN` at field 192. Temporary E-clock shifts, suppression of TOD
+or VBL pulses, and host RTC adjustment did not recover the archived
+startup fingerprint.
+
+A cold replay pinned to seed 1796567001 and phase 6 with a diagnostic
+142,100-CCK CPU wait at the `$FE8F42` ROM fetch moves the first floppy
+read-DMA enable to field 194. The intro starts at the archive's field
+497. It matches 13 of 14 sampled Chip RAM hashes at fields
+107–120, all 100 logged early `BLTCON0` write positions, and all 804
+scroller RAM hashes through the capture. The archived full Chip RAM
+hashes still differ during the intro. Two separate cold runs with
+this setting produce identical update-785 glyph launch positions,
+CPU request sequences and DMA slot counts. Restoring a pre-floppy save
+reaches update 785 with a different scroller RAM history.
+
+In that startup replay, the glyph writes `$003C` to `$050C3E` at
+raster 184, CCK 181 and BPL2 reads it at raster 190, CCK 55. Adding
+the 1,884-CCK glyph wait recovers the archived image. It moves the
+same write to raster 193, CCK 28, so BPL2 reads the earlier `$0000`.
+That two-wait control matches every captured framebuffer and scroller
+hash through update 804. The ROM wait accounts for the two-field
+startup offset in the reconstruction.
+The original causes of the startup offset and glyph delay remain
+unmeasured. The run settings, startup controls, and bus trace are under
+`artifacts/jim-power-cracktro/full-phase/` in
+`kickstart-pin-verification.txt`, `kickstart-startup-controls.txt`,
+and `glyph-785-pinned-reconstruction.txt`.
+
+#### Late CIA phase sweep on the pinned startup
+
+Five fresh phase-6 cold boots used the same ROM wait and seed. The
+diagnostic added 0, 2, 4, 6, or 8 CPU clocks to the CIA E-clock phase
+starting at the `$062A9E` fetch for update 784. The glyph wait was
+disabled. The five runs agree on the full Chip RAM hashes at intro
+entry and update 783. The `$BFE001` read request arrives at raster 288,
+CCK 91 in every run.
+
+| Added CPU clocks | CIA wait in CCKs | First glyph `BLTSIZE` request at raster 11 | Occupied CPU slots between first and last glyph launch |
+| ---: | ---: | ---: | ---: |
+| 0 | 4 | 15 | 12,206 |
+| 2 | 3 | 11 | 12,210 |
+| 4 | 2 | 15 | 12,206 |
+| 6 | 6 | 13 | 12,208 |
+| 8 | 5 | 15 | 12,206 |
+
+The first changed Chip RAM request is the `$0614C6` prefetch after the
+CIA read. Different contention during the drawing loop absorbs the
+four- and two-CCK advances at the first glyph. For the glyph that
+supplies `$050C3E`, the CPU requests `BLTSIZE` at raster 184, CCK 163
+and gets the slot at CCK 164 in all five cases. Blitter D commits
+`$003C` at CCK 181, 1,236 CCKs before BPL2 reads it at raster 190,
+CCK 55. All five update-785 framebuffers match the clean replay and
+differ from the archived phase-6 glitch by the same 200 RGB pixels.
+The clean framebuffer SHA-256 is
+`CFF905671A83385840CEDF72F92311FD434327092B13DA4B25744C5FA08E4525`.
+The archived glitch has SHA-256
+`3F2BA78DF79C7FAA7EB3B8F963F408503386B705397451FA5341F2EB07068698`.
 
 ### Seeing Is Believing foreground interrupt timing
 
@@ -4656,6 +6211,16 @@ observed grant split after a shared request and preceding grant is at line
 210, CCK 144. The successful poll moved from eight to six clocks late in
 this pass. The traces and full replays are under
 `artifacts/the-company/drift-investigation/from-dev2/fill-deadline/grant-followup/`.
+
+The 40kb Tracktro follow-up distinguishes ordinary refill from last-word
+restart. OCS Paula makes the restart request visible one CCK later. A restart
+raised on the DMAL sample clock therefore uses the next raster. An ordinary
+refill raised on that clock can use the current raster. The four-channel boot
+probes agree with [WinUAE 6.0.3's restart timing](https://github.com/tonioni/WinUAE/blob/6030/audio.cpp#L1604-L1627)
+for all 108 captured transfers. The original Tracktro disk with only DF0
+fitted matches all 200,364 normalized RGB pixels of WinUAE frame 6651 with
+`BPLCON2=$0072` in both emulators. Independent electrical confirmation of the
+restart boundary on an OCS board remains open.
 
 A fresh WinUAE 6.0.3 replay finished at elapsed field 30,497. Compared
 field by field against the lossless WinUAE capture, the isolated Copper

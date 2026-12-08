@@ -45,6 +45,7 @@ public sealed class LightweightDiskDmaTests
     public void ArmingAnUnsynchronizedReadKeepsTheReceiversPartialWord()
     {
         using var m = new LightweightA500Machine();
+        m.UseInjectedDiskInput();
         m.WriteChipWordDma(0x1000, 0);
         Write(m, 0x022, 0x1000);
         Write(m, 0x096, 0x8210);
@@ -395,6 +396,7 @@ public sealed class LightweightDiskDmaTests
     private static LightweightA500Machine Armed(int count, bool sync = false)
     {
         var m = new LightweightA500Machine();
+        m.UseInjectedDiskInput();
         m.WriteChipWordDma(0, 0);
         for (uint address = 0x1000; address < 0x1040; address += 2)
             m.WriteChipWordDma(address, 0);

@@ -4,11 +4,10 @@ P1-05 implements the desktop workflows on Lightweight. CopperStart and CopperOS
 remain explicitly labelled experimental previews. Legacy and host OS shims are
 unavailable.
 
-The normal build includes the emulator and immutable machine presets, **not**
-Kickstart, Workbench, games or the development CopperStart/CopperOS boot pair.
-The welcome screen explains this before any file picker. The installed diagnostic
-build can use its explicitly supplied, hash-qualified pair offline. Production
-does not discover diagnostic files or enable distribution of proof media.
+The normal build includes the emulator and machine presets. Original Kickstart,
+Workbench and game files come from the user. Builds with the staged CopperStart
+Full bundle provide firmware for WHDLoad. The installed diagnostic build can
+use its separately supplied, hash-qualified CopperStart/CopperOS pair offline.
 Commercial admission of a bundled pair remains a release requirement under
 [the integration contract](COPPEROS_INTEGRATION.md).
 
@@ -22,25 +21,29 @@ CopperScreen. Keep an unpacked slave and its game data in the same game drawer.
 Choose a preinstalled archive that includes the game data. Installer-only
 archives still require the original game media and an installation.
 
-For the first launch, choose an **Amiga 500 (68010)** or **Amiga 1200 (AGA)**,
-your matching native Kickstart ROM, the Workbench system ADF for that ROM, and
-your [WHDLoad user package](https://www.whdload.de/) or extracted
-Amiga executable. CopperScreen remembers these selections. For a title that
-uses Kickstart emulation, supply its ROM and relocation files in **Kickstarts
-drawer**. If a title needs a data drawer override, enter its path relative to
-the slave. CopperScreen offers a choice when the archive has several slaves.
-The launcher accepts Kickstart 2.04, 3.0 and 3.1. The A1200 requires 3.0 or 3.1.
+WHDLoad always uses a **PAL Amiga 1200 with a 68040, 2 MiB Chip RAM and
+128 MiB Fast RAM**. **CopperStart Full** is the default firmware. Choose a
+Workbench system disk as an ADF, a gzip-compressed ADF, or a ZIP containing one
+ADF. An original A1200 Kickstart 3.0 or 3.1 remains available through the
+**Use an original Kickstart ROM** option in System files.
 
-CopperScreen starts WHDLoad in a temporary guest session with read-only game
-files. Saves are stored under `WHDLoad/Saves` in CopperScreen's user-data
-directory for each game path and slave. **F9** quits WHDLoad inside the guest.
-**Stop** returns to the original CopperScreen machine configuration. The
+Choose **Download official WHDLoad user package…** to fetch the small USR LhA
+package for this and later launches. You can also choose a local package or an
+extracted Amiga executable. [WHDLoad downloads](https://www.whdload.de/)
+
+CopperScreen remembers the last game file, selected slave, data drawer, ROM,
+Workbench disk, loader and Kickstarts drawer. Once saved, **Launch <game>**
+on the main screen starts that setup directly. For a title that uses Kickstart
+emulation, supply its ROM and relocation files in **Kickstarts drawer**.
+If a title needs a data drawer override, enter its path relative to the slave.
+CopperScreen offers a choice when the archive has several slaves.
+
+CopperStart Full boots a temporary HDF containing a copy of the game and its
+data. Saves are stored under `WHDLoad/Saves` in CopperScreen's user-data
+directory for each game path and slave. **F9** quits WHDLoad and returns to
+the Amiga Shell. **Stop** returns to the CopperScreen launcher. The
 launcher uses the slave's own settings and the selected data drawer. Per-title
 Workbench icon tooltypes and automatic game installation are outside this flow.
-
-The native save probe verified both input formats with WHDLoad 20.1 and
-Workbench 3.1 on the A500 profile with Kickstart 2.04 and on the A1200 profile
-with Kickstart 3.0 and 8 MiB of Fast RAM.
 
 ### User-owned ROM and disks
 

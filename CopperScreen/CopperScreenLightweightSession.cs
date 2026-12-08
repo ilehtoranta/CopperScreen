@@ -12,6 +12,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
     private readonly IReadOnlyList<LightweightFloppyDriveType> _driveTypes;
     private readonly bool _bundledMini;
     private readonly bool _copperStart;
+    private readonly bool _whdLoadFull;
     private readonly CopperOsWorkspace? _workspace;
     private readonly string? _cd32NvramPath;
     private readonly CopperScreenStartupDiagnostics _startupDiagnostics = CopperScreenStartupDiagnostics.Default;
@@ -61,9 +62,11 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         _startupDiagnostics = options.Profile.StartupDiagnostics;
         _driveTypes = options.Profile.FloppyDriveTypes;
         _copperStart = options.Profile.KickstartSource == CopperScreenKickstartSource.CopperStart;
+        _whdLoadFull = options.WhdLoadFull;
         _bundledMini = options.Profile.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot;
         byte[] rom;
-        if (_bundledMini) rom = CopperScreenBundledMiniRom.Read();
+        if (options.WhdLoadFull) rom = CopperScreenWhdLoadFirmware.ReadRom(options.BaseDirectory);
+        else if (_bundledMini) rom = CopperScreenBundledMiniRom.Read();
         else if (_copperStart) rom = CopperScreenCopperStartRom.Read(options.KickstartRomPath, options.Profile.Chipset.DisplayChip == DisplayChipModel.AgaLisa);
         else rom = CopperScreenKickstartRomArchive.ReadNativeRom(options.KickstartRomPath!, options.Profile.KickstartVersion);
         BaseDirectory = options.BaseDirectory;
@@ -74,7 +77,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             CopperScreenKickstartRomArchive.IdentifyNativeVersion(rom) != KickstartVersion.Kickstart31)
             throw new NotSupportedException(CopperScreenMachinePresets.Cpu68060Requirement);
         var modelName = options.Profile.Chipset.DisplayChip == DisplayChipModel.AgaLisa ? "Amiga 1200" : options.Profile.Chipset.DisplayChip == DisplayChipModel.EcsDenise ? "Amiga 500+" : "Amiga 500";
-        ProfileName = _bundledMini ? modelName + " · CopperStart Mini" : options.Profile.DisplayName + (backend == M68kBackendKind.AccurateM68000
+        ProfileName = options.WhdLoadFull ? modelName + " · 68040 · CopperStart Full" : _bundledMini ? modelName + " · CopperStart Mini" : options.Profile.DisplayName + (backend == M68kBackendKind.AccurateM68000
             ? string.Empty : $" [{CopperScreenAvailability.ChoiceLabel(backend.ToString())}]");
         FloppyDriveAudioOptions = options.FloppyDriveAudio;
         _inputOptions = options.Input;
@@ -177,7 +180,17 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         var minimal = p.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot;
         var copperStart = p.KickstartSource == CopperScreenKickstartSource.CopperStart;
         if (minimal && !CopperScreenBundledMiniRom.Included) return CopperScreenBundledMiniRom.UnavailableMessage;
-        if (copperStart && !CopperScreenBootMethods.CopperStartEnabled) return "CopperStart is not enabled in this build. Choose a Kickstart ROM or use a CopperStart-enabled edition.";
+        if (options.WhdLoadFull)
+        {
+            if (!copperStart || p.Chipset != new AmigaChipset(DmaChipModel.AgaAlice, DisplayChipModel.AgaLisa, VideoStandard.Pal) ||
+                cpu != M68kBackendKind.AccurateM68040 || p.ChipRamSize != 2097152 || p.ExpansionRamSize != 0 ||
+                p.RealFastRamSize != CopperScreenWhdLoadFirmware.FastRamKiB * 1024 || p.RtgVramSize != 0 || p.RtcEnabled ||
+                p.FloppyDriveCount != 1 || options.DriveDiskPaths.Any(path => path != null) || options.HostDirectories.Count != 0 ||
+                options.HardDrives.Count != 1 || options.HardDrives[0].Mode != AmigaHardfileMountMode.RigidDiskBlock)
+                return "CopperStart Full WHDLoad requires the PAL A1200 preset with a 68040, 2 MiB Chip RAM, 128 MiB Fast RAM and one RDB HDF.";
+            if (!CopperScreenWhdLoadFirmware.IsAvailable(options.BaseDirectory)) return CopperScreenWhdLoadFirmware.UnavailableMessage;
+        }
+        if (copperStart && !options.WhdLoadFull && !CopperScreenBootMethods.CopperStartEnabled) return "CopperStart is not enabled in this build. Choose a Kickstart ROM or use a CopperStart-enabled edition.";
         if (cpu == M68kBackendKind.AccurateM68060 && !CopperScreenMachinePresets.CanUse68060(p.Chipset, p.KickstartSource, p.KickstartVersion))
             return CopperScreenMachinePresets.Cpu68060Requirement;
         var copperStartA1200 = p.Chipset == new AmigaChipset(DmaChipModel.AgaAlice, DisplayChipModel.AgaLisa, VideoStandard.Pal) &&
@@ -187,7 +200,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             p.ChipRamSize == 524288 && p.ExpansionRamSize == 524288;
         var copperStartA500Plus = p.Chipset == new AmigaChipset(DmaChipModel.Agnus8375Pal2M, DisplayChipModel.EcsDenise, VideoStandard.Pal) &&
             cpu == M68kBackendKind.AccurateM68000 && p.ChipRamSize == 1048576 && p.ExpansionRamSize == 0;
-        if (copperStart && ((!copperStartA500 && !copperStartA500Plus && !copperStartA1200) || p.RealFastRamSize != 0 ||
+        if (copperStart && !options.WhdLoadFull && ((!copperStartA500 && !copperStartA500Plus && !copperStartA1200) || p.RealFastRamSize != 0 ||
             p.FloppyDriveCount != 1 || (options.DriveWriteProtected[0] == false && !copperStartA1200 && !CopperOsWorkspace.IsWorkspace(options.DriveDiskPaths[0])) || p.RtcEnabled || options.HardDrives.Count > 1 || options.HostDirectories.Count != 0))
             return "CopperStart requires a standard PAL A500, experimental A500+ (68000, 1 MiB Chip RAM), or A1200 (68EC020, 2 MiB Chip RAM, an OFS/FFS DF0 disk or one OFS/FFS/SFS/SFS2 HDF). Use one drive; writable DD/HD DF0 is qualified on A1200. A500/A500+ require read-only DF0 outside an owned CopperOS workspace. Fast RAM, RTC and shared folders are unavailable.";
         if (copperStart && CopperOsWorkspace.IsWorkspace(options.DriveDiskPaths[0]))
@@ -202,8 +215,10 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             cpu is (M68kBackendKind.AccurateM68EC020 or M68kBackendKind.AccurateM68060) &&
             p.ChipRamSize == 2097152 && p.ExpansionRamSize == 0;
         if (minimal && ((!minimalA500 && !copperStartA500Plus && !minimalA1200) ||
-            p.RealFastRamSize != 0 || options.HardDrives.Count != 0 || options.HostDirectories.Count != 0))
-            return "CopperStart Mini requires a PAL A500 (OCS, 68000, 512 KiB Chip and optional 512 KiB slow RAM), A500+ (ECS, 68000, 1 MiB Chip RAM), or A1200 (Alice/Lisa, 68EC020 or 68060, 2 MiB Chip RAM). Fast RAM, hard drives and shared folders require an original Kickstart ROM.";
+            options.HardDrives.Count != 0 || options.HostDirectories.Count != 0))
+            return "CopperStart Mini requires a PAL A500 (OCS, 68000, 512 KiB Chip and optional 512 KiB slow RAM), A500+ (ECS, 68000, 1 MiB Chip RAM), or A1200 (Alice/Lisa, 68EC020 or 68060, 2 MiB Chip RAM). Hard drives and shared folders require an original Kickstart ROM.";
+        if (minimal && p.RealFastRamSize != 0 && (!minimalA1200 || p.RealFastRamSize != CopperScreenMachinePresets.MiniFastRamKiB * 1024))
+            return "CopperStart Mini supports 2 MiB of Fast RAM on PAL A1200. Use an original Kickstart ROM for other Fast RAM configurations.";
         var aga = p.Chipset.DisplayChip == DisplayChipModel.AgaLisa;
         if (aga != (p.Chipset.DmaChip == DmaChipModel.AgaAlice) ||
             aga && cpu is not (M68kBackendKind.AccurateM68EC020 or M68kBackendKind.AccurateM68020 or M68kBackendKind.AccurateM68030 or M68kBackendKind.AccurateM68040 or M68kBackendKind.JitM68040 or M68kBackendKind.AccurateM68060))
@@ -220,12 +235,12 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             return "Select an explicit supported PAL Agnus: 8371, 8372A, 8375 (318069-10) or A1200 Alice.";
         try { LightweightAgnus.ValidateMemory(GetAgnusModel(p.Chipset.DmaChip), p.ChipRamSize, p.ExpansionRamSize); }
         catch (ArgumentException ex) { return ex.Message; }
-        if (requireRomPath && !minimal && string.IsNullOrWhiteSpace(options.KickstartRomPath))
+        if (requireRomPath && !minimal && !options.WhdLoadFull && string.IsNullOrWhiteSpace(options.KickstartRomPath))
             return copperStart ? CopperScreenCopperStartRom.RecoveryFor(aga) : "Choose a supported native Kickstart ROM in Settings > Setup, or supply --kickstart <path>. Recommended versions are 1.3 for A500, 2.04 for A500+ and 3.0 for A1200; other supported combinations may have compatibility issues.";
         var maxFast = LightweightA500Configuration.MaximumFastRamBytes(GetCpuModel(cpu));
         if (!LightweightA500Configuration.IsSupportedFastRamSize(p.RealFastRamSize) || p.RealFastRamSize > maxFast)
             return $"Fast RAM must use a standard size up to {maxFast / 1048576} MiB for the selected CPU.";
-        if (p.RealFastRamSize > 8388608 && p.KickstartVersion is not (KickstartVersion.Kickstart30 or KickstartVersion.Kickstart31))
+        if (!options.WhdLoadFull && p.RealFastRamSize > 8388608 && p.KickstartVersion is not (KickstartVersion.Kickstart30 or KickstartVersion.Kickstart31))
             return "More than 8 MiB Fast RAM requires a full 32-bit CPU and native Kickstart 3.x Zorro III Autoconfig. Choose a supported Kickstart 3.x ROM.";
         if (p.RealFastRamSize != 0 && p.RealFastRamBase != CopperScreenDefaults.GetDefaultFastRamBase(p.RealFastRamSize))
             return "Fast RAM uses guest Autoconfig; restore the default assignment hint for its size.";
@@ -595,7 +610,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         if (IsCd32) UpdateCd32Pads();
         StatusText = IsCd32 ? ProfileName
             : _workspace != null ? "CopperOS workspace - changes saved automatically"
-            : _bundledMini ? ProfileName
+            : _bundledMini || _whdLoadFull ? ProfileName
             : _copperStart ? CopperScreenCopperStartRom.DescriptionFor(_machine.IsAga)
             : _machine.IsAga ? "Amiga 1200 (experimental) — native Kickstart 3.0, initial AGA display"
             : "Amiga 500 — native Kickstart, ADF / read-only IPF / CopperHDF";

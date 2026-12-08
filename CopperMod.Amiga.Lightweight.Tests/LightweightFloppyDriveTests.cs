@@ -53,18 +53,24 @@ public sealed class LightweightFloppyDriveTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void InsertingMediaWithMotorLatchedWaitsForReady(bool mountBeforeMotorStart)
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    [InlineData(false, 2000)]
+    [InlineData(true, 2000)]
+    public void InsertingMediaWithMotorLatchedWaitsForReady(bool mountBeforeMotorStart, int? readyDelay)
     {
-        using var machine = new LightweightA500Machine();
+        using var machine = new LightweightA500Machine(configuration: new()
+        {
+            FloppyTimings = readyDelay.HasValue ? [new(MotorReadyDelayCycles: readyDelay)] : []
+        });
+        var delay = readyDelay ?? LightweightFloppyDrive.MotorSpinUpCycles;
         var image = new byte[LightweightFloppyDrive.StandardAdfBytes];
         if (mountBeforeMotorStart) machine.MountAdf(image);
         long cycle = 0;
         Write(machine, 0xBFD300, 0xFF, ref cycle);
         Write(machine, 0xBFD100, 0x7F, ref cycle);
         Write(machine, 0xBFD100, 0x77, ref cycle);
-        cycle += LightweightFloppyDrive.MotorSpinUpCycles + 1000;
+        cycle += delay + 1000;
         machine.AdvanceHardwareTo(cycle);
         if (mountBeforeMotorStart)
         {
@@ -75,12 +81,64 @@ public sealed class LightweightFloppyDriveTests
         Assert.True(machine.DriveState.MotorOn);
         Assert.NotEqual(0, Read(machine, 0xBFE001, ref cycle) & 0x20);
         machine.MountAdf(image);
-        var deadline = machine.Cycle + LightweightFloppyDrive.MotorSpinUpCycles;
+        var deadline = machine.Cycle + delay;
         Assert.NotEqual(0, Read(machine, 0xBFE001, ref cycle) & 0x20);
         cycle = deadline - 100;
         Assert.NotEqual(0, Read(machine, 0xBFE001, ref cycle) & 0x20);
         cycle = deadline;
         Assert.Equal(0, Read(machine, 0xBFE001, ref cycle) & 0x20);
+    }
+
+    [Fact]
+    public void SeededTimingRepeatsAfterColdResetAndVariesAcrossMotorStarts()
+    {
+        var drive = MountedDrive(new(Seed: 42));
+        var first = StartMotor(drive, 100);
+        for (var i = 0; i < 11; i++) drive.AdvanceRotation();
+        var parkedBit = drive.BitPosition;
+        var stop = drive.NextBitCycle - 2;
+        drive.WriteControlPins(0xFF, stop - 2);
+        drive.WriteControlPins(0xF7, stop);
+        Assert.False(drive.UpdateRotation(stop, mediaChanged: false));
+        var restarted = StartMotor(drive, stop + 100);
+        Assert.Equal(parkedBit, restarted.Bit);
+        Assert.Equal(2, restarted.NextBit);
+        Assert.NotEqual(first.Ready, restarted.Ready);
+
+        drive.ResetControl();
+        Assert.Equal(first, StartMotor(drive, 100));
+        var other = StartMotor(MountedDrive(new(Seed: 43)), 100);
+        Assert.NotEqual(first.Bit, other.Bit);
+        Assert.NotEqual(first.Ready, other.Ready);
+    }
+
+    [Fact]
+    public void FloppyPhaseAndReadyOverridesAreIndependentWithOrWithoutSeed()
+    {
+        const int phase = 180_000;
+        const int ready = 12_345;
+        var original = StartMotor(MountedDrive(), 100);
+        var phaseOnly = StartMotor(MountedDrive(new(SpindlePhaseCcks: phase)), 100);
+        var readyOnly = StartMotor(MountedDrive(new(MotorReadyDelayCycles: ready)), 100);
+        Assert.Equal(phase * (long)LightweightDiskSerial.TrackBits / (LightweightPaulaAudio.PalCpuFrequency / 10), phaseOnly.Bit);
+        Assert.Equal(original.Ready, phaseOnly.Ready);
+        Assert.Equal(original.Bit, readyOnly.Bit);
+        Assert.Equal(original.NextBit, readyOnly.NextBit);
+        Assert.Equal(ready, readyOnly.Ready);
+
+        var seeded = StartMotor(MountedDrive(new(Seed: 42)), 100);
+        var seededPhase = StartMotor(MountedDrive(new(42, SpindlePhaseCcks: phase)), 100);
+        var seededReady = StartMotor(MountedDrive(new(42, MotorReadyDelayCycles: ready)), 100);
+        Assert.Equal((phaseOnly.Bit, phaseOnly.NextBit, seeded.Ready), seededPhase);
+        Assert.Equal((seeded.Bit, seeded.NextBit, readyOnly.Ready), seededReady);
+    }
+
+    private static (int Bit, long NextBit, long Ready) StartMotor(LightweightFloppyDrive drive, long cycle)
+    {
+        drive.WriteControlPins(0x7F, cycle - 2);
+        drive.WriteControlPins(0x77, cycle);
+        Assert.True(drive.UpdateRotation(cycle, mediaChanged: false));
+        return (drive.BitPosition, drive.NextBitCycle - cycle, drive.ReadyCycle - cycle);
     }
 
     [Fact]
@@ -207,6 +265,72 @@ public sealed class LightweightFloppyDriveTests
         Assert.False(drive.Selected);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WarmResetPreservesTheAngularPositionOfRunningAndParkedDrives(bool parkedBeforeReset)
+    {
+        var drive = MountedDrive();
+        drive.WriteControlPins(0x77, 0);
+        Assert.True(drive.UpdateRotation(0, mediaChanged: true));
+        for (var i = 0; i < drive.TrackBitLength + 631; i++) drive.AdvanceRotation();
+        var stop = drive.NextBitCycle - 6;
+        var position = drive.BitPosition;
+        var revolution = drive.Revolution;
+        var reset = stop;
+        if (parkedBeforeReset)
+        {
+            drive.WriteControlPins(0xFF, stop - 2);
+            drive.WriteControlPins(0xF7, stop);
+            Assert.False(drive.UpdateRotation(stop, mediaChanged: false));
+            reset += 100;
+        }
+
+        drive.ResetControl(reset);
+        Assert.False(drive.MotorOn);
+        Assert.Equal(long.MaxValue, drive.NextBitCycle);
+        Assert.Equal(position, drive.BitPosition);
+        Assert.Equal(revolution, drive.Revolution);
+
+        var restart = reset + 100;
+        drive.WriteControlPins(0x7F, restart - 2);
+        drive.WriteControlPins(0x77, restart);
+        Assert.True(drive.UpdateRotation(restart, mediaChanged: false));
+        Assert.Equal(position, drive.BitPosition);
+        Assert.Equal(restart + 6, drive.NextBitCycle);
+    }
+
+    [Fact]
+    public void WarmResetKeepsStepAndSelectHighUntilCiaDrivesThePins()
+    {
+        using var machine = new LightweightA500Machine();
+        machine.MountAdf(new byte[LightweightFloppyDrive.StandardAdfBytes]);
+        long cycle = 0;
+        Write(machine, 0xBFD100, 0xF5, ref cycle);
+        Write(machine, 0xBFD300, 0xFF, ref cycle);
+        Write(machine, 0xBFD100, 0xF4, ref cycle);
+        Write(machine, 0xBFD100, 0xF5, ref cycle);
+        Assert.Equal(1, machine.DriveState.Cylinder);
+
+        machine.ResetExternalDevices(cycle);
+        cycle = machine.Cycle;
+        Write(machine, 0xBFD100, 0x00, ref cycle);
+        Assert.False(machine.DriveState.Selected);
+        Assert.Equal(0xFF, Read(machine, 0xBFD100, ref cycle));
+
+        // Kickstart sets PRB before DDRB. The reset latch's zero never drives STEP.
+        Write(machine, 0xBFD100, 0xFF, ref cycle);
+        Write(machine, 0xBFD300, 0xFF, ref cycle);
+        Assert.False(machine.DriveState.Selected);
+        Assert.Equal(1, machine.DriveState.Cylinder);
+
+        Write(machine, 0xBFD100, 0xF7, ref cycle);
+        Write(machine, 0xBFD100, 0xF6, ref cycle);
+        Assert.Equal(1, machine.DriveState.Cylinder);
+        Write(machine, 0xBFD100, 0xF7, ref cycle);
+        Assert.Equal(0, machine.DriveState.Cylinder);
+    }
+
     [Fact]
     public void CiaDataDirectionControlsRealPinsAndStatusUsesInputBitsOnly()
     {
@@ -251,10 +375,11 @@ public sealed class LightweightFloppyDriveTests
         Assert.Null(machine.UnsupportedActiveFeature);
     }
 
-    private static LightweightFloppyDrive MountedDrive()
+    private static LightweightFloppyDrive MountedDrive(LightweightFloppyTiming timing = default)
     {
-        var drive = new LightweightFloppyDrive();
+        var drive = new LightweightFloppyDrive(timing: timing);
         drive.Mount(new byte[LightweightFloppyDrive.StandardAdfBytes]);
+        drive.UpdateRotation(0, mediaChanged: true);
         return drive;
     }
 

@@ -126,18 +126,31 @@ public sealed class LightweightAgaSpriteTests
             Assert.Equal(unchecked((int)0xFFAA55CC), m.Framebuffer.Span[44 * 1816 + x]);
     }
 
-    [Fact]
-    public void CpuWordWritesRepeatInSpr32ModeAndPageResidueRemainsExplicitlyUnverified()
+    [Theory]
+    [InlineData(0, 0xA53C0000A53C0000UL)]
+    [InlineData(1, 0xA53CA53CA53CA53CUL)]
+    [InlineData(2, 0x8421A53CA53CA53CUL)]
+    [InlineData(3, 0x8421A53CA53CA53CUL)]
+    public void CpuWordWriteLoadsBothSpriteHalvesBeforeTheComparator(int mode, ulong expected)
     {
         using var m = Create(); Palette(m, 17, 0xF00);
-        Write(m, 0x106, 0xCC0); Write(m, 0x1FC, 7);
+        Write(m, 0x106, 0xCC0);
         Write(m, 0x140, 0x2C40); Write(m, 0x142, 0x2D01);
-        Write(m, 0x146, 0); Write(m, 0x144, 0x8000); Write(m, 0x096, 0x8300); m.ExecuteFrame();
-        Assert.Equal(unchecked((int)0xFFFF0000), m.Framebuffer.Span[44 * 1816 + 520]);
-        Assert.Equal(unchecked((int)0xFFFF0000), m.Framebuffer.Span[44 * 1816 + 536]);
+        Write(m, 0x146, 0);
+        Write(m, 0x1FC, (ushort)((mode << 2) | 3));
+        var cycle = m.Cycle;
+        m.WriteWord(0xDFF1BC, 0x8421, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        m.WriteWord(0xDFF144, 0xA53C, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Write(m, 0x1FC, 15);
+        Write(m, 0x096, 0x8300);
+        m.ExecuteFrame();
+
+        for (var bit = 0; bit < 64; bit++)
+        {
+            var rgb = (expected & (1UL << (63 - bit))) != 0 ? 0xFF0000 : 0;
+            Assert.Equal(rgb, m.Framebuffer.Span[44 * 1816 + 520 + bit] & 0xFFFFFF);
+        }
         Assert.Null(m.UnsupportedActiveFeature);
-        Write(m, 0x1FC, 15); Write(m, 0x144, 0x8000);
-        Assert.Contains("bus residue", m.UnsupportedActiveFeature);
     }
 
     [Theory]

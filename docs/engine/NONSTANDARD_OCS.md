@@ -19,9 +19,14 @@ measurements retain their original display-only scope.
   Its raw opacity still hides the field behind it. The other opaque field still
   participates in sprite masking. In dual HAM the blanked index also supplies
   component data; it does not remove the raw HAM control bits.
+- In an OCS/ECS single playfield with at least five decoded planes, PF2P 5–7
+  makes pixels with plane five set select COLOR16. This includes Extra Half-Brite.
+  The raw plane bits still determine opacity and collisions, and sprites select
+  their own palette entries.
 
-The existing 64-byte register-derived dual lookup handles invalid priority values;
-the ordinary lores/hires pixel paths are unchanged. DMA plane-count decoding changes
+The existing 64-byte register-derived dual lookup handles invalid dual priorities.
+Single-playfield color selection uses the lores mode chosen at the BPLCON0/BPLCON2
+latch. DMA plane-count decoding changes
 only at BPLCON0 commits. Dual HAM stays in the existing special-render path. No
 device timeline, callback, scheduler, per-pixel allocation or dependency was added.
 The 454-pixel output profile continues to reject hires; native hires requires 908.
@@ -56,6 +61,14 @@ delayed priority writes, BPU=7 DMA pointers versus retained data latches, and ex
 hires plane counts. Existing timing tests retain their original authority. Exact
 HAM hold reset at HBLANK/DIW, held colour across resolution/mode transitions, and
 sprite/control phases still require physical evidence; see [ISSUES](ISSUES.md).
+
+The 40kb Tracktro replay exercises single-playfield PF2P 6 with the original
+disk, PAL OCS and only DF0 fitted. The TV-static effect leaves BPLCON2 at `$0072`
+when the ball scene starts. Setting the same value in the phase-matched WinUAE
+6.0.3 replay yields 892 exact RGB matches in 898 ball fields, including the
+original texture sample. Six residual fields show live CPU writes racing Copper
+fetches. Those CPU arrival phases lack a physical timing reference.
+[WinUAE single-playfield priority decoding](https://github.com/tonioni/WinUAE/blob/6030/drawing.cpp#L4306-L4314)
 
 ## September line-mode investigation
 

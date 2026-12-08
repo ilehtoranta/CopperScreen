@@ -49,7 +49,7 @@ internal sealed partial class MainWindow : Window
 	private readonly TextBlock?[] _driveActionNotes = new TextBlock?[4];
 	private readonly TextBlock?[] _driveUnsavedNotes = new TextBlock?[4];
 	private readonly Control?[] _driveMediaRows = new Control?[4];
-	internal static readonly string[] AmigaDiskImagePickerPatterns = ["*.adf", "*.adz", "*.dms", "*.ipf", "*.scp", "*.zip"];
+	internal static readonly string[] AmigaDiskImagePickerPatterns = ["*.adf", "*.adz", "*.gz", "*.dms", "*.ipf", "*.scp", "*.zip"];
 	private sealed record ArchiveDiskAssignmentDialogResult(CopperScreenDriveDiskAssignment[] Assignments, int FloppyDriveCount);
 	private sealed record ArchiveEntryChoice(string Label, string? DiskPath)
 	{
@@ -2008,7 +2008,7 @@ internal sealed partial class MainWindow : Window
 			CreateSettingsGroup("Chipset and memory", chipAndPseudoFast),
 			CreateSettingsGroup("Expansion memory and RTC", realFast)));
 		layout.Children.Add(CreateStartupDiagnosticsGroup());
-		layout.Children.Add(SettingsHelp("How do Chip RAM and Fast RAM work?", "Chip RAM follows the selected Agnus model. Larger Chip RAM layouts replace trapdoor slow RAM. Display chips: OCS Denise, ECS Denise or AGA Lisa. Fast RAM uses standard power-of-two sizes from 512 KiB to 8 MiB with 24-bit CPUs, or up to 1 GiB with full 68020/030/040/060 CPUs. More than 8 MiB requires Kickstart 3.x. Kickstart assigns its address; changing the size requires a restart."));
+		layout.Children.Add(SettingsHelp("How do Chip RAM and Fast RAM work?", "Chip RAM follows the selected Agnus model. The 8372A supports 512 KiB of Slow RAM with either 512 KiB or 1 MiB of Chip RAM. Display chips: OCS Denise, ECS Denise or AGA Lisa. Fast RAM uses standard power-of-two sizes from 512 KiB to 8 MiB with 24-bit CPUs, or up to 1 GiB with full 68020/030/040/060 CPUs. More than 8 MiB requires Kickstart 3.x. Kickstart assigns its address; changing the size requires a restart."));
 
 		return CreateScrollableSettingsPage(layout);
 	}
@@ -2739,10 +2739,10 @@ internal sealed partial class MainWindow : Window
 		}
 	}
 
-	private async Task StartRuntimeFromSettingsAsync()
+	private async Task<bool> StartRuntimeFromSettingsAsync()
 	{
-		if (_applyingSettings) return;
-		if (!TryApplySettingsFromUi(out var error)) { SetSettingsError(error); return; }
+		if (_applyingSettings) return false;
+		if (!TryApplySettingsFromUi(out var error)) { SetSettingsError(error); return false; }
 		_applyingSettings = true;
 		UpdateSettingsStatus();
 		try
@@ -2753,7 +2753,7 @@ internal sealed partial class MainWindow : Window
 			var resumePreviousOnFailure = previous != null && !wasPaused;
 			if (previous != null)
 			{
-				if (!await PrepareLaunchTransitionAsync(previous)) return;
+				if (!await PrepareLaunchTransitionAsync(previous)) return false;
 			}
 			CopperScreenRuntime replacement;
             try { replacement = CopperScreenRuntime.Create(options, previous); }
@@ -2778,9 +2778,10 @@ internal sealed partial class MainWindow : Window
 			await _bench.RefreshAsync(_latestState.DiskPath);
 			RefreshDebuggerUi(_latestState.DebugSnapshot);
 			PresentNextFrame(forceStatus: true);
+			return true;
 		}
 		catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or IOException or InvalidDataException or UnauthorizedAccessException or OverflowException)
-		{ SetSettingsError(ex.Message); }
+		{ SetSettingsError(ex.Message); return false; }
 		finally { _applyingSettings = false; UpdateSettingsStatus(); }
 	}
 

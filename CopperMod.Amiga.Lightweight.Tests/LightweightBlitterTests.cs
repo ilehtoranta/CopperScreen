@@ -2130,6 +2130,54 @@ public sealed class LightweightBlitterTests
         Assert.Equal(start + 52, machine.BlitterLastCompletionCycle);
     }
 
+    [Theory]
+    [InlineData(true, false, 13)]
+    [InlineData(false, false, 13)]
+    [InlineData(true, true, 12)]
+    [InlineData(false, true, 12)]
+    public void CopperStartedLineRespectsCpuPriorityDuringStartup(bool textureDma, bool nasty, int firstTransferSlot)
+    {
+        const int cck = LightweightClock.CpuCyclesPerColorClock;
+        const long line = 96L * LightweightClock.CpuCyclesPerLine;
+        const uint copperList = 0x18000;
+        using var machine = new LightweightA500Machine();
+        WriteWord(machine, SourceB, 0x8000);
+        WriteWord(machine, DestinationD, 0x8000);
+        ConfigureLine(machine, DestinationD, rowStride: 0x20, bltcon1: 0x0001,
+            channelMask: textureDma ? (ushort)0x0F00 : (ushort)0x0B00);
+
+        ushort[] copperWords =
+        [
+            0x6001, 0xFFFE,
+            LightweightRegisters.Bltsize, 0x0102,
+            0x6231, 0xFFFE,
+            0xFFFF, 0xFFFE
+        ];
+        for (var index = 0; index < copperWords.Length; index++)
+        {
+            WriteWord(machine, copperList + 2u * (uint)index, copperWords[index]);
+        }
+
+        WriteRegister(machine, LightweightRegisters.Copcon, 0x8002);
+        WritePointer(machine, LightweightRegisters.Cop1lch, copperList);
+        WriteRegister(machine, LightweightRegisters.Copjmp1, 0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, (ushort)(nasty ? 0x86C0 : 0x82C0));
+
+        // Copper and refresh own slots 3 through 7. The CPU gets slot 8
+        // after BLTSIZE arrives at slot 5. Only nice-mode startup yields.
+        var cpuCycle = line + 3 * cck;
+        _ = machine.ReadWord(SourceA, ref cpuCycle, M68kBusAccessKind.CpuDataRead);
+        Assert.Equal(line + 9 * cck, cpuCycle);
+        Assert.Equal(line + 5 * cck, machine.CopperLastMoveCycle);
+
+        machine.AdvanceHardwareTo(line + (firstTransferSlot - 1) * cck);
+        Assert.Equal(long.MinValue, machine.BlitterLastOutputCycle);
+        machine.AdvanceHardwareTo(line + firstTransferSlot * cck);
+        Assert.Equal(line + firstTransferSlot * cck, machine.BlitterLastOutputCycle);
+        var sourceRegister = textureDma ? LightweightRegisters.Bltbdat : LightweightRegisters.Bltcdat;
+        Assert.Equal((ushort)0x8000, machine.GetCustomRegister(sourceRegister));
+    }
+
     [Fact]
     public void LineSlopeIgnoresTheLowBitOfBothModulos()
     {

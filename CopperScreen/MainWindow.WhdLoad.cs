@@ -10,15 +10,19 @@ internal sealed partial class MainWindow
     private CopperScreenWhdLoadLaunch? _whdLoadLaunch;
     private CopperScreenSettingsDraft? _whdLoadReturnDraft;
 
-    private async Task OpenWhdLoadAsync(string? gamePath = null)
+    private async Task OpenWhdLoadAsync(string? gamePath = null, bool launchRemembered = false)
     {
         if (_runtime != null || _settingsVisible || _applyingSettings) return;
         CopperScreenWhdLoadLaunch? prepared = null;
         try
         {
             var previous = ReadSettingsDraft();
-            var request = await PromptWhdLoadAsync(gamePath, previous);
+            var saved = CopperScreenWhdLoadSetup.Load(_recentSession.DataDirectory);
+            var request = launchRemembered && saved?.Game is { } rememberedGame
+                ? new WhdLoadRequest(rememberedGame, saved.Data ?? "", saved)
+                : await PromptWhdLoadAsync(gamePath, previous, saved);
             if (request == null || _runtime != null || _applyingSettings) return;
+            var setup = request.Setup with { Game = request.Game, Data = request.Data };
             _applyingSettings = true;
             UpdateSettingsStatus(); UpdateToolbarStatus();
             _welcomeMessage.Text = "Preparing the WHDLoad session…";
@@ -26,11 +30,15 @@ internal sealed partial class MainWindow
             try
             {
                 prepared = await Task.Run(() => CopperScreenWhdLoadLaunch.OpenAsync(request.Game));
-                var slave = prepared.Slaves.Count == 1 ? prepared.Slaves[0] : await ChooseWhdLoadSlaveAsync(prepared.Slaves);
+                var preferredSlave = saved?.Game is { } lastGame && IsSameWhdLoadGame(lastGame, request.Game)
+                    ? saved.Slave : null;
+                var slave = prepared.Slaves.Count == 1 ? prepared.Slaves[0]
+                    : launchRemembered && preferredSlave != null && prepared.Slaves.Contains(preferredSlave, StringComparer.Ordinal) ? preferredSlave
+                    : await ChooseWhdLoadSlaveAsync(prepared.Slaves, preferredSlave);
                 if (slave == null) return;
                 var session = prepared;
-                draft = await Task.Run(() => session.PrepareAsync(previous, request.Setup, slave, request.Data, _recentSession.DataDirectory));
-                request.Setup.Save(_recentSession.DataDirectory);
+                setup = setup with { Slave = slave };
+                draft = await Task.Run(() => session.PrepareAsync(previous, setup, slave, request.Data, _recentSession.DataDirectory));
             }
             finally { _applyingSettings = false; UpdateSettingsStatus(); UpdateToolbarStatus(); }
 
@@ -40,7 +48,7 @@ internal sealed partial class MainWindow
             try
             {
                 SetWelcomeDraft(draft);
-                await StartRuntimeFromSettingsAsync();
+                if (await StartRuntimeFromSettingsAsync()) setup.Save(_recentSession.DataDirectory);
             }
             finally
             {
@@ -57,6 +65,24 @@ internal sealed partial class MainWindow
         finally { prepared?.Dispose(); }
     }
 
+    private Task LaunchLastWhdLoadAsync() => OpenWhdLoadAsync(launchRemembered: true);
+
+    private static bool IsSameWhdLoadGame(string? first, string? second) =>
+        string.Equals(first, second, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    private void RefreshLastWhdLoadButton()
+    {
+        if (_welcomeLaunchLastWhdLoad == null) return;
+        var saved = CopperScreenWhdLoadSetup.Load(_recentSession.DataDirectory);
+        var game = saved?.Game;
+        var gameExists = File.Exists(game);
+        _welcomeLaunchLastWhdLoad.IsVisible = gameExists;
+        _welcomeLaunchLastWhdLoad.IsEnabled = gameExists && !_settingsVisible && !_applyingSettings && _runtime == null;
+        _welcomeLaunchLastWhdLoad.Content = gameExists
+            ? $"Launch {Path.GetFileNameWithoutExtension(game)}"
+            : "Launch last WHDLoad game";
+    }
+
     private CopperScreenSettingsDraft? EndWhdLoadLaunch()
     {
         _whdLoadLaunch?.Dispose();
@@ -66,9 +92,8 @@ internal sealed partial class MainWindow
         return previous;
     }
 
-    private async Task<WhdLoadRequest?> PromptWhdLoadAsync(string? gamePath, CopperScreenSettingsDraft current)
+    private async Task<WhdLoadRequest?> PromptWhdLoadAsync(string? gamePath, CopperScreenSettingsDraft current, CopperScreenWhdLoadSetup? saved)
     {
-        var saved = CopperScreenWhdLoadSetup.Load(_recentSession.DataDirectory);
         var dialog = new Window
         {
             Title = "Open WHDLoad game", Width = 620, MaxHeight = 720, SizeToContent = SizeToContent.Height,
@@ -76,20 +101,64 @@ internal sealed partial class MainWindow
         };
         var form = CreateSettingsGroupForm();
         form.Margin = new Thickness(20);
-        var game = AddFile(form, "Game file", gamePath, new("WHDLoad games") { Patterns = ["*.slave", "*.lha"] });
+        form.Children.Add(SettingsNote("Amiga 1200 (PAL) · 68040 · 128 MiB Fast RAM · Workbench HDF"));
+        var game = AddFile(form, "Game file", gamePath ?? saved?.Game, new("WHDLoad games") { Patterns = ["*.slave", "*.lha"] });
         var data = AddTextSetting(form, "Data drawer (optional)", markRestart: false);
-        form.Children.Add(SettingsNote("Leave the data drawer blank to use the slave’s default. A bare slave needs its game files beside it."));
+        var savedData = saved?.Data ?? "";
+        string DataForGame() => IsSameWhdLoadGame(game.Text, saved?.Game) ? savedData : "";
+        data.Text = DataForGame();
+        game.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == TextBox.TextProperty && (string.IsNullOrEmpty(data.Text) || data.Text == savedData))
+                data.Text = DataForGame();
+        };
+        form.Children.Add(SettingsNote("Choose a preinstalled game archive that includes its data. Installer-only archives need the original game files and a separate install; CopperScreen does not run their Install scripts. Keep a bare slave’s game files beside it."));
         var system = CreateSettingsGroupForm();
-        system.Children.Add(SettingsNote("Choose your own system files once. CopperScreen copies them into a temporary Amiga and launches the game automatically."));
-        var machine = AddComboSetting(system, "Amiga model", ["Amiga 500 (68010)", "Amiga 1200 (AGA)"], markRestart: false);
-        machine.SelectedIndex = (saved?.Aga ?? (CopperScreenMachinePresets.Identify(current) == CopperScreenMachineModel.Amiga1200)) ? 1 : 0;
+        system.Children.Add(SettingsNote("Choose your system files once. CopperScreen creates a temporary bootable HDF and starts the game automatically."));
         var nativeRom = current.KickstartSource is CopperScreenKickstartSource.KickstartRom or CopperScreenKickstartSource.Kickstart31Rom
             ? current.KickstartRomPath : null;
-        var rom = AddFile(system, "Native Kickstart ROM", saved?.Rom ?? nativeRom,
+        var useOriginal = new CheckBox { Content = "Use an original Kickstart ROM", IsChecked = saved?.UseOriginalKickstart == true };
+        system.Children.Add(useOriginal);
+        var original = CreateSettingsGroupForm();
+        var rom = AddFile(original, "Amiga 1200 Kickstart 3.0 or 3.1 ROM", saved?.Rom is { Length: > 0 } savedRom ? savedRom : nativeRom,
             new("Kickstart ROM") { Patterns = ["*.rom", "*.bin", "*.kick", "*.zip"] });
-        var workbench = AddFile(system, "Workbench system disk", saved?.Workbench, new("Workbench ADF") { Patterns = ["*.adf"] });
-        var loader = AddFile(system, "WHDLoad executable or user package", saved?.Loader,
+        var fullStatus = SettingsNote(CopperScreenWhdLoadFirmware.IsAvailable(AppContext.BaseDirectory)
+            ? "CopperStart Full is selected."
+            : CopperScreenWhdLoadFirmware.UnavailableMessage);
+        system.Children.Add(fullStatus);
+        system.Children.Add(original);
+        void RefreshFirmwareChoice()
+        {
+            original.IsVisible = useOriginal.IsChecked == true;
+            fullStatus.IsVisible = !original.IsVisible;
+        }
+        useOriginal.IsCheckedChanged += (_, _) => RefreshFirmwareChoice();
+        RefreshFirmwareChoice();
+        var currentWorkbench = current.DriveDiskPaths.FirstOrDefault(path => path != null &&
+            Path.GetExtension(path).ToLowerInvariant() is ".adf" or ".adz" or ".gz" or ".zip");
+        var workbench = AddFile(system, "Workbench system disk", saved?.Workbench ?? currentWorkbench,
+            new("Workbench ADF or archive") { Patterns = ["*.adf", "*.adz", "*.gz", "*.zip"] });
+        var downloadedLoader = Path.Combine(_recentSession.DataDirectory, "WHDLoad", "WHDLoad_usr_small.lha");
+        var loader = AddFile(system, "WHDLoad executable or user package", saved?.Loader ?? (File.Exists(downloadedLoader) ? downloadedLoader : null),
             new("WHDLoad executable or LhA") { Patterns = ["WHDLoad", "*.lha"] });
+        var status = SettingsNote(string.Empty);
+        var downloading = false;
+        system.Children.Add(CreatePanelButton("Download official WHDLoad user package…", async () =>
+        {
+            if (downloading) return;
+            downloading = true;
+            status.Text = "Downloading the official WHDLoad user package…";
+            try
+            {
+                loader.Text = await CopperScreenWhdLoadLaunch.DownloadOfficialLoaderAsync(_recentSession.DataDirectory);
+                status.Text = "Official WHDLoad user package downloaded and selected.";
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                status.Text = "Could not download WHDLoad: " + ex.Message;
+            }
+            finally { downloading = false; }
+        }));
         var kickstarts = AddTextSetting(system, "Kickstarts drawer (optional)", markRestart: false);
         kickstarts.Text = saved?.Kickstarts ?? "";
         system.Children.Add(CreatePanelButton("Browse Kickstarts drawer…", async () =>
@@ -97,9 +166,8 @@ internal sealed partial class MainWindow
             var folders = await dialog.StorageProvider.OpenFolderPickerAsync(new() { Title = "Choose Kickstarts drawer" });
             if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path) kickstarts.Text = path;
         }));
-        form.Children.Add(new Expander { Header = "System files and Amiga model", Content = system, IsExpanded = saved == null });
+        form.Children.Add(new Expander { Header = "System files", Content = system, IsExpanded = saved == null });
         form.Children.Add(SettingsNote("Press F9 to quit WHDLoad inside the Amiga. CopperScreen keeps game saves between launches."));
-        var status = SettingsNote(string.Empty);
         form.Children.Add(status);
         form.Children.Add(CommandGroup(CreatePanelButton("Cancel", () => dialog.Close()), CreatePanelButton("Launch game", () =>
         {
@@ -107,10 +175,12 @@ internal sealed partial class MainWindow
             {
                 var source = RequiredPath(game.Text, "Choose an installed .slave or a .lha archive.");
                 if (!CopperScreenWhdLoadLaunch.IsGame(source)) throw new ArgumentException("Choose an installed .slave or a .lha archive.");
-                var setup = new CopperScreenWhdLoadSetup(RequiredPath(rom.Text, "Choose a Kickstart ROM matching the Amiga model."),
+                var overrideRom = useOriginal.IsChecked == true;
+                var romPath = overrideRom ? RequiredPath(rom.Text, "Choose an Amiga 1200 Kickstart 3.0 or 3.1 ROM.") : OptionalPath(rom.Text) ?? "";
+                var setup = new CopperScreenWhdLoadSetup(romPath,
                     RequiredPath(workbench.Text, "Choose the Workbench system ADF."),
                     RequiredPath(loader.Text, "Choose WHDLoad or its user package."),
-                    OptionalPath(kickstarts.Text) ?? "", machine.SelectedIndex == 1);
+                    OptionalPath(kickstarts.Text) ?? "", UseOriginalKickstart: overrideRom);
                 dialog.Close(new WhdLoadRequest(source, data.Text?.Trim() ?? "", setup));
             }
             catch (ArgumentException ex) { status.Text = ex.Message; }
@@ -137,7 +207,7 @@ internal sealed partial class MainWindow
         static string RequiredPath(string? value, string error) => OptionalPath(value) ?? throw new ArgumentException(error);
     }
 
-    private Task<string?> ChooseWhdLoadSlaveAsync(IReadOnlyList<string> slaves)
+    private Task<string?> ChooseWhdLoadSlaveAsync(IReadOnlyList<string> slaves, string? preferredSlave)
     {
         var dialog = new Window
         {
@@ -146,8 +216,9 @@ internal sealed partial class MainWindow
         };
         var form = CreateSettingsGroupForm();
         form.Margin = new Thickness(20);
-        var choice = AddComboSetting(form, "Slave", slaves.ToArray(), markRestart: false);
-        choice.SelectedIndex = 0;
+        var choices = slaves.ToArray();
+        var choice = AddComboSetting(form, "Slave", choices, markRestart: false);
+        choice.SelectedIndex = Math.Max(0, Array.IndexOf(choices, preferredSlave));
         form.Children.Add(CommandGroup(CreatePanelButton("Cancel", () => dialog.Close()),
             CreatePanelButton("Continue", () => dialog.Close(choice.SelectedItem as string))));
         dialog.Content = form;

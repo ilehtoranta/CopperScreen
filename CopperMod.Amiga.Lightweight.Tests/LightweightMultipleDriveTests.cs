@@ -20,7 +20,7 @@ public sealed class LightweightMultipleDriveTests
             Array.Fill(image, (byte)(0x31 + i * 0x23));
             m.MountAdf(i, image);
         }
-        Custom(m, 0x09E, 0x8100); // FAST; no WORDSYNC, capture from physical bit zero.
+        Custom(m, 0x09E, 0x8300); // MSBSYNC holds the receiver at bit zero until selection.
         Custom(m, 0x096, 0x8210);
         Custom(m, 0x022, 0x1000);
         const int capturedBytes = DiskFormatFixture.DoubleDensityGapBytes + 1088;
@@ -28,6 +28,7 @@ public sealed class LightweightMultipleDriveTests
         Custom(m, 0x024, readLength);
         Custom(m, 0x024, readLength);
         Pins(m, (byte)(0x7F & ~(8 << selected)));
+        Custom(m, 0x09E, 0x0200); // Capture the raw track from its first cell.
         for (var i = 0; i < 4; i++)
             Assert.Equal(i == selected, m.GetDriveState(i).ActiveDma);
         m.AdvanceHardwareTo(DiskFormatFixture.DoubleDensityCellCycle(m.DiskSerialNextCycle, (capturedBytes + 2) * 8) + 454);
@@ -153,7 +154,7 @@ public sealed class LightweightMultipleDriveTests
     }
 
     [Fact]
-    public void MultiSelectControlIsSupportedButConflictingReadStreamsAreReported()
+    public void MultiSelectStepsEverySelectedDrive()
     {
         using var m = FourDrives();
         Pins(m, 0x85); // All four selected, motor off; inward step.
@@ -162,12 +163,39 @@ public sealed class LightweightMultipleDriveTests
         Pins(m, 0x85);
         for (var i = 0; i < 4; i++) Assert.Equal(1, m.GetDriveState(i).Cylinder);
         Assert.Null(m.UnsupportedActiveFeature);
-        m.MountAdf(0, new byte[LightweightFloppyDrive.StandardAdfBytes]);
-        m.MountAdf(3, new byte[LightweightFloppyDrive.StandardAdfBytes]);
-        Pins(m, 0xFF);
+    }
+
+    [Fact]
+    public void SelectedDrivesCombineReadPulsesBeforeTheSharedReceiver()
+    {
+        using var m = FourDrives();
+        using var reference = FourDrives();
+        // The sources share one pulse and contribute one distinct pulse each.
+        m.MountIpf(0, PulseTrack(0x88));
+        m.MountIpf(3, PulseTrack(0xA0));
+        reference.MountIpf(0, PulseTrack(0xA8));
+        Custom(m, 0x09E, 0x8100);
+        Custom(reference, 0x09E, 0x8100);
         Pins(m, 0x37);
-        m.AdvanceHardwareTo(m.DiskSerialNextCycle);
-        Assert.Contains("simultaneous disk read streams", m.UnsupportedActiveFeature!);
+        Pins(reference, 0x77);
+
+        for (var cycle = 16; cycle <= 2048; cycle += 2)
+        {
+            m.AdvanceHardwareTo(cycle);
+            reference.AdvanceHardwareTo(cycle);
+            Assert.Equal(reference.DiskInputShift, m.DiskInputShift);
+        }
+        Assert.NotEqual(0, m.DiskInputShift);
+        Assert.Equal(reference.GetDiskBitPosition(0), m.GetDiskBitPosition(0));
+        Assert.Equal(reference.GetDiskBitPosition(0), m.GetDiskBitPosition(3));
+        Assert.Null(m.UnsupportedActiveFeature);
+
+        static byte[] PulseTrack(byte pattern)
+        {
+            var data = new byte[12_500];
+            Array.Fill(data, pattern);
+            return IpfFixture.Create(new IpfFixture.Track(data.Length * 8, data));
+        }
     }
 
     [Fact]

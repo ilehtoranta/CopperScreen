@@ -4,7 +4,7 @@ Source and development now belong to the CopperScreen repository. The desktop
 app and headless runner build this project directly; Copper68k remains a shared
 external package. The original package ID and namespace are retained for compatibility.
 
-The current CPU pin is Copper68k `1.5.23` from NuGet.org.
+The current CPU pin is Copper68k `1.5.32` from NuGet.org.
 No private qualification feed is required. See the
 [release and consumer record](../docs/engine/COPPER68K_1_5_4_RELEASE_2026-10-22.md).
 See [CPU support and validation](../docs/engine/CPU_SUPPORT.md). Existing published
@@ -145,11 +145,16 @@ select one of the implemented PAL memory layouts:
 | --- | --- | --- |
 | `Mos8371` (default) | 512 KiB | 0 or 512 KiB (default) |
 | `Mos8372A` | 512 KiB | 0 or 512 KiB |
-| `Mos8372A` | 1 MiB | 0 |
+| `Mos8372A` | 1 MiB | 0 or 512 KiB |
 | `Mos8375Pal2M` (8375, part 318069-10) | 1 or 2 MiB | 0 |
 | `Mos8374Alice` (initial A1200) | 2 MiB | 0 |
 
 Construction rejects other combinations. Model/size changes require a new machine.
+With 1 MiB Chip RAM on the 8372A, Agnus DMA sees both Chip RAM banks and the
+optional 512 KiB Slow RAM bank is CPU-visible at `$C00000–$C7FFFF`.
+With an original Kickstart ROM, select the 8372A and 1024 KiB Chip RAM in
+Settings > Memory, then enable 512 KiB Slow RAM in Setup > Optional features.
+In the runner, use `--agnus 8372a --chip-ram-kib 1024 --slow-ram-kib 512`.
 ECS Agnus choices include widened DMA addressing, PAL chip identification,
 extended blitter sizes, Copper danger access and DOFF output suppression.
 `DeniseModel` selects `Mos8362` (default) or `Mos8373`. ECS display adds SuperHires,
@@ -344,9 +349,24 @@ Use
 `GetDriveState(drive)` with zero-based indices. Existing unindexed APIs refer to
 DF0. Disconnected or out-of-range indices are rejected. Each drive has separate
 media, head position, motor/ready/change state and spindle phase; all share one
-Paula receiver and DMA controller. Simultaneous selected read streams are reported
-unsupported; ordinary drive switching and multi-select control/status are supported.
+Paula receiver and DMA controller. Selected running drives share a digital read
+line. Pulses arriving on the same CCK are passed to the receiver as one assertion.
 See the [disk contract and verification boundaries](../docs/engine/ARCHITECTURE.md#floppy-drives).
+
+For reproducible floppy timing tests, set the drive's `FloppyTimings` entry or
+pass any of these runner options. The first argument is the drive number, 0–3.
+
+- `--floppy-timing-seed 0 43` selects an initial spindle phase and a repeatable
+  sequence of READY delays for DF0.
+- `--floppy-phase-ccks 0 180000` sets the starting phase in color clocks since
+  the index pulse, wrapped at a full revolution.
+- `--floppy-ready-cycles 0 2665888` sets the READY delay in motherboard CPU
+  cycles, measured from motor start or from insertion if the motor is running.
+
+Each explicit setting overrides only its corresponding seeded value. With no
+options the drive starts at index and retains the standard READY delay. A cold
+reset restores the initial phase and restarts the seeded delay sequence. Motor
+restarts resume from the parked spindle phase.
 
 DSKBYTR DMA status follows the active transfer, including sync wait and write
 serialization. Zero-length WORDSYNC reads complete at the qualifying match without

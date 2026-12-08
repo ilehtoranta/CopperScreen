@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using CopperMod.Amiga.Lightweight;
@@ -41,8 +42,27 @@ internal sealed partial class CopperOsWorkspace : IDisposable
         if (Directory.Exists(directory)) { ReadIdentity(image); return image; }
         if (seedPath == null) throw new FileNotFoundException("CopperOS workspace is missing. Create it from the qualified system image.", image);
         seed ??= BundledSeed;
-        if (new FileInfo(seedPath).Length != 901120) throw new InvalidDataException("CopperOS requires a complete 880 KiB system seed.");
-        var bytes = File.ReadAllBytes(seedPath);
+        byte[] bytes;
+        if (Path.GetExtension(seedPath).Equals(".gz", StringComparison.OrdinalIgnoreCase))
+        {
+            using var compressed = File.OpenRead(seedPath);
+            using var gzip = new GZipStream(compressed, CompressionMode.Decompress);
+            var expanded = new byte[901121];
+            var length = 0;
+            while (length < expanded.Length)
+            {
+                var read = gzip.Read(expanded, length, expanded.Length - length);
+                if (read == 0) break;
+                length += read;
+            }
+            if (length != 901120) throw new InvalidDataException("CopperOS requires a complete 880 KiB system seed.");
+            bytes = expanded[..901120];
+        }
+        else
+        {
+            if (new FileInfo(seedPath).Length != 901120) throw new InvalidDataException("CopperOS requires a complete 880 KiB system seed.");
+            bytes = File.ReadAllBytes(seedPath);
+        }
         if (Hash(bytes) != seed.Sha256) throw new InvalidDataException("CopperOS seed does not match the qualified pair. Existing workspaces have not been changed.");
         ValidateImage(bytes);
         return CreateCopy(userData, id, bytes, seed, requireNew: false);

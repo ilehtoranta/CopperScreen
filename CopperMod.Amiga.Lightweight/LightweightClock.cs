@@ -39,12 +39,15 @@ internal sealed class LightweightClock
     internal bool IsLongField => _longField;
     internal int ColorClocksPerLine { get; private set; } = 227;
     internal int PreviousLineColorClocks { get; private set; } = 227;
+    internal bool PreviousLineWasLong { get; private set; }
     internal bool AlternatingLines { get; private set; }
     internal bool IsLongLine { get; private set; }
     internal long LineStartCycle => Cycle - ColorClock * 2 - _cpuPhase;
     private bool _longField = true;
     private bool _ecsGeometry;
+    private bool _programmableSync;
     internal bool SyncStopped { get; private set; }
+    internal bool UsesFixedPalSync => !_ecsGeometry && !_externalSync && !_programmableSync;
     internal long BeamCycleOffset { get; private set; }
     internal long NextLineCycle => SyncStopped ? long.MaxValue : Cycle + Math.Max(2 - _cpuPhase,
         ColorClocksPerLine * 2 - (ColorClock * CpuCyclesPerColorClock + _cpuPhase));
@@ -94,10 +97,12 @@ internal sealed class LightweightClock
         _horizontalLimit = CpuCyclesPerLine / CpuCyclesPerColorClock;
         ColorClocksPerLine = 227;
         PreviousLineColorClocks = 227;
+        PreviousLineWasLong = false;
         AlternatingLines = false;
         IsLongLine = false;
         _longField = longField;
         _ecsGeometry = false;
+        _programmableSync = false;
     }
 
     internal void SelectLongField(bool longField)
@@ -121,6 +126,7 @@ internal sealed class LightweightClock
             pal ? (_longField ? 313 : 312) : (_longField ? 263 : 262);
         if (variable && machine.InterlaceEnabled && _longField) LinesThisField++;
         _ecsGeometry = variable || !pal;
+        _programmableSync = (beam & 0x0303) != 0; // Variable sync or inverted H/V polarity.
         if (!SyncStopped) _horizontalLimit = ColorClocksPerLine;
     }
 
@@ -275,6 +281,7 @@ internal sealed class LightweightClock
             else
             {
                 PreviousLineColorClocks = ColorClocksPerLine;
+                if (TPath.EnhancedDisplay) PreviousLineWasLong = IsLongLine;
                 ColorClock = 0;
                 if (!TPath.EnhancedDisplay && _externalSync) _horizontalLimit = OcsSyncStopColorClock;
                 Line++;

@@ -96,7 +96,8 @@ public sealed class MachinePresetTests
         Assert.Equal(CopperScreenBundledMiniRom.Included, CopperScreenMachinePresets.CanUseMinimalBoot(ecs));
         var aga = CopperScreenMachinePresets.Apply(ecs, CopperScreenMachineModel.Amiga1200);
         Assert.False(CopperScreenMachinePresets.CanUseSlowRam(aga));
-        Assert.False(CopperScreenMachinePresets.CanUseFastRam(aga));
+        Assert.True(CopperScreenMachinePresets.CanUseFastRam(aga));
+        Assert.Equal(new[] { 0, 2048 }, CopperScreenMachinePresets.FastRamChoices(aga));
         Assert.Equal(CopperScreenKickstartSource.MinimalDiskBoot, aga.KickstartSource);
         Assert.Equal(CopperScreenBundledMiniRom.Included, CopperScreenMachinePresets.CanUseMinimalBoot(aga));
     }

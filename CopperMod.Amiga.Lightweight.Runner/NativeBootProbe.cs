@@ -66,12 +66,16 @@ internal sealed class NativeBootProbe
     private void Capture(LightweightA500Machine m)
     {
         var registers = Field<LightweightRegisters>(m, "_registers");
+        var clock = Field<LightweightClock>(m, "_clock");
         var drives = Field<LightweightFloppyDrive[]>(m, "_floppies");
         var drive = drives.FirstOrDefault();
         var stem = Path.Combine(_directory, $"frame-{m.CompletedFrames:D6}");
         var state = new
         {
             frame = m.CompletedFrames, cycle = m.Cycle, beam = new[] { m.BeamLine, m.BeamColorClock },
+            // Bounded audio output can advance frame while the raster holds its position.
+            beamField = clock.FrameNumber, beamFieldStartCycle = clock.FrameStartCycle,
+            beamSyncRunning = !clock.SyncStopped,
             width = m.FramebufferWidth, height = m.FramebufferHeight,
             pc = $"{m.Cpu.ProgramCounter:X8}", sr = $"{m.Cpu.StatusRegister:X4}", overlay = m.RomOverlayEnabled,
             data = m.Cpu.D.Select(v => $"{v:X8}").ToArray(), address = m.Cpu.A.Select(v => $"{v:X8}").ToArray(),

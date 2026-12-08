@@ -21,14 +21,12 @@ public static class LightweightAgnus
         var valid = model switch
         {
             LightweightAgnusModel.Mos8371 => chipRamBytes == 524288 && slowRamBytes is 0 or 524288,
-            LightweightAgnusModel.Mos8372A =>
-                chipRamBytes == 524288 && slowRamBytes is 0 or 524288 ||
-                chipRamBytes == 1048576 && slowRamBytes == 0,
+            LightweightAgnusModel.Mos8372A => chipRamBytes is 524288 or 1048576 && slowRamBytes is 0 or 524288,
             LightweightAgnusModel.Mos8375Pal2M => chipRamBytes is 1048576 or 2097152 && slowRamBytes == 0,
             LightweightAgnusModel.Mos8374Alice => chipRamBytes == 2097152 && slowRamBytes == 0,
             _ => false
         };
         if (!valid)
-            throw new ArgumentException("PAL 8371: 512 KiB Chip + 0/512 KiB slow; 8372A: 512 KiB Chip + 0/512 KiB slow or 1 MiB Chip without slow; 8375 (318069-10): 1/2 MiB Chip without slow RAM; A1200 Alice: 2 MiB Chip without slow RAM.");
+            throw new ArgumentException("PAL 8371: 512 KiB Chip + 0/512 KiB slow; 8372A: 512 KiB or 1 MiB Chip + 0/512 KiB slow; 8375 (318069-10): 1/2 MiB Chip without slow RAM; A1200 Alice: 2 MiB Chip without slow RAM.");
     }
 }

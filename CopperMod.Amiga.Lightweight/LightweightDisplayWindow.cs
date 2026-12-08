@@ -22,9 +22,16 @@ internal readonly record struct LightweightDisplayWindow(int HorizontalStart, in
         else
         {
             he += 256;
-            if (ve < 128) ve += 256;
+            ve = DecodeOcsVerticalStop(stop);
             if (ve <= vs) ve += 256;
         }
         return new(hs, he, vs, ve);
     }
+
+    // OCS supplies V8 as the complement of V7.
+    internal static int DecodeOcsVerticalStop(ushort stop)
+        => (stop >> 8) | ((~stop & 0x8000) >> 7);
+
+    internal static bool CompareVertical(int line, int start, int stop, bool open)
+        => line != stop && (line == start || open);
 }

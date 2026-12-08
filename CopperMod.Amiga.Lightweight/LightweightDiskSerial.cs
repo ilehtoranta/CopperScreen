@@ -11,7 +11,7 @@ internal struct LightweightDiskSerial
 
     internal const int TrackBits = AmigaDosTrackEncoder.EncodedTrackByteCount * 8;
     private LightweightDiskReceiver _receiver;
-    internal long NextRecoveredCycle => _receiver.Active ? _receiver.NextCycle : long.MaxValue;
+    private bool _idle;
     private int _receiveBits;
     private ushort _shift;
     private byte _data;
@@ -19,12 +19,16 @@ internal struct LightweightDiskSerial
     private bool _wordEqual;
     private byte _slowPhase;
     private int _slowFirstBit;
+#if LIGHTWEIGHT_DIAGNOSTICS
+    private bool _injectedInput;
+#endif
 
     internal ushort Shift => _shift;
 
     internal void Reset()
     {
         _receiver.Reset();
+        _idle = false;
         _receiveBits = 0;
         _shift = 0;
         _data = 0;
@@ -59,14 +63,78 @@ internal struct LightweightDiskSerial
             }
         }
 
+        AdvanceDrive(cycle, drive, machine);
+    }
+
+    internal void StepSharedReadLine(long cycle, LightweightFloppyDrive[] drives, LightweightA500Machine machine)
+    {
+        // A selected drive can pull the shared read line low. Pulses sampled
+        // in the same CCK reach Paula as one assertion of that line.
+        var pulse = false;
+        foreach (var drive in drives)
+        {
+            if (drive.NextBitCycle != cycle) continue;
+            pulse |= drive.Selected && drive.ReadBit() != 0;
+            AdvanceDrive(cycle, drive, machine);
+        }
+        if (pulse)
+        {
+            AdvanceReceiver(cycle, machine);
+            _receiver.Pulse();
+        }
+    }
+
+    private static void AdvanceDrive(long cycle, LightweightFloppyDrive drive, LightweightA500Machine machine)
+    {
         if (drive.AdvanceRotation() && drive.Selected)
             machine.LatchDiskIndex(cycle);
     }
 
-    internal void ConfigureReceiver(long cycle, bool active, bool fast)
+    internal void ConfigureReceiver(long cycle, bool active, bool idle, LightweightA500Machine machine)
     {
+#if LIGHTWEIGHT_DIAGNOSTICS
+        if (_injectedInput && idle) active = idle = false;
+#endif
+        if (_idle && !idle) AdvanceIdle(cycle, machine);
+        _idle = idle;
+        var fast = (machine.Adkcon & 0x0100) != 0;
         if (active) { _receiver.Enable(cycle, fast); _receiver.SetFast(fast); }
         else if (_receiver.Active) _receiver.Reset();
+    }
+
+    internal long NextRecoveredCycle(LightweightA500Machine machine)
+    {
+        if (!_receiver.Active) return long.MaxValue;
+        if (!_idle || _receiver.PendingPulse) return _receiver.NextCycle;
+        if ((_receiveBits & 7) == 0 && (machine.Adkcon & 0x0200) != 0) return long.MaxValue;
+
+        // Keep real serial events while the input can change sync or feed a
+        // transfer. Steady zero input otherwise needs only its projected state.
+        return machine.DiskDmaActive || _shift != 0 ||
+            (!_wordEqual && machine.GetCustomRegister(LightweightRegisters.Dsksync) == 0)
+            ? _receiver.NextCycle : long.MaxValue;
+    }
+
+    internal void AdvanceIdle(long cycle, LightweightA500Machine machine)
+    {
+        if (!_idle || _receiver.NextCycle > cycle || NextRecoveredCycle(machine) != long.MaxValue) return;
+        var cells = _receiver.AdvanceEmpty(cycle & ~1L);
+        if (cells == 0) return;
+        if ((machine.Adkcon & 0x0200) != 0)
+        {
+            var phase = _receiveBits & 7;
+            cells = phase == 0 ? 0 : Math.Min(cells, 8 - phase);
+        }
+        if (cells == 0) return;
+
+        var byteBoundary = 8 - (_receiveBits & 7);
+        var wordSync = _wordEqual && (machine.Adkcon & 0x0400) != 0;
+        if (cells >= byteBoundary && (!wordSync || byteBoundary == 1))
+        {
+            _data = 0;
+            _byteReady = true;
+        }
+        _receiveBits = wordSync ? 0 : (_receiveBits + (int)(cells & 15)) & 15;
     }
 
     internal void AdvanceReceiver(long cycle, LightweightA500Machine machine)
@@ -101,6 +169,9 @@ internal struct LightweightDiskSerial
     }
 
 #if LIGHTWEIGHT_DIAGNOSTICS
+    // Externally supplied test samples own the input line.
+    internal void UseInjectedInput() => _injectedInput = true;
+
     internal void InjectReceivedBit(ushort shift, bool equal, long cycle, LightweightA500Machine machine)
     {
         _receiveBits = (_receiveBits + 1) & 15;

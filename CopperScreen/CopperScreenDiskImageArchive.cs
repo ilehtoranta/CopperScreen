@@ -51,7 +51,7 @@ internal readonly record struct CopperScreenDriveDiskAssignment(int DriveIndex, 
 internal static class CopperScreenDiskImageArchive
 {
 	private const string ZipEntrySeparator = "#/";
-    private static readonly string[] SupportedDiskEntryExtensions = [".adf", ".adz", ".dms", ".ipf", ".scp"];
+    private static readonly string[] SupportedDiskEntryExtensions = [".adf", ".adz", ".gz", ".dms", ".ipf", ".scp"];
 
 	public static bool TryReadDiskSet(string path, out CopperScreenArchiveDiskSet? diskSet, out string? error)
 	{
@@ -316,7 +316,7 @@ internal static class CopperScreenDiskImageArchive
 		{
 			using var input = entry.Open();
 			Stream source = input;
-			if (extension.Equals(".adz", StringComparison.OrdinalIgnoreCase))
+			if (extension.Equals(".adz", StringComparison.OrdinalIgnoreCase) || extension.Equals(".gz", StringComparison.OrdinalIgnoreCase))
 			{
 				source = new GZipStream(input, CompressionMode.Decompress);
 			}

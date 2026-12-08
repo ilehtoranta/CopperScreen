@@ -20,6 +20,10 @@ and waits for a compatible disk. With a bootable disk already inserted, Mini
 hands off directly after the splash. Mini supports standard PAL A500, A500+
 and A1200 and qualified takeover, OFS and FFS startup disks.
 
+On a PAL A1200 with Mini, **Configure Amiga…** offers an optional 2 MiB of
+Fast RAM. The guest ROM configures the bank through Zorro II Autoconfig and
+enables the 68EC020 instruction cache during CPU initialization.
+
 You can select the experimental Motorola 68060 in **Configure Amiga…** with
 any model or ROM selected. To start a 68060 session, use a PAL A1200 with
 CopperStart Mini or original Kickstart 3.1. The FPU starts disabled. Mini was
@@ -46,7 +50,7 @@ The official `main` GitHub Actions builds package the same qualified ROM and
 license for macOS and Linux. To configure those build inputs, run
 `scripts/set-ci-copperstart-mini-bundle.ps1` with the same `-Rom` and
 `-License` arguments. It verifies the ROM and stores the archive in the eight
-`COPPERSTART_MINI_BUNDLE_V2_01` through `COPPERSTART_MINI_BUNDLE_V2_08`
+`COPPERSTART_MINI_BUNDLE_V3_01` through `COPPERSTART_MINI_BUNDLE_V3_08`
 repository Actions secrets. Pull request and fork builds omit the bundle.
 
 Builds without the bundle use **Choose ROM…** for an original Kickstart.
@@ -223,6 +227,80 @@ changes retain the explicit CopperStart source and explain unsupported
 configurations; they do not silently change firmware. The old Legacy presets
 are retained as historical settings, not restored implementations. Use the new
 standalone preset to return to the supported configuration.
+
+## WHDLoad with CopperStart Full
+
+The Universal Full ROM pinned for CopperScreen 1.2.2 has two separate blockers
+on the PAL A1200 WHDLoad path.
+
+- **HDF boot with 128 MiB Fast RAM.** The guest bootstrap sees the Zorro III
+  RAM board's `$A3` type through the `$E80000` alias and treats it as a 256 KiB
+  Zorro II board. Its Zorro II writes leave the board at the head of the chain,
+  so the first pass records the same board eight times. The Zorro III pass then
+  correctly maps the 128 MiB bank at `$10000000` and exposes the Zorro II
+  CopperHDF board. The guest has already ended its Zorro II pass, so CopperHDF
+  remains unconfigured. On the same 68040, controls with zero and 4 MiB Fast RAM
+  configured CopperHDF at `$200000` and `$600000`, respectively.
+- **WHDLoad startup.** On a stock A1200 booted from the FFS HDF, the Shell
+  loaded and entered WHDLoad. WHDLoad opened `dos.library` and `graphics.library`
+  before requesting `intuition.library` version 37. The tested Full A1200 boot
+  path had no registered Intuition library. Exec returned zero and WHDLoad
+  exited with code 10 before it ran the Highway 1930 slave.
+
+The development Full ROM checks both Zorro apertures after each board
+assignment so the Zorro II CopperHDF board remains discoverable behind Zorro
+III Fast RAM. On a PAL A1200 with a 68040, it booted the FFS HDF to CopperShell
+with the guest registering all 128 MiB at `$10000000`.
+
+The replay HDF provides `L:CopperShell` and `L:CopperDesktop`. CopperShell
+loads the disk desktop, which supplies the full Intuition, GadTools, Keymap and
+native timer dependencies. After those libraries opened, WHDLoad called
+`timer.device/ReadEClock` and attempted to read its executable's overlay data.
+The development timer reads the CIA E-clock and native DOS retains the HUNK
+overlay file handle until `UnLoadSeg`.
+WHDLoad also requests an eight-byte-aligned `AllocAbs` address while loading
+the slave. Zorro III Fast RAM uses the classic Exec allocator so it can honor
+that address.
+
+The disk desktop supplies `ObtainBestPenA` for the startup splash. Its display
+rebuild merges the frame-start moves from the game's linked user Copper list
+into the hardware list. WHDLoad looks up one of these moves before it hands
+control to the slave.
+
+WHDLoad's Shell-launched splash opens a window on the Workbench screen and
+subscribes to Intuition's `IDCMP_INTUITICKS` messages. The old disk desktop
+opened the window and its message port with no input task to post the ticks.
+The disk desktop now starts its existing input task when a window subscribes
+to ticks and no input owner is active. It releases the console keyboard when
+the last tick subscription ends. The Workbench screen opened on demand over
+the boot console is retired when its final window and public-screen lock are
+gone, which lets the console become visible again.
+
+A headless run of the rebuilt Full ROM and native desktop booted an RDB FFS
+HDF on PAL A1200 with a 68040, 2 MiB Chip RAM and 128 MiB Fast RAM. From
+CopperShell, WHDLoad 20.1.7190 ran `Highway1930.slave` with its unpacked game
+data on the HDF. The command used `Preload NoNetwork NoReq QuitKey=88` and
+the default splash timing. The splash closed without input and the game
+reached the animated Fraxion intro. F9 restored the visible Shell with return
+code 0. A subsequent `CD SYS:` completed and the prompt showed `WHDSystem:`.
+
+CopperScreen's WHDLoad launcher selects this Full ROM by default and stages
+the game and the two native modules on one RDB FFS HDF. Launcher builds copy
+`CopperStart-Full.rom`, `CopperShell`, and `CopperDesktop` from a locally staged
+`artifacts/copperstart-whdload-bundle` directory to `ROM/WHDLoad`. To use another
+staging directory, set the `CopperStartWhdLoadBundleDirectory` MSBuild property.
+Each file must match the verified bytes recorded in
+`CopperScreen/CopperScreenWhdLoadFirmware.cs`. The bundle stays outside source
+control. The general CopperStart machine profiles have their own firmware and
+machine requirements.
+
+The desktop replay `DesktopLaunchesHighwayWithFullAndF9RestoresShell` opens the
+installed slave through CopperScreen, confirms the A1200 profile and its RDB
+HDF, waits for the intro with the default splash timing, then presses F9 and
+checks the restored Shell and return code 0. To run it, stage the bundle and set
+`COPPERSCREEN_WHDLOAD_TEST_GAME` to the installed slave beside its game data,
+`COPPERSCREEN_WHDLOAD_TEST_WORKBENCH` to the Workbench 3.1 system disk, and
+`COPPERSCREEN_WHDLOAD_TEST_LOADER` to the WHDLoad executable or user package.
 
 ## Execution and qualification
 

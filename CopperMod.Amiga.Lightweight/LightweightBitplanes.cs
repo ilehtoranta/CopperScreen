@@ -10,7 +10,8 @@ internal sealed class LightweightBitplanes
 {
     private const ushort DmaconMaster = 0x0200;
     private const ushort DmaconBitplane = 0x0100;
-    private const int DdfMask = 0x00FC;
+    private const int OcsDdfMask = 0x00FC;
+    private const int EnhancedDdfMask = 0x00FE;
     private const int DdfLimitReleaseHorizontal = 0x18;
     private const int DdfHardStopCompareHorizontal = 0xD7;
     private const int DdfHardStopTargetHorizontal = 0xD8;
@@ -21,12 +22,14 @@ internal sealed class LightweightBitplanes
     private int _fmode, _pendingFmode, _pendingMode;
     private long _pendingFmodeCycle = long.MaxValue;
     private int _fetchPeriod = 8, _fetchUnit = 8, _maxFetchPlanes = 8;
-    private int _ddfMask = DdfMask;
+    private int _ddfMask;
 
     internal LightweightBitplanes(uint addressMask = 0x0007_FFFEu, bool ecs = false, bool aga = false)
     {
         _addressMask = addressMask;
         _ecs = ecs; _aga = aga;
+        // ECS Agnus compares bit 1 of DDFSTRT and DDFSTOP in every resolution.
+        _ddfMask = ecs && !aga ? EnhancedDdfMask : OcsDdfMask;
     }
     // Three bits per CCK, storing plane + 1 (zero is the idle slot).
     // Lores: -1,3,5,1,-1,2,4,0; hires: 3,1,2,0,3,1,2,0.
@@ -49,6 +52,8 @@ internal sealed class LightweightBitplanes
     private ushort _pendingDdfStop;
     private long _pendingDdfStopCycle = long.MaxValue;
     private bool _startPermit;
+    private int _ocsVerticalStart, _ocsVerticalStop;
+    private bool _ocsVerticalWindowOpen;
     private bool _agaDdfOpen;
     private bool _requestedDmaEnabled;
     private long _agaDmaChangeCycle = long.MaxValue;
@@ -96,7 +101,7 @@ internal sealed class LightweightBitplanes
         Array.Clear(_dataLatches);
         _effectiveBplcon0 = 0;
         _effectivePlaneCount = 0;
-        _ddfMask = DdfMask;
+        if (_aga) _ddfMask = OcsDdfMask;
         _fetchOrder = LowResFetchOrder;
         _terminalFetchOffset = 0;
         _pendingBplcon0 = 0;
@@ -106,6 +111,9 @@ internal sealed class LightweightBitplanes
         _ddfStop = _pendingDdfStop = 0;
         _pendingDdfStopCycle = long.MaxValue;
         _startPermit = false;
+        _ocsVerticalStart = 0;
+        _ocsVerticalStop = LightweightDisplayWindow.DecodeOcsVerticalStop(0);
+        _ocsVerticalWindowOpen = false;
         _agaDdfOpen = false;
         _requestedDmaEnabled = false;
         _agaDmaChangeCycle = _agaNextDmaChangeCycle = _agaLateStartCycle = long.MaxValue;
@@ -201,8 +209,16 @@ internal sealed class LightweightBitplanes
             _pendingDdfStopCycle = LightweightBusArbiter.AlignToSlot(cycle + DdfWriteDelay);
             Publish(_pendingDdfStopCycle);
         }
+        else if (!_ecs && (offset is LightweightRegisters.Diwstrt or LightweightRegisters.Diwstop))
+        {
+            if (offset == LightweightRegisters.Diwstrt)
+                _ocsVerticalStart = value >> 8;
+            else
+                _ocsVerticalStop = LightweightDisplayWindow.DecodeOcsVerticalStop(value);
+            CompareOcsVerticalWindow(machine.BeamLine, machine.FieldLines);
+        }
 
-        if (ShouldClock())
+        if (ShouldClock() || (offset == LightweightRegisters.Htotal && NeedsHardStartRelease))
         {
             Publish(NextCckAfter(cycle));
         }
@@ -221,11 +237,19 @@ internal sealed class LightweightBitplanes
         {
             Publish(NextCckAfter(cycle));
         }
-        else if (!_ecs)
+        else if (NeedsHardStartRelease && DdfLimitReleaseHorizontal < machine.ColorClocksPerLine)
         {
-            // The OCS hard-limit release is visible even with no DMA requests.
+            // The horizontal hard-start edge occurs even with BPLEN clear.
             Publish(cycle + DdfLimitReleaseHorizontal * LightweightClock.CpuCyclesPerColorClock);
         }
+    }
+
+    internal void CompareOcsVerticalWindow(int line, int fieldLines)
+    {
+        // PAL Agnus forces the display latch closed at the start of vertical blank.
+        _ocsVerticalWindowOpen = line < fieldLines - 1 &&
+            LightweightDisplayWindow.CompareVertical(
+                line, _ocsVerticalStart, _ocsVerticalStop, _ocsVerticalWindowOpen);
     }
 
     private long _syncStopCycle;
@@ -286,9 +310,9 @@ internal sealed class LightweightBitplanes
             var super = (TPath.EnhancedDisplay && _ecs) && (_effectiveBplcon0 & 0x8040) == 0x40;
             _fetchOrder = super ? SuperHiresFetchOrder : hires ? HighResFetchOrder : LowResFetchOrder;
             _terminalFetchOffset = super ? 12 : hires ? 8 : 0;
-            _ddfMask = super ? 0xFE : DdfMask;
             if (TPath.Aga)
             {
+                _ddfMask = super ? EnhancedDdfMask : OcsDdfMask;
                 var res = super ? 2 : hires ? 1 : 0;
                 var fetch = _fmode & 3;
                 var mode = fetch == 3 ? 2 : fetch == 0 ? 0 : 1;
@@ -345,7 +369,7 @@ internal sealed class LightweightBitplanes
             ? Math.Min(Math.Min(_agaDmaChangeCycle, _agaLateStartCycle),
                 Math.Min(_pendingFmodeCycle, _pendingBplcon0Cycle)) : _pendingBplcon0Cycle);
         // The OCS hard-limit release is visible even with no DMA requests.
-        if ((!_ecs && !_startPermit) || NeedsDdfControl())
+        if (NeedsHardStartRelease || NeedsDdfControl())
         {
             PublishNextInactiveControlCycle<TPath>(cycle, machine);
         }
@@ -374,7 +398,7 @@ internal sealed class LightweightBitplanes
         where TPath : struct, ILightweightExecutionPath
     {
         var horizontal = machine.BeamColorClock;
-        var hardLimits = !(TPath.EnhancedDisplay && _ecs) || (_effectiveBplcon0 & 0x20) == 0;
+        var hardLimits = !TPath.EnhancedDisplay || HardLimitsEnabled;
         var agaStopMatch = TPath.Aga && horizontal == (_ddfStop & _ddfMask);
         var agaStartMatch = TPath.Aga && MatchesDdfStart(cycle, horizontal);
         if (agaStopMatch) _agaDdfOpen = false;
@@ -455,7 +479,9 @@ internal sealed class LightweightBitplanes
             start |= hardLimits && horizontal == DdfLimitReleaseHorizontal && _agaDdfOpen;
         }
 
-        if (_startPermit && dmaEnabled && start && (planeCount != 0 || !_ecs) &&
+        if (_startPermit && dmaEnabled && start &&
+            (!(TPath.EnhancedDisplay && _ecs && hardLimits) || horizontal >= DdfLimitReleaseHorizontal) &&
+            (planeCount != 0 || !_ecs) &&
             IsVerticalWindowOpen<TPath>(machine))
         {
             _runActive = true;
@@ -623,23 +649,19 @@ internal sealed class LightweightBitplanes
         _completionCycle = _terminalUnitStartCycle + unitCycles;
     }
 
-    private static bool IsVerticalWindowOpen<TPath>(LightweightA500Machine machine)
+    private bool IsVerticalWindowOpen<TPath>(LightweightA500Machine machine)
         where TPath : struct, ILightweightExecutionPath
     {
-        if (machine.IsEcsAgnus && machine.DiwHighValid)
+        if (!TPath.EnhancedDisplay || !_ecs) return _ocsVerticalWindowOpen;
+        if (machine.DiwHighValid)
         {
             var window = machine.DmaDisplayWindow;
             return machine.BeamLine >= window.VerticalStart && machine.BeamLine < window.VerticalStop ||
                 window.VerticalStop > 4096 && machine.BeamLine < window.VerticalStop - 4096;
         }
         var start = machine.GetCustomRegister(LightweightRegisters.Diwstrt) >> 8;
-        var stop = machine.GetCustomRegister(LightweightRegisters.Diwstop) >> 8;
-        // OCS supplies V8 as the complement of V7, not from a comparison
-        // with VSTART (e.g. $3C means line $13C even when VSTART is $2C).
-        if (stop < 0x80)
-        {
-            stop += 0x100;
-        }
+        var stop = LightweightDisplayWindow.DecodeOcsVerticalStop(
+            machine.GetCustomRegister(LightweightRegisters.Diwstop));
         if (stop <= start)
         {
             stop += 0x100;
@@ -668,6 +690,10 @@ internal sealed class LightweightBitplanes
     private bool NeedsDdfControl()
         => (_aga || _dmaEnabled) && (_effectivePlaneCount != 0 || !_ecs);
 
+    private bool HardLimitsEnabled => !_ecs || (_effectiveBplcon0 & 0x20) == 0;
+
+    private bool NeedsHardStartRelease => !_startPermit && !_aga && HardLimitsEnabled;
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsDmaEnabled(ushort dmacon)
         => (dmacon & (DmaconMaster | DmaconBitplane)) ==
@@ -686,7 +712,7 @@ internal sealed class LightweightBitplanes
         where TPath : struct, ILightweightExecutionPath
     {
         var horizontal = machine.BeamColorClock;
-        var hardLimits = !(TPath.EnhancedDisplay && _ecs) || (_effectiveBplcon0 & 0x20) == 0;
+        var hardLimits = !TPath.EnhancedDisplay || HardLimitsEnabled;
         var lineClocks = machine.ColorClocksPerLine;
         var start = _ddfStart & _ddfMask;
         var release = hardLimits ? DdfLimitReleaseHorizontal : 0;

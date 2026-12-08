@@ -130,13 +130,14 @@ public sealed class LightweightDiskInitialSyncTests
         m.MountAdf(drive, new byte[LightweightFloppyDrive.StandardAdfBytes]);
         m.WriteChipWordDma(0x1000, 0);
         Write(m, 0x096, 0x8210);
-        Write(m, 0x09E, 0x8500);
+        Write(m, 0x09E, 0x8700); // MSBSYNC holds the byte phase during idle input.
         Write(m, 0x022, 0x1000);
         Write(m, 0x024, 0x8002);
         Write(m, 0x024, 0x8002);
         var cycle = m.Cycle;
         m.WriteByte(0xBFD100, (byte)(0x7F & ~(8 << drive)), ref cycle, M68kBusAccessKind.CpuDataWrite);
         m.WriteByte(0xBFD300, 0xFF, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Write(m, 0x09E, 0x0200);
         var first = m.GetDiskNextCycle(drive);
         m.AdvanceHardwareTo(first + 6 * 14); // Seven bits of the first gap byte.
         Write(m, 0x09E, 0x0400);
@@ -304,6 +305,7 @@ public sealed class LightweightDiskInitialSyncTests
     private static LightweightA500Machine Waiting(int words)
     {
         var m = new LightweightA500Machine();
+        m.UseInjectedDiskInput();
         m.WriteChipWordDma(0x1000, 0);
         m.WriteChipWordDma(0x2000, 0);
         Write(m, 0x096, 0x8210);

@@ -49,6 +49,7 @@ internal sealed partial class LightweightSprites
 
     internal long NextCycle { get; private set; } = long.MaxValue;
     internal long LastRegisterInputCycle { get; private set; } = long.MinValue;
+    private readonly bool _ecsDenise;
     private bool _superHires;
 
     internal void SetSuperHires(bool enabled)
@@ -550,6 +551,88 @@ internal sealed partial class LightweightSprites
         ObservePlayfieldPair(firstCode, secondCode);
     }
 
+    private const int EcsSuperHiresAttached = 0x10;
+
+    internal int ComposeEcsSuperHires(int line, int x, int first, int second, int third, int fourth,
+        int placement, bool sampleCollisions, bool showSprites, out int visiblePixels, out int clearedPlayfield)
+    {
+        if (_outputLine != line || x <= _lastOutputX) BeginLine(line, x);
+        else if ((_dirtyMask & 255) != 0) ApplyDirtyRegisters(x);
+        if (_nextStart <= x) LatchComparatorsThrough(x);
+
+        // Sprite collisions sample the raw first playfield pixel and the first hires sprite sample.
+        if (sampleCollisions && _shiftingMask != 0) ObserveActiveSpriteCollisions(first, first);
+
+        var left = 0;
+        var right = 0;
+        var leftOccupied = false;
+        var rightOccupied = false;
+        visiblePixels = 0;
+        if (_shiftingMask != 0)
+        {
+            if (sampleCollisions)
+                left = SampleEcsSuperHiresSprite(first, second, placement, showSprites, out visiblePixels, out leftOccupied);
+            AdvanceShifters(0x0F);
+        }
+
+        if (_nextStart <= x + 1) LatchComparatorsThrough(x + 1);
+        if (_shiftingMask != 0)
+        {
+            if (sampleCollisions)
+            {
+                right = SampleEcsSuperHiresSprite(third, fourth, placement, showSprites, out var rightPixels, out rightOccupied);
+                visiblePixels |= rightPixels << 2;
+            }
+            // Sprites 4–7 run at lores speed and never enter the color selector.
+            AdvanceShifters();
+        }
+        _lastOutputX = x + 1;
+
+        // Raw sprite occupancy clears playfield codes independently of the visible sprite.
+        // The second hires sample clears the entire quad. CLXDAT bit 0 sees this cleared input.
+        clearedPlayfield = rightOccupied ? 15 : leftOccupied ? 3 : 0;
+        if (sampleCollisions)
+        {
+            var collisionPixel = clearedPlayfield != 0 ? 0 : first;
+            ObservePlayfieldPair(collisionPixel, collisionPixel);
+        }
+
+        var rightEven = right & 3;
+        var rightPixel = rightEven != 0 ? rightEven : (right >> 2) & 3;
+        var leftPixel = left & 3;
+        // Attachment from either hires sample selects the quad's palette input.
+        if (leftPixel == 0 || ((left | right) & EcsSuperHiresAttached) != 0)
+            leftPixel |= (left >> 2) & 3;
+        return 16 + (rightPixel << 2) + leftPixel;
+    }
+
+    private int SampleEcsSuperHiresSprite(int first, int second, int placement, bool showSprites,
+        out int visible, out bool occupied)
+    {
+        visible = 0;
+        occupied = false;
+        var pairs = (uint)((_shiftingMask | (_shiftingMask >> 1)) & 0x55);
+        while (pairs != 0)
+        {
+            var even = BitOperations.TrailingZeroCount(pairs);
+            pairs &= pairs - 1;
+            var evenPixel = GetShiftPixel(even);
+            var oddPixel = GetShiftPixel(even + 1);
+            if ((evenPixel | oddPixel) == 0) continue;
+
+            occupied = true;
+            if (!showSprites || even >= 4) return 0;
+
+            var inFront = (even >> 1) < placement;
+            visible = (first == 0 || inFront ? 1 : 0) | (second == 0 || inFront ? 2 : 0);
+            if (visible == 0) return 0;
+
+            var attached = (_latchedAttachedMask & (2 << even)) != 0;
+            return evenPixel | (oddPixel << 2) | (attached ? EcsSuperHiresAttached : 0);
+        }
+        return 0;
+    }
+
     internal ushort PeekCollisionData => (ushort)(_collisionData | 0x8000);
 
     internal ushort ReadCollisionData()
@@ -682,7 +765,7 @@ internal sealed partial class LightweightSprites
         if (_pendingKind == PendingInputKind.Register)
         {
             ApplyPendingRegister();
-            if (_aga) ApplyAgaRegister(machine);
+            if (_aga) ApplyAgaRegister();
             return;
         }
 
@@ -775,12 +858,12 @@ internal sealed partial class LightweightSprites
             }
 
             _lineArmedMask |= bit;
-            var start = GetHorizontalStart(in _channels[sprite]);
+            var start = GetHorizontalStart(sprite);
             if (start >= x)
             {
                 _upcomingMask |= bit;
             }
-            else if (x < start + 16)
+            else
             {
                 LatchSprite(sprite, x - start);
             }
@@ -810,7 +893,7 @@ internal sealed partial class LightweightSprites
                 continue;
             }
 
-            var start = GetHorizontalStart(in _channels[sprite]);
+            var start = GetHorizontalStart(sprite);
             if ((_armedMask & bit) != 0 && start >= x)
             {
                 _lineArmedMask |= bit;
@@ -835,26 +918,30 @@ internal sealed partial class LightweightSprites
                 continue;
             }
 
-            var start = GetHorizontalStart(in _channels[sprite]);
+            var start = GetHorizontalStart(sprite);
             if (start > x)
             {
                 continue;
             }
 
             _upcomingMask &= (byte)~bit;
-            if (x < start + 16)
-            {
-                LatchSprite(sprite, x - start);
-            }
+            LatchSprite(sprite, x - start);
         }
         RefreshNextStart();
     }
 
-    private void LatchSprite(int sprite, int consumedPixels)
+    private void LatchSprite(int sprite, int elapsed)
     {
+        var consumedPixels = _superHires && sprite >= 4 ? elapsed >> 1 : elapsed;
+        if (consumedPixels >= 16) return;
         ref var state = ref _channels[sprite];
         state.ShiftA = (ushort)(state.DataA << consumedPixels);
         state.ShiftB = (ushort)(state.DataB << consumedPixels);
+        if (_ecsDenise && !_superHires && sprite < 4 && consumedPixels == 0 && (state.Ctl & 0x10) != 0)
+        {
+            state.ShiftA &= 0x7FFF;
+            state.ShiftB &= 0x7FFF;
+        }
         state.Remaining = (byte)(16 - consumedPixels);
         var bit = (byte)(1 << sprite);
         _shiftingMask |= bit;
@@ -869,9 +956,9 @@ internal sealed partial class LightweightSprites
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void AdvanceShifters()
+    private void AdvanceShifters(byte mask = byte.MaxValue)
     {
-        var active = (uint)_shiftingMask;
+        var active = (uint)(_shiftingMask & mask);
         while (active != 0)
         {
             var sprite = BitOperations.TrailingZeroCount(active);
@@ -895,18 +982,21 @@ internal sealed partial class LightweightSprites
         {
             if ((_upcomingMask & (1 << sprite)) != 0)
             {
-                next = Math.Min(next, GetHorizontalStart(in _channels[sprite]));
+                next = Math.Min(next, GetHorizontalStart(sprite));
             }
         }
         _nextStart = next;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int GetHorizontalStart(in SpriteChannel state)
+    private int GetHorizontalStart(int sprite)
+    {
         // SPRxPOS contains H8-H1 and SPRxCTL contains H0. In the uncropped
         // raster the comparator's first visible low-resolution pixel is +1.
-        => ((((state.Pos & 0xFF) << 1) | (state.Ctl & 1)) + 1) * (_superHires ? 2 : 1) +
-            (_superHires && (state.Ctl & 0x10) != 0 ? 1 : 0);
+        ref var state = ref _channels[sprite];
+        var start = (((state.Pos & 0xFF) << 1) | (state.Ctl & 1)) + 1;
+        return _superHires ? start * 2 + (sprite < 4 ? (state.Ctl >> 4) & 1 : 0) : start;
+    }
 
     private struct SpriteChannel
     {

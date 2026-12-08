@@ -54,7 +54,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private readonly LightweightPaulaAudio _paula;
     private readonly LightweightPaulaSerial _serial = new();
     private readonly LightweightCia _ciaA = new();
-    private readonly LightweightCia _ciaB = new();
+    private readonly LightweightCia _ciaB;
     private readonly LightweightFloppyDrive[] _floppies;
     private long _nextDiskCycle = long.MaxValue;
     private long _nextSerialCycle = long.MaxValue;
@@ -124,6 +124,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     {
         _configuration = configuration ?? new LightweightA500Configuration();
         ValidateCd32Configuration(_configuration);
+        _ciaB = new(compareTodRollover: !IsAga);
         _beamChipIdentification = IsEcsAgnus
             ? (ushort)((IsAga ? 0x2300 : 0x2000) | (Cd32Region == LightweightCd32Region.Ntsc ? 0x1000 : 0))
             : (ushort)0;
@@ -154,9 +155,12 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         if (_configuration.FloppyDriveTypes.Count > _floppies.Length ||
             _configuration.FloppyDriveTypes.Any(type => !Enum.IsDefined(type)))
             throw new ArgumentException("Specify valid types for connected floppy drives only.", nameof(configuration));
+        if (_configuration.FloppyTimings.Count > _floppies.Length)
+            throw new ArgumentException("Specify timing for connected floppy drives only.", nameof(configuration));
         for (var i = 0; i < _floppies.Length; i++)
             _floppies[i] = new(i, i < _configuration.FloppyDriveTypes.Count ?
-                _configuration.FloppyDriveTypes[i] : LightweightFloppyDriveType.DoubleDensity);
+                _configuration.FloppyDriveTypes[i] : LightweightFloppyDriveType.DoubleDensity,
+                i < _configuration.FloppyTimings.Count ? _configuration.FloppyTimings[i] : default);
         LightweightAgnus.ValidateMemory(_configuration.AgnusModel, _configuration.ChipRamBytes, _configuration.SlowRamBytes);
         if (!Enum.IsDefined(_configuration.DeniseModel)) throw new ArgumentOutOfRangeException(nameof(configuration), "Select 8362 or 8373 Denise.");
         if ((_configuration.AgnusModel == LightweightAgnusModel.Mos8374Alice) != (_configuration.DeniseModel == LightweightDeniseModel.Lisa4203))
@@ -171,7 +175,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _bitplanes = new(_registers.DmaAddressMask, IsEcsAgnus, IsAga);
         _blitter = new(_registers.DmaAddressMask, IsAga);
         _spriteDma = new(_registers.DmaAddressMask);
-        _sprites = new(IsAga);
+        _sprites = new(IsAga, _configuration.DeniseModel == LightweightDeniseModel.Mos8373);
         // ECS pointer storage is separate from the physical DRAM decoder.
         // With 512 KiB Chip, JP2 still selects CPU A23 for
         // the second bank; DMA A19 can address a fitted slow-RAM bank directly.
@@ -277,6 +281,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     public int FramebufferHeight => _video.FramebufferHeight;
     internal int ColorClocksPerLine => _clock.ColorClocksPerLine;
     internal int PreviousLineColorClocks => _clock.PreviousLineColorClocks;
+    internal bool PreviousRasterLineWasLong => _clock.PreviousLineWasLong;
+    internal bool IsLongRasterLine => _clock.IsLongLine;
     internal int MaximumLineColorClocks => _clock.AlternatingLines ? 228 : ColorClocksPerLine;
     internal int LineCycles => _clock.ColorClocksPerLine * 2;
     internal long LineStartCycle => _clock.LineStartCycle;
@@ -363,6 +369,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     internal byte CiaBPendingInterrupts => _ciaB.PendingInterrupts;
     internal uint CiaATod => _ciaA.TodCounter;
     internal uint CiaBTod => _ciaB.TodCounter;
+    private long _ciaATodPulseCycle = long.MaxValue;
+    private long _ciaBTodPulseCycle = long.MaxValue;
+    private bool UsesPhasedPalTod => !IsAga && _clock.UsesFixedPalSync;
     internal long KeyboardNextCycle => _keyboard.NextCycle;
     internal bool KeyboardWaitingForHandshake => _keyboard.WaitingForHandshake;
     internal long NextCiaInterruptCycle => _nextCiaInterruptCycle;
@@ -420,7 +429,6 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         "physical paddle RC tolerances, controller adapters and mouse quadrature phase",
         "physical TOD pulse/debounce phases and comparator-write glitches (bounded raster-TOD model only)",
         "nonstandard spindle speed, silicon-exact analog disk recovery/precompensation and flux-preserving write splices",
-        "simultaneous read streams from multiple selected drives",
         "external genlock and chip-test beam-counter repositioning beyond VPOSW LOF",
         "undocumented 227-CCK wrap-dummy bus data"
     };
@@ -430,9 +438,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         ThrowIfDisposed();
         _autoconfig?.ResetConfiguration();
         _hdf?.Reset();
-        // PAL OCS ROM startup begins with LOF clear. ROM-free workloads
-        // retain their fixed long-field timing contract.
-        _clock.Reset(longField: !_romLoaded || IsEcsAgnus);
+        // The 8371 and 8372A start a PAL ROM boot with LOF clear.
+        // ROM-free workloads retain their fixed long-field timing.
+        var startsWithShortField = _romLoaded &&
+            AgnusModel is (LightweightAgnusModel.Mos8371 or LightweightAgnusModel.Mos8372A);
+        _clock.Reset(longField: !startsWithShortField);
         _adaptiveCpuClockMultiplier = 0;
         _adaptiveCpuCycleOffset = 0;
         _chipBusLatch = 0;
@@ -442,6 +452,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _akiko?.Reset(0, cold: true);
         _cd32Pads?.Reset(cold: true);
         _cd32TodLines = 1;
+        _ciaATodPulseCycle = _ciaBTodPulseCycle = long.MaxValue;
         _rtc?.ResetControlRegisters();
         ResetEcsRegisters();
         _copper.Reset();
@@ -464,9 +475,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _lightPenLatched = false;
         _input = default;
         foreach (var drive in _floppies) drive.ResetControl();
-        RefreshDiskSchedule();
         _diskSerial.Reset();
         _diskDma.Reset();
+        RefreshDiskSchedule();
         _video.Reset();
         _overlayEnabled = _romLoaded;
         InvalidateCpuMemoryMap();
@@ -1057,17 +1068,18 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _lightPenLatched = false;
         _ciaA.Reset(CiaAPortAResetLatch, CiaAPortAResetDataDirection, preserveInputPins: true);
         _ciaB.Reset(preserveInputPins: true);
-        foreach (var drive in _floppies) drive.ResetControl();
+        foreach (var drive in _floppies) drive.ResetControl(cycle);
         _ciaBPortPins = 0xFF;
-        RefreshDiskSchedule();
         _diskSerial.Reset();
         _diskDma.Reset();
+        RefreshDiskSchedule();
         _video.Reset();
         _overlayEnabled = _romLoaded;
         _nextVerticalBlankLatchCycle = long.MaxValue;
         InvalidateCpuMemoryMap();
         _nextDeviceCycle = long.MaxValue;
         _nextCiaInterruptCycle = _ciaATimedRequestCycle = _ciaBTimedRequestCycle = long.MaxValue;
+        _ciaATodPulseCycle = _ciaBTodPulseCycle = long.MaxValue;
         _nextInterruptPinEvaluationCycle = long.MaxValue;
         _blitterInterruptLatchCycle = long.MaxValue;
         Array.Fill(_interruptRequestVisibilityCycles, long.MaxValue);
@@ -1480,6 +1492,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
 
     internal void SetSpriteSuperHires(bool enabled) => _sprites.SetSuperHires(enabled);
 
+    internal int ComposeEcsSuperHiresSprites(int line, int x, int first, int second, int third, int fourth,
+        int placement, bool sampleCollisions, bool showSprites, out int visiblePixels, out int clearedPlayfield)
+        => _sprites.ComposeEcsSuperHires(line, x, first, second, third, fourth, placement,
+            sampleCollisions, showSprites, out visiblePixels, out clearedPlayfield);
+
     /// <summary>Digital genlock blank input, sampled by ECS Denise when enabled.</summary>
     public void SetExternalBlank(bool blank) => _video.SetExternalBlank(blank);
 
@@ -1520,7 +1537,6 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         => _sprites.OnAgaDmaData(sprite, dataA, value, bits, cycle);
 
     internal void SetAgaCollisionControl(ushort value) => _sprites.SetAgaCollisionControl(value);
-    internal void ReportUnsupportedAgaSpriteWrite() => _video.ReportUnsupportedAgaSpriteWrite();
 
     internal void SetCollisionControl(ushort value) => _sprites.SetCollisionControl(value);
     internal void SetCollisionMode(bool dual, bool planesEnabled)
@@ -1574,6 +1590,12 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         => _diskDma.ReceiveBit(shift, equal, wordComplete, cycle, this);
 
 #if LIGHTWEIGHT_DIAGNOSTICS
+    internal void UseInjectedDiskInput()
+    {
+        _diskSerial.UseInjectedInput();
+        RefreshDiskSchedule();
+    }
+
     internal void ReceiveDiskBit(ushort shift, bool equal, long cycle)
         => _diskSerial.InjectReceivedBit(shift, equal, cycle, this);
 #endif
@@ -1624,12 +1646,13 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
 
         if (cycle == _nextDiskCycle)
         {
+            if (_diskSerial.NextRecoveredCycle(this) == cycle) _diskSerial.AdvanceReceiver(cycle, this);
             if (_selectedReaders > 1 && !_diskDma.Writing)
-                ReportUnsupportedFeature("simultaneous disk read streams from multiple selected drives");
-            if (_diskSerial.NextRecoveredCycle == cycle) _diskSerial.AdvanceReceiver(cycle, this);
-            foreach (var drive in _floppies)
-                if (cycle == drive.NextBitCycle)
-                    _diskSerial.Step(cycle, drive, this, receive: _selectedReaders <= 1 && !_diskDma.Writing);
+                _diskSerial.StepSharedReadLine(cycle, _floppies, this);
+            else
+                foreach (var drive in _floppies)
+                    if (cycle == drive.NextBitCycle)
+                        _diskSerial.Step(cycle, drive, this, receive: !_diskDma.Writing);
             RefreshDiskSchedule();
         }
 
@@ -1684,8 +1707,14 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal void OnLineCompleted(long cycle)
     {
+        if (!IsEcsAgnus) _bitplanes.CompareOcsVerticalWindow(_clock.Line, _clock.LinesThisField);
         if (_clock.Line == 25) _lightPenLatched = false;
-        if (_ciaB.TodRunning)
+        if (UsesPhasedPalTod)
+        {
+            if (_ciaB.TodRunning) SchedulePalTodPulse(ciaA: false, cycle);
+            if (_clock.Line == 5 && _ciaA.TodRunning) SchedulePalTodPulse(ciaA: true, cycle);
+        }
+        else if (_ciaB.TodRunning)
             HandleCiaInterrupt(ciaA: false, _ciaB.PulseTod(cycle));
         if (_akiko is not null)
         {
@@ -1702,7 +1731,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _lightPenVhpos = (ushort)(((_clock.LinesThisField & 255) << 8) | 4);
             _lightPenLatched = true;
         }
-        if (_akiko is null) HandleCiaInterrupt(ciaA: true, _ciaA.PulseTod(cycle));
+        if (_akiko is null && !UsesPhasedPalTod) HandleCiaInterrupt(ciaA: true, _ciaA.PulseTod(cycle));
         var completedFieldLines = _clock.LinesThisField;
         CompleteAudioFrame(cycle);
         if (_unsynchronizedField)
@@ -1717,6 +1746,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _clock.SelectLongField(!_clock.IsLongField);
             if (IsEcsAgnus) _clock.ConfigureEcs(this);
         }
+        if (!IsEcsAgnus) _bitplanes.CompareOcsVerticalWindow(0, _clock.LinesThisField);
         _bitplanes.OnFrameStart(cycle, this);
         _spriteDma.OnFrameStart(cycle, this);
         _copper.OnFrameStart(cycle, this);
@@ -2009,7 +2039,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     }
 
     private ushort ReadUndrivenCustomBus()
-        => PreviousSlotHadDmaOutput() ? (ushort)_chipBusLatch : (ushort)0xFFFF;
+        => PreviousSlotHadDmaOutput() ? ReadPreviousDmaWord() : (ushort)0xFFFF;
+
+    private ushort ReadPreviousDmaWord()
+        => IsAga && _copper.LastOutputCycle == _clock.Cycle - LightweightBusArbiter.SlotCycles
+            ? _copper.LastBusWord : (ushort)_chipBusLatch;
 
     private ushort ReadWordRaw(uint address)
     {
@@ -2043,7 +2077,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                     (_clock.SyncStopped ? 0 : (_clock.ColorClock + LightweightClock.BeamReadbackLeadColorClocks) % _clock.ColorClocksPerLine)),
                 LightweightRegisters.Dmaconr =>
                     (ushort)(_registers.Dmacon | _blitter.ReadStatusBits(Cycle)),
-                LightweightRegisters.Dskbytr => _diskSerial.ReadByteStatus(_registers, _diskDma.Active),
+                LightweightRegisters.Dskbytr => ReadDiskByteStatus(Cycle),
                 LightweightRegisters.Clxdat => _sprites.PeekCollisionData,
                 LightweightRegisters.Serdatr => _serial.ReadData(_registers.Intreq),
                 // 8362 has no DENISEID. Model the undriven CPU read, never the
@@ -2182,8 +2216,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private ushort StrobeAgaPointerRead(uint address, long cycle)
     {
         // Lisa drives zero into the selected pointer half on a CPU read.
-        var busWord = PreviousSlotHadDmaOutput() || (address & 2) != 0
-            ? (ushort)_chipBusLatch : (ushort)(_chipBusLatch >> 16);
+        var busWord = PreviousSlotHadDmaOutput() ? ReadPreviousDmaWord() :
+            (address & 2) != 0 ? (ushort)_chipBusLatch : (ushort)(_chipBusLatch >> 16);
         WriteCustomRegister((ushort)(address & 0x1FE), 0, cycle);
         return busWord;
     }
@@ -2342,10 +2376,16 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     {
         if (offset == LightweightRegisters.Dskbytr)
         {
-            _diskSerial.ReadByteStatus(_registers, _diskDma.Active);
+            ReadDiskByteStatus(cycle);
             return;
         }
         WriteCustomRegister(offset, value, cycle);
+    }
+
+    private ushort ReadDiskByteStatus(long cycle)
+    {
+        _diskSerial.AdvanceIdle(cycle, this);
+        return _diskSerial.ReadByteStatus(_registers, _diskDma.Active);
     }
 
     private void WriteCustomRegister(ushort offset, ushort value, long cycle, bool fromCopper = false)
@@ -2418,6 +2458,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             return;
         }
 
+        if (offset is LightweightRegisters.AdkconWrite or LightweightRegisters.Dsklen or LightweightRegisters.Dsksync)
+            _diskSerial.AdvanceIdle(cycle, this);
         if (offset == LightweightRegisters.AdkconWrite)
             _diskSerial.AdvanceReceiver(cycle, this);
         var previousDmacon = offset == LightweightRegisters.DmaconWrite
@@ -2487,7 +2529,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             {
                 _spriteDma.OnRegisterWrite(offset, cycle, this);
             }
-            if (_sprites.OnRegisterWrite(offset, value, cycle))
+            var accepted = IsAga
+                ? _sprites.OnAgaRegisterWrite(offset, value, cycle,
+                    (_registers.Read(LightweightRegisters.Fmode) >> 2) & 3, (ushort)_chipBusLatch)
+                : _sprites.OnRegisterWrite(offset, value, cycle);
+            if (accepted)
             {
                 _video.ActivateForSprite(cycle);
             }
@@ -2505,7 +2551,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         else if (offset >= LightweightRegisters.BpldatFirst &&
             offset <= (IsAga ? LightweightRegisters.AgaBpldatLast : LightweightRegisters.BpldatLast))
         {
-            _video.OnRegisterWrite(offset, value, cycle);
+            if (IsAga)
+                _video.AcceptAgaBitplaneRegister((offset - LightweightRegisters.BpldatFirst) >> 1,
+                    value, _registers.Read(LightweightRegisters.Fmode) & 3, (ushort)_chipBusLatch, cycle);
+            else
+                _video.OnRegisterWrite(offset, value, cycle);
         }
         else if (offset >= LightweightRegisters.Aud0lch &&
             offset <= LightweightRegisters.Aud3dat)
@@ -2657,7 +2707,10 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private void WriteCiaRegister(bool ciaA, int register, byte value, long cycle)
     {
         var cia = ciaA ? _ciaA : _ciaB;
+        var startsTod = register == 8 && !cia.TodRunning;
         cia.WriteRegister(register, value, cycle, out var interruptCycle);
+        if (startsTod && cia.TodRunning && UsesPhasedPalTod && (!ciaA || _clock.Line == 5))
+            SchedulePalTodPulse(ciaA, _clock.LineStartCycle);
         if (ciaA && register == 1)
             ParallelDataWritten?.Invoke(value, ToBoardCycle(_cpu.State.Cycles), cycle);
         HandleCiaInterrupt(ciaA, interruptCycle);
@@ -2711,8 +2764,10 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                 preserved |= drive.UsesPreservedReceiver;
             }
         }
-        _diskSerial.ConfigureReceiver(Cycle, preserved && _selectedReaders == 1 && !_diskDma.Writing, (Adkcon & 0x100) != 0);
-        _nextDiskCycle = Math.Min(_nextDiskCycle, _diskSerial.NextRecoveredCycle);
+        var idle = _selectedReaders == 0 && !_diskDma.Writing;
+        var recover = (preserved || _selectedReaders > 1) && !_diskDma.Writing;
+        _diskSerial.ConfigureReceiver(Cycle, idle || recover, idle, this);
+        _nextDiskCycle = Math.Min(_nextDiskCycle, _diskSerial.NextRecoveredCycle(this));
     }
 
     private void AdvanceCiasTo(long cycle)
@@ -2724,6 +2779,18 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         }
         AdvanceTimedCia(_ciaA, 0x0008, cycle, ref _ciaATimedRequestCycle);
         AdvanceTimedCia(_ciaB, 0x2000, cycle, ref _ciaBTimedRequestCycle);
+        HandleCiaInterrupt(ciaA: true, _ciaA.RetireTodAlarm(cycle));
+        HandleCiaInterrupt(ciaA: false, _ciaB.RetireTodAlarm(cycle));
+        if (_ciaATodPulseCycle <= cycle)
+        {
+            _ciaA.PulseTod(_ciaATodPulseCycle, PalTodAlarmDelayCycles);
+            _ciaATodPulseCycle = long.MaxValue;
+        }
+        if (_ciaBTodPulseCycle <= cycle)
+        {
+            _ciaB.PulseTod(_ciaBTodPulseCycle, PalTodAlarmDelayCycles);
+            _ciaBTodPulseCycle = long.MaxValue;
+        }
         _keyboard.HostDataChanged(_ciaA.SerialSpHigh, cycle);
         UpdateFloppyControlPins(cycle);
         if (cycle == _keyboard.NextCycle) _keyboard.Step(cycle, _ciaA, this);
@@ -2766,6 +2833,26 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             cpuVisibilityDelay: 8);
     }
 
+    private const int PalTodAlarmDelayCycles = 4 * LightweightCia.CpuCyclesPerTick;
+
+    private void SchedulePalTodPulse(bool ciaA, long lineStart)
+    {
+        // The fixed PAL sync outputs rise within the line. In a long field
+        // VSYNC ends half a line later than in a short field. The CIA samples
+        // the input on its E-clock cadence before the counter becomes visible.
+        var syncEnd = ciaA ? (_clock.IsLongField ? 132 : 18) : 35;
+        var edge = lineStart + syncEnd * LightweightClock.CpuCyclesPerColorClock;
+        const int qualificationPeriod = 4 * LightweightCia.CpuCyclesPerTick;
+        const int propagationCycles = 8 * LightweightCia.CpuCyclesPerTick;
+        var pulse = edge - edge % qualificationPeriod + qualificationPeriod + propagationCycles;
+        if (pulse <= Cycle) return;
+
+        if (ciaA) _ciaATodPulseCycle = pulse;
+        else _ciaBTodPulseCycle = pulse;
+        _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, pulse);
+        _nextDeviceCycle = Math.Min(_nextDeviceCycle, pulse);
+    }
+
     private void RefreshCiaInterruptCycle()
     {
         _nextCiaInterruptCycle = Math.Min(
@@ -2773,17 +2860,26 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _ciaB.GetNextActiveInterruptCycle());
         _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle,
             Math.Min(_ciaATimedRequestCycle, _ciaBTimedRequestCycle));
-        if (_akiko is null)
+        if (UsesPhasedPalTod)
+        {
             _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle,
-                _ciaA.GetNextTodInterruptCycle(_clock.NextFrameCycle, 0));
-        else if (_ciaA.TodRunning)
-            _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, _clock.NextLineCycle);
-        var lineAlarm = _ciaB.GetNextTodInterruptCycle(_clock.NextLineCycle, LineCycles);
-        // NTSC alternates 227/228 CCK lines and restarts the parity each field.
-        // Revisit an enabled future alarm at the next real line boundary rather
-        // than extrapolating the current line period across that change.
-        if (_clock.AlternatingLines && lineAlarm != long.MaxValue) lineAlarm = _clock.NextLineCycle;
-        _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, lineAlarm);
+                Math.Min(_ciaATodPulseCycle, _ciaBTodPulseCycle));
+        }
+        else
+        {
+            _ciaATodPulseCycle = _ciaBTodPulseCycle = long.MaxValue;
+            if (_akiko is null)
+                _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle,
+                    _ciaA.GetNextTodInterruptCycle(_clock.NextFrameCycle, 0));
+            else if (_ciaA.TodRunning)
+                _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, _clock.NextLineCycle);
+            var lineAlarm = _ciaB.GetNextTodInterruptCycle(_clock.NextLineCycle, LineCycles);
+            // NTSC alternates 227/228 CCK lines and restarts the parity each field.
+            // Revisit an enabled future alarm at the next real line boundary rather
+            // than extrapolating the current line period across that change.
+            if (_clock.AlternatingLines && lineAlarm != long.MaxValue) lineAlarm = _clock.NextLineCycle;
+            _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, lineAlarm);
+        }
         _nextCiaInterruptCycle = Math.Min(_nextCiaInterruptCycle, _keyboard.NextCycle);
         // UART shares this infrequent interface deadline; idle serial hardware
         // adds no extra check to every display/device tick.

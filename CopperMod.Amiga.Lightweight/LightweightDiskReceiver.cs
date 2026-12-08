@@ -14,6 +14,7 @@ internal struct LightweightDiskReceiver
     internal int Rate => _rate;
     internal int Phase => _phase;
     internal bool Active { get; private set; }
+    internal bool PendingPulse => _pulse;
     internal long NextCycle { get; private set; }
 
     internal void Reset() { this = default; NextCycle = long.MaxValue; }
@@ -57,6 +58,31 @@ internal struct LightweightDiskReceiver
         }
         Schedule();
         return result;
+    }
+
+    // The correction history is bounded. Once it drains, empty inspection
+    // windows can be counted in bulk with the same phase accumulator.
+    internal long AdvanceEmpty(long cycle)
+    {
+        System.Diagnostics.Debug.Assert(Active && !_pulse);
+        if (cycle <= _cycle) return 0;
+        long cells = 0;
+        if (_phaseCorrections != 0 || _frequencyCorrections != 0)
+        {
+            var correctionCycles = Math.Max(System.Numerics.BitOperations.Log2(_phaseCorrections) + 1,
+                _frequencyCorrections);
+            var until = _cycle + Math.Min(cycle - _cycle, correctionCycles);
+            if (Advance(until) >= 0) cells = 1;
+        }
+
+        var modulus = _fast ? 2048 : 4096;
+        var clocks = cycle - _cycle;
+        var phase = _phase + (clocks % modulus) * _rate;
+        cells += (clocks / modulus) * _rate + phase / modulus;
+        _phase = (int)(phase % modulus);
+        _cycle = cycle;
+        Schedule();
+        return cells;
     }
 
     internal void Pulse()

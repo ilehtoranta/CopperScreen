@@ -141,34 +141,78 @@ public sealed class LightweightCiaTodTests
         using var m = new LightweightA500Machine();
         Write(m, true, 8, 0);
         Write(m, false, 8, 0);
-        m.AdvanceHardwareTo(453);
+        m.AdvanceHardwareTo(159);
         Assert.Equal(0u, m.CiaBTod);
-        m.AdvanceHardwareTo(454);
+        m.AdvanceHardwareTo(160);
         Assert.Equal(1u, m.CiaBTod);
+        m.AdvanceHardwareTo(639);
+        Assert.Equal(1u, m.CiaBTod);
+        m.AdvanceHardwareTo(640);
+        Assert.Equal(2u, m.CiaBTod);
+        m.AdvanceHardwareTo(2639);
         Assert.Equal(0u, m.CiaATod);
+        m.AdvanceHardwareTo(2640);
+        Assert.Equal(1u, m.CiaATod);
         m.AdvanceHardwareTo(142101);
-        Assert.Equal(312u, m.CiaBTod);
+        Assert.Equal(313u, m.CiaBTod);
         m.AdvanceHardwareTo(142102);
         Assert.Equal(313u, m.CiaBTod);
         Assert.Equal(1u, m.CiaATod);
     }
 
     [Fact]
-    public void LineAlarmPreservesEightCycleCpuVisibilityDelay()
+    public void CounterAndAlarmBecomeVisibleAtSeparatePhases()
     {
         using var m = LineAlarm();
-        Assert.Equal(454, m.NextCiaInterruptCycle);
-        m.AdvanceHardwareTo(453);
+        m.AdvanceHardwareTo(159);
+        Assert.Equal(0u, m.CiaBTod);
+        m.AdvanceHardwareTo(160);
+        Assert.Equal(1u, m.CiaBTod);
+        Assert.Equal(0, m.CiaBPendingInterrupts);
+        Assert.Equal(200, m.NextCiaInterruptCycle);
+        m.AdvanceHardwareTo(199);
         Assert.Equal(0, m.Intreq & 0x2000);
-        m.AdvanceHardwareTo(454);
+        m.AdvanceHardwareTo(200);
         Assert.Equal(0x2000, m.Intreq & 0x2000);
         Assert.Equal(4, m.CiaBPendingInterrupts);
         Assert.Equal(0, m.InterruptPinLevel);
-        m.AdvanceHardwareTo(461);
+        m.AdvanceHardwareTo(207);
         Assert.Equal(0, m.InterruptPinLevel);
-        m.AdvanceHardwareTo(462);
+        m.AdvanceHardwareTo(208);
         Assert.Equal(6, m.InterruptPinLevel);
-        Assert.Equal(462, m.InterruptPinChangeCycle);
+        Assert.Equal(208, m.InterruptPinChangeCycle);
+    }
+
+    // The vAmigaTS todbug1–4 photographs show these CIA-B cases on a PAL A500.
+    [Theory]
+    [InlineData(0x000FFFu, 0x000000u, true)]
+    [InlineData(0x202FFFu, 0x202000u, true)]
+    [InlineData(0xFFFFFFu, 0xFFF000u, true)]
+    [InlineData(0x0000FFu, 0x000000u, false)]
+    [InlineData(0x001FFFu, 0x000000u, false)]
+    [InlineData(0x202FFFu, 0x200000u, false)]
+    public void FittedCiaBReportsTheMeasuredTodRolloverAlarm(uint start, uint alarm, bool matches)
+    {
+        using var machine = new LightweightA500Machine();
+        Write(machine, false, 15, 0x80);
+        Write(machine, false, 10, (byte)(alarm >> 16));
+        Write(machine, false, 9, (byte)(alarm >> 8));
+        Write(machine, false, 8, (byte)alarm);
+        Write(machine, false, 15, 0);
+        Write(machine, false, 13, 0x84);
+        Write(machine, false, 10, (byte)(start >> 16));
+        Write(machine, false, 9, (byte)(start >> 8));
+        Write(machine, false, 8, (byte)start);
+
+        machine.AdvanceHardwareTo(160);
+        Assert.Equal((start + 1) & 0xFFFFFFu, machine.CiaBTod);
+        Assert.Equal(0, machine.CiaBPendingInterrupts);
+        machine.AdvanceHardwareTo(199);
+        Assert.Equal(0, machine.Intreq & 0x2000);
+
+        machine.AdvanceHardwareTo(200);
+        Assert.Equal(matches ? 4 : 0, machine.CiaBPendingInterrupts);
+        Assert.Equal(matches ? 0x2000 : 0, machine.Intreq & 0x2000);
     }
 
     [Fact]
@@ -181,30 +225,31 @@ public sealed class LightweightCiaTodTests
         Write(m, false, 8, 2);
         Write(m, false, 13, 0x84);
         Assert.Equal(1u, m.CiaBTod);
-        Assert.Equal(908, m.NextCiaInterruptCycle);
-        m.AdvanceHardwareTo(907);
+        m.AdvanceHardwareTo(640);
+        Assert.Equal(2u, m.CiaBTod);
+        m.AdvanceHardwareTo(679);
         Assert.Equal(0, m.CiaBPendingInterrupts);
-        m.AdvanceHardwareTo(908);
+        m.AdvanceHardwareTo(680);
         Assert.Equal(4, m.CiaBPendingInterrupts);
     }
 
-    [Fact]
-    public void FieldAlarmPredictionTracksVposwAndLateFieldSelection()
+    [Theory]
+    [InlineData(0, 2400)]
+    [InlineData(0x8000, 2640)]
+    public void FieldAlarmFollowsVsyncPhaseOfSelectedField(ushort vposw, long pulseCycle)
     {
         using var m = new LightweightA500Machine();
         Write(m, true, 8, 0);
         Write(m, true, 15, 0x80);
         Write(m, true, 8, 1);
         Write(m, true, 13, 0x84);
-        Assert.Equal(142102, m.NextCiaInterruptCycle);
-        m.WriteCustomRegisterFromCopper(0x02A, 0, m.Cycle);
-        Assert.Equal(141648, m.NextCiaInterruptCycle);
-        m.WriteCustomRegisterFromCopper(0x02A, 0x8000, m.Cycle);
-        m.AdvanceHardwareTo(141700);
-        m.WriteCustomRegisterFromCopper(0x02A, 0, m.Cycle);
-        Assert.Equal(142102, m.NextCiaInterruptCycle);
-        m.AdvanceHardwareTo(142102);
+        m.WriteCustomRegisterFromCopper(0x02A, vposw, m.Cycle);
+        m.AdvanceHardwareTo(pulseCycle - 1);
+        Assert.Equal(0u, m.CiaATod);
+        m.AdvanceHardwareTo(pulseCycle);
         Assert.Equal(1u, m.CiaATod);
+        Assert.Equal(0, m.CiaAPendingInterrupts);
+        m.AdvanceHardwareTo(pulseCycle + 40);
         Assert.Equal(4, m.CiaAPendingInterrupts);
     }
 
@@ -223,13 +268,15 @@ public sealed class LightweightCiaTodTests
         Assert.Equal(coarse.InterruptPinChangeCycle, fine.InterruptPinChangeCycle);
     }
 
-    [Fact]
-    public void ExternalResetStopsTodWithoutResettingBeamOrLeakingAlarm()
+    [Theory]
+    [InlineData(158)]
+    [InlineData(180)]
+    public void ExternalResetStopsTodWithoutResettingBeamOrLeakingAlarm(long resetCycle)
     {
         using var m = LineAlarm();
-        m.AdvanceHardwareTo(400);
-        m.ResetExternalDevices(400);
-        Assert.Equal(400, m.Cycle);
+        m.AdvanceHardwareTo(resetCycle);
+        m.ResetExternalDevices(resetCycle);
+        Assert.Equal(resetCycle, m.Cycle);
         m.AdvanceHardwareTo(1000);
         Assert.Equal(0u, m.CiaBTod);
         Assert.Equal(0, m.CiaBPendingInterrupts);
@@ -253,7 +300,7 @@ public sealed class LightweightCiaTodTests
         Assert.False(m.Cpu.Stopped);
         Assert.Equal(6, (m.Cpu.StatusRegister >> 8) & 7);
         Assert.Equal(0x1100u, m.Cpu.ProgramCounter);
-        Assert.Equal(462, m.InterruptPinChangeCycle);
+        Assert.Equal(208, m.InterruptPinChangeCycle);
     }
 
     [Fact]
@@ -277,9 +324,23 @@ public sealed class LightweightCiaTodTests
         Assert.Equal(320u * 313, m.CiaBTod);
     }
 
-    private static LightweightCia NewCounter(uint value)
+    [Theory]
+    [InlineData(0x000000u, 0x1000 * 454)]
+    [InlineData(0x000FFEu, 908)]
+    [InlineData(0x000FFFu, 454)]
+    [InlineData(0xFFFFFFu, 454)]
+    public void FittedCiaBForecastsTheNextExactOrRolloverMatch(uint start, int expectedCycle)
     {
-        var c = new LightweightCia();
+        var cia = NewCounter(start, compareTodRollover: true);
+        Alarm(cia, 0);
+        W(cia, 13, 0x84);
+
+        Assert.Equal(expectedCycle, cia.GetNextTodInterruptCycle(454, 454));
+    }
+
+    private static LightweightCia NewCounter(uint value, bool compareTodRollover = false)
+    {
+        var c = new LightweightCia(compareTodRollover);
         c.Reset();
         W(c, 10, (byte)(value >> 16));
         W(c, 9, (byte)(value >> 8));

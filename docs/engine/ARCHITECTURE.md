@@ -442,6 +442,9 @@ mounting/ejecting one drive does not reset another. Reset stops all motors and
 receiver/DMA state while retaining mounted media and cylinders. One shared Paula
 receiver owns partial bytes, sync and slow-recovery state; one DMA FIFO owns
 accepted transfers. Disk arrivals still execute before the disk DMA phase.
+When multiple running drives are selected, the receiver gets one pulse if any
+selected drive asserts the read line on that CCK. Each spindle keeps its own
+phase and index. The integer separator recovers cells from the combined pulses.
 After the initial sync gate opens, ADKCON.WORDSYNC toggles preserve partial and
 buffered words; only subsequent enabled input matches realign a running read.
 The initial gate is latched by the second DSKLEN enable strobe. Clearing WORDSYNC

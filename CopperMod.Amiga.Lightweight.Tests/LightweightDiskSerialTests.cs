@@ -90,6 +90,87 @@ public sealed class LightweightDiskSerialTests
         Assert.Equal(0x00AA, ReadStatus(machine));
     }
 
+    [Theory]
+    [InlineData(true, 120)]
+    [InlineData(false, 240)]
+    public void DeselectedReadLinePublishesIdleBytesWithoutAContinuousEvent(bool fast, int interval)
+    {
+        using var machine = new LightweightA500Machine();
+        machine.WriteCustomRegisterFromCopper(0x09E, fast ? (ushort)0x8100 : (ushort)0x0100, machine.Cycle);
+        Assert.Equal(long.MaxValue, machine.DiskSerialNextCycle);
+        machine.AdvanceHardwareTo(interval);
+        Assert.Equal(0x8000, ReadStatus(machine));
+        Assert.Equal(0, ReadStatus(machine));
+        machine.AdvanceHardwareTo(2 * interval);
+        Assert.Equal(0x8000, ReadStatus(machine));
+    }
+
+    [Fact]
+    public void UnsynchronizedDmaReceivesZerosWithNoDriveSelected()
+    {
+        using var machine = new LightweightA500Machine();
+        machine.WriteChipWordDma(0x1000, 0xA55A);
+        machine.WriteChipWordDma(0x1002, 0x1234);
+        machine.WriteChipWordDma(0x1004, 0xC0DE);
+        machine.WriteCustomRegisterFromCopper(0x09E, 0x8100, machine.Cycle);
+        machine.WriteCustomRegisterFromCopper(0x022, 0x1000, machine.Cycle);
+        machine.WriteCustomRegisterFromCopper(0x096, 0x8210, machine.Cycle);
+        machine.WriteCustomRegisterFromCopper(0x024, 0x8004, machine.Cycle);
+        machine.WriteCustomRegisterFromCopper(0x024, 0x8004, machine.Cycle);
+        machine.AdvanceHardwareTo(2_000);
+        Assert.Equal(0, machine.ReadChipWordDma(0x1000));
+        Assert.Equal(0, machine.ReadChipWordDma(0x1002));
+        Assert.Equal(0, machine.ReadChipWordDma(0x1004));
+        Assert.Equal(2, machine.Intreq & 2);
+        Assert.False(machine.DiskDmaActive);
+        Assert.Equal(long.MaxValue, machine.DiskSerialNextCycle);
+    }
+
+    [Fact]
+    public void ArmingIdleDmaAtAnyBitPhaseKeepsTheNextWordBoundary()
+    {
+        const int phasePerCck = 146 * LightweightClock.CpuCyclesPerColorClock;
+        const int fastWindowPhase = 2048;
+        static long CellBoundary(int bitCount) =>
+            ((bitCount * fastWindowPhase + phasePerCck - 1) / phasePerCck) *
+            LightweightClock.CpuCyclesPerColorClock;
+
+        var firstWord = CellBoundary(16);
+        for (var phase = 0; phase < 16; phase++)
+        {
+            using var machine = new LightweightA500Machine();
+            machine.WriteCustomRegisterFromCopper(0x09E, 0x8100, machine.Cycle);
+            machine.WriteCustomRegisterFromCopper(0x096, 0x8210, machine.Cycle);
+            machine.WriteCustomRegisterFromCopper(0x024, 0x8002, machine.Cycle);
+            machine.AdvanceHardwareTo(CellBoundary(phase) + LightweightClock.CpuCyclesPerColorClock);
+            machine.WriteCustomRegisterFromCopper(0x024, 0x8002, machine.Cycle);
+
+            machine.AdvanceHardwareTo(firstWord - LightweightClock.CpuCyclesPerColorClock);
+            Assert.True(machine.DiskDmaNextCycle == long.MaxValue, $"Phase {phase} queued an incomplete word.");
+            machine.AdvanceHardwareTo(firstWord);
+            Assert.True(machine.DiskDmaNextCycle != long.MaxValue, $"Phase {phase} delayed the first word.");
+        }
+    }
+
+    [Fact]
+    public void EmptyWindowsCanAssembleASyncWordAfterDeselection()
+    {
+        using var machine = RunningMachine();
+        machine.AdvanceHardwareTo(machine.DiskSerialNextCycle + 19 * 14);
+        WriteCia(machine, 0xBFD100, 0x7F);
+        var cycle = machine.Cycle;
+        var shift = machine.DiskInputShift;
+        var sync = (ushort)(shift << 4);
+        Assert.NotEqual(0, sync);
+        Assert.NotEqual(shift, sync);
+        machine.WriteCustomRegisterFromCopper(0x07E, sync, cycle);
+
+        machine.AdvanceHardwareTo(cycle + 28);
+        Assert.Equal(0, machine.Intreq & 0x1000);
+        machine.AdvanceHardwareTo(cycle + 60);
+        Assert.NotEqual(0, machine.Intreq & 0x1000);
+    }
+
     [Fact]
     public void CpuLongWriteAcknowledgesByteReadyAtItsSecondWord()
     {
@@ -262,22 +343,21 @@ public sealed class LightweightDiskSerialTests
     }
 
     [Fact]
-    public void DeselectAndSideChangeRetainRotationButDeselectStopsReceiver()
+    public void DeselectAndSideChangeRetainRotationWhileReceiverReadsZeros()
     {
         using var machine = RunningMachine();
         machine.AdvanceHardwareTo(machine.DiskSerialNextCycle + 20 * 14);
         WriteCia(machine, 0xBFD100, 0x7F);
-        var shift = machine.DiskInputShift;
-        var next = machine.DiskSerialNextCycle;
+        var next = machine.GetDiskNextCycle(0);
         var bit = machine.DiskBitPosition;
-        machine.AdvanceHardwareTo(next + 10 * 14);
-        Assert.Equal(shift, machine.DiskInputShift);
-        Assert.Equal(bit + 11, machine.DiskBitPosition);
-        next = machine.DiskSerialNextCycle;
+        machine.AdvanceHardwareTo(next + 24 * 14);
+        Assert.Equal(0, machine.DiskInputShift);
+        Assert.Equal(bit + 25, machine.DiskBitPosition);
+        next = machine.GetDiskNextCycle(0);
         WriteCia(machine, 0xBFD100, 0x73); // Reselect head 1, motor stays on.
         Assert.Equal(next, machine.DiskSerialNextCycle);
         machine.AdvanceHardwareTo(next);
-        Assert.Equal(bit + 12, machine.DiskBitPosition);
+        Assert.Equal(bit + 26, machine.DiskBitPosition);
     }
 
     [Fact]
@@ -316,11 +396,11 @@ public sealed class LightweightDiskSerialTests
     {
         using var machine = RunningMachine();
         machine.AdvanceHardwareTo(machine.DiskSerialNextCycle + 7 * 14);
-        var shift = machine.DiskInputShift;
         machine.EjectAdf();
-        Assert.Equal(long.MaxValue, machine.DiskSerialNextCycle);
+        Assert.Equal(long.MaxValue, machine.GetDiskNextCycle(0));
         machine.AdvanceHardwareTo(machine.Cycle + 1000);
-        Assert.Equal(shift, machine.DiskInputShift);
+        Assert.Equal(0, machine.DiskInputShift);
+        Assert.Equal(long.MaxValue, machine.DiskSerialNextCycle);
         machine.MountAdf(new byte[LightweightFloppyDrive.StandardAdfBytes]);
         Assert.NotEqual(long.MaxValue, machine.DiskSerialNextCycle);
         machine.ResetExternalDevices(machine.Cycle);
@@ -563,9 +643,10 @@ public sealed class LightweightDiskSerialTests
     {
         var machine = new LightweightA500Machine();
         machine.MountAdf(new byte[LightweightFloppyDrive.StandardAdfBytes]);
-        machine.WriteCustomRegisterFromCopper(0x09E, 0x8100, machine.Cycle);
+        machine.WriteCustomRegisterFromCopper(0x09E, 0x8300, machine.Cycle);
         WriteCia(machine, 0xBFD100, 0x77);
         WriteCia(machine, 0xBFD300, 0xFF);
+        machine.WriteCustomRegisterFromCopper(0x09E, 0x0200, machine.Cycle);
         return machine;
     }
 

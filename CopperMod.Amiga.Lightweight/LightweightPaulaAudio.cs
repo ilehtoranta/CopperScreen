@@ -356,10 +356,13 @@ internal sealed partial class LightweightPaulaAudio
             // precede sprite 0 at $15. RAM output is one CCK later.
             var input = lineStart + (0x0D + _index * 2) * 2;
             // OCS samples Paula's DMAL request one CCK after the line
-            // strobe. A request after that sample waits for the next line,
-            // even if its channel's address slot is still ahead.
+            // strobe. The last-word restart request takes an extra CCK to
+            // become visible. The initial pointer fetch has its own startup request.
             var lastRequestCycle = ecsAgnus ? input - 1 : lineStart + LightweightClock.CpuCyclesPerColorClock;
-            if (cycle > lastRequestCycle) input += machine.LineCycles;
+            var requestCycle = !ecsAgnus && !_discardRequest && _remainingWords == 1
+                ? cycle + LightweightClock.CpuCyclesPerColorClock
+                : cycle;
+            if (requestCycle > lastRequestCycle) input += machine.LineCycles;
             _dmaInputCycle = input;
         }
 

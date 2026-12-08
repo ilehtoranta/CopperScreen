@@ -14,6 +14,7 @@ internal sealed partial class LightweightVideo
     private ulong _agaPendingData;
     private bool _agaDataCopyPending;
     private int _agaPendingBits = 16, _agaBits = 16;
+    private ulong _agaShiftMask;
     private ushort _agaBplcon4 = 0x11, _agaFmode;
     private int _agaOddReloadDelay, _agaEvenReloadDelay;
     private int _agaOddShiftPhase, _agaEvenShiftPhase, _agaOutputCode;
@@ -24,6 +25,7 @@ internal sealed partial class LightweightVideo
         Array.Clear(_agaHigh); Array.Clear(_agaLow); Array.Clear(_agaData);
         Array.Clear(_agaIntermediate); Array.Clear(_agaShift);
         _agaPendingData = 0; _agaPendingBits = _agaBits = 16;
+        _agaShiftMask = ~(1UL << 32);
         _agaDataCopyPending = false;
         _agaBplcon4 = 0x11; _agaFmode = 0;
         _agaOddReloadDelay = _agaEvenReloadDelay = AgaReloadPhase;
@@ -51,6 +53,13 @@ internal sealed partial class LightweightVideo
     }
 
     internal void AcceptAgaBitplane(int plane, ulong value, int bits, long outputCycle)
+        => QueueAgaBitplane(plane, LightweightAgaData.ExpandDma(value, bits), bits, outputCycle);
+
+    internal void AcceptAgaBitplaneRegister(int plane, ushort value, int mode, ushort busResidue, long cycle)
+        => QueueAgaBitplane(plane, LightweightAgaData.ExpandRegisterWord(value, mode, busResidue),
+            LightweightAgaData.FetchBits(mode), cycle);
+
+    private void QueueAgaBitplane(int plane, ulong value, int bits, long outputCycle)
     {
         _pendingDataPlane = plane; _agaPendingData = value; _agaPendingBits = bits;
         _pendingDataCycle = outputCycle + 2; ActivateAfter(outputCycle);
@@ -101,19 +110,19 @@ internal sealed partial class LightweightVideo
     private int ShiftAgaPlanes(int first, int stride)
     {
         var code = 0;
+        var linkMask = _agaShiftMask;
         for (var p = first; p < 8; p += stride)
         {
             code |= (int)(_agaShift[p] >> 63) << p;
-            _agaShift[p] <<= 1;
+            _agaShift[p] = (_agaShift[p] << 1) & linkMask;
         }
         return code;
     }
 
     private void ReloadAgaPlanes(int parity)
     {
-        var tailMask = _agaBits == 64 ? 0UL : ulong.MaxValue >> _agaBits;
         for (var p = parity; p < _effectivePlaneCount; p += 2)
-            _agaShift[p] = (_agaShift[p] & tailMask) | (_agaIntermediate[p] << (64 - _agaBits));
+            _agaShift[p] = _agaIntermediate[p];
         _pendingReloadParity &= ~(1 << parity);
     }
 
@@ -155,11 +164,13 @@ internal sealed partial class LightweightVideo
             var inside = InEcsWindow(line, lowX);
             var sampleX = x * 4 + sample;
             // The preceding fetch can still match its scroll comparator in
-            // the first three samples. BPL1DAT replaces it at the reload phase.
+            // the first three samples. BPL1DAT replaces the data and its
+            // shift width together at the reload phase.
             if (sample == AgaReloadPhase && _agaDataCopyPending)
             {
                 Array.Copy(_agaData, _agaIntermediate, 8);
                 _agaBits = _agaPendingBits;
+                _agaShiftMask = _agaBits == 64 ? ulong.MaxValue : ~(1UL << 32);
                 _pendingReloadParity = 3;
                 _agaDataCopyPending = false;
             }
@@ -265,7 +276,4 @@ internal sealed partial class LightweightVideo
         else if ((_effectiveBplcon0 & 0x800) != 0 && _effectivePlaneCount is 5 or 7)
             UnsupportedActiveFeature = "AGA HAM with nonstandard plane count (unverified)";
     }
-
-    internal void ReportUnsupportedAgaSpriteWrite()
-        => UnsupportedActiveFeature = "AGA CPU/Copper page-mode sprite data bus residue (unverified)";
 }

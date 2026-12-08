@@ -21,8 +21,9 @@ public sealed class LightweightAgnusMemoryTests
     [InlineData(LightweightAgnusModel.Mos8371, 1024, 0)]
     [InlineData(LightweightAgnusModel.Mos8371, 2048, 0)]
     [InlineData(LightweightAgnusModel.Mos8372A, 2048, 0)]
-    [InlineData(LightweightAgnusModel.Mos8372A, 1024, 512)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 1024, 256)]
     [InlineData(LightweightAgnusModel.Mos8375Pal2M, 512, 0)]
+    [InlineData(LightweightAgnusModel.Mos8375Pal2M, 1024, 512)]
     [InlineData(LightweightAgnusModel.Mos8375Pal2M, 2048, 512)]
     [InlineData(LightweightAgnusModel.Mos8375Pal2M, 0, 0)]
     [InlineData((LightweightAgnusModel)99, 512, 512)]
@@ -89,6 +90,24 @@ public sealed class LightweightAgnusMemoryTests
         m.WriteWord(0x082000, 0x1111, ref cycle, M68kBusAccessKind.CpuDataWrite);
         Assert.Equal(0x1111, m.ReadChipWordDma(0x2000)); // CPU JP2 still routes A23.
         Assert.Equal(0xABCD, m.ReadChipWordDma(0x082000));
+    }
+
+    [Fact]
+    public void OneMiB8372AKeepsSlowRamSeparateFromChipDmaAndCustomRegisters()
+    {
+        using var m = Machine(LightweightAgnusModel.Mos8372A, 1024, 512);
+        const uint slow = 0xC5A1C0, upperChip = 0x0DA1C0;
+        var htotal = m.GetCustomRegister(LightweightRegisters.Htotal);
+        long cycle = 0;
+        m.WriteByte(slow, 0x12, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        m.WriteByte(slow + 1, 0x34, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(htotal, m.GetCustomRegister(LightweightRegisters.Htotal));
+
+        m.WriteWord(upperChip, 0xCAFE, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(0xCAFE, m.ReadChipWordDma(upperChip));
+        m.WriteChipWordDma(upperChip + 0x100000, 0xABCD); // The 8372A ignores A20.
+        Assert.Equal(0xABCD, m.ReadWord(upperChip, ref cycle, M68kBusAccessKind.CpuDataRead));
+        Assert.Equal(0x1234, m.ReadWord(slow, ref cycle, M68kBusAccessKind.CpuDataRead));
     }
 
     // Appendix C extends ECS pointer registers from three to five high bits.

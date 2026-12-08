@@ -35,6 +35,39 @@ public sealed class LightweightBitplaneTests
     }
 
     [Fact]
+    public void OcsVerticalDmaWindowChangesOnlyOnComparatorMatches()
+    {
+        using var machine = new LightweightA500Machine();
+        ConfigureLowRes(machine, planeCount: 1, ddfStop: 0x0040);
+        WriteWindow(0, LightweightRegisters.Diwstrt, 0x8081);
+        WriteWindow(0, LightweightRegisters.Diwstop, 0x8CC1);
+
+        WriteWindow(127, LightweightRegisters.Diwstrt, 0x7E81);
+        AssertPointerAfterLine(127, PlaneBase);
+        WriteWindow(128, LightweightRegisters.Diwstrt, 0x8081);
+        AssertPointerAfterLine(128, PlaneBase + 4);
+        WriteWindow(129, LightweightRegisters.Diwstrt, 0x8881);
+        AssertPointerAfterLine(129, PlaneBase + 8);
+        WriteWindow(130, LightweightRegisters.Diwstop, 0x82C1);
+        AssertPointerAfterLine(130, PlaneBase + 8);
+        WriteWindow(131, LightweightRegisters.Diwstop, 0x8CC1);
+        AssertPointerAfterLine(131, PlaneBase + 8);
+
+        void WriteWindow(int line, ushort register, ushort value)
+        {
+            var cycle = (long)line * LightweightClock.CpuCyclesPerLine + 64;
+            machine.AdvanceHardwareTo(cycle);
+            machine.WriteCustomRegisterFromCopper(register, value, cycle);
+        }
+
+        void AssertPointerAfterLine(int line, uint expected)
+        {
+            machine.AdvanceHardwareTo((long)(line + 1) * LightweightClock.CpuCyclesPerLine);
+            Assert.Equal(expected, machine.GetLiveBitplanePointer(0));
+        }
+    }
+
+    [Fact]
     public void DirectCurrentAndFollowingCckRefreshChecksMatchCanonicalSlotCalculation()
     {
         using var machine = new LightweightA500Machine();
@@ -94,6 +127,32 @@ public sealed class LightweightBitplaneTests
             Assert.Equal(PlaneBase + (uint)(plane * 0x100), machine.BitplaneLastAddress);
             Assert.Equal((ushort)(0x8000 >> plane), machine.GetBitplaneDataLatch(plane));
         }
+    }
+
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371, 0x30, 0xD2, 0xD8, 21)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 0x30, 0xD2, 0xE0, 22)]
+    [InlineData(LightweightAgnusModel.Mos8375Pal2M, 0x30, 0xD2, 0xE0, 22)]
+    [InlineData(LightweightAgnusModel.Mos8371, 0x3A, 0x40, 0x48, 2)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 0x3A, 0x40, 0x4A, 2)]
+    public void LowResDdfComparatorsUseTheFittedAgnusMask(
+        LightweightAgnusModel agnus, ushort start, ushort stop, int lastFetch, int words)
+    {
+        const short modulo = 0x76;
+        using var machine = new LightweightA500Machine(new LightweightA500Configuration
+        {
+            AgnusModel = agnus,
+            ChipRamBytes = agnus == LightweightAgnusModel.Mos8375Pal2M ? 1024 * 1024 : 512 * 1024,
+            SlowRamBytes = 0
+        });
+        ConfigureLowRes(machine, planeCount: 1, ddfStop: stop, modulo1: modulo, ddfStart: start);
+
+        var lineStart = (long)DisplayLine * LightweightClock.CpuCyclesPerLine;
+        machine.AdvanceHardwareTo(lineStart + LightweightClock.CpuCyclesPerLine - 1);
+
+        Assert.Equal(lineStart + lastFetch * LightweightClock.CpuCyclesPerColorClock,
+            machine.BitplaneLastOutputCycle);
+        Assert.Equal(PlaneBase + (uint)(words * 2 + modulo), machine.GetLiveBitplanePointer(0));
     }
 
     [Fact]
@@ -290,6 +349,31 @@ public sealed class LightweightBitplaneTests
         Assert.Equal(output, machine.BitplaneLastOutputCycle);
         Assert.Equal(0, machine.BitplaneLastPlane);
         Assert.Equal(PlaneBase, machine.BitplaneLastAddress);
+    }
+
+    [Fact]
+    public void EcsBitplaneDmaEnabledBetweenHardStartAndDdfStartFetchesOnTheSameLine()
+    {
+        using var machine = new LightweightA500Machine(new LightweightA500Configuration
+        {
+            AgnusModel = LightweightAgnusModel.Mos8372A,
+            DeniseModel = LightweightDeniseModel.Mos8373,
+            SlowRamBytes = 0
+        });
+        ConfigureLowRes(machine, planeCount: 1, ddfStop: 0x0058, enableBitplaneDma: false);
+        var cycle = machine.Cycle;
+        Write(machine, LightweightA500Machine.CustomBase + LightweightRegisters.Bplcon0, 0x1240, ref cycle);
+
+        var lineStart = (long)DisplayLine * LightweightClock.CpuCyclesPerLine;
+        var enable = lineStart + 0x20 * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(enable);
+        machine.WriteCustomRegisterFromCopper(LightweightRegisters.DmaconWrite, 0x8100, enable);
+
+        var output = lineStart + 0x3A * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(output);
+        Assert.Equal(output, machine.BitplaneLastOutputCycle);
+        Assert.Equal(PlaneBase, machine.BitplaneLastAddress);
+        Assert.Equal((ushort)0x8000, machine.GetBitplaneDataLatch(0));
     }
 
     [Fact]

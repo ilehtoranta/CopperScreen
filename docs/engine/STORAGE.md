@@ -60,6 +60,11 @@ Each drive retains an independent nominal 300 RPM DD or 150 RPM HD spindle. Inte
 quotient/remainder timing handles uniform tracks; variable-density tracks use
 mount-time cumulative deadlines. Seek, side and selection changes preserve
 elapsed revolution phase. Index timing is independent of ADKCON FAST/slow.
+Warm reset stops the motor and retains the current spindle angle and revolution.
+The next motor start resumes from that angle while Paula starts with its reset
+receive state. Cold initialization and media insertion start at the stored index.
+[Commodore hardware reference, disk motor control](https://www.ikod.se/wp-content/uploads/2020/08/Amiga_Hardware_Reference_Manual_3rd_Edition.pdf#page=259)
+
 Missing/unformatted outer tracks are no-flux in this bounded model. Coasting,
 analog noise on unformatted media and arbitrary spindle-speed variation remain
 unverified. Standard ADF keeps its compact path where behavior is equivalent.
@@ -71,6 +76,11 @@ transitions from a deterministic media/drive/cylinder/side/revolution/bit seed;
 fixed decoder-generated weak bytes are not used as the live signal. Mount-time
 arrays are cached per track; per-bit execution makes no media-interface calls,
 decodes nothing and allocates nothing in the measured active fixture.
+
+With no selected drive delivering pulses, Paula still receives empty inspection
+windows. DMA and sync edges use the canonical event clock. A settled run of
+zeros between observable edges uses the same phase accumulator to count the
+elapsed windows in bulk.
 
 The receiver follows Keller's phase/frequency transfer law, including the 11/12-bit
 accumulators, nominal increment 146 and bounded correction history. It is a

@@ -119,7 +119,7 @@ internal sealed partial class MainWindow
         _updatingMachineControls = true;
         try
         {
-            _cpuBackendBox.IsEnabled = !_applyingSettings;
+            _cpuBackendBox.IsEnabled = !_applyingSettings && !draft.WhdLoadFull;
             _cpuFastestPossibleBox.IsVisible = draft.CpuBackend == M68kBackendKind.JitM68040;
             _cpuFastestPossibleBox.IsEnabled = !_applyingSettings && _cpuFastestPossibleBox.IsVisible;
             _cpuRestrictionNote.IsVisible = draft.CpuBackend == M68kBackendKind.AccurateM68060;
@@ -131,7 +131,7 @@ internal sealed partial class MainWindow
             {
                 var enabled = !_applyingSettings;
                 controls.Model.SelectedItem = CopperScreenMachinePresets.Identify(draft);
-                controls.Model.IsEnabled = enabled;
+                controls.Model.IsEnabled = enabled && !draft.WhdLoadFull;
                 var sizes = CopperScreenMachinePresets.FastRamChoices(draft);
                 if (controls.FastSize.ItemsSource is not int[] currentSizes || !currentSizes.SequenceEqual(sizes)) controls.FastSize.ItemsSource = sizes;
                 controls.FastSize.SelectedItem = draft.RealFastRamKb;
@@ -141,14 +141,16 @@ internal sealed partial class MainWindow
                 controls.SlowRam.IsChecked = draft.PseudoFastRamKb > 0;
                 controls.SlowRam.IsEnabled = enabled && (canUseSlow || draft.PseudoFastRamKb > 0);
                 controls.FastRam.IsChecked = draft.RealFastRamKb > 0;
-                controls.FastRam.IsEnabled = enabled && (canUseFast || draft.RealFastRamKb > 0);
-                var fastLimit = !canUseFast ? "Fast RAM requires an original Kickstart ROM."
+                controls.FastRam.IsEnabled = enabled && !draft.WhdLoadFull && (canUseFast || draft.RealFastRamKb > 0);
+                var fastLimit = draft.WhdLoadFull ? "WHDLoad assigns 128 MiB of Fast RAM."
+                    : !canUseFast ? "Fast RAM requires an original Kickstart ROM."
+                    : draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot ? "CopperStart Mini supports 2 MiB of Fast RAM on PAL A1200."
                     : sizes[^1] <= 8192 ? "This CPU supports up to 8 MiB of Fast RAM."
                     : draft.RomVersion is KickstartVersion.Kickstart30 or KickstartVersion.Kickstart31
                         ? $"This configuration supports up to {sizes[^1] / 1024} MiB of Fast RAM."
                         : "Fast RAM above 8 MiB requires Kickstart 3.x.";
                 controls.RamNote.Text = canUseSlow ? fastLimit
-                    : "Slow RAM requires 512 KiB of Chip RAM with an 8371 or 8372A Agnus. " + fastLimit;
+                    : "Slow RAM is available with an 8371 (512 KiB Chip RAM) or an 8372A (512 KiB or 1 MiB Chip RAM). " + fastLimit;
                 controls.Rtc.IsChecked = draft.RtcEnabled;
                 controls.Rtc.IsEnabled = controls.DriveSounds.IsEnabled = enabled;
                 controls.DriveSounds.IsChecked = draft.FloppyDriveAudio.Enabled;

@@ -226,8 +226,10 @@ internal sealed partial class MainWindow
         {
             var choices = CopperScreenAvailability.ChipRamChoices(model);
             _chipRamBox.ItemsSource = choices;
-            _chipRamBox.SelectedItem = choices.Contains(previous) ? previous : choices[0];
-            if (_chipRamBox.SelectedItem is not "512") _pseudoFastRamBox.Text = "0";
+            var selectedChipRam = choices.Contains(previous) ? previous! : choices[0];
+            _chipRamBox.SelectedItem = selectedChipRam;
+            if (!CopperScreenMachinePresets.CanUseSlowRam(model, ParsePositiveInt(selectedChipRam, "Chip RAM (KiB)")))
+                _pseudoFastRamBox.Text = "0";
         }
         finally { _updatingSettingsUi = false; }
         MarkSettingsRestartRequired();
@@ -524,14 +526,16 @@ internal sealed partial class MainWindow
     {
         var mini = _settingsDraft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot;
         var copperStart = _settingsDraft.KickstartSource == CopperScreenKickstartSource.CopperStart;
-        _kickstartRomBox.IsVisible = !mini;
-        _settingsUseBundledRom.IsVisible = CopperScreenBundledMiniRom.Included && !mini;
+        _kickstartRomBox.IsVisible = !mini && !_settingsDraft.WhdLoadFull;
+        _settingsUseBundledRom.IsVisible = CopperScreenBundledMiniRom.Included && !mini && !_settingsDraft.WhdLoadFull;
         _settingsUseCopperOs.IsVisible = CopperScreenBootMethods.CopperStartEnabled && !copperStart;
-        _settingsChooseCopperStartRom.IsVisible = CopperScreenBootMethods.CopperStartEnabled && copperStart;
+        _settingsChooseCopperStartRom.IsVisible = CopperScreenBootMethods.CopperStartEnabled && copperStart && !_settingsDraft.WhdLoadFull;
     }
 
     private string? ValidateSelectedRom(CopperScreenSettingsDraft draft)
     {
+        if (draft.WhdLoadFull)
+            return CopperScreenWhdLoadFirmware.IsAvailable(AppContext.BaseDirectory) ? null : CopperScreenWhdLoadFirmware.UnavailableMessage;
         if (draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot)
         {
             if (!CopperScreenBundledMiniRom.Included) return CopperScreenBundledMiniRom.UnavailableMessage;
