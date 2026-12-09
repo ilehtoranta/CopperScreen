@@ -158,12 +158,10 @@ internal sealed class LightweightCopper
 
     internal void OnFrameStart(long cycle, LightweightA500Machine machine)
     {
-        if (!machine.IsEcsAgnus)
+        if (!machine.IsEcsAgnus || (machine.IsAga && _dmaEnabled))
         {
-            // The vertical strobe starts a dummy read at the old Copper PC
-            // before the first output from COP1LC on OCS. The automatic
-            // strobe can reserve the H0 input phase; its H1 output reads the
-            // old pointer before COP1LC is loaded.
+            // The automatic strobe can reserve the first input in the native
+            // field. Its output retains the old PC until COP1LC is sampled.
             Restart(_programCounter, cycle);
             _stage = ControlStage.FrameRestart;
             NextCycle = _dmaEnabled && !_beamStopped ? cycle : _pendingOutputCycle;

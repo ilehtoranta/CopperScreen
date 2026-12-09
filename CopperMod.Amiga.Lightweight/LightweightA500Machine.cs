@@ -378,6 +378,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     internal long CopperNextCycle => _copper.NextCycle;
     internal long CopperPendingOutputCycle => _copper.PendingOutputCycle;
     internal long CopperLastOutputCycle => _copper.LastOutputCycle;
+    internal ushort CopperLastBusWord => _copper.LastBusWord;
     internal long CopperLastAcceptedInputCycle => _copper.LastAcceptedInputCycle;
     internal long CopperLastInstructionFirstInputCycle => _copper.LastInstructionFirstInputCycle;
     internal long CopperLastMoveCycle => _copper.LastMoveCycle;

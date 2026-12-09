@@ -38,6 +38,46 @@ public sealed class LightweightCopperTests
     }
 
     [Fact]
+    public void ActiveAliceFieldRestartReadsOldProgramCounterBeforeFetchingCop1lc()
+    {
+        using var machine = new LightweightA500Machine(new()
+        {
+            AgnusModel = LightweightAgnusModel.Mos8374Alice,
+            DeniseModel = LightweightDeniseModel.Lisa4203,
+            CpuModel = M68kCpuModel.M68EC020,
+            ChipRamBytes = 2097152,
+            SlowRamBytes = 0
+        });
+        var cycle = StartCopper(machine, (0xFFFF, 0xFFFE));
+        machine.AdvanceHardwareTo(cycle + 64);
+        machine.WriteChipWordDma(ListAddress + 4, 0xA55A);
+        machine.WriteChipWordDma(0x3000, 0x0180);
+        machine.WriteChipWordDma(0x3002, 0x0555);
+        WriteControl(machine, LightweightRegisters.Cop1lcl, 0x3000);
+
+        // WinUAE's H is the grant position. The guest sees H+1 in VHPOSR,
+        // which is sampled on the grant and completes one color clock later.
+        // Establish H0 from the guest bus before checking either Copper read.
+        const int cck = LightweightClock.CpuCyclesPerColorClock;
+        var probeCycle = (long)LightweightClock.PalLongFieldCycles - 32;
+        var beam = machine.ReadWord(LightweightA500Machine.CustomBase + LightweightRegisters.Vhposr,
+            ref probeCycle, M68kBusAccessKind.CpuDataRead);
+        Assert.Equal(0x38, beam >> 8);
+        var field = probeCycle + (machine.ColorClocksPerLine - (beam & 0xFF)) * cck;
+        machine.AdvanceHardwareTo(field);
+        Assert.Equal(ListAddress + 4, machine.CopperProgramCounter);
+        machine.AdvanceHardwareTo(field + 4 * LightweightClock.CpuCyclesPerColorClock);
+        Assert.Equal((ushort)0xA55A, machine.CopperLastBusWord);
+        Assert.Equal(field + 4 * LightweightClock.CpuCyclesPerColorClock, machine.CopperLastOutputCycle);
+        Assert.Equal(0x3000u, machine.CopperProgramCounter);
+        machine.AdvanceHardwareTo(field + 6 * LightweightClock.CpuCyclesPerColorClock);
+        Assert.Equal((ushort)0x0180, machine.CopperLastBusWord);
+        Assert.Equal(field + 6 * LightweightClock.CpuCyclesPerColorClock, machine.CopperLastOutputCycle);
+        machine.AdvanceHardwareTo(field + 32);
+        Assert.Equal((ushort)0x0555, machine.GetCustomRegister(0x0180));
+    }
+
+    [Fact]
     public void ActiveOcsFrameRestartReservesTheFirstOddSlotBeforeFetchingTheNewList()
     {
         using var machine = new LightweightA500Machine();
