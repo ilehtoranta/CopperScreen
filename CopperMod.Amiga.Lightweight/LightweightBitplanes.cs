@@ -748,10 +748,30 @@ internal sealed class LightweightBitplanes
     private void Publish(long cycle)
         => NextCycle = Math.Min(NextCycle, cycle);
 
-    // Neither comparator value can match on the clock before publication.
+    // OCS resolves the sprite address after the DDF start latch. This can
+    // cancel a sprite even when the first bitplane output is a later slot.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool BlocksOcsSpriteAddress(long outputCycle, int outputHorizontal)
+    {
+        if (_runActive)
+        {
+            return outputCycle < _completionCycle;
+        }
+
+        var ddfStart = _pendingDdfStartCycle == outputCycle ? _pendingDdfStart : _ddfStart;
+        return _dmaEnabled && _ocsVerticalWindowOpen &&
+            (_startPermit || outputHorizontal == DdfLimitReleaseHorizontal) &&
+            MatchesDdfStart(outputCycle, outputHorizontal, ddfStart);
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool MatchesDdfStart(long cycle, int horizontal)
-        => horizontal == (_ddfStart & _ddfMask) &&
+        => MatchesDdfStart(cycle, horizontal, _ddfStart);
+
+    // Neither comparator value can match on the clock before publication.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool MatchesDdfStart(long cycle, int horizontal, ushort ddfStart)
+        => horizontal == (ddfStart & _ddfMask) &&
             cycle + LightweightClock.CpuCyclesPerColorClock != _pendingDdfStartCycle;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

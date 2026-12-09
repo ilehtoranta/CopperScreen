@@ -10,16 +10,16 @@ public sealed class LightweightSpriteDmaPresentationTests
     private const int Green = unchecked((int)0xFF00FF00);
 
     [Theory]
-    [InlineData(1, 7, false)]
-    [InlineData(4, 6, false)]
-    [InlineData(5, 6, false)]
-    [InlineData(6, 6, false)]
+    [InlineData(1, 5, false)]
+    [InlineData(4, 5, false)]
+    [InlineData(5, 5, false)]
+    [InlineData(6, 5, false)]
     [InlineData(4, 0, true)]
     public void ScrolledPlayfieldLeavesTheLastUsableSpriteDataAndStopSlots(int planes, int channel, bool audio)
     {
-        // HRM figure 6-9: DDFSTRT=$30 overlaps sprite 7 for a four/six-plane
-        // display. Sprite 6 retains both words. With one plane, its only fetch
-        // is later than both sprite 7 slots, so all eight channels can run.
+        // At DDFSTRT=$30, OCS starts bitplane addressing on sprite 6's
+        // second slot. Sprite 5 still has a full pair, even when the first
+        // occupied bitplane slot varies with the number of enabled planes.
         using var machine = CreateStoppedMachine();
         const uint address = 0x6000;
         const int x = 193, y = 80, height = 3;

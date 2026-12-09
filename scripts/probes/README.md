@@ -25,6 +25,57 @@ values or a gameplay test. The independent four-clock CPU-transfer regression
 lives in `LightweightCpuBusSpacingTests`. See the
 [investigation](../../docs/engine/LOTUS_III_CPU_BUS_TIMING_2026-09-25.md).
 
+## Paula period reload at a byte boundary
+
+```powershell
+./scripts/generate-paula-period-latch-probe.ps1 -Path artifacts/paula-before.adf -WritePhase Before
+./scripts/generate-paula-period-latch-probe.ps1 -Path artifacts/paula-after.adf -WritePhase After
+```
+
+Boot each image from DF0 with Kickstart 1.3 on a PAL OCS A500 with 512 KiB
+of Chip RAM. The guest starts AUD1 with period 269 and uses the Copper to
+write period 404 around the first low byte. Trace AUD1DAT DMA grants,
+AUD1PER writes and DAC byte transitions. Rasters and CCKs below are aligned
+to the common AUD1 grants.
+
+| Event | Before | After |
+| --- | --- | --- |
+| First playable word `$1122` fetched | 102:16 | 102:16 |
+| First high byte `$11` | 102:17 | 102:17 |
+| Period 404 written | 103:47 | 103:75 |
+| First low byte `$22` | 103:59 | 103:59 |
+| Next high byte `$33` | 105:9 | 104:101 |
+| Fetch of `$5566` | 106:16 | 105:16 |
+
+These are Lightweight and WinUAE 6.0.3 trace results. The 269-CCK
+interval from the first high byte to its low byte holds in both runs.
+The low byte starts a new interval and uses the period present at that
+transition. The guest stops audio DMA at raster 112.
+
+## OCS sprite CTL at the bitplane fetch start
+
+```powershell
+./scripts/generate-ocs-sprite-ctl-probe.ps1 -Path artifacts/sprite-early.adf -FetchWindow Early
+./scripts/generate-ocs-sprite-ctl-probe.ps1 -Path artifacts/sprite-normal.adf -FetchWindow Normal
+```
+
+Boot each image from DF0 with Kickstart 1.3 on a PAL OCS A500 with 512 KiB
+of Chip RAM. Both runs keep the blitter disabled, reset the DMA pointers
+each field and use a four-plane lores display. The CPU writes
+`DDFSTRT=$0030` in the Early case and `$0038` in the Normal case.
+Trace sprite 6 at raster 25 once its POS fetch reads `$2858` from
+`$062000` at CCK 46.
+
+| Fetch window | Lightweight at 25:48 | WinUAE 6.0.3 at 25:48 |
+| --- | --- | --- |
+| Early | No sprite transfer | No sprite transfer |
+| Normal | CTL `$2C00` from `$062002` | CTL `$2C00` from `$062002` |
+
+With the early window, both engines cancel CTL at the address phase as the
+OCS bitplane sequencer starts. The sprite pointer stays at `$062002`, and
+the first bitplane fetch is at 25:50. These timings describe the emulator
+traces.
+
 ## CPU trace regression
 
 ```powershell

@@ -1252,6 +1252,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _diskDma.PendingOutputCycle != outputCycle &&
             !_paula.OwnsPendingOutputSlot(outputCycle) &&
             !_bitplanes.OwnsPendingOutputSlot(outputCycle) &&
+            (IsEcsAgnus || !_bitplanes.BlocksOcsSpriteAddress(outputCycle, _clock.ColorClock + 1)) &&
             !_copper.OwnsPendingOutputSlot(outputCycle) &&
             !_blitter.OwnsPendingOutputSlot(outputCycle);
     }

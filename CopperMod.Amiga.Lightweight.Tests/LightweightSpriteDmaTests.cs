@@ -434,12 +434,12 @@ public sealed class LightweightSpriteDmaTests
     }
 
     [Theory]
-    [InlineData(0x18, 1)]
-    [InlineData(0x1C, 2)]
-    [InlineData(0x20, 3)]
-    [InlineData(0x30, 7)]
+    [InlineData(0x18, 0)]
+    [InlineData(0x1C, 1)]
+    [InlineData(0x20, 2)]
+    [InlineData(0x30, 6)]
     [InlineData(0x38, 8)]
-    public void EarlyLowResolutionDdfStealsOnlyOverlappingSpriteSlots(
+    public void SpriteControlFetchesStopAtOcsDdfStart(
         int ddfStart,
         int fullyAvailableChannels)
     {
@@ -465,10 +465,42 @@ public sealed class LightweightSpriteDmaTests
             var initial = 0x3800u + (uint)(channel * 0x20);
             var expectedAdvance = channel < fullyAvailableChannels
                 ? 4u
-                : 0u;
+                : channel == fullyAvailableChannels ? 2u : 0u;
             Assert.Equal(initial + expectedAdvance,
                 machine.GetLiveSpritePointer(channel));
         }
+    }
+
+    [Theory]
+    [InlineData(0x30, true)]
+    [InlineData(0x38, false)]
+    public void OcsDdfStartCanFreeCtlSlotBeforeFirstBitplaneGrant(int ddfStart, bool canceled)
+    {
+        using var machine = CreateStoppedMachine();
+        const uint address = 0x62000;
+        const int sprite = 6;
+        SeedWord(machine, address, 0x2858);
+        SeedWord(machine, address + 2, 0x2C00);
+        SetPointer(machine, sprite, address, cycle: 0);
+        WriteRegister(machine, LightweightRegisters.Diwstrt, 0x1050, cycle: 0);
+        WriteRegister(machine, LightweightRegisters.Diwstop, 0x40CC, cycle: 0);
+        WriteRegister(machine, LightweightRegisters.Ddfstrt, (ushort)ddfStart, cycle: 0);
+        WriteRegister(machine, LightweightRegisters.Ddfstop, 0x00D8, cycle: 0);
+        WriteRegister(machine, LightweightRegisters.Bplcon0, 0x4200, cycle: 0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x8320, cycle: 0);
+
+        machine.AdvanceHardwareTo(At(25, 47));
+        Assert.Equal(address + 2, machine.GetLiveSpritePointer(sprite));
+        Assert.Equal((ushort)0x2858, machine.GetSpriteDmaPos(sprite));
+        Assert.Equal(canceled, machine.CanBlitterAdvanceControl(At(25, 47)));
+
+        machine.AdvanceHardwareTo(At(25, 48));
+        Assert.Equal(canceled ? address + 2 : address + 4, machine.GetLiveSpritePointer(sprite));
+        Assert.Equal(canceled ? (ushort)0 : (ushort)0x2C00, machine.GetSpriteDmaCtl(sprite));
+        Assert.NotEqual(At(25, 48), machine.BitplaneLastOutputCycle);
+
+        machine.AdvanceHardwareTo(At(25, ddfStart + 2));
+        Assert.Equal(At(25, ddfStart + 2), machine.BitplaneLastOutputCycle);
     }
 
     [Fact]
