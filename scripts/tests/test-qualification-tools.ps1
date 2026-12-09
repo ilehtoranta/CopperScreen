@@ -2,7 +2,13 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot '../qualification/CopperScreen.Qualification.psm1') -Force
 . (Join-Path $PSScriptRoot '../agnus-g6-host-load.ps1')
-$contract = Get-Content (Join-Path $PSScriptRoot '../../docs/engine/PERFORMANCE_BASELINE_2026-10-12.json') -Raw | ConvertFrom-Json
+# Recorded lores, hires, and Lemmings identities from the 2026-10-12 baseline.
+# Keep them here as parser fixtures so CI can run without the historical report.
+$identities = @(
+    'engine=lightweight-a500 workload=paula-dma-wide executionMode=Interpreter cpuMode=conservative-batch warmup=600 frames=7200 completed=7800 cycle=1108395730 cpu=0x61B8E8E422AA0567 hardware=0x2F1CDAE2DDCFA737 output=0x516B826B90FE2CD7 pixels=284204 audioSamples=1924 pcm=real allocated=0 adf=False unsupported=none'
+    'engine=lightweight-a500 workload=paula-dma-wide-hires executionMode=Interpreter cpuMode=conservative-batch warmup=600 frames=7200 completed=7800 cycle=1108395726 cpu=0x9453D8C5C72902D3 hardware=0x09554374C200BE7A output=0x342F83A04C3EBCF6 pixels=284204 audioSamples=1924 pcm=real allocated=0 adf=False unsupported=none'
+    'engine=lightweight-a500 workload=image executionMode=Interpreter cpuMode=conservative-batch warmup=14520 frames=3600 completed=18120 cycle=2574756850 cpu=0x505451D28DF1C053 hardware=0x20084440BFE4BC5A output=0x9DE548805866DC63 pixels=284204 audioSamples=1922 pcm=real allocated=0 adf=True unsupported=none'
+)
 $checks = 0
 function Reject([scriptblock]$Action) {
     $rejected = $false
@@ -10,8 +16,7 @@ function Reject([scriptblock]$Action) {
     if (-not $rejected) { throw 'An invalid qualification control was accepted.' }
     $script:checks++
 }
-foreach ($name in @('lores','hires','lemmings')) {
-    $identity = @($contract.Samples | Where-Object Workload -ceq $name)[0].Fingerprint
+foreach ($identity in $identities) {
     $line = $identity.Replace('cycle=', 'fps=123.45 cycle=')
     $sample = Read-CopperScreenBaselineSample $line $identity
     if ($sample.Fps -ne 123.45 -or $sample.Fingerprint -cne $identity) { throw 'Valid complete identity rejected.' }
@@ -19,6 +24,7 @@ foreach ($name in @('lores','hires','lemmings')) {
     if ((Read-CopperScreenBaselineSample ($line.Replace('fps=123.45','fps=123,45')) $identity).Fps -ne 123.45) { throw 'Comma decimal FPS was not parsed consistently.' }; $checks++
     foreach ($change in @(@('allocated=0','allocated=1'),@('pcm=real','pcm=none'),@('pixels=284204','pixels=1'),@('cpu=0x','cpu=0x0'),@('fps=123.45','fps=0'),@('fps=123.45','fps=NaN'),@('fps=123.45','fps=123,45,67'))) {
         $invalid = $line.Replace($change[0],$change[1])
+        if ($invalid -ceq $line) { throw "Qualification control did not change $($change[0])." }
         Reject { Read-CopperScreenBaselineSample $invalid $identity }
     }
 }
