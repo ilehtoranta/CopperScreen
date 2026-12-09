@@ -229,7 +229,7 @@ public sealed class LightweightHiresTests
         for (var x = 0; x < Width; x++)
         {
             var lowX = x / 2;
-            var expected = lowX < 98 ? Black :
+            var expected = lowX is >= 15 and < 98 ? Black :
                 lowX >= start && lowX < stop && x >= 258 ? Red : unchecked((int)0xFF0000FF);
             Assert.Equal(expected, m.Framebuffer.Span[44 * Width + x]);
         }

@@ -15,7 +15,8 @@ internal sealed partial class LightweightVideo
         LightweightClock.CpuCyclesPerLine / LightweightClock.CpuCyclesPerColorClock * 2;
     internal const int PalRasterHeight = LightweightClock.PalLongFieldLines;
     private const int OcsDeniseLastHorizontalCount = 0x1C7;
-    private const int VisibleRasterXStart = 98;
+    internal const int OcsHorizontalBlankStart = 15;
+    internal const int OcsHorizontalBlankStop = 98;
     private const int VisibleRasterYStart = 26;
     private const int VisibleRasterYStop = 312;
     private const int MaxPlanes = 6;
@@ -499,19 +500,20 @@ internal sealed partial class LightweightVideo
         // Shift even in blanking/borders, retaining pending reload phases.
         var firstPair = ShiftPlayfieldPair(x * 2);
         var secondPair = ShiftPlayfieldPair(x * 2 + 2);
-        if (_renderLineVerticallyBlanked || x + 1 < VisibleRasterXStart)
+        if (_renderLineVerticallyBlanked || IsOcsHorizontalBlank(x + 1))
         {
-            FillHiresCck(index, unchecked((int)0xFF000000));
+            if (!_renderLineVerticallyBlanked && x == OcsHorizontalBlankStart - 1)
+                RenderHiresBoundaryCck(line, x, index, firstPair, secondPair, machine);
+            else
+                FillHiresCck(index, unchecked((int)0xFF000000));
             return;
         }
-        if (x >= VisibleRasterXStart && (!_renderLineVerticallyInWindow ||
-            x + 1 < _horizontalWindowStart || x >= _horizontalWindowStop))
+        if (!_renderLineVerticallyInWindow || x + 1 < _horizontalWindowStart || x >= _horizontalWindowStop)
         {
             FillHiresCck(index, Palette[0]);
             return;
         }
-        if (x >= VisibleRasterXStart && x >= _horizontalWindowStart &&
-            x + 1 < _horizontalWindowStop)
+        if (x >= _horizontalWindowStart && x + 1 < _horizontalWindowStop)
         {
             if (machine.TryAdvanceTransparentHiresSpriteCck(line, x))
             {
@@ -596,13 +598,14 @@ internal sealed partial class LightweightVideo
         {
             var lowX = x + pixel;
             var destination = index + pixel * 2;
-            if (lowX >= VisibleRasterXStart && _renderLineVerticallyInWindow &&
+            var blanked = IsOcsHorizontalBlank(lowX);
+            if (!blanked && _renderLineVerticallyInWindow &&
                 lowX >= _horizontalWindowStart && lowX < _horizontalWindowStop)
                 RenderHiresVisiblePair(line, lowX, destination,
                     pixel == 0 ? firstPair : secondPair, machine);
             else
             {
-                var color = lowX < VisibleRasterXStart ? unchecked((int)0xFF000000) : Palette[0];
+                var color = blanked ? unchecked((int)0xFF000000) : Palette[0];
                 _rendering[destination] = color;
                 _rendering[destination + 1] = color;
             }
@@ -636,9 +639,13 @@ internal sealed partial class LightweightVideo
         var firstPlayfield = playfieldPair >> 6;
         var secondPlayfield = playfieldPair & 0x3F;
 
-        if (_renderLineVerticallyBlanked || x + 1 < VisibleRasterXStart)
+        if (_renderLineVerticallyBlanked || IsOcsHorizontalBlank(x + 1))
         {
-            WriteLowResPair(index, unchecked((int)0xFF000000), unchecked((int)0xFF000000), wide);
+            if (!_renderLineVerticallyBlanked && x == OcsHorizontalBlankStart - 1)
+                RenderWindowBoundaryPair(line, x, index, firstPlayfield, secondPlayfield,
+                    machine, wide, planeFiveColor);
+            else
+                WriteLowResPair(index, unchecked((int)0xFF000000), unchecked((int)0xFF000000), wide);
             return;
         }
 
@@ -716,7 +723,7 @@ internal sealed partial class LightweightVideo
 
     private int RenderDualLowResPixel(int line, int x, int code, LightweightA500Machine machine)
     {
-        if (_renderLineVerticallyBlanked || x < VisibleRasterXStart)
+        if (_renderLineVerticallyBlanked || IsOcsHorizontalBlank(x))
             return unchecked((int)0xFF000000);
         if (!_renderLineVerticallyInWindow || x < _horizontalWindowStart || x >= _horizontalWindowStop)
             return Palette[0];
@@ -763,7 +770,7 @@ internal sealed partial class LightweightVideo
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int RenderHamPixel(int line, int x, int code, LightweightA500Machine machine)
     {
-        if (_renderLineVerticallyBlanked || x < VisibleRasterXStart)
+        if (_renderLineVerticallyBlanked || IsOcsHorizontalBlank(x))
         {
             _hamColor = Palette[0];
             return unchecked((int)0xFF000000);
@@ -821,8 +828,8 @@ internal sealed partial class LightweightVideo
         bool planeFiveColor)
     {
         var secondX = x + 1;
-        var firstBlanked = x < VisibleRasterXStart;
-        var secondBlanked = secondX < VisibleRasterXStart;
+        var firstBlanked = IsOcsHorizontalBlank(x);
+        var secondBlanked = IsOcsHorizontalBlank(secondX);
         var firstInWindow = _renderLineVerticallyInWindow &&
             x >= _horizontalWindowStart && x < _horizontalWindowStop;
         var secondInWindow = _renderLineVerticallyInWindow &&
@@ -890,6 +897,11 @@ internal sealed partial class LightweightVideo
             firstBlanked ? unchecked((int)0xFF000000) : palette[firstOutput],
             secondBlanked ? unchecked((int)0xFF000000) : palette[secondOutput], wide);
     }
+
+    // The first samples of an Agnus line precede Denise's horizontal blank.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsOcsHorizontalBlank(int x)
+        => (uint)(x - OcsHorizontalBlankStart) < OcsHorizontalBlankStop - OcsHorizontalBlankStart;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void UpdateRenderLineState()

@@ -7,7 +7,9 @@ public sealed partial class LightweightA500Machine
     /// <summary>The nominal fixed horizontal blank interval in low-resolution raster samples.</summary>
     public (int Start, int Stop)? FixedHorizontalBlank
         => IsEcsAgnus && (_registers.Read(LightweightRegisters.Beamcon0) & 0x4080) != 0
-            ? null : IsAga ? (AgaHorizontalBlankStart, AgaHorizontalBlankStop) : (0, 98);
+            ? null
+            : IsAga ? (AgaHorizontalBlankStart, AgaHorizontalBlankStop)
+            : (IsEcsAgnus || IsEcsDenise ? 0 : LightweightVideo.OcsHorizontalBlankStart, LightweightVideo.OcsHorizontalBlankStop);
 
     /// <summary>Current digital horizontal sync assertion, before pin polarity selection.</summary>
     public bool ProgrammableHorizontalSyncActive => IsEcsAgnus && (_registers.Read(LightweightRegisters.Beamcon0) & 0x100) != 0

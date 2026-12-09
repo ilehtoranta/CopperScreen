@@ -302,6 +302,13 @@ remain open; see the [beam/synchronization record](../docs/engine/BEAM_SYNC.md).
 Request `FramebufferWidth = 908` to retain OCS hires output. The library default
 is 454, which is lowres-only; it is not the complete native display contract.
 
+On PAL OCS, the framebuffer keeps Agnus beam coordinates. The first 15 lowres
+samples of an engine row finish the preceding visible row before Denise begins
+horizontal blanking. The desktop app appends those samples to the preceding
+displayed row in full overscan. Boot probe BMPs retain beam coordinates.
+The aligned 720 × 163 scroll region at Armageddon field 10,320 matches WinUAE
+6.0.3 in RGB, including the samples beyond the Agnus line boundary.
+
 OCS dual playfield supports odd/even-plane separation, independent scrolling,
 transparent color zero, PF2 palette selection, BPLCON2 playfield/sprite priorities,
 lores/hires and interlaced fields. It reuses the existing DMA and shifter pipeline.
@@ -352,6 +359,12 @@ media, head position, motor/ready/change state and spindle phase; all share one
 Paula receiver and DMA controller. Selected running drives share a digital read
 line. Pulses arriving on the same CCK are passed to the receiver as one assertion.
 See the [disk contract and verification boundaries](../docs/engine/ARCHITECTURE.md#floppy-drives).
+
+The drive model allows head travel through cylinder 83, including with an empty
+drive. A standard ADF supplies tracks through cylinder 79. Positions past that
+have no recorded flux on either side. Each outward STEP counts from the physical
+head position. Armageddon's loader depends on this when it seeks from cylinder
+80 back to cylinder 3.
 
 For reproducible floppy timing tests, set the drive's `FloppyTimings` entry or
 pass any of these runner options. The first argument is the drive number, 0–3.

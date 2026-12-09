@@ -60,6 +60,26 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
     }
 
     [Fact]
+    public void OcsPresentationAppendsTheNextAgnusLinesVisibleTail()
+    {
+        using var session = new CopperScreenLightweightSession(Options());
+        var machine = session.Machine;
+        var cycle = machine.Cpu.Cycles;
+        machine.WriteWord(0xDFF180, 0x0F00, ref cycle, Copper68k.M68kBusAccessKind.CpuDataWrite);
+        cycle = 45 * 454 + 12;
+        machine.WriteWord(0xDFF180, 0x00F0, ref cycle, Copper68k.M68kBusAccessKind.CpuDataWrite);
+        machine.Cpu.Cycles = cycle;
+        session.RenderNextFrame(session.Framebuffer);
+
+        const int red = unchecked((int)0xFFFF0000), green = unchecked((int)0xFF00FF00);
+        var row = session.Framebuffer.AsSpan(88 * session.Width, session.Width);
+        Assert.Equal(red, row[^31]);
+        Assert.Equal(red, row[^30]);
+        Assert.Equal(green, row[^1]);
+        Assert.Equal(new Avalonia.PixelRect(166, 52, 742, 570), session.PresentationGeometry.FullViewport);
+    }
+
+    [Fact]
     public void ProgrammableRasterWithPalDimensionsRemainsUncropped()
     {
         var draft = CopperScreenSettingsDraft.FromStartupOptions(Options());

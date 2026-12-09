@@ -36,6 +36,33 @@ public sealed class LightweightVideoTests
         Assert.Equal(Black, Pixel(frame, 100, 312));
     }
 
+    [Theory]
+    [InlineData(454)]
+    [InlineData(908)]
+    public void OcsRightOverscanKeepsShiftingAcrossTheAgnusLineBoundary(int width)
+    {
+        using var machine = CreateStoppedMachine(width);
+        const uint custom = LightweightA500Machine.CustomBase;
+        var cycle = machine.Cycle;
+        Write(machine, custom + 0x180, 0x000F, ref cycle);
+        Write(machine, custom + 0x182, 0x0F00, ref cycle);
+        Write(machine, custom + LightweightRegisters.Diwstrt, 0x2C81, ref cycle);
+        Write(machine, custom + LightweightRegisters.Diwstop, 0x2CD1, ref cycle);
+        Write(machine, custom + LightweightRegisters.Bplcon0, 0x1200, ref cycle);
+        cycle = 44L * LightweightClock.CpuCyclesPerLine + 220L * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(cycle);
+        machine.WriteCustomRegisterFromCopper(LightweightRegisters.BpldatFirst, 0xFFFF, cycle);
+        machine.ExecuteFrame();
+
+        var scale = width / Width;
+        var frame = machine.Framebuffer.Span;
+        var next = frame.Slice(45 * width, width);
+        Assert.All(frame.Slice(45 * width - 2 * scale, 4 * scale).ToArray(), pixel => Assert.Equal(Red, pixel));
+        Assert.All(next.Slice(14 * scale, scale).ToArray(), pixel => Assert.Equal(Blue, pixel));
+        Assert.All(next.Slice(15 * scale, 83 * scale).ToArray(), pixel => Assert.Equal(Black, pixel));
+        Assert.All(next.Slice(98 * scale, scale).ToArray(), pixel => Assert.Equal(Blue, pixel));
+    }
+
     [Fact]
     public void LowResDmaWordLoadsAfterItsLatchPixelAndShiftsSixteenPixels()
     {

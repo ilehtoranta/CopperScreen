@@ -384,7 +384,7 @@ public sealed class LightweightFloppyDriveTests
     }
 
     [Fact]
-    public void AdfEndStopClampsTheHeadAndAllowsTrackZeroRecovery()
+    public void AdfHeadTravelsPastRecordedCylindersAndRecoversToTrackZero()
     {
         var drive = MountedDrive();
         drive.WriteControlPins(0x75, 0);
@@ -392,11 +392,11 @@ public sealed class LightweightFloppyDriveTests
         {
             drive.WriteControlPins(0x74, cylinder * 20 - 10);
             drive.WriteControlPins(0x75, cylinder * 20);
-            Assert.Equal(Math.Min(cylinder, 79), drive.Cylinder);
+            Assert.Equal(Math.Min(cylinder, 83), drive.Cylinder);
         }
         Assert.NotEqual(0, drive.ReadInputPins(2010) & 0x10);
         drive.WriteControlPins(0x77, 2020);
-        for (var pulse = 0; pulse < 79; pulse++)
+        for (var pulse = 0; pulse < 83; pulse++)
         {
             drive.WriteControlPins(0x76, 2030 + pulse * 20);
             drive.WriteControlPins(0x77, 2040 + pulse * 20);
@@ -423,8 +423,9 @@ public sealed class LightweightFloppyDriveTests
         Assert.Null(machine.UnsupportedActiveFeature);
         Assert.NotEqual(0, Read(machine, 0xBFE001, ref cycle) & 0x10);
         Write(machine, 0xBFD100, 0x77, ref cycle);
-        for (var pulse = 0; pulse < 79; pulse++)
+        for (var pulse = 0; pulse < 83; pulse++)
         {
+            Assert.NotEqual(0, Read(machine, 0xBFE001, ref cycle) & 0x10);
             Write(machine, 0xBFD100, 0x76, ref cycle);
             Write(machine, 0xBFD100, 0x77, ref cycle);
         }
@@ -433,7 +434,7 @@ public sealed class LightweightFloppyDriveTests
     }
 
     [Fact]
-    public void HeadChangeOnClampedStepStillSelectsTheOtherSurface()
+    public void AdfOvertravelHasNoRecordedTrackAndReturnSelectsTheRequestedSurface()
     {
         var drive = MountedDrive();
         drive.WriteControlPins(0x75, 0);
@@ -444,11 +445,17 @@ public sealed class LightweightFloppyDriveTests
         }
         var firstSurface = drive.Track.ToArray();
         drive.WriteControlPins(0x74, 1600);
-        drive.WriteControlPins(0x71, 1610); // Inward STEP and head 1 at the end stop.
+        drive.WriteControlPins(0x71, 1610); // Inward STEP and head 1.
+        Assert.Equal(80, drive.Cylinder);
+        Assert.Equal(1, drive.Head);
+        Assert.True(drive.Track.IsEmpty);
+        Assert.Equal(0, drive.ReadBit());
+        drive.WriteControlPins(0x72, 1620); // Outward STEP, keep head 1.
+        drive.WriteControlPins(0x73, 1630);
         Assert.Equal(79, drive.Cylinder);
         Assert.Equal(1, drive.Head);
         Assert.False(firstSurface.AsSpan().SequenceEqual(drive.Track));
-        drive.WriteControlPins(0x75, 1620); // STEP held high; select head 0 again.
+        drive.WriteControlPins(0x75, 1640); // STEP held high; select head 0 again.
         Assert.Equal(firstSurface, drive.Track.ToArray());
     }
 

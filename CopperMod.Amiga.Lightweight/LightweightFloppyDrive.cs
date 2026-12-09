@@ -30,7 +30,8 @@ internal sealed class LightweightFloppyDrive
     private uint _readyStarts;
     internal const int StandardAdfBytes = 80 * 2 * 11 * 512;
     internal const int HighDensityAdfBytes = StandardAdfBytes * 2;
-    private const int LastPreservedCylinder = 83;
+    // The drive can seek past the last cylinder recorded in a standard ADF.
+    private const int LastMechanicalCylinder = 83;
     // The opt-in model uses the reference's 512-line spread around the stock midpoint.
     private const int MinimumSpinUpLines = 18 * 312;
     internal const long MotorSpinUpCycles = (MinimumSpinUpLines + 256L) * LightweightClock.CpuCyclesPerLine;
@@ -47,7 +48,7 @@ internal sealed class LightweightFloppyDrive
     private uint _revolution;
     private bool _writeProtected = true;
     private byte _controlPins = 0xFF;
-    private readonly bool[] _dirtyTracks = new bool[(LastPreservedCylinder + 1) * 2];
+    private readonly bool[] _dirtyTracks = new bool[(LastMechanicalCylinder + 1) * 2];
     private long _lastWriteCycle = long.MinValue;
     private int _writePosition, _writeTrack = -1;
 
@@ -200,10 +201,8 @@ internal sealed class LightweightFloppyDrive
             if (Mounted) DiskChanged = false;
             if ((pins & 2) != 0)
                 Cylinder = Math.Max(0, Cylinder - 1);
-            else if (Cylinder < (UsesPreservedReceiver ? LastPreservedCylinder : 79))
+            else if (Cylinder < LastMechanicalCylinder)
                 Cylinder++;
-            // At the model's end stop, further inward pulses leave the head
-            // in place. They must not halt the guest or skip a side change.
         }
 
         if (Selected && (previous & _selectMask) != 0)

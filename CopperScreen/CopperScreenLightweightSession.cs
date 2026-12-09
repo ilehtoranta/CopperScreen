@@ -290,25 +290,24 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
     public int[] Framebuffer { get; private set; } = [];
     public int AudioSampleRate => 48_000;
     public double VideoVBlankHz => _machine.VideoVBlankHz;
-    internal static CopperScreenPresentationGeometry NativePresentationGeometry =>
-        new(356, 285, 320, 256, 2, 2, true, false)
+    internal static CopperScreenPresentationGeometry NativePresentationGeometry(int rightOverscan) =>
+        new(356 + rightOverscan / 2, 285, 320, 256, 2, 2, true, false)
         {
-            // The engine stores the complete beam: visible samples start at
-            // lowres x=98, line=26. Standard PAL DIW is ($81,$2C), 320x256.
-            FullViewport = new(196, 52, 712, 570),
-            StandardViewport = new(258, 88, 640, 512)
+            // Presentation moves the start of the beam row left by its wrapped tail.
+            FullViewport = new(196 - rightOverscan, 52, 712 + rightOverscan, 570),
+            StandardViewport = new(258 - rightOverscan, 88, 640, 512)
         };
     public CopperScreenPresentationGeometry PresentationGeometry
     {
         get
         {
-            if (!_machine.ProgrammableBeamEnabled && Width == 908 && Height == 626) return NativePresentationGeometry;
             var scale = _machine.DeniseModel != LightweightDeniseModel.Mos8362 ? 4 : 2;
             var variable = _machine.ProgrammableBeamEnabled;
+            var wrap = RightOverscanSamples;
+            if (!variable && Width == 908 && Height == 626) return NativePresentationGeometry(wrap);
             var productivity = variable && Width == 912 && Height is 1050 or 1052 && scale == 4;
             var pal = Height >= 626;
             var (_, blankEnd) = _machine.FixedHorizontalBlank ?? (0, 98);
-            var wrap = RightOverscanSamples;
             var x = variable ? 0 : blankEnd * scale - wrap;
             var y = variable ? 0 : pal ? 52 : 42;
             var standardStart = 129 * scale - wrap;
@@ -321,9 +320,11 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
                 new(standardStart, 88, Math.Min(320 * scale, Width - standardStart), Math.Min(pal ? 512 : 400, Height - 88)) };
         }
     }
-    private int RightOverscanSamples => Width is PalAgaRasterWidth or NtscAgaRasterWidth &&
-        _machine.FixedHorizontalBlank is { Start: > 0 } blank
-        ? blank.Start * 4 - (Width - PalAgaRasterWidth) / 2 : 0;
+    private int RightOverscanSamples => _machine.FixedHorizontalBlank is { Start: > 0 } blank
+        ? _machine.IsAga
+            ? Width is PalAgaRasterWidth or NtscAgaRasterWidth ? blank.Start * 4 - (Width - PalAgaRasterWidth) / 2 : 0
+            : blank.Start * 2
+        : 0;
 
     public CopperScreenEmulatorFrameTiming LastFrameTiming => default; // No invented CPU/device timing split.
     public bool IsInterlaced { get; private set; }
@@ -422,7 +423,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             _haveFrame = false;
         }
         var rightOverscan = RightOverscanSamples;
-        var shortLinePadding = rightOverscan != 0 ? Width - PalAgaRasterWidth : 0;
+        var shortLinePadding = rightOverscan != 0 && _machine.IsAga ? Width - PalAgaRasterWidth : 0;
         for (var y = 0; y < _machine.FramebufferHeight; y++)
         {
             var row = pixels.Slice(y * Width, Width);
@@ -431,7 +432,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             row[rightOverscan..^padding].CopyTo(output);
             if (rightOverscan != 0)
             {
-                // The early samples of the following Agnus line finish this Lisa line.
+                // The early samples of the following Agnus line finish the displayed row.
                 var next = (y + 1) % _machine.FramebufferHeight;
                 var tail = rightOverscan + padding;
                 pixels.Slice(next * Width, tail).CopyTo(output[^tail..]);
