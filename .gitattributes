@@ -1,0 +1,4 @@
+# The retained PowerShell protocols hash these contracts as CRLF files.
+docs/engine/PERFORMANCE_BASELINE_2026-10-12.json text eol=crlf
+docs/engine/LEMMINGS_CORRECTNESS_2026-11-02.json text eol=crlf
+docs/engine/INTERRUPT_BOOKKEEPING_2026-11-02.json text eol=crlf

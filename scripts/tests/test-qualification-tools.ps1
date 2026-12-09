@@ -10,6 +10,18 @@ $identities = @(
     'engine=lightweight-a500 workload=image executionMode=Interpreter cpuMode=conservative-batch warmup=14520 frames=3600 completed=18120 cycle=2574756850 cpu=0x505451D28DF1C053 hardware=0x20084440BFE4BC5A output=0x9DE548805866DC63 pixels=284204 audioSamples=1922 pcm=real allocated=0 adf=True unsupported=none'
 )
 $checks = 0
+$contracts = @{
+    'PERFORMANCE_BASELINE_2026-10-12.json' = 'BA7A5977E0F3F2E2B984F393220CECAA3393E326E458A452F9DBF7BA4803FF00'
+    'LEMMINGS_CORRECTNESS_2026-11-02.json' = '663D84DEFAFEA783AA7353EAF50D21F35E9DBD1CAB734AFEA1F850967E7FAEA9'
+    'INTERRUPT_BOOKKEEPING_2026-11-02.json' = 'D8AFA045BF53A81CD3E738829BF8D8FE42DE1CA15519193913E0CE7C74720AE8'
+}
+foreach ($contract in $contracts.GetEnumerator()) {
+    $path = Join-Path $PSScriptRoot "../../docs/engine/$($contract.Key)"
+    if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -cne $contract.Value) {
+        throw "Retained measurement contract differs from its protocol hash: $($contract.Key)"
+    }
+    $checks++
+}
 function Reject([scriptblock]$Action) {
     $rejected = $false
     try { & $Action | Out-Null } catch { $rejected = $true }
