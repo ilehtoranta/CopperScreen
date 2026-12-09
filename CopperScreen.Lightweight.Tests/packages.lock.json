@@ -147,8 +147,8 @@
       },
       "Copper68k": {
         "type": "Transitive",
-        "resolved": "1.5.32",
-        "contentHash": "Rsxqy7PPndlVQ3bD0btwtzIMR3InRkW/+pEZ4jIfvfNV6IYE5yUFWeRZ+jJ0huf59A/hJ2drMW1SdvxWPN9NGA==",
+        "resolved": "1.5.33",
+        "contentHash": "2Gkb6x8GjLUKOotpJpIXpH3tEwuJ0aecHEgktJdxjnt+xoA+UY2pu0s5v8hyEeQ9BsknxLiopb3uk/RsIf+EnQ==",
         "dependencies": {
           "CopperFloat": "[1.0.0]"
         }
@@ -372,7 +372,7 @@
       "copperdisk.filesystem": {
         "type": "Project",
         "dependencies": {
-          "Copper68k": "[1.5.32, 1.5.32]",
+          "Copper68k": "[1.5.33, 1.5.33]",
           "CopperDisk": "[3.0.1-dev.3, )",
           "CopperStart.FileSystem.Service": "[0.5.0-dev.16, 0.5.0-dev.16]"
         }
@@ -380,7 +380,7 @@
       "coppermod.amiga.lightweight": {
         "type": "Project",
         "dependencies": {
-          "Copper68k": "[1.5.32, 1.5.32]",
+          "Copper68k": "[1.5.33, 1.5.33]",
           "CopperDisk": "[3.0.1-dev.3, )",
           "NLayer": "[3.0.1, 3.0.1]"
         }
@@ -391,7 +391,7 @@
           "Avalonia": "[12.0.3, )",
           "Avalonia.Desktop": "[12.0.3, )",
           "Avalonia.Themes.Fluent": "[12.0.3, )",
-          "Copper68k": "[1.5.32, 1.5.32]",
+          "Copper68k": "[1.5.33, 1.5.33]",
           "CopperDisk": "[3.0.1-dev.3, )",
           "CopperDisk.FileSystem": "[0.1.0-dev.6, )",
           "CopperMod.Amiga.Lightweight": "[0.1.0-preview.2, )",
