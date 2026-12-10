@@ -7,14 +7,14 @@ public sealed partial class LightweightA500Machine
 {
     public bool IsAga => _configuration.AgnusModel == LightweightAgnusModel.Mos8374Alice;
     private readonly LightweightA1200Io? _a1200Io;
-    private uint _agaRefreshPointer;
+    private uint _refreshPointer;
 
     private void WriteAgaRefreshPointer(uint value)
     {
         // The write misses the refresh address latch during its setup CCK.
         if (IsFollowingCckMandatoryRefresh()) return;
 
-        _agaRefreshPointer = ((value & 0x0003) << 18) |
+        _refreshPointer = ((value & 0x0003) << 18) |
             ((value & 0x0004) << 7) | ((value & 0x0008) << 17) |
             ((value & 0x0010) << 6) | (value & 0x01FE) | ((value & 0xFE00) << 2);
     }
@@ -27,7 +27,7 @@ public sealed partial class LightweightA500Machine
         dataStrobe = false;
         if (!IsCurrentCckMandatoryRefresh()) return false;
 
-        address = _agaRefreshPointer;
+        address = _refreshPointer;
         // The horizontal sync strobe, or the long-line strobe in the
         // second slot, clears the bitplane register address on RGA.
         var horizontal = _clock.ColorClock;

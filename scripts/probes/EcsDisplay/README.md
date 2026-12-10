@@ -201,6 +201,64 @@ same scanline parity. The disk record starts with `ECSCLX05` and contains
 85 pairs of reads (348 bytes total). Use the same ADF boot and disk comparison
 procedure as the earlier probes.
 
+### DDFSTOP sweep
+
+Generate the executable with `--mode super-sprites-hardware-ddfstop-sweep`
+and package it as `Ecs8373Probe-PAL-DDFStopSweep.adf`. Copper programs each
+value from `$51` through `$5F` before bitplane DMA starts on its test row.
+`DDFSTRT` stays at `$38`, `BPLCON1` stays at zero, and the pattern extends
+across the last fetch units. Sprites 0 and 2 sit at lores x positions 193
+and 209 to sample the tail. Each stop value runs sprite-free and with even-
+and odd-phase overlap, with DPF clear and set at the same scanline parity.
+The original alignment stripe is followed by 90 sweep rows. The `ECSCLX06`
+disk record contains 91 pairs of reads in display order (372 bytes).
+
+Boot a writable copy in each emulator and use the same disk extraction and
+RGB comparison commands. For bus timing, record each row's `DDFSTOP` MOVE
+and last bitplane DMA data output. Compare the output CCK relative to the
+first refresh strobe on the same line. Record the internal compare marker
+separately so both its local CCK and its phase relative to refresh are visible.
+
+### Mid-scanline DDFSTOP writes
+
+Generate the executable with `--mode super-sprites-hardware-live-ddfstop-sweep`
+and package it as `Ecs8373Probe-PAL-LiveDDFStopSweep.adf`. Copper sets an
+initial stop before DMA and then extends it from `$58` to `$68`, shortens it
+from `$60` to `$58`, or rewrites `$58`. `DDFSTRT` is `$38` and scroll is zero.
+Each pair uses the same scanline parity with DPF clear and set.
+
+One-plane SuperHires leaves slots for Copper during the fetch window. These
+rows sweep even WAIT positions from `$48` through `$5A` and place sprites 0
+and 2 at the tail. Two-plane sprite-free controls use WAITs `$4C`, `$52` and
+`$58` to show when the bus holds off the write. Each plane has enough data for
+a missed stop compare to continue to the hard limit. Two groups following a
+normal-stop row repeat the `$52` shortening case, first with DPF set then
+clear and then with DPF clear twice. The `ECSCLX07` disk record is 348 bytes
+and contains 85 pairs of reads including the alignment row.
+
+Capture the actual `$DFF094` MOVE, the `DDFSTOP` match markers and the final
+DMA data output. Compare the CCKs relative to first refresh, using the trace
+to place the MOVE for each row. Extract the two `ecs-clxdat.bin` files and
+compare them alongside the lossless RGB captures.
+
+### BPLEN clear across refresh
+
+Generate with `--mode super-sprites-hardware-bplen-sweep` and package as
+`Ecs8373Probe-PAL-BplEnSweep.adf`. One-plane SuperHires starts at `DDFSTRT=$38`.
+Copper changes `DDFSTOP` from `$60` to `$58` at WAIT `$52` to miss both stop
+compares. It clears `DMACON.BPLEN` at waits `$CC`–`$E2` on that row or
+`$00`–`$12` on the intervening scanline, in steps of two. Each trial follows
+with a new bitplane pointer and a normal `$58` stop to measure how much DMA
+the pending stop allows on restart. The restart pattern and sprites at
+lores x positions 129 and 145 expose the ends of the first two fetch units.
+A normal-stop pair supplies a control. DPF stays clear.
+
+Capture the actual Copper MOVE on either side of the wrap. Align both traces
+to first refresh and include the intervening scanline when counting wrapped
+outputs and shared refresh slots. The `ECSCLX08` file contains 47 pairs of
+reads (196 bytes), in order from the alignment row through the 22 sweep pairs
+and the final control pair.
+
 ### Standalone executable
 
 Build the standalone probe with the supplied NDK FD directory. No hardfile is

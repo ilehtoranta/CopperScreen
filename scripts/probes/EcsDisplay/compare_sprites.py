@@ -6,7 +6,10 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from sprite_cases import CASE_LAYOUTS, EXTENDED_MARKER, FIRST_LINE, LIVE_SCROLL_MARKER, MARKER, SCROLL_MARKER, SPRITE_X, SWEEP_MARKER
+from sprite_cases import (
+    BPLEN_SWEEP_MARKER, CASE_LAYOUTS, DDFSTOP_MARKER, EXTENDED_MARKER, FIRST_LINE, LIVE_DDFSTOP_MARKER,
+    LIVE_SCROLL_MARKER, MARKER, SCROLL_MARKER, SPRITE_X, SWEEP_MARKER,
+)
 
 
 def read_results(path, chipram, *, extended=False, marker=None):
@@ -87,7 +90,15 @@ def compare(capture, capture_words, reference, reference_words, *, hardware_anch
         if case.scroll_write is not None:
             horizontal, value = case.scroll_write
             registers.update(copperWaitHorizontal=f'{horizontal:02X}', newBplcon1=f'{value:04X}')
-        if marker == SWEEP_MARKER:
+        if case.ddfstop is not None:
+            registers.update(ddfstop=f'{case.ddfstop:02X}', dualPlayfield=case.dual_playfield)
+        if case.ddfstop_write is not None:
+            horizontal, value = case.ddfstop_write
+            registers.update(copperWaitHorizontal=f'{horizontal:02X}', newDdfstop=f'{value:02X}')
+        if marker == BPLEN_SWEEP_MARKER:
+            line_offset, horizontal = case.bplen_clear_wait
+            registers.update(bplenClearWaitLine=line + line_offset, bplenClearWaitHorizontal=f'{horizontal:02X}')
+        if marker in (BPLEN_SWEEP_MARKER, DDFSTOP_MARKER, LIVE_DDFSTOP_MARKER, SWEEP_MARKER):
             registers['sprites'] = [{'channel': sprite.channel, 'loresX': sprite.x, 'oddPhase': bool(sprite.control & 0x10)}
                                     for sprite in case.sprites]
         cases.append({

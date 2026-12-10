@@ -26,6 +26,9 @@ class Case(NamedTuple):
     plane_word: int = PLANE_WORD
     scroll_write: tuple[int, int] | None = None  # Copper horizontal WAIT and new BPLCON1.
     reload_words: tuple[int, int] = (0x6124, 0x2461)  # BPL1DAT, BPL2DAT.
+    ddfstop: int | None = None
+    ddfstop_write: tuple[int, int] | None = None  # Copper horizontal WAIT and new DDFSTOP.
+    bplen_clear_wait: tuple[int, int] = (1, 0)  # Relative scanline and Copper horizontal WAIT.
 
 
 MARKER = b'ECSCLX01'
@@ -33,6 +36,9 @@ EXTENDED_MARKER = b'ECSCLX02'
 SCROLL_MARKER = b'ECSCLX03'
 LIVE_SCROLL_MARKER = b'ECSCLX04'
 SWEEP_MARKER = b'ECSCLX05'
+DDFSTOP_MARKER = b'ECSCLX06'
+LIVE_DDFSTOP_MARKER = b'ECSCLX07'
+BPLEN_SWEEP_MARKER = b'ECSCLX08'
 FIRST_LINE = 64
 
 EVEN = Sprite(0, 0, 0x8000)
@@ -139,6 +145,78 @@ SWEEP_CASES = (CASES[0],) + tuple(
 )
 
 
+# Write all low-bit variants around $58. Distinct tail words make early or
+# late DMA termination visible. Both planes have a first-dot match at the
+# sprite 0 and sprite 2 positions, in successive fetch units.
+DDFSTOP_VALUES = tuple(range(0x51, 0x60))
+DDFSTOP_ODD_WORDS = (0x4214, 0x2424, 0x5201, 0x2410, 0x4112, 0x2424,
+                    0x1241, 0x8440, 0x4524, 0x1514, 0x2421, 0x8840)
+DDFSTOP_EVEN_WORDS = (0x1421, 0x1412, 0x2454, 0x1200, 0x2141, 0x1242,
+                     0x4142, 0x8880, 0x1242, 0x4241, 0x1412, 0x8440)
+DDFSTOP_EVEN_SPRITES = (Sprite(0, 0, 0x8000, x=193), Sprite(2, 0, 0x8000, x=209))
+DDFSTOP_OVERLAPS = (
+    ('clear', ()),
+    ('even', DDFSTOP_EVEN_SPRITES),
+    ('odd', (Sprite(0, 0x10, 0x8000, x=193), Sprite(2, 0x10, 0x8000, x=209))),
+)
+DDFSTOP_CASES = (CASES[0]._replace(ddfstop=0x58),) + tuple(
+    Case(f'ddfstop-{stop:02x}-{overlap}-dpf-{state}', DDFSTOP_ODD_WORDS, SPRITES_IN_FRONT, sprites,
+         plane2=DDFSTOP_EVEN_WORDS, dual_playfield=dual_playfield, clxcon=0x00C3,
+         plane_word=12, ddfstop=stop)
+    for stop in DDFSTOP_VALUES
+    for overlap, sprites in DDFSTOP_OVERLAPS
+    for state, dual_playfield in DPF_SETTINGS
+)
+
+
+# One SuperHires plane leaves Copper slots within the fetch window. Two
+# planes occupy every slot there, so their writes show the effect of contention.
+LIVE_DDFSTOP_CASES = (DDFSTOP_CASES[0],) + tuple(
+    Case(f'ddfstop-{profile}-{wait:02x}-{planes}pl-dpf-{state}',
+         DDFSTOP_ODD_WORDS + DDFSTOP_EVEN_WORDS, SPRITES_IN_FRONT,
+         DDFSTOP_EVEN_SPRITES if planes == 1 else (),
+         plane2=DDFSTOP_EVEN_WORDS + DDFSTOP_ODD_WORDS if planes == 2 else None,
+         dual_playfield=dual_playfield, clxcon=0x0041 if planes == 1 else 0x00C3,
+         plane_word=12, ddfstop=initial, ddfstop_write=(wait, new))
+    for planes, waits in ((1, range(0x48, 0x5C, 2)), (2, (0x4C, 0x52, 0x58)))
+    for profile, initial, new in (('extend', 0x58, 0x68), ('shorten', 0x60, 0x58), ('rewrite', 0x58, 0x58))
+    for wait in waits
+    for state, dual_playfield in DPF_SETTINGS
+)
+# A normal stop separates groups. Reverse DPF order in one group and hold
+# DPF clear in the other to distinguish a preceding row's DMA from a DPF effect.
+LIVE_DDFSTOP_ORDER_CONTROL = next(case for case in LIVE_DDFSTOP_CASES
+                                  if case.name == 'ddfstop-shorten-52-1pl-dpf-off')
+LIVE_DDFSTOP_CASES += tuple(
+    LIVE_DDFSTOP_ORDER_CONTROL._replace(name=f'ddfstop-order-{group}-{position}',
+                                         ddfstop=0x58 if position == 'settle' else 0x60,
+                                         ddfstop_write=None if position == 'settle' else (0x52, 0x58),
+                                         dual_playfield=dual_playfield)
+    for group, first_dpf in (('reverse', True), ('clear', False))
+    for position, dual_playfield in (('settle', False), ('first', first_dpf), ('second', False))
+)
+
+
+BPLEN_SWEEP_WAITS = tuple((0, hpos) for hpos in range(0xCC, 0xE4, 2)) + tuple(
+    (1, hpos) for hpos in range(0, 0x14, 2)
+)
+BPLEN_RESTART = Case('restart', DDFSTOP_ODD_WORDS + DDFSTOP_EVEN_WORDS,
+                     SPRITES_IN_FRONT,
+                     (Sprite(0, 0, 0x8000, x=129), Sprite(2, 0, 0x8000, x=145)),
+                     plane_word=0, ddfstop=0x58)
+BPLEN_SWEEP_CASES = (DDFSTOP_CASES[0],) + tuple(
+    row
+    for line_offset, hpos in BPLEN_SWEEP_WAITS
+    for name in (f'bplen-{"next" if line_offset else "end"}-{hpos:02x}',)
+    for row in (LIVE_DDFSTOP_ORDER_CONTROL._replace(name=f'{name}-miss',
+                                                  bplen_clear_wait=(line_offset, hpos)),
+                BPLEN_RESTART._replace(name=f'{name}-restart'))
+) + (
+    LIVE_DDFSTOP_ORDER_CONTROL._replace(name='bplen-normal-stop', ddfstop=0x58, ddfstop_write=None),
+    BPLEN_RESTART._replace(name='bplen-normal-restart'),
+)
+
+
 class CaseLayout(NamedTuple):
     cases: tuple[Case, ...]
     spacing: int
@@ -158,6 +236,9 @@ CASE_LAYOUTS = {
     SCROLL_MARKER: CaseLayout(SCROLL_CASES, 5),
     LIVE_SCROLL_MARKER: CaseLayout(LIVE_SCROLL_CASES, 3, (-52, 592)),
     SWEEP_MARKER: CaseLayout(SWEEP_CASES, 2, (-52, 700)),
+    DDFSTOP_MARKER: CaseLayout(DDFSTOP_CASES, 2, (-116, 324)),
+    LIVE_DDFSTOP_MARKER: CaseLayout(LIVE_DDFSTOP_CASES, 2, (-116, 1200)),
+    BPLEN_SWEEP_MARKER: CaseLayout(BPLEN_SWEEP_CASES, 2, (-116, 1200)),
 }
 
 

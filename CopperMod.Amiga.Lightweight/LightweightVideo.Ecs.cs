@@ -13,16 +13,21 @@ internal sealed partial class LightweightVideo
     private int _ecsLineClocks = 227, _ecsHeight = 313;
     private readonly int _initialEcsLineClocks, _initialEcsHeight;
     private bool _externalBlank;
+    private bool _ecsHorizontalStrobeMasked, _ecsHorizontalWindowOpen;
+    private int _ecsHorizontalWindowOffset;
 
     private bool IsEcsSuperHires => _ecsDenise && (_effectiveBplcon0 & 0x8040) == 0x40;
 
     internal void SetExternalBlank(bool blank) => _externalBlank = blank;
+    internal void MaskEcsHorizontalStrobe() => _ecsHorizontalStrobeMasked = true;
 
     private void ResetEcs()
     {
         Array.Clear(_ecsColors);
         _ecsBplcon2 = _ecsBplcon3 = _ecsDiwHigh = 0;
         _ecsDiwHighValid = _externalBlank = false;
+        _ecsHorizontalStrobeMasked = _ecsHorizontalWindowOpen = false;
+        _ecsHorizontalWindowOffset = -1;
         _ecsLineClocks = _initialEcsLineClocks;
         _ecsHeight = _initialEcsHeight;
         FramebufferWidth = _ecsLineClocks * 2 * _outputScale;
@@ -75,10 +80,56 @@ internal sealed partial class LightweightVideo
     }
 
     private bool InEcsWindow(int line, int x)
-        => (line >= _verticalWindowStart && line < _verticalWindowStop ||
-            _verticalWindowStop > 4096 && line < _verticalWindowStop - 4096) &&
-           (x >= _horizontalWindowStart && x < _horizontalWindowStop ||
-            _horizontalWindowStop > 512 && x < _horizontalWindowStop - 512);
+        => InEcsVerticalWindow(line) && InEcsHorizontalWindow(x);
+
+    private bool InEcsVerticalWindow(int line)
+        => line >= _verticalWindowStart && line < _verticalWindowStop ||
+            _verticalWindowStop > 4096 && line < _verticalWindowStop - 4096;
+
+    private bool InEcsHorizontalWindow(int x)
+        => x >= _horizontalWindowStart && x < _horizontalWindowStop ||
+            _horizontalWindowStop > 512 && x < _horizontalWindowStop - 512;
+
+    // A masked STRHOR leaves Denise's 9-bit counter running through the
+    // line boundary. The next strobe resets the counter but the DIW latch
+    // continues until a comparator fires.
+    private int GetEcsWindowAfterMaskedStrobe(int x, LightweightA500Machine machine)
+    {
+        if (x == 0)
+        {
+            if (_ecsHorizontalStrobeMasked)
+            {
+                var previousWidth = machine.PreviousLineColorClocks * 2;
+                if (_ecsHorizontalWindowOffset < 0)
+                {
+                    _ecsHorizontalWindowOpen = InEcsHorizontalWindow(previousWidth - 1);
+                    _ecsHorizontalWindowOffset = 0;
+                }
+                _ecsHorizontalWindowOffset = (_ecsHorizontalWindowOffset + previousWidth) & 511;
+                _ecsHorizontalStrobeMasked = false;
+            }
+            else if (_ecsHorizontalWindowOffset >= 0)
+                _ecsHorizontalWindowOffset = 0;
+        }
+
+        if (_ecsHorizontalWindowOffset < 0) return -1;
+
+        var window = 0;
+        for (var sample = 0; sample < 2; sample++)
+        {
+            var counter = (x + sample + _ecsHorizontalWindowOffset) & 511;
+            if (counter == _horizontalWindowStart) _ecsHorizontalWindowOpen = true;
+            if (counter == (_horizontalWindowStop & 511)) _ecsHorizontalWindowOpen = false;
+            if (_ecsHorizontalWindowOpen) window |= 1 << sample;
+        }
+        if (_ecsHorizontalWindowOffset == 0 && _ecsHorizontalWindowOpen == InEcsHorizontalWindow(x + 1))
+            _ecsHorizontalWindowOffset = -1;
+        return window;
+    }
+
+    private bool InEcsWindow(int line, int x, int horizontalWindow)
+        => horizontalWindow < 0 ? InEcsWindow(line, x) :
+            (horizontalWindow & (1 << (x & 1))) != 0 && InEcsVerticalWindow(line);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void RenderEcsCck<TPath>(int line, int x, bool previousLine, LightweightA500Machine machine)
@@ -86,10 +137,12 @@ internal sealed partial class LightweightVideo
     {
         if (line < 0 || line >= _ecsHeight || x < 0 || x + 1 >= _ecsLineClocks * 2) return;
         if (TPath.Aga) { RenderAgaCck(line, x, machine); return; }
+        var horizontalWindow = _ecsHorizontalWindowOffset >= 0 || _ecsHorizontalStrobeMasked && x == 0
+            ? GetEcsWindowAfterMaskedStrobe(x, machine) : -1;
         if (IsEcsSuperHires)
         {
             var longLine = previousLine ? machine.PreviousRasterLineWasLong : machine.IsLongRasterLine;
-            RenderEcsSuperHiresCck<TPath>(line, x, longLine, machine);
+            RenderEcsSuperHiresCck<TPath>(line, x, longLine, horizontalWindow, machine);
             return;
         }
         var hires = (_effectiveBplcon0 & 0x8000) != 0;
@@ -107,7 +160,7 @@ internal sealed partial class LightweightVideo
         {
             var lowX = x + i / resolution;
             if (machine.IsRasterBlanked<TPath>(line, lowX) ||
-                !InEcsWindow(line, lowX) && !(enabled && (_ecsBplcon3 & 2) != 0)) continue;
+                !InEcsWindow(line, lowX, horizontalWindow) && !(enabled && (_ecsBplcon3 & 2) != 0)) continue;
             var showSprite = IsSpriteOutputEnabled(line) || enabled && (_ecsBplcon3 & 2) != 0;
             if (hires)
             {
@@ -132,7 +185,7 @@ internal sealed partial class LightweightVideo
         {
             var lowX = x + i / resolution;
             var blank = machine.IsRasterBlanked<TPath>(line, lowX) || enabled && (_ecsBplcon3 & 1) != 0 && _externalBlank;
-            var inside = InEcsWindow(line, lowX);
+            var inside = InEcsWindow(line, lowX, horizontalWindow);
             var code = codes[i];
             var index = dual ? _dualPlayfieldPixels[code] & 15 : code;
             if (planeFiveColor) index = SelectPlaneFiveColor(index);
@@ -173,7 +226,8 @@ internal sealed partial class LightweightVideo
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void RenderEcsSuperHiresCck<TPath>(int line, int x, bool longLine, LightweightA500Machine machine)
+    private void RenderEcsSuperHiresCck<TPath>(int line, int x, bool longLine, int horizontalWindow,
+        LightweightA500Machine machine)
         where TPath : struct, ILightweightExecutionPath
     {
         var enabled = (_effectiveBplcon0 & 1) != 0;
@@ -193,7 +247,7 @@ internal sealed partial class LightweightVideo
             var second = ShiftPlayfieldPixel(lowX * 4 + 1);
             var third = ShiftPlayfieldPixel(lowX * 4 + 2);
             var fourth = ShiftPlayfieldPixel(lowX * 4 + 3);
-            var inside = InEcsWindow(line, lowX);
+            var inside = InEcsWindow(line, lowX, horizontalWindow);
             var rasterBlank = machine.IsRasterBlanked<TPath>(line, lowX);
             var visibleWindow = !rasterBlank && (inside || borderSprites);
             var spriteRegister = machine.ComposeEcsSuperHiresSprites(line, lowX * 2, first, second, third, fourth,

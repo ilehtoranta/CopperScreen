@@ -377,6 +377,153 @@ public sealed class LightweightBitplaneTests
     }
 
     [Fact]
+    public void EcsSuperHiresMissingDdfStopSharesRefreshUntilDmaIsCleared()
+    {
+        using var machine = CreateEcsSuperHiresWithLiveStop();
+        WriteAtBeam(machine, 1, 85, LightweightRegisters.Ddfstop, 0x0058);
+        WriteAtBeam(machine, 1, 200, LightweightRegisters.Refptr, 0x3000);
+        machine.WriteChipWordDma(0x3200, 0xA55A);
+        machine.WriteChipWordDma(0x3600, 0x3CC3);
+
+        var refresh = BeamCycle(2, 0);
+        machine.AdvanceHardwareTo(refresh);
+        Assert.True(machine.BitplaneRunActive);
+        Assert.Equal(BeamCycle(1, 224), machine.BitplaneLastOutputCycle);
+
+        // The horizontal strobe masks BPL1DAT. The remaining refresh slots
+        // supply their own RAM address to the overlapping plane request.
+        machine.AdvanceHardwareTo(BeamCycle(2, 2));
+        Assert.Equal(BeamCycle(2, 2), machine.BitplaneLastOutputCycle);
+        Assert.Equal(0x3200u, machine.BitplaneLastAddress);
+        Assert.Equal((ushort)0xA55A, machine.GetBitplaneDataLatch(0));
+
+        WriteAtBeam(machine, 2, 5, LightweightRegisters.DmaconWrite, 0x0100);
+        machine.AdvanceHardwareTo(BeamCycle(2, 16));
+        Assert.False(machine.BitplaneRunActive);
+        Assert.Equal(BeamCycle(2, 6), machine.BitplaneLastOutputCycle);
+        Assert.Equal((ushort)0x3CC3, machine.GetBitplaneDataLatch(0));
+    }
+
+    [Fact]
+    public void EcsSuperHiresResumesDmaFromTheLastRefreshAddress()
+    {
+        using var machine = CreateEcsSuperHiresWithLiveStop();
+        WriteAtBeam(machine, 1, 85, LightweightRegisters.Ddfstop, 0x0058);
+        WriteAtBeam(machine, 1, 200, LightweightRegisters.Refptr, 0x3000);
+        machine.WriteChipWordDma(0x3600, 0xA55A);
+        machine.WriteChipWordDma(0x3602, 0x3CC3);
+
+        machine.AdvanceHardwareTo(BeamCycle(2, 6));
+        Assert.Equal(0x3600u, machine.GetLiveBitplanePointer(0));
+        machine.AdvanceHardwareTo(BeamCycle(2, 8));
+        Assert.Equal(0x3600u, machine.BitplaneLastAddress);
+        Assert.Equal((ushort)0xA55A, machine.GetBitplaneDataLatch(0));
+        machine.AdvanceHardwareTo(BeamCycle(2, 10));
+        Assert.Equal(0x3602u, machine.BitplaneLastAddress);
+        Assert.Equal((ushort)0x3CC3, machine.GetBitplaneDataLatch(0));
+    }
+
+    [Theory]
+    [InlineData(223, 0xFF000000u)]
+    [InlineData(226, 0xFFFFFFFFu)]
+    public void EcsSuperHiresMaskedHorizontalStrobeCanLeaveTheNextDisplayWindowOpen(
+        int clearClock, uint beforeDisplayStart)
+    {
+        using var machine = CreateEcsSuperHiresWithLiveStop();
+        WriteAtBeam(machine, 1, 17, LightweightRegisters.Diwstrt, 0x2C81);
+        WriteAtBeam(machine, 1, 21, LightweightRegisters.Diwstop, 0x2CC1);
+        WriteAtBeam(machine, 1, 25, LightweightRegisters.Diwhigh, 0x2100);
+        WriteAtBeam(machine, 1, 29, LightweightRegisters.ColorFirst + 10, 0x0FFF);
+        for (var address = PlaneBase; address < PlaneBase + 32; address += 2)
+            machine.WriteChipWordDma(address, 0xFFFF);
+        WriteAtBeam(machine, 44, 85, LightweightRegisters.Ddfstop, 0x0058);
+        WriteAtBeam(machine, 44, clearClock, LightweightRegisters.DmaconWrite, 0x0100);
+        WriteAtBeam(machine, 46, 23, LightweightRegisters.BplPointerFirst, (ushort)(PlaneBase >> 16));
+        WriteAtBeam(machine, 46, 25, LightweightRegisters.BplPointerFirst + 2, (ushort)PlaneBase);
+        WriteAtBeam(machine, 46, 29, LightweightRegisters.DmaconWrite, 0x8100);
+        machine.AdvanceHardwareTo(BeamCycle(313, 0));
+
+        var row = machine.Framebuffer.Span.Slice(46 * machine.FramebufferWidth, machine.FramebufferWidth);
+        Assert.Equal(beforeDisplayStart, (uint)row[120]);
+        Assert.Equal(0xFFFFFFFFu, (uint)row[131]);
+    }
+
+    [Theory]
+    [InlineData(1, 211, 4)]
+    [InlineData(1, 213, 8)]
+    [InlineData(1, 219, 4)]
+    [InlineData(1, 221, 8)]
+    [InlineData(1, 226, 8)]
+    [InlineData(2, 1, 4)]
+    [InlineData(2, 5, 8)]
+    [InlineData(2, 9, 4)]
+    [InlineData(2, 11, 8)]
+    [InlineData(2, 17, 4)]
+    [InlineData(2, 19, 8)]
+    public void EcsSuperHiresRestartKeepsTheStopPhaseAtDmaClear(int clearLine, int clearClock, int words)
+    {
+        using var machine = CreateEcsSuperHiresWithLiveStop();
+        WriteAtBeam(machine, 1, 85, LightweightRegisters.Ddfstop, 0x0058);
+        WriteAtBeam(machine, clearLine, clearClock, LightweightRegisters.DmaconWrite, 0x0100);
+        WriteAtBeam(machine, 3, 25, LightweightRegisters.BplPointerFirst + 2, (ushort)PlaneBase);
+        WriteAtBeam(machine, 3, 29, LightweightRegisters.DmaconWrite, 0x8100);
+        machine.AdvanceHardwareTo(BeamCycle(3, 128));
+
+        Assert.Equal(BeamCycle(3, 56 + words * 2), machine.BitplaneLastOutputCycle);
+        Assert.Equal(PlaneBase + (uint)(words * 2), machine.GetLiveBitplanePointer(0));
+    }
+
+    [Theory]
+    [InlineData(83, 96, 20, 96, 20)]
+    [InlineData(85, 72, 8, 224, 84)]
+    public void EcsSuperHiresRestartConsumesTheInterruptedStopForOnlyOneRun(
+        int writeClock, int secondLastClock, int secondWords, int thirdLastClock, int thirdWords)
+    {
+        using var machine = CreateEcsSuperHiresWithLiveStop();
+        WriteAtBeam(machine, 1, writeClock, LightweightRegisters.Ddfstop, 0x0058);
+        AssertRestart(3, secondLastClock, secondWords);
+        AssertRestart(5, thirdLastClock, thirdWords);
+
+        void AssertRestart(int line, int lastClock, int words)
+        {
+            WriteAtBeam(machine, line - 1, 5, LightweightRegisters.DmaconWrite, 0x0100);
+            WriteAtBeam(machine, line, 17, LightweightRegisters.Ddfstop, 0x0060);
+            WriteAtBeam(machine, line, 25, LightweightRegisters.BplPointerFirst + 2, (ushort)PlaneBase);
+            WriteAtBeam(machine, line, 29, LightweightRegisters.DmaconWrite, 0x8100);
+            WriteAtBeam(machine, line, writeClock, LightweightRegisters.Ddfstop, 0x0058);
+            machine.AdvanceHardwareTo(BeamCycle(line, 226));
+
+            Assert.Equal(BeamCycle(line, lastClock), machine.BitplaneLastOutputCycle);
+            Assert.Equal(PlaneBase + (uint)(words * 2), machine.GetLiveBitplanePointer(0));
+        }
+    }
+
+    private static LightweightA500Machine CreateEcsSuperHiresWithLiveStop()
+    {
+        var machine = new LightweightA500Machine(new LightweightA500Configuration
+        {
+            AgnusModel = LightweightAgnusModel.Mos8372A,
+            DeniseModel = LightweightDeniseModel.Mos8373,
+            SlowRamBytes = 0
+        });
+        ConfigureLowRes(machine, planeCount: 1, ddfStop: 0x0060);
+        var cycle = machine.Cycle;
+        Write(machine, LightweightA500Machine.CustomBase + LightweightRegisters.Diwstop, 0x0700, ref cycle);
+        Write(machine, LightweightA500Machine.CustomBase + LightweightRegisters.Bplcon0, 0x1240, ref cycle);
+        return machine;
+    }
+
+    private static long BeamCycle(int line, int clock)
+        => line * (long)LightweightClock.CpuCyclesPerLine + clock * LightweightClock.CpuCyclesPerColorClock;
+
+    private static void WriteAtBeam(LightweightA500Machine machine, int line, int clock, ushort register, ushort value)
+    {
+        var cycle = BeamCycle(line, clock);
+        machine.AdvanceHardwareTo(cycle);
+        machine.WriteCustomRegisterFromCopper(register, value, cycle);
+    }
+
+    [Fact]
     public void EnablingBitplanesAfterDdfStartWaitsForNextRasterline()
     {
         using var machine = new LightweightA500Machine();

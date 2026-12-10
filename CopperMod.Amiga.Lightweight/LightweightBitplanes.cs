@@ -54,12 +54,13 @@ internal sealed class LightweightBitplanes
     private bool _startPermit;
     private int _ocsVerticalStart, _ocsVerticalStop;
     private bool _ocsVerticalWindowOpen;
-    private bool _agaDdfOpen;
+    private bool _ddfWindowOpen;
+    private bool _ecsSuperHiresFetchGate;
     private bool _requestedDmaEnabled;
     private long _agaDmaChangeCycle = long.MaxValue;
     private long _agaNextDmaChangeCycle = long.MaxValue;
     private long _agaLateStartCycle = long.MaxValue;
-    private int _agaRestartUnits;
+    private int _restartFetchUnits;
     private bool _runActive;
     // Updated at the canonical sync edge; no clock-object lookup per DMA CCK.
     private bool _beamStopped;
@@ -72,8 +73,11 @@ internal sealed class LightweightBitplanes
     private int _pendingPlane;
     private uint _pendingAddress;
     private short _pendingModulo;
+    private EcsRefreshTransfer _pendingEcsRefresh;
     private AgaModuloLatches _agaModuloLatches;
     private long _pendingOutputCycle;
+
+    private enum EcsRefreshTransfer : byte { None, MaskedStrobe, Data }
 
     [InlineArray(4)]
     private struct AgaModuloLatches
@@ -114,10 +118,11 @@ internal sealed class LightweightBitplanes
         _ocsVerticalStart = 0;
         _ocsVerticalStop = LightweightDisplayWindow.DecodeOcsVerticalStop(0);
         _ocsVerticalWindowOpen = false;
-        _agaDdfOpen = false;
+        _ddfWindowOpen = false;
+        _ecsSuperHiresFetchGate = false;
         _requestedDmaEnabled = false;
         _agaDmaChangeCycle = _agaNextDmaChangeCycle = _agaLateStartCycle = long.MaxValue;
-        _agaRestartUnits = 0;
+        _restartFetchUnits = 0;
         _runActive = false;
         _beamStopped = false;
         _dmaEnabled = false;
@@ -129,6 +134,7 @@ internal sealed class LightweightBitplanes
         _pendingPlane = -1;
         _pendingAddress = 0;
         _pendingModulo = 0;
+        _pendingEcsRefresh = EcsRefreshTransfer.None;
         _agaModuloLatches = default;
         _pendingOutputCycle = long.MaxValue;
         NextCycle = long.MaxValue;
@@ -308,6 +314,12 @@ internal sealed class LightweightBitplanes
             _effectivePlaneCount = GetSupportedPlaneCount<TPath>(_effectiveBplcon0);
             var hires = (_effectiveBplcon0 & 0x8000) != 0;
             var super = (TPath.EnhancedDisplay && _ecs) && (_effectiveBplcon0 & 0x8040) == 0x40;
+            if (TPath.EnhancedDisplay && !TPath.Aga && EcsSuperHires != super)
+            {
+                _ddfWindowOpen = super && _runActive && _completionCycle == long.MaxValue;
+                _ecsSuperHiresFetchGate = _ddfWindowOpen && _dmaEnabled;
+                _restartFetchUnits = 0;
+            }
             _fetchOrder = super ? SuperHiresFetchOrder : hires ? HighResFetchOrder : LowResFetchOrder;
             _terminalFetchOffset = super ? 12 : hires ? 8 : 0;
             if (TPath.Aga)
@@ -333,12 +345,16 @@ internal sealed class LightweightBitplanes
 
         var dmaEnabled = _dmaEnabled;
         var planeCount = _effectivePlaneCount;
-        AdvanceDdfControl<TPath>(cycle, machine, dmaEnabled, planeCount, agaDmaRose);
-        TryAcceptInput<TPath>(cycle, machine, planeCount);
+        var ecsSuperHires = TPath.EnhancedDisplay && !TPath.Aga && EcsSuperHires;
+        if (ecsSuperHires)
+            AdvanceEcsSuperHiresDdfControl(cycle, machine, dmaEnabled);
+        else
+            AdvanceDdfControl<TPath>(cycle, machine, dmaEnabled, planeCount, agaDmaRose);
+        TryAcceptInput<TPath>(cycle, machine, planeCount, ecsSuperHires);
 
         if (_runActive || _hasPendingOutput)
         {
-            if (planeCount == 0 && !_hasPendingOutput)
+            if (planeCount == 0 && !_hasPendingOutput && !ecsSuperHires)
             {
                 // OCS keeps the DDF phase with zero enabled planes. Only the
                 // control edges can change the run until a plane is enabled.
@@ -401,31 +417,15 @@ internal sealed class LightweightBitplanes
         var hardLimits = !TPath.EnhancedDisplay || HardLimitsEnabled;
         var agaStopMatch = TPath.Aga && horizontal == (_ddfStop & _ddfMask);
         var agaStartMatch = TPath.Aga && MatchesDdfStart(cycle, horizontal);
-        if (agaStopMatch) _agaDdfOpen = false;
-        else if (agaStartMatch) _agaDdfOpen = true;
+        if (agaStopMatch) _ddfWindowOpen = false;
+        else if (agaStartMatch) _ddfWindowOpen = true;
         var lateStart = TPath.Aga && cycle == _agaLateStartCycle;
         if (lateStart) _agaLateStartCycle = long.MaxValue;
         if (_runActive && (!dmaEnabled || planeCount == 0 && _ecs))
         {
             if (TPath.Aga && !dmaEnabled)
-            {
-                // BPRUN retires two CCKs after the DMA gate closes. The
-                // counter can still reach the end of its unit in that time.
-                var retiresAt = cycle + 2 * LightweightClock.CpuCyclesPerColorClock;
-                var unitCycles = _fetchUnit * LightweightClock.CpuCyclesPerColorClock;
-                var unitPosition = (cycle - _sequenceOriginCycle) & (unitCycles - 1);
-                var unitLastCycle = cycle + unitCycles - unitPosition -
-                    LightweightClock.CpuCyclesPerColorClock;
-                _agaRestartUnits = _terminalUnitStartCycle <= cycle
-                    ? (_completionCycle - LightweightClock.CpuCyclesPerColorClock <= retiresAt ? 0 : 1)
-                    : _terminalUnitStartCycle <= retiresAt ||
-                        (unitLastCycle > cycle && unitLastCycle <= retiresAt) ? 1 : 2;
-            }
-            _runActive = false;
-            _sequenceOriginCycle = long.MaxValue;
-            _terminalUnitStartCycle = long.MaxValue;
-            _completionCycle = long.MaxValue;
-            _ownerLine = -1;
+                RememberInterruptedStop(cycle, _fetchUnit);
+            RetireFetchRun();
         }
         if (!_startPermit && horizontal == (hardLimits ? DdfLimitReleaseHorizontal : 0))
         {
@@ -436,15 +436,8 @@ internal sealed class LightweightBitplanes
         {
             if (cycle < _completionCycle)
             {
-                if (TPath.Aga && HoldsAgaFetchCounter(machine, horizontal))
-                {
-                    _sequenceOriginCycle += LightweightClock.CpuCyclesPerColorClock;
-                    if (_terminalUnitStartCycle != long.MaxValue)
-                    {
-                        _terminalUnitStartCycle += LightweightClock.CpuCyclesPerColorClock;
-                        _completionCycle += LightweightClock.CpuCyclesPerColorClock;
-                    }
-                }
+                if (TPath.Aga && HoldsEnhancedFetchCounter(machine, horizontal))
+                    HoldFetchCounter();
                 if (_completionCycle == long.MaxValue)
                 {
                     if (horizontal == (_ddfStop & _ddfMask))
@@ -458,12 +451,8 @@ internal sealed class LightweightBitplanes
                 // Keep the inactive-window tests out of its steady path.
                 return;
             }
-            _runActive = false;
             _startPermit = false;
-            _sequenceOriginCycle = long.MaxValue;
-            _terminalUnitStartCycle = long.MaxValue;
-            _completionCycle = long.MaxValue;
-            _ownerLine = -1;
+            RetireFetchRun();
         }
 
         var start = TPath.Aga ? agaStartMatch : MatchesDdfStart(cycle, horizontal);
@@ -471,12 +460,12 @@ internal sealed class LightweightBitplanes
         {
             // The DDF latch opens without DMA and remains open until the stop
             // comparator matches, even when the hard limit stops fetching.
-            if (agaDmaRose && _agaDdfOpen && !agaStartMatch)
+            if (agaDmaRose && _ddfWindowOpen && !agaStartMatch)
                 _agaLateStartCycle = cycle + LightweightClock.CpuCyclesPerColorClock;
-            start |= lateStart && _agaDdfOpen;
+            start |= lateStart && _ddfWindowOpen;
             if (hardLimits && horizontal < DdfLimitReleaseHorizontal)
                 return;
-            start |= hardLimits && horizontal == DdfLimitReleaseHorizontal && _agaDdfOpen;
+            start |= hardLimits && horizontal == DdfLimitReleaseHorizontal && _ddfWindowOpen;
         }
 
         if (_startPermit && dmaEnabled && start &&
@@ -484,26 +473,105 @@ internal sealed class LightweightBitplanes
             (planeCount != 0 || !_ecs) &&
             IsVerticalWindowOpen<TPath>(machine))
         {
-            _runActive = true;
-            _sequenceOriginCycle = cycle;
-            _terminalUnitStartCycle = long.MaxValue;
-            _completionCycle = long.MaxValue;
-            _ownerLine = machine.BeamLine;
-            if (TPath.Aga && _agaRestartUnits != 0)
+            StartFetchRun(cycle, machine.BeamLine, TPath.Aga ? _fetchUnit : FetchUnitColorClocks);
+        }
+    }
+
+    private void AdvanceEcsSuperHiresDdfControl(long cycle, LightweightA500Machine machine, bool dmaEnabled)
+    {
+        var horizontal = machine.BeamColorClock;
+        var stopMatch = horizontal == (_ddfStop & _ddfMask);
+        if (stopMatch) _ddfWindowOpen = false;
+        if (MatchesDdfStart(cycle, horizontal)) _ddfWindowOpen = true;
+
+        // SuperHires bypasses the horizontal hard limits. The programmed
+        // window and the stop sequencer survive a scanline boundary.
+        var outputEnabled = dmaEnabled && IsVerticalWindowOpen<EcsExecutionPath>(machine);
+        var fetchGate = outputEnabled && _ddfWindowOpen;
+        var gateRose = fetchGate && !_ecsSuperHiresFetchGate;
+        _ecsSuperHiresFetchGate = fetchGate;
+
+        if (_runActive)
+        {
+            if (cycle >= _completionCycle)
+                RetireFetchRun();
+            else if (!outputEnabled)
             {
-                _terminalUnitStartCycle = cycle + (_agaRestartUnits - 1) * _fetchUnit *
-                    LightweightClock.CpuCyclesPerColorClock;
-                _completionCycle = _terminalUnitStartCycle + FetchUnitColorClocks *
-                    LightweightClock.CpuCyclesPerColorClock;
-                _agaRestartUnits = 0;
+                RememberInterruptedStop(cycle, FetchUnitColorClocks, sequencerLead: 1);
+                RetireFetchRun();
             }
+            else
+            {
+                if (HoldsEnhancedFetchCounter(machine, horizontal)) HoldFetchCounter();
+                if (stopMatch && _completionCycle == long.MaxValue)
+                    ArmStop<EcsExecutionPath>(cycle, cycle);
+                return;
+            }
+        }
+
+        if (gateRose) StartFetchRun(cycle, machine.BeamLine, FetchUnitColorClocks);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void StartFetchRun(long cycle, int line, int unitClocks)
+    {
+        _runActive = true;
+        _ownerLine = line;
+        _sequenceOriginCycle = cycle;
+        if (_restartFetchUnits != 0)
+        {
+            _terminalUnitStartCycle = cycle + (_restartFetchUnits - 1) * unitClocks *
+                LightweightClock.CpuCyclesPerColorClock;
+            _completionCycle = _terminalUnitStartCycle + FetchUnitColorClocks *
+                LightweightClock.CpuCyclesPerColorClock;
+            _restartFetchUnits = 0;
         }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool HoldsAgaFetchCounter(LightweightA500Machine machine, int horizontal)
+    private void RetireFetchRun()
     {
-        // The odd-length rollover does not change Alice's horizontal low bit.
+        _runActive = false;
+        _ownerLine = -1;
+        _sequenceOriginCycle = long.MaxValue;
+        _terminalUnitStartCycle = long.MaxValue;
+        _completionCycle = long.MaxValue;
+    }
+
+    private void RememberInterruptedStop(long cycle, int unitClocks, int sequencerLead = 0)
+    {
+        // BPRUN drains for two CCKs after the DMA gate falls. A fetch-unit
+        // boundary during the drain can advance or clear the pending stop.
+        const int cck = LightweightClock.CpuCyclesPerColorClock;
+        // The ECS stop sequencer reaches the end of a unit one CCK before
+        // the final request address. Compare in the sequencer's phase.
+        cycle += sequencerLead * cck;
+        var retiresAt = cycle + 2 * cck;
+        var unitCycles = unitClocks * cck;
+        var unitPosition = (cycle - _sequenceOriginCycle) & (unitCycles - 1);
+        var unitLastCycle = cycle + unitCycles - unitPosition - cck;
+        var terminalStart = _terminalUnitStartCycle - sequencerLead * cck;
+        _restartFetchUnits = terminalStart <= cycle
+            ? (_completionCycle - cck <= retiresAt ? 0 : 1)
+            : terminalStart <= retiresAt ||
+                (unitLastCycle > cycle && unitLastCycle <= retiresAt) ? 1 : 2;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void HoldFetchCounter()
+    {
+        _sequenceOriginCycle += LightweightClock.CpuCyclesPerColorClock;
+        if (_terminalUnitStartCycle != long.MaxValue)
+        {
+            _terminalUnitStartCycle += LightweightClock.CpuCyclesPerColorClock;
+            _completionCycle += LightweightClock.CpuCyclesPerColorClock;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool HoldsEnhancedFetchCounter(LightweightA500Machine machine, int horizontal)
+    {
+        // The odd-length rollover does not change the horizontal low bit.
         // Its repeated request reaches this address phase one CCK earlier.
         var lineClocks = machine.ColorClocksPerLine;
         return horizontal == lineClocks - 2 && (lineClocks & 1) != 0;
@@ -512,7 +580,8 @@ internal sealed class LightweightBitplanes
     private void TryAcceptInput<TPath>(
         long cycle,
         LightweightA500Machine machine,
-        int planeCount)
+        int planeCount,
+        bool ecsSuperHires)
         where TPath : struct, ILightweightExecutionPath
     {
         if (!_runActive)
@@ -543,16 +612,26 @@ internal sealed class LightweightBitplanes
         }
 
         var outputCycle = cycle + LightweightClock.CpuCyclesPerColorClock;
-        if (!machine.CanBitplaneOwnOutputSlot(outputCycle, sharesRefresh: TPath.Aga))
+        var sharesRefresh = TPath.Aga || ecsSuperHires;
+        if (!machine.CanBitplaneOwnOutputSlot(outputCycle, sharesRefresh))
         {
             return;
         }
 
-        var repeatAddress = TPath.Aga && LastOutputCycle == cycle && _pendingPlane == plane &&
-            HoldsAgaFetchCounter(machine, machine.BeamColorClock);
+        var repeatAddress = sharesRefresh && LastOutputCycle == cycle && _pendingPlane == plane &&
+            HoldsEnhancedFetchCounter(machine, machine.BeamColorClock);
         _hasPendingOutput = true;
         _pendingPlane = plane; if (TPath.Aga) _pendingMode = _fmode;
         if (!repeatAddress) _pendingAddress = _pointers[plane];
+        if (TPath.EnhancedDisplay && !TPath.Aga)
+        {
+            _pendingEcsRefresh = EcsRefreshTransfer.None;
+            if (ecsSuperHires && machine.TryGetFollowingEcsRefreshAddress(out var refreshAddress, out var dataStrobe))
+            {
+                _pendingAddress = refreshAddress;
+                _pendingEcsRefresh = dataStrobe ? EcsRefreshTransfer.Data : EcsRefreshTransfer.MaskedStrobe;
+            }
+        }
         var applyModulo = _terminalUnitStartCycle != long.MaxValue &&
             cycle >= _terminalUnitStartCycle + _terminalFetchOffset;
         _pendingModulo = !applyModulo ? (short)0 :
@@ -590,6 +669,19 @@ internal sealed class LightweightBitplanes
                 return;
             }
             _agaModuloLatches[moduloSlot] = _pendingModulo;
+        }
+        else if (TPath.EnhancedDisplay && _pendingEcsRefresh != EcsRefreshTransfer.None)
+        {
+            // Refresh supplies the address. A sync strobe masks BPLxDAT
+            // on RGA, so that slot advances the pointer without loading data.
+            var dataStrobe = _pendingEcsRefresh == EcsRefreshTransfer.Data;
+            if (dataStrobe) LatchOutput<TPath>(machine, cycle, plane, address, mode, bits);
+            else if (machine.BeamColorClock == LightweightBusArbiter.FirstRefreshHorizontal)
+                machine.OnEcsHorizontalStrobeMasked();
+            var refreshedPointer = MaskAddress(dataStrobe ? address : address + 2);
+            _pointers[plane] = refreshedPointer;
+            machine.SetBitplanePointerFromDma(plane, refreshedPointer);
+            return;
         }
 
         LatchOutput<TPath>(machine, cycle, plane, address, mode, bits);
@@ -688,11 +780,13 @@ internal sealed class LightweightBitplanes
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool NeedsDdfControl()
-        => (_aga || _dmaEnabled) && (_effectivePlaneCount != 0 || !_ecs);
+        => EcsSuperHires || (_aga || _dmaEnabled) && (_effectivePlaneCount != 0 || !_ecs);
+
+    private bool EcsSuperHires => _ecs && !_aga && _fetchOrder == SuperHiresFetchOrder;
 
     private bool HardLimitsEnabled => !_ecs || (_effectiveBplcon0 & 0x20) == 0;
 
-    private bool NeedsHardStartRelease => !_startPermit && !_aga && HardLimitsEnabled;
+    private bool NeedsHardStartRelease => !_startPermit && !_aga && !EcsSuperHires && HardLimitsEnabled;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsDmaEnabled(ushort dmacon)
@@ -719,10 +813,20 @@ internal sealed class LightweightBitplanes
         if (TPath.Aga)
         {
             PublishNextHorizontalMatch(cycle, horizontal, lineClocks, start);
-            if (_agaDdfOpen)
+            if (_ddfWindowOpen)
                 PublishNextHorizontalMatch(cycle, horizontal, lineClocks, _ddfStop & _ddfMask);
-            if (!_startPermit || hardLimits && _agaDdfOpen)
+            if (!_startPermit || hardLimits && _ddfWindowOpen)
                 PublishNextHorizontalMatch(cycle, horizontal, lineClocks, release);
+            return;
+        }
+        if (TPath.EnhancedDisplay && EcsSuperHires)
+        {
+            PublishNextHorizontalMatch(cycle, horizontal, lineClocks, start);
+            if (_ddfWindowOpen)
+            {
+                PublishNextHorizontalMatch(cycle, horizontal, lineClocks, _ddfStop & _ddfMask);
+                if (_dmaEnabled) PublishNextHorizontalMatch(cycle, horizontal, lineClocks, 0);
+            }
             return;
         }
 

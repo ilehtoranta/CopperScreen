@@ -12,7 +12,10 @@ import json
 import struct
 from pathlib import Path
 
-from sprite_cases import CASE_LAYOUTS, EXTENDED_MARKER, LIVE_SCROLL_MARKER, MARKER, SCROLL_MARKER, SWEEP_MARKER
+from sprite_cases import (
+    BPLEN_SWEEP_MARKER, CASE_LAYOUTS, DDFSTOP_MARKER, EXTENDED_MARKER, LIVE_DDFSTOP_MARKER,
+    LIVE_SCROLL_MARKER, MARKER, SCROLL_MARKER, SWEEP_MARKER,
+)
 
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('source', type=Path, nargs='?', help='Pristine FFS/RDB image, omitted with --program-only')
@@ -21,7 +24,9 @@ p.add_argument('--mode', choices=['super', 'super-lace', 'ntsc-super', 'producti
                                 'programmed-ntsc-super', 'programmed-productivity', 'super-sprites',
                                 'super-sprites-hardware', 'super-sprites-hardware-extended',
                                 'super-sprites-hardware-scroll', 'super-sprites-hardware-live-scroll',
-                                'super-sprites-hardware-scroll-sweep'], default='super')
+                                'super-sprites-hardware-scroll-sweep', 'super-sprites-hardware-ddfstop-sweep',
+                                'super-sprites-hardware-live-ddfstop-sweep', 'super-sprites-hardware-bplen-sweep'],
+               default='super')
 p.add_argument('--program-only', action='store_true', help='Write only the original Amiga Hunk executable')
 p.add_argument('--ndk', type=Path, required=True, help='Directory containing supplied FD library definitions')
 p.add_argument('--diagnostics', action='store_true', help='Write native mode availability and screen return data')
@@ -43,6 +48,9 @@ mode, width, height = {
     'super-sprites-hardware-scroll': (0x29020, 1280, 256),
     'super-sprites-hardware-live-scroll': (0x29020, 1280, 256),
     'super-sprites-hardware-scroll-sweep': (0x29020, 1280, 256),
+    'super-sprites-hardware-ddfstop-sweep': (0x29020, 1280, 256),
+    'super-sprites-hardware-live-ddfstop-sweep': (0x29020, 1280, 256),
+    'super-sprites-hardware-bplen-sweep': (0x29020, 1280, 256),
 }[a.mode]
 programmed = a.mode.startswith('programmed-')
 marker = {
@@ -50,6 +58,9 @@ marker = {
     'super-sprites-hardware-scroll': SCROLL_MARKER,
     'super-sprites-hardware-live-scroll': LIVE_SCROLL_MARKER,
     'super-sprites-hardware-scroll-sweep': SWEEP_MARKER,
+    'super-sprites-hardware-ddfstop-sweep': DDFSTOP_MARKER,
+    'super-sprites-hardware-live-ddfstop-sweep': LIVE_DDFSTOP_MARKER,
+    'super-sprites-hardware-bplen-sweep': BPLEN_SWEEP_MARKER,
 }.get(a.mode, MARKER)
 scroll = marker in (SCROLL_MARKER, LIVE_SCROLL_MARKER, SWEEP_MARKER)
 extended = marker != MARKER
@@ -331,6 +342,8 @@ if sprite_probe:
             bplcon0 = 0x1240 if case.plane2 is None else 0x2240
             if case.dual_playfield: bplcon0 |= 0x0400
             words(0x100, bplcon0, 0x098, case.clxcon)
+        if case.ddfstop is not None:
+            words(0x094, case.ddfstop)
         # Give both timed rows the same Copper setup even when one already
         # inherits the initial scroll value from the preceding row.
         if case.scroll_write is not None or case.bplcon1 != bplcon1:
@@ -358,7 +371,11 @@ if sprite_probe:
                     words(y << 8 | hpos | 1, 0xfffe)
                     wait_at = hpos
                 words(*registers)
-        words((y+1) << 8 | 1, 0xfffe, 0x096, 0x0100)
+        if case.ddfstop_write is not None:
+            horizontal, stop = case.ddfstop_write
+            words(y << 8 | horizontal | 1, 0xfffe, 0x094, stop)
+        line_offset, horizontal = case.bplen_clear_wait
+        words((y + line_offset) << 8 | horizontal | 1, 0xfffe, 0x096, 0x0100)
         for sprite in case.sprites:
             words(0x142 + 8*sprite.channel, 0)
     words(0xffff, 0xfffe)
@@ -367,7 +384,9 @@ if sprite_probe:
             if value is not None:
                 label(f'sprite-plane-{plane}-{index}')
                 pattern = (value,) if isinstance(value, int) else value
-                plane_words = [0] * 32
+                # A missed compare may keep DMA active past the line wrap.
+                capacity = 112 if marker == BPLEN_SWEEP_MARKER else 96
+                plane_words = [0] * (capacity if case.ddfstop_write is not None else 32)
                 plane_words[case.plane_word:case.plane_word + len(pattern)] = pattern
                 words(*plane_words)
     label('sprite-marker'); code.extend(bytes(len(marker)))

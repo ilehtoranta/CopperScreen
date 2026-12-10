@@ -448,7 +448,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _adaptiveCpuCycleOffset = 0;
         _chipBusLatch = 0;
         _registers.Reset();
-        _agaRefreshPointer = 0x001F_FFFEu;
+        _refreshPointer = IsAga ? 0x001F_FFFEu : 0;
         _a1200Io?.Reset();
         _akiko?.Reset(0, cold: true);
         _cd32Pads?.Reset(cold: true);
@@ -1319,6 +1319,44 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             ((horizontal - LightweightBusArbiter.FirstRefreshHorizontal) & 1) == 0;
     }
 
+    private const uint EcsRefreshAddressStep = 0x200;
+    private const uint EcsRefreshAddressMask = 0x000F_FFFEu;
+
+    private void WriteEcsRefreshPointer(uint value)
+    {
+        if (IsFollowingCckMandatoryRefresh()) return;
+
+        // Keep the address of the line's first refresh slot. Each elapsed
+        // slot has already advanced the hardware row counter.
+        var elapsedSlots = Math.Min(4, (_clock.ColorClock >> 1) + 1);
+        var address = (value & 0xFFFE) | ((value & 0x000F) << 16);
+        _refreshPointer = unchecked(address - (uint)elapsedSlots * EcsRefreshAddressStep) & EcsRefreshAddressMask;
+    }
+
+    internal bool TryGetFollowingEcsRefreshAddress(out uint address, out bool dataStrobe)
+    {
+        address = 0;
+        dataStrobe = false;
+        var horizontal = _clock.ColorClock + 1;
+        if (horizontal >= _clock.ColorClocksPerLine)
+        {
+            address = EcsRefreshPointerAfterLine(horizontal);
+            return true;
+        }
+        if (horizontal > LightweightBusArbiter.LastRefreshHorizontal || (horizontal & 1) != 0)
+            return false;
+
+        address = (_refreshPointer + (uint)(horizontal >> 1) * EcsRefreshAddressStep) & EcsRefreshAddressMask;
+        dataStrobe = horizontal >= 2 && (horizontal != 2 || !_clock.IsLongLine);
+        return true;
+    }
+
+    private uint EcsRefreshPointerAfterLine(int lineClocks)
+    {
+        var slots = Math.Min(4, (lineClocks + 1) >> 1);
+        return (_refreshPointer + (uint)slots * EcsRefreshAddressStep) & EcsRefreshAddressMask;
+    }
+
     [System.Runtime.CompilerServices.MethodImpl(
         System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal ushort ReadChipWordDma(uint address)
@@ -1430,6 +1468,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
 
     internal void OnBitplaneDataOutput(int plane, ushort value, long cycle)
         => _video.AcceptStandardBitplaneWord(plane, value, cycle);
+
+    internal void OnEcsHorizontalStrobeMasked()
+        => _video.MaskEcsHorizontalStrobe();
 
     internal void OnSpriteDmaControlWordOutput(
         int sprite,
@@ -1710,6 +1751,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     internal void OnLineCompleted(long cycle)
     {
         if (!IsEcsAgnus) _bitplanes.CompareOcsVerticalWindow(_clock.Line, _clock.LinesThisField);
+        else if (!IsAga)
+            _refreshPointer = EcsRefreshPointerAfterLine(_clock.PreviousLineColorClocks);
         if (_clock.Line == 25) _lightPenLatched = false;
         if (UsesPhasedPalTod)
         {
@@ -2399,7 +2442,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             return;
         }
         if (offset == LightweightRegisters.Serdatr) return;
-        if (offset == LightweightRegisters.Refptr && IsAga) WriteAgaRefreshPointer(value);
+        if (offset == LightweightRegisters.Refptr && IsEcsAgnus)
+        {
+            if (IsAga) WriteAgaRefreshPointer(value);
+            else WriteEcsRefreshPointer(value);
+        }
         if (IsEcsAgnus && offset == LightweightRegisters.Bltcon0l)
         {
             _registers.Write(LightweightRegisters.Bltcon0,
