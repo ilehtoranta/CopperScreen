@@ -182,10 +182,9 @@ internal sealed class LightweightBitplanes
         if (offset == LightweightRegisters.Bplcon0)
         {
             _pendingBplcon0 = value;
-            // The OCS Agnus control settles two CCKs after the write. The
-            // memory request feeding the following input has already been
-            // selected, so the new control takes effect at the next input.
-            var delay = (_ecs ? 1 : 3) * LightweightClock.CpuCyclesPerColorClock;
+            // OCS Agnus and Alice settle the control two CCKs after the write.
+            // The request for that input has already been selected.
+            var delay = (_ecs && !_aga ? 1 : 3) * LightweightClock.CpuCyclesPerColorClock;
             _pendingBplcon0Cycle = LightweightBusArbiter.AlignToSlot(cycle + delay);
             Publish(_pendingBplcon0Cycle);
         }

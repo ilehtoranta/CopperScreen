@@ -9,6 +9,7 @@ namespace CopperMod.Amiga.Lightweight;
 internal sealed partial class LightweightPaulaAudio
 {
     private const ushort DmaconMaster = 0x0200;
+    private const ushort DmaconAudioChannels = 0x000F;
     private readonly Channel[] _channels =
     {
         new(0),
@@ -294,7 +295,10 @@ internal sealed partial class LightweightPaulaAudio
             if (!enabled)
             {
                 _requestHeldForBeam = false;
-                _dmaInputCycle = long.MaxValue;
+                // OCS keeps the channel's asserted DMAL request until
+                // its slot. Agnus gates that slot on the shared audio enable.
+                if (machine.IsEcsAgnus)
+                    _dmaInputCycle = long.MaxValue;
                 // An accepted physical transfer finishes even after DMAOFF.
                 if (!_hasOutputWord)
                     EnterIdle();
@@ -371,6 +375,12 @@ internal sealed partial class LightweightPaulaAudio
             if (_dmaInputCycle == cycle)
             {
                 _dmaInputCycle = long.MaxValue;
+                if (!_dmaEnabled &&
+                    ((machine.Dmacon & DmaconMaster) == 0 ||
+                     (machine.Dmacon & DmaconAudioChannels) == 0))
+                {
+                    return;
+                }
                 _pendingDiscard = _discardRequest;
                 _pendingReload = !_pendingDiscard && _remainingWords == 1;
                 _pendingAddress = _currentAddress;
@@ -410,11 +420,19 @@ internal sealed partial class LightweightPaulaAudio
                         RequestWord(cycle, machine);
                     }
                 }
-                else if (_dmaEnabled && !_hasOutputWord)
+                else if (_hasOutputWord)
+                    _hasPrefetch = true;
+                else if (_dmaEnabled)
                     StartDmaWord(_pendingData, cycle, machine, audio);
+                else if (machine.IsEcsAgnus)
+                    _hasPrefetch = true;
                 else
                 {
-                    _hasPrefetch = true;
+                    // A late sample word reaches the idle channel with DMA
+                    // off. Paula accepts it like AUDxDAT when its IRQ is clear.
+                    _holdingLatchWritten = false;
+                    if ((machine.Intreq & GetInterruptBit(_index)) == 0)
+                        StartManualWord(cycle, machine, audio);
                 }
             }
         }
