@@ -2366,6 +2366,30 @@ public sealed class LightweightBlitterTests
         Assert.Equal(start + 16, machine.BlitterLastCompletionCycle);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AliceLineReadsCOnTheFifthClockAndLeavesTheNextSlotForTheCpu(bool nasty)
+    {
+        using var machine = CreateAgaMachine();
+        ConfigureLine(machine, DestinationD, rowStride: 0x20, bltcon1: 0x0001);
+        EnableBlitter(machine, nasty);
+        var start = StartBlit(machine, 0x0042);
+        const int cck = LightweightClock.CpuCyclesPerColorClock;
+
+        machine.AdvanceHardwareTo(start + 4 * cck);
+        Assert.Equal(long.MinValue, machine.BlitterLastOutputCycle);
+        machine.AdvanceHardwareTo(start + 5 * cck);
+        Assert.Equal(machine.Cycle, machine.BlitterLastOutputCycle);
+
+        var writeCycle = start + 6 * cck;
+        machine.WriteWord(SourceA, 0x1234, ref writeCycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(start + 7 * cck, writeCycle);
+        machine.AdvanceHardwareTo(writeCycle);
+        Assert.Equal(writeCycle, machine.BlitterLastOutputCycle);
+        Assert.Equal(0x8000, machine.ReadChipWordDma(DestinationD));
+    }
+
     [Fact]
     public void LineStartupWaitsForMandatoryRefresh()
     {
