@@ -94,7 +94,7 @@ See the [MSIX packaging guide](docs/MSIX_PACKAGING.md) for Microsoft Store packa
 - [Lightweight Amiga engine](CopperMod.Amiga.Lightweight/README.md)
 - [CopperDisk image library](CopperDisk/README.md)
 - [Headless runner and workloads](docs/engine/PERFORMANCE.md)
-- [Copper68k CPU emulation package](docs/engine/CPU_SUPPORT.md)
+- [Copper68k standalone CPU emulation library](https://github.com/ilehtoranta/Copper68k) — retained exact NuGet boundary: 1.5.33.
 
 ## License
 
