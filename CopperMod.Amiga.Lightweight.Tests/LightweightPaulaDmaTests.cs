@@ -332,6 +332,66 @@ public sealed class LightweightPaulaDmaTests
         Assert.Equal((ushort)0x1122, state.OutputLatch);
     }
 
+    [Theory]
+    [InlineData(0x8203, false)]
+    [InlineData(0x8203, true)]
+    [InlineData(0x8202, false)]
+    public void OcsPendingStartupDiscardUsesSharedDmaEnable(ushort enables, bool irqPending)
+    {
+        const int channel = 1;
+        const ushort irq = 0x0100;
+        const int outputCycle = 32;
+        using var m = new LightweightA500Machine();
+        Configure(m, channel);
+        m.WriteChipWordDma(0, 0x6122);
+        Write(m, 0x096, enables, 0);
+        Write(m, 0x096, 2, 12);
+        if (irqPending) Write(m, 0x09C, 0x8000 | irq, 16);
+
+        m.AdvanceHardwareTo(outputCycle);
+        var grantExpected = (enables & 1) != 0;
+        Assert.Equal(grantExpected, m.IsHigherPriorityOutputOwned(outputCycle));
+        m.AdvanceHardwareTo(outputCycle + 2);
+        var state = m.GetPaulaChannelSnapshot(channel);
+        Assert.Equal(grantExpected ? 0x1000u : 0u, state.CurrentAddress);
+        Assert.Equal(grantExpected ? (ushort)0x6122 : (ushort)0, state.HoldingLatch);
+        Assert.Equal(grantExpected || irqPending ? irq : 0, m.Intreq & irq);
+        Assert.False(state.HasOutputWord);
+        Assert.False(state.HoldingLatchWritten);
+    }
+
+    [Theory]
+    [InlineData(0x0002, true)]
+    [InlineData(0x0002, false)]
+    [InlineData(0x0200, false)]
+    public void OcsFirstSampleArrivingAfterDmaOffUsesTheManualIrqGate(
+        ushort disable, bool clearIrq)
+    {
+        const int channel = 1;
+        const ushort irq = 0x0100;
+        const int outputCycle = LightweightClock.CpuCyclesPerLine + 32;
+        using var m = new LightweightA500Machine();
+        Configure(m, channel, length: 4, period: 50_000);
+        m.WriteChipWordDma(0, 0x6122);
+        m.WriteChipWordDma(0x1000, 0x1122);
+        Write(m, 0x096, 0x8203, 0);
+        Write(m, 0x096, disable, 160);
+        if (clearIrq) Write(m, 0x09C, irq, 162);
+
+        m.AdvanceHardwareTo(outputCycle);
+        var grantExpected = disable == 2;
+        Assert.Equal(grantExpected, m.IsHigherPriorityOutputOwned(outputCycle));
+        m.AdvanceHardwareTo(outputCycle + 2);
+        var state = m.GetPaulaChannelSnapshot(channel);
+        var manualPlayback = grantExpected && clearIrq;
+        Assert.Equal(grantExpected ? 0x1002u : 0x1000u, state.CurrentAddress);
+        Assert.Equal(grantExpected ? (ushort)0x1122 : (ushort)0x6122, state.HoldingLatch);
+        Assert.Equal(irq, m.Intreq & irq);
+        Assert.Equal(manualPlayback, state.ManualPlayback);
+        Assert.Equal(manualPlayback ? (sbyte)0x11 : (sbyte)0, state.CurrentSample);
+        Assert.False(state.HoldingLatchWritten);
+    }
+
     [Fact]
     public void BriefTogglePreservesHighLowAndPrefetchedWord()
     {

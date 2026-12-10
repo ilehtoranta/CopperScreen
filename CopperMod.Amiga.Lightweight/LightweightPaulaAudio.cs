@@ -295,9 +295,9 @@ internal sealed partial class LightweightPaulaAudio
             if (!enabled)
             {
                 _requestHeldForBeam = false;
-                // OCS keeps a running channel's asserted DMAL request until
+                // OCS keeps the channel's asserted DMAL request until
                 // its slot. Agnus gates that slot on the shared audio enable.
-                if (!_hasOutputWord || machine.IsEcsAgnus)
+                if (machine.IsEcsAgnus)
                     _dmaInputCycle = long.MaxValue;
                 // An accepted physical transfer finishes even after DMAOFF.
                 if (!_hasOutputWord)
@@ -420,11 +420,19 @@ internal sealed partial class LightweightPaulaAudio
                         RequestWord(cycle, machine);
                     }
                 }
-                else if (_dmaEnabled && !_hasOutputWord)
+                else if (_hasOutputWord)
+                    _hasPrefetch = true;
+                else if (_dmaEnabled)
                     StartDmaWord(_pendingData, cycle, machine, audio);
+                else if (machine.IsEcsAgnus)
+                    _hasPrefetch = true;
                 else
                 {
-                    _hasPrefetch = true;
+                    // A late sample word reaches the idle channel with DMA
+                    // off. Paula accepts it like AUDxDAT when its IRQ is clear.
+                    _holdingLatchWritten = false;
+                    if ((machine.Intreq & GetInterruptBit(_index)) == 0)
+                        StartManualWord(cycle, machine, audio);
                 }
             }
         }
