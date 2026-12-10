@@ -9,7 +9,7 @@ internal sealed class LightweightPotentiometers
     private byte _connected;
     private bool _started;
     private long _lastLine, _releaseLine;
-    private ushort _pins = 0x5500;
+    private ushort _pins = 0x5500, _drivenHigh;
 
     internal void Reset()
     {
@@ -17,6 +17,7 @@ internal sealed class LightweightPotentiometers
         _started = false;
         _lastLine = _releaseLine = 0;
         _pins = 0x5500;
+        _drivenHigh = 0;
     }
 
     internal void SetPosition(int port, byte x, byte y, long cycle, ushort pins)
@@ -30,7 +31,12 @@ internal sealed class LightweightPotentiometers
     internal void WriteControl(ushort value, long cycle, ushort previousPins)
     {
         Advance(cycle, previousPins);
-        if ((value & 1) == 0) return;
+        _drivenHigh = (ushort)((value >> 1) & value & 0x5500);
+        if ((value & 1) == 0)
+        {
+            if (!_started) _lastLine = cycle / LightweightClock.CpuCyclesPerLine;
+            return;
+        }
         Array.Clear(_counts);
         _started = true;
         _lastLine = _releaseLine = cycle / LightweightClock.CpuCyclesPerLine + 8;
@@ -53,16 +59,25 @@ internal sealed class LightweightPotentiometers
 
     internal void Advance(long cycle, ushort pins)
     {
-        if (!_started) return;
+        if (!_started && _drivenHigh == 0) return;
         var line = cycle / LightweightClock.CpuCyclesPerLine;
         if (line < _releaseLine) return;
         var elapsed = (int)Math.Min(int.MaxValue, Math.Max(0, line - _lastLine));
         for (var channel = 0; channel < 4; channel++)
         {
             var mask = 1 << (8 + channel * 2);
-            if ((_pins & mask) != 0) continue;
+            if ((_pins & mask) != 0)
+            {
+                // A controller switch pulling a driven-high pin low clocks its
+                // counter even outside a START scan. Release retains the count.
+                if ((_drivenHigh & ~pins & mask) != 0)
+                    _counts[channel] = (_counts[channel] + elapsed) & 255;
+                continue;
+            }
             if ((pins & mask) == 0)
                 _counts[channel] = (_counts[channel] + elapsed) & 255;
+            else if ((_drivenHigh & mask) != 0)
+                _pins |= (ushort)mask;
             else if ((_connected & (1 << channel)) != 0)
             {
                 _counts[channel] = Math.Min(_thresholds[channel], _counts[channel] + elapsed);
