@@ -9,6 +9,7 @@ namespace CopperMod.Amiga.Lightweight;
 internal sealed partial class LightweightPaulaAudio
 {
     private const ushort DmaconMaster = 0x0200;
+    private const ushort DmaconAudioChannels = 0x000F;
     private readonly Channel[] _channels =
     {
         new(0),
@@ -294,7 +295,10 @@ internal sealed partial class LightweightPaulaAudio
             if (!enabled)
             {
                 _requestHeldForBeam = false;
-                _dmaInputCycle = long.MaxValue;
+                // OCS keeps a running channel's asserted DMAL request until
+                // its slot. Agnus gates that slot on the shared audio enable.
+                if (!_hasOutputWord || machine.IsEcsAgnus)
+                    _dmaInputCycle = long.MaxValue;
                 // An accepted physical transfer finishes even after DMAOFF.
                 if (!_hasOutputWord)
                     EnterIdle();
@@ -371,6 +375,12 @@ internal sealed partial class LightweightPaulaAudio
             if (_dmaInputCycle == cycle)
             {
                 _dmaInputCycle = long.MaxValue;
+                if (!_dmaEnabled &&
+                    ((machine.Dmacon & DmaconMaster) == 0 ||
+                     (machine.Dmacon & DmaconAudioChannels) == 0))
+                {
+                    return;
+                }
                 _pendingDiscard = _discardRequest;
                 _pendingReload = !_pendingDiscard && _remainingWords == 1;
                 _pendingAddress = _currentAddress;

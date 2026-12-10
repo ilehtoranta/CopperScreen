@@ -305,6 +305,33 @@ public sealed class LightweightPaulaDmaTests
         Assert.Equal(long.MaxValue, m.GetPaulaChannelSnapshot(0).DmaInputCycle);
     }
 
+    [Theory]
+    [InlineData(0x8203, 0x0002, true)]
+    [InlineData(0x8202, 0x0002, false)]
+    [InlineData(0x8203, 0x0200, false)]
+    [InlineData(0x8203, 0x8002, true)]
+    public void OcsPendingAudioRequestUsesSharedDmaEnable(
+        ushort enable, ushort disable, bool grantExpected)
+    {
+        const int channel = 1;
+        const int outputSlot = 32;
+        const int lineCycles = LightweightClock.CpuCyclesPerLine;
+        using var m = new LightweightA500Machine();
+        Configure(m, channel, length: 4, period: 269);
+        m.WriteChipWordDma(0x1000, 0x1122);
+        m.WriteChipWordDma(0x1002, 0x3344);
+        Write(m, 0x096, enable, 0);
+        Write(m, 0x096, disable, lineCycles + 134);
+
+        var outputCycle = 2 * lineCycles + outputSlot;
+        m.AdvanceHardwareTo(outputCycle);
+        var state = m.GetPaulaChannelSnapshot(channel);
+        Assert.Equal(grantExpected, m.IsHigherPriorityOutputOwned(outputCycle));
+        Assert.Equal(grantExpected ? 0x1002u : 0x1000u, state.PendingAddress);
+        Assert.Equal(grantExpected ? (ushort)0x3344 : (ushort)0x1122, state.PendingData);
+        Assert.Equal((ushort)0x1122, state.OutputLatch);
+    }
+
     [Fact]
     public void BriefTogglePreservesHighLowAndPrefetchedWord()
     {
