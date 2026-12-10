@@ -182,6 +182,43 @@ public sealed class LightweightBitplaneTests
     }
 
     [Fact]
+    public void AlicePlaneCountWriteBecomesVisibleBetweenAdjacentWideFetches()
+    {
+        using var machine = new LightweightA500Machine(new LightweightA500Configuration
+        {
+            AgnusModel = LightweightAgnusModel.Mos8374Alice,
+            DeniseModel = LightweightDeniseModel.Lisa4203,
+            CpuModel = M68kCpuModel.M68EC020,
+            ChipRamBytes = 2 * 1024 * 1024,
+            SlowRamBytes = 0
+        });
+        ConfigureLowRes(machine, planeCount: 1, ddfStop: 0x00C8, ddfStart: 0x0028);
+        var cycle = machine.Cycle;
+        var thirdPlane = PlaneBase + 0x200;
+        var fifthPlane = PlaneBase + 0x400;
+        Write(machine, LightweightA500Machine.CustomBase + LightweightRegisters.BplPointerFirst + 10,
+            (ushort)thirdPlane, ref cycle);
+        Write(machine, LightweightA500Machine.CustomBase + LightweightRegisters.BplPointerFirst + 18,
+            (ushort)fifthPlane, ref cycle);
+        Write(machine, LightweightA500Machine.CustomBase + LightweightRegisters.Fmode, 3, ref cycle);
+
+        var lineStart = (long)DisplayLine * LightweightClock.CpuCyclesPerLine;
+        var writeCycle = lineStart + 0xCBL * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(writeCycle);
+        machine.WriteCustomRegisterFromCopper(LightweightRegisters.Bplcon0, 0x5000, writeCycle);
+
+        machine.AdvanceHardwareTo(lineStart + 0xCEL * LightweightClock.CpuCyclesPerColorClock);
+        Assert.Equal(thirdPlane, machine.GetLiveBitplanePointer(2));
+
+        var fifthFetch = lineStart + 0xCFL * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(fifthFetch);
+        Assert.Equal(fifthFetch, machine.BitplaneLastOutputCycle);
+        Assert.Equal(4, machine.BitplaneLastPlane);
+        Assert.Equal(fifthPlane, machine.BitplaneLastAddress);
+        Assert.Equal(fifthPlane + 8, machine.GetLiveBitplanePointer(4));
+    }
+
+    [Fact]
     public void PointerWriteAfterInputCannotRetargetAcceptedOutput()
     {
         using var machine = new LightweightA500Machine();
