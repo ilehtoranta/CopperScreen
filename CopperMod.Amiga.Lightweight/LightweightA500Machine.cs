@@ -1272,6 +1272,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             !_copper.OwnsPendingOutputSlot(outputCycle);
     }
 
+    internal void ResolveAreaBlitterSpriteCollision(long cycle, short modulo, bool descending)
+        => _spriteDma.ResolveAreaBlitterCollision(cycle, modulo, descending);
+
     [System.Runtime.CompilerServices.MethodImpl(
         System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal bool IsHigherPriorityOutputOwned(long outputCycle)

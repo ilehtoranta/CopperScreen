@@ -138,10 +138,10 @@ public sealed class LightweightSpriteDmaTests
     }
 
     [Theory]
-    [InlineData(-1, true)]
-    [InlineData(0, false)]
-    [InlineData(1, false)]
-    public void EnableBetweenControlSlotsDoesNotReplayThePosFetch(int offset, bool fetchPos)
+    [InlineData(-1, true, true)]
+    [InlineData(0, false, false)]
+    [InlineData(1, false, true)]
+    public void EnableNearPosInputUsesTheAllocationPhaseForTheFollowingCtl(int offset, bool fetchPos, bool fetchCtl)
     {
         using var machine = CreateStoppedMachine();
         const uint address = 0x3000;
@@ -152,11 +152,82 @@ public sealed class LightweightSpriteDmaTests
         SetPointer(machine, 0, address, enableCycle);
         WriteRegister(machine, LightweightRegisters.DmaconWrite, DmaSetMasterAndSprites, enableCycle);
         machine.AdvanceHardwareTo(At(25, 0x1A));
-        Assert.Equal(address + (fetchPos ? 4u : 2u), machine.GetLiveSpritePointer(0));
+        var pointerAfterReload = address + (fetchPos ? 2u : 0u) + (fetchCtl ? 2u : 0u);
+        Assert.Equal(pointerAfterReload, machine.GetLiveSpritePointer(0));
         Assert.Equal(fetchPos ? (ushort)0xFE00 : (ushort)0, machine.GetSpriteDmaPos(0));
-        Assert.Equal(fetchPos ? (ushort)0xFF00 : (ushort)0xFE00, machine.GetSpriteDmaCtl(0));
+        Assert.Equal(fetchCtl ? (fetchPos ? (ushort)0xFF00 : (ushort)0xFE00) : (ushort)0, machine.GetSpriteDmaCtl(0));
         machine.AdvanceHardwareTo(At(26, 0x34));
-        Assert.Equal(address + (fetchPos ? 4u : 2u), machine.GetLiveSpritePointer(0));
+        Assert.Equal(pointerAfterReload, machine.GetLiveSpritePointer(0));
+    }
+
+    [Theory]
+    [InlineData(0x0200, 0x8020, 29, true, true)]
+    [InlineData(0x0200, 0x8020, 31, false, true)]
+    [InlineData(0x0200, 0x8020, 33, false, false)]
+    [InlineData(0x0020, 0x8200, 31, false, true)]
+    public void OcsEnableOverlapLeavesTheSelectedSpriteSlotUnallocated(
+        ushort firstGate, ushort enable, int horizontal, bool fetchPos, bool fetchCtl)
+    {
+        using var machine = CreateStoppedMachine();
+        const uint address = 0x3000;
+        const int channel = 3;
+        SeedWord(machine, address, 0x4860);
+        SeedWord(machine, address + 2, 0x4D00);
+        SetPointer(machine, channel, address, 0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, (ushort)(0x8000 | firstGate), 0);
+
+        var enableCycle = At(25, horizontal);
+        machine.AdvanceHardwareTo(enableCycle);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, enable, enableCycle);
+        machine.AdvanceHardwareTo(At(25, 36));
+
+        Assert.Equal(address + (fetchPos ? 2u : 0u) + (fetchCtl ? 2u : 0u),
+            machine.GetLiveSpritePointer(channel));
+        Assert.Equal(fetchPos ? (ushort)0x4860 : (ushort)0, machine.GetSpriteDmaPos(channel));
+        Assert.Equal(fetchCtl ? (fetchPos ? (ushort)0x4D00 : (ushort)0x4860) : (ushort)0,
+            machine.GetSpriteDmaCtl(channel));
+    }
+
+    [Theory]
+    [InlineData(0x0000, 0x000000)]
+    [InlineData(0x0040, 0x000040)]
+    [InlineData(0xFFE0, 0x07FFE0)]
+    public void OcsEnableOverlapWritesAreaBlitterModuloToTheSelectedSpritePointer(
+        ushort modulo, uint spriteFetchAddress)
+    {
+        using var machine = CreateStoppedMachine();
+        ushort[] copper = [0x1871, 0xFFFE, 0x0058, 0x4010, 0x0096, 0x0020,
+            0x191D, 0xFFFE, 0x0096, 0x8020, 0xFFFF, 0xFFFE];
+        for (var word = 0; word < copper.Length; word++)
+            SeedWord(machine, 0x30200u + (uint)(word * 2), copper[word]);
+        SetPointer(machine, 3, 0x30000, 0);
+        SeedWord(machine, 0x30000, 0x4860);
+        SeedWord(machine, spriteFetchAddress, 0x1234);
+        for (var address = 0x40000u; address < 0x43000; address += 2)
+            SeedWord(machine, address, 0xBBBB);
+        WriteRegister(machine, LightweightRegisters.Copcon, 2, 0);
+        WriteRegister(machine, LightweightRegisters.Bltcon0, 0x09F0, 0);
+        WriteRegister(machine, LightweightRegisters.Bltafwm, 0xFFFF, 0);
+        WriteRegister(machine, LightweightRegisters.Bltalwm, 0xFFFF, 0);
+        WriteRegister(machine, LightweightRegisters.Bltapth, 4, 0);
+        WriteRegister(machine, LightweightRegisters.Bltdpth, 3, 0);
+        WriteRegister(machine, LightweightRegisters.Bltdpth + 2, 0x4000, 0);
+        WriteRegister(machine, LightweightRegisters.Bltdmod, modulo, 0);
+        WriteRegister(machine, LightweightRegisters.Cop1lch, 3, 0);
+        WriteRegister(machine, LightweightRegisters.Cop1lcl, 0x0200, 0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x86C0, 0);
+        WriteRegister(machine, LightweightRegisters.Copjmp1, 0, 0);
+
+        machine.AdvanceHardwareTo(At(25, 34) - 1);
+        var destination = machine.GetBlitterPointer(LightweightRegisters.Bltdpth);
+        SeedWord(machine, destination, 0x3456);
+        machine.AdvanceHardwareTo(At(25, 34));
+        Assert.Equal((ushort)0xBBBB, machine.ReadChipWordDma(destination));
+
+        machine.AdvanceHardwareTo(At(25, 36));
+        Assert.Equal((ushort)0, machine.GetSpriteDmaPos(3));
+        Assert.Equal((ushort)0x1234, machine.GetSpriteDmaCtl(3));
+        Assert.Equal(spriteFetchAddress + 2, machine.GetLiveSpritePointer(3));
     }
 
     [Fact]

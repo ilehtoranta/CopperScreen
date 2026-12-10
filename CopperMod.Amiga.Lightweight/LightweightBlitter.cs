@@ -1023,6 +1023,11 @@ internal sealed class LightweightBlitter
             return;
         }
 
+        if (usesBus)
+        {
+            machine.ResolveAreaBlitterSpriteCollision(cycle, _pendingAreaModulo, _descending);
+        }
+
         // The RAM transfer and pointer writeback use the same accepted address.
         switch (channel)
         {

@@ -39,6 +39,9 @@ internal sealed class LightweightSpriteDma
     private readonly ChannelState[] _channels = new ChannelState[ChannelCount];
     private long _nextInputCycle;
     private long _firstFieldInputCycle;
+    private long _enableOverlapInputCycle;
+    private long _unallocatedOutputCycle;
+    private int _unallocatedChannel;
     private bool _hasPendingOutput;
     private int _pendingChannel;
     private WordPurpose _pendingPurpose;
@@ -70,6 +73,8 @@ internal sealed class LightweightSpriteDma
         Array.Clear(_channels);
         _nextInputCycle = long.MaxValue;
         _firstFieldInputCycle = frameStartCycle + FirstFieldInputOffset;
+        _enableOverlapInputCycle = long.MinValue;
+        _unallocatedOutputCycle = long.MinValue;
         _hasPendingOutput = false;
         _pendingChannel = -1;
         _pendingPurpose = default;
@@ -96,6 +101,11 @@ internal sealed class LightweightSpriteDma
         if (wasEnabled == enabled)
         {
             return;
+        }
+        if (enabled)
+        {
+            // The sprite decision precedes the DMA enable used for bus allocation.
+            _enableOverlapInputCycle = cycle + 2 * LightweightClock.CpuCyclesPerColorClock;
         }
         RescheduleAfterWrite(cycle, machine, enabled);
     }
@@ -198,6 +208,17 @@ internal sealed class LightweightSpriteDma
         => _hasPendingOutput && _pendingOutputCycle == cycle ||
             LastOutputCycle == cycle;
 
+    internal void ResolveAreaBlitterCollision(long cycle, short modulo, bool descending)
+    {
+        if (cycle == _unallocatedOutputCycle)
+        {
+            // The area blitter retains its own address and drives its modulo
+            // onto the selected sprite pointer without a sprite transfer.
+            var evenModulo = modulo & ~1;
+            _pointers[_unallocatedChannel] = MaskAddress(unchecked((uint)(descending ? -evenModulo : evenModulo)));
+        }
+    }
+
     internal uint GetPointer(int channel)
         => (uint)channel < ChannelCount ? _pointers[channel] : 0;
 
@@ -253,6 +274,15 @@ internal sealed class LightweightSpriteDma
         var outputCycle = cycle + LightweightClock.CpuCyclesPerColorClock;
         if (!machine.CanSpriteOwnOutputSlot(outputCycle))
         {
+            return;
+        }
+
+        if (cycle == _enableOverlapInputCycle)
+        {
+            // Keep the register selection available to a blitter conflict, but
+            // leave the Chip RAM slot available to other bus owners.
+            _unallocatedOutputCycle = outputCycle;
+            _unallocatedChannel = channel;
             return;
         }
 
