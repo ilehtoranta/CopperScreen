@@ -808,10 +808,9 @@ internal sealed class LightweightBlitter
         // With all channels off, each horizontal count still clocks two
         // internal phases. The row update falls on the first of the last pair.
         _phaseCount = _wideLineWithoutChannels ? 2 * _widthWords : _useB ? 6 : 4;
-        // Ordinary OCS and Alice lines read C five CCKs after BLTSIZE and
+        // Ordinary OCS, ECS, and Alice lines read C five CCKs after BLTSIZE and
         // write D two CCKs later. Texture DMA uses its own startup sequence.
-        var ordinaryAliceLine = _alice && _widthWords == 2 && _useC && !_useB;
-        _startupRemaining = _useB || (ecsAgnus && !ordinaryAliceLine) ? 4 : 3;
+        _startupRemaining = _useB || (ecsAgnus && (_widthWords != 2 || !_useC)) ? 4 : 3;
         PrepareLinePixel();
     }
 

@@ -2390,6 +2390,34 @@ public sealed class LightweightBlitterTests
         Assert.Equal(0x8000, machine.ReadChipWordDma(DestinationD));
     }
 
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8372A, 512 * 1024)]
+    [InlineData(LightweightAgnusModel.Mos8375Pal2M, 2 * 1024 * 1024)]
+    public void EcsLineWithoutBReadsCOnTheFifthClockAndWritesDOnTheSeventh(
+        LightweightAgnusModel agnus, int chipRamBytes)
+    {
+        using var machine = new LightweightA500Machine(new()
+        {
+            AgnusModel = agnus,
+            ChipRamBytes = chipRamBytes,
+            SlowRamBytes = 0
+        });
+        ConfigureLine(machine, DestinationD, rowStride: 0x20, bltcon1: 0x0001);
+        EnableBlitter(machine, nasty: true);
+        var start = StartBlit(machine, 0x0042);
+        const int cck = LightweightClock.CpuCyclesPerColorClock;
+
+        machine.AdvanceHardwareTo(start + 4 * cck);
+        Assert.Equal(long.MinValue, machine.BlitterLastOutputCycle);
+        machine.AdvanceHardwareTo(start + 5 * cck);
+        Assert.Equal(machine.Cycle, machine.BlitterLastOutputCycle);
+        machine.AdvanceHardwareTo(start + 6 * cck);
+        Assert.Equal(0, machine.ReadChipWordDma(DestinationD));
+        machine.AdvanceHardwareTo(start + 7 * cck);
+        Assert.Equal(machine.Cycle, machine.BlitterLastOutputCycle);
+        Assert.Equal(0x8000, machine.ReadChipWordDma(DestinationD));
+    }
+
     [Fact]
     public void LineStartupWaitsForMandatoryRefresh()
     {
