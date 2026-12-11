@@ -30,6 +30,38 @@ public sealed class LightweightAgnusMemoryTests
     public void IncompatibleChipAndSlowBanksAreRejected(LightweightAgnusModel model, int chip, int slow)
         => Assert.Throws<ArgumentException>(() => Machine(model, chip, slow));
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AgaChipRamStartsWithAlternatingDramRowsAndRetainsWritesAcrossReset(bool cd32)
+    {
+        using var machine = new LightweightA500Machine(cd32
+            ? LightweightA500Configuration.CreateCd32(LightweightCd32Region.Pal)
+            : new LightweightA500Configuration
+            {
+                AgnusModel = LightweightAgnusModel.Mos8374Alice,
+                DeniseModel = LightweightDeniseModel.Lisa4203,
+                CpuModel = M68kCpuModel.M68EC020,
+                ChipRamBytes = 2 * 1024 * 1024,
+                SlowRamBytes = 0
+            });
+
+        Assert.Equal(0x0000, machine.ReadChipWordDma(0x000008));
+        Assert.Equal(0xFFFF, machine.ReadChipWordDma(0x000010));
+        Assert.Equal(0xFFFF, machine.ReadChipWordDma(0x000016));
+        Assert.Equal(0x0000, machine.ReadChipWordDma(0x000018));
+        Assert.Equal(0x0000, machine.ReadChipWordDma(0x0007FE));
+        Assert.Equal(0x0000, machine.ReadChipWordDma(0x000800));
+        Assert.Equal(0xFFFF, machine.ReadChipWordDma(0x000808));
+        Assert.Equal(0xFFFF, machine.ReadChipWordDma(0x001004));
+        Assert.Equal(0xFFFF, machine.ReadChipWordDma(0x1FFFFE));
+
+        machine.WriteChipWordDma(0x000808, 0x1234);
+        machine.Reset();
+        Assert.Equal(0x1234, machine.ReadChipWordDma(0x000808));
+        Assert.Equal(0xFFFF, machine.ReadChipWordDma(0x00080A));
+    }
+
     // Commodore HRM appendix C: VPOSR identification is $00 for PAL OCS,
     // $20 for PAL ECS. LOF and the beam-position bits are separate fields.
     [Theory]

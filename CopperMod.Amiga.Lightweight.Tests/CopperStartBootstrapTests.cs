@@ -110,6 +110,7 @@ public sealed class CopperStartBootstrapTests
             for (var i = 0; i < fallback.Length; i++) machine.WriteChipWordDma(0x790 + (uint)i * 2, fallback[i]);
             Long(machine, 0x760, 0x43534231); Long(machine, 0x764, 1);
             Long(machine, 0x768, 0x12345678 + attempt); Long(machine, 0x76C, 1);
+            Long(machine, 0x770, 0); Long(machine, 0x778, 0);
             machine.Cpu.D[0] = 0x43534231; machine.Cpu.D[1] = 1; machine.Cpu.A[0] = 0x760;
             machine.ExecuteFrame();
             Assert.True(machine.Cpu.Stopped); Assert.False(machine.Cpu.Halted);

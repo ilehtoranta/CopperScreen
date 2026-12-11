@@ -195,6 +195,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             throw new ArgumentException("The lightweight A500 output supports 48 kHz stereo PCM.", nameof(configuration));
 
         _chipRam = new byte[_configuration.ChipRamBytes];
+        if (IsAga) InitializeAgaChipRam(_chipRam);
         _slowRam = new byte[_configuration.SlowRamBytes];
         if (_configuration.FastRamBytes != 0) _fastRam = new(_configuration.FastRamBytes);
         _video = new LightweightVideo(_configuration);
@@ -2987,6 +2988,22 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
 
     private uint ReadLongRaw(uint address)
         => ((uint)ReadWordRaw(address) << 16) | ReadWordRaw(address + 2);
+
+    private static void InitializeAgaChipRam(Span<byte> ram)
+    {
+        // The AGA startup pattern alternates eight-byte stripes and
+        // reverses their polarity at each 2 KiB boundary.
+        const int rowSize = 2048;
+        const int stripeSize = 8;
+        for (var rowStart = 0; rowStart < ram.Length; rowStart += rowSize)
+        {
+            var firstStripe = rowStart + ((rowStart & rowSize) == 0 ? 0 : stripeSize);
+            for (var offset = firstStripe; offset < rowStart + rowSize; offset += 2 * stripeSize)
+            {
+                ram.Slice(offset, stripeSize).Fill(byte.MaxValue);
+            }
+        }
+    }
 
     private void InstallResetLoop()
     {

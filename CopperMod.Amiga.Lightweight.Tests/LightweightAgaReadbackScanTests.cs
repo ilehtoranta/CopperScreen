@@ -274,17 +274,23 @@ public sealed class LightweightAgaReadbackScanTests
     public void ScanDoubledSpritesReuseDataAndSkipOnlyFlaggedDataDma(int mode, int start, bool flag)
     {
         using var m = Create(); var bytes = mode == 0 ? 2 : mode == 3 ? 8 : 4;
-        // Null streams prevent reset-vector data from arming the other channels.
+        // Seed the null descriptor shared by the unused channels.
+        m.WriteChipWordDma(0x60000, 0);
+        m.WriteChipWordDma(0x60000u + (uint)bytes, 0);
         for (var s = 0; s < 8; s++) { Write(m, (ushort)(0x120+s*4), 6); Write(m, (ushort)(0x122+s*4), 0); }
         Write(m, 0x106, 0xC42); Write(m, 0x100, 1); Write(m, 0x182, 0xF00); Write(m, 0x184, 0x0F0);
         Write(m, 0x10C, 0); Write(m, 0x1FC, (ushort)(0x8000 | mode << 2));
         m.WriteChipWordDma(0x50000, (ushort)(start << 8 | 0x40 | (flag ? 0x80 : 0)));
         m.WriteChipWordDma(0x50000u+(uint)bytes, (ushort)((start+4) << 8 | 1));
-        for (var row = 0; row < (flag ? 2 : 4); row++) for (var b = 0; b < bytes; b += 2)
+        var dataRows = flag ? 2 : 4;
+        for (var row = 0; row < dataRows; row++) for (var b = 0; b < bytes; b += 2)
         {
             m.WriteChipWordDma(0x50000u+(uint)(bytes*(2+row*2)+b), (ushort)(row % 2 == 0 ? 0xFFFF : 0));
             m.WriteChipWordDma(0x50000u+(uint)(bytes*(3+row*2)+b), (ushort)(row % 2 == 1 ? 0xFFFF : 0));
         }
+        var terminator = 0x50000u + (uint)(bytes * (2 + dataRows * 2));
+        m.WriteChipWordDma(terminator, 0);
+        m.WriteChipWordDma(terminator + (uint)bytes, 0);
         Write(m, 0x120, 5); Write(m, 0x122, 0); Write(m, 0x096, 0x8220);
         for (var row = 0; row < 4; row++)
         {

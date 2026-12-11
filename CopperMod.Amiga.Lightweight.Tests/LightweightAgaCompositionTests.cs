@@ -19,7 +19,8 @@ public sealed class LightweightAgaCompositionTests
         for (var p = 0; p < 8; p++)
         {
             var address = 0x20000u + (uint)p * 0x4000;
-            for (var i = 0; i < codes.Length; i += 16)
+            // Pad the first two display rows with COLOR00 around the supplied pixels.
+            for (var i = 0; i < Math.Max(codes.Length, 2 * 320); i += 16)
             {
                 ushort word = 0;
                 for (var b = 0; b < 16 && i + b < codes.Length; b++)

@@ -28,10 +28,15 @@ public sealed class LightweightAgaSpriteTests
         Write(m, 0x08E, 0x2C81); Write(m, 0x090, 0x2CC1);
         Write(m, 0x092, 0x38); Write(m, 0x094, 0xD0); Write(m, 0x104, 0x24);
         Write(m, 0x1FC, 3);
-        // Unused channels must fetch a null stream, rather than the machine's
-        // reset vectors (whose low SP word can otherwise set the pair ATT bit).
+        // Give unused channels null descriptors at every tested DMA width.
+        const uint nullSpriteAddress = 0x60000;
+        for (uint offset = 0; offset < 128; offset += 2)
+            m.WriteChipWordDma(nullSpriteAddress + offset, 0);
         for (var sprite = 0; sprite < 8; sprite++)
-        { Write(m, (ushort)(0x120 + sprite*4), 6); Write(m, (ushort)(0x122 + sprite*4), 0); }
+        {
+            Write(m, (ushort)(0x120 + sprite * 4), (ushort)(nullSpriteAddress >> 16));
+            Write(m, (ushort)(0x122 + sprite * 4), (ushort)0);
+        }
         Write(m, 0x100, (ushort)(0x0211 | (resolution == 2 ? 0x8000 : resolution == 4 ? 0x40 : 0)));
         return m;
     }

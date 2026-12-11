@@ -436,6 +436,8 @@ public sealed class LightweightBlitterTests
         ushort controlRegister, ushort controlValue, ushort lastWord)
     {
         using var machine = CreateAgaMachine();
+        machine.WriteChipWordDma(SourceA, 0);
+        machine.WriteChipWordDma(SourceA + 2, 0);
         machine.WriteChipWordDma(SourceA + 4, 1);
         ConfigureArea(machine, 0x09F0, 0x0012);
         WritePointer(machine, LightweightRegisters.Bltapth, SourceA + 4);
@@ -2372,6 +2374,7 @@ public sealed class LightweightBlitterTests
     public void AliceLineReadsCOnTheFifthClockAndLeavesTheNextSlotForTheCpu(bool nasty)
     {
         using var machine = CreateAgaMachine();
+        machine.WriteChipWordDma(DestinationD, 0);
         ConfigureLine(machine, DestinationD, rowStride: 0x20, bltcon1: 0x0001);
         EnableBlitter(machine, nasty);
         var start = StartBlit(machine, 0x0042);

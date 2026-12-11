@@ -558,6 +558,8 @@ public sealed class LightweightCd32Tests
         try
         {
             using var machine = Create(fastRamBytes);
+            machine.WriteChipWordDma(0x2F010, 0);
+            machine.WriteChipWordDma(0x20010, 0);
             machine.MountCd32Image(path);
             var cd = new AkikoRegisters(machine);
             cd.Advance(454);
@@ -619,6 +621,7 @@ public sealed class LightweightCd32Tests
         try
         {
             using var machine = Create();
+            machine.WriteChipWordDma(subcodeTrailer, 0);
             machine.MountCd32Image(path);
             var cd = new AkikoRegisters(machine);
             cd.Advance(LightweightClock.CpuCyclesPerLine);
