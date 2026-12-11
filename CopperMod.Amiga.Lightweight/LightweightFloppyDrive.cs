@@ -35,6 +35,9 @@ internal sealed class LightweightFloppyDrive
     // The opt-in model uses the reference's 512-line spread around the stock midpoint.
     private const int MinimumSpinUpLines = 18 * 312;
     internal const long MotorSpinUpCycles = (MinimumSpinUpLines + 256L) * LightweightClock.CpuCyclesPerLine;
+    // WinUAE-compatible internal DD READY output propagation on motor-off.
+    private const int MotorOffReadyHoldCycles = 30 * LightweightClock.CpuCyclesPerColorClock;
+    private long _motorOffReadyUntil;
     private byte[]? _image;
     private byte[][]? _tracks;
     private int[]? _trackLengths;
@@ -104,6 +107,7 @@ internal sealed class LightweightFloppyDrive
         Array.Clear(_dirtyTracks);
         IsDirty = false;
         _writeTrack = -1;
+        _motorOffReadyUntil = 0;
         DiskChanged = true;
     }
 
@@ -142,6 +146,7 @@ internal sealed class LightweightFloppyDrive
         Array.Clear(_dirtyTracks);
         IsDirty = false;
         _writeTrack = -1;
+        _motorOffReadyUntil = 0;
         DiskChanged = true;
     }
 
@@ -158,6 +163,7 @@ internal sealed class LightweightFloppyDrive
         Format = LightweightFloppyFormat.None;
         IsDirty = false;
         _writeTrack = -1;
+        _motorOffReadyUntil = 0;
         DiskChanged = true;
     }
 
@@ -181,6 +187,7 @@ internal sealed class LightweightFloppyDrive
         if (!warmCycle.HasValue || !Mounted)
             _parkedRevolutionCcks = GetInitialSpindlePhase();
         MotorOn = false;
+        _motorOffReadyUntil = 0;
         ReadyCycle = long.MaxValue;
         NextBitCycle = long.MaxValue;
         _parkedRevolutionCcks = Math.Min(_parkedRevolutionCcks, TrackRevolutionCcks - 1);
@@ -217,6 +224,9 @@ internal sealed class LightweightFloppyDrive
             {
                 if (!motor && NextBitCycle != long.MaxValue)
                     _parkedRevolutionCcks = ElapsedRevolutionCcks(cycle);
+                // Keep the ready input alone; disk bit delivery stops with the motor.
+                _motorOffReadyUntil = !motor && _selectMask == 8 && !_highDensityDrive &&
+                    Mounted && cycle >= ReadyCycle ? cycle + MotorOffReadyHoldCycles : 0;
                 MotorOn = motor;
                 ReadyCycle = motor && Mounted ? cycle + GetMotorReadyDelay() : long.MaxValue;
             }
@@ -232,7 +242,7 @@ internal sealed class LightweightFloppyDrive
         if (DiskChanged) pins &= ~0x04;
         if (Mounted && WriteProtected) pins &= ~0x08;
         if (Cylinder == 0) pins &= ~0x10;
-        if (Mounted && MotorOn && cycle >= ReadyCycle) pins &= ~0x20;
+        if (Mounted && (MotorOn ? cycle >= ReadyCycle : cycle < _motorOffReadyUntil)) pins &= ~0x20;
         // A capable drive reports HD only with HD media inserted. The
         // original internal DD drive has no serial-ID circuit.
         if (!MotorOn && (_highDensityDrive || _selectMask != 8))

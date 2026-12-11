@@ -52,6 +52,62 @@ public sealed class LightweightFloppyDriveTests
         Assert.Equal(0, drive.ReadInputPins(ready + 2) & 0x20);
     }
 
+    [Fact]
+    public void InternalDdReadyOutlastsMotorOffWithoutContinuingDiskRotation()
+    {
+        var drive = MountedDrive();
+        drive.WriteControlPins(0x77, 100);
+        Assert.True(drive.UpdateRotation(100, mediaChanged: false));
+        var stop = drive.ReadyCycle + 10;
+        Assert.Equal(0, drive.ReadInputPins(stop - 1) & 0x20);
+
+        drive.WriteControlPins(0xFF, stop - 2);
+        drive.WriteControlPins(0xF7, stop);
+        Assert.False(drive.MotorOn);
+        Assert.False(drive.UpdateRotation(stop, mediaChanged: false));
+        Assert.Equal(long.MaxValue, drive.NextBitCycle);
+        Assert.Equal(0, drive.ReadInputPins(stop) & 0x20);
+
+        drive.WriteControlPins(0xFF, stop + 10);
+        Assert.NotEqual(0, drive.ReadInputPins(stop + 10) & 0x20);
+        drive.WriteControlPins(0xF7, stop + 20);
+        Assert.Equal(0, drive.ReadInputPins(stop + 59) & 0x20);
+        Assert.NotEqual(0, drive.ReadInputPins(stop + 60) & 0x20);
+    }
+
+    [Fact]
+    public void InternalDdMotorOffDoesNotAssertReadyBeforeSpinUp()
+    {
+        var drive = MountedDrive();
+        drive.WriteControlPins(0x77, 100);
+        drive.WriteControlPins(0xFF, 110);
+        drive.WriteControlPins(0xF7, 120);
+        Assert.False(drive.MotorOn);
+        Assert.NotEqual(0, drive.ReadInputPins(120) & 0x20);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InternalDdReadyHoldClearsOnResetOrMediaChange(bool reset)
+    {
+        var drive = MountedDrive();
+        drive.WriteControlPins(0x77, 100);
+        var stop = drive.ReadyCycle + 10;
+        drive.WriteControlPins(0xFF, stop - 2);
+        drive.WriteControlPins(0xF7, stop);
+        Assert.Equal(0, drive.ReadInputPins(stop) & 0x20);
+        if (reset) drive.ResetControl(stop + 1);
+        else
+        {
+            drive.Eject();
+            drive.Mount(new byte[LightweightFloppyDrive.StandardAdfBytes]);
+            drive.WriteControlPins(0xFF, stop + 1);
+        }
+        drive.WriteControlPins(0xF7, stop + 2);
+        Assert.NotEqual(0, drive.ReadInputPins(stop + 2) & 0x20);
+    }
+
     [Theory]
     [InlineData(false, null)]
     [InlineData(true, null)]
