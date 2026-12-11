@@ -1363,15 +1363,19 @@ internal sealed class LightweightBlitter
                     break;
                 }
                 case AreaChannel.C:
-                    _dataC = machine.ReadChipWordBus(address);
-                    machine.SetBlitterDataFromDma(
-                        LightweightRegisters.Bltcdat,
-                        _dataC);
+                    // The slot still advances the line shifters. A sprite
+                    // selection on the enable edge leaves the C latch held.
+                    if (!machine.HasUnallocatedSpriteSelection(cycle))
+                    {
+                        _dataC = machine.ReadChipWordBus(address);
+                        machine.SetBlitterDataFromDma(LightweightRegisters.Bltcdat, _dataC);
+                    }
                     _pendingWriteValue = ComputeLineMinterm(RotateRight(_dataA, _lineBit), _lineIndex);
                     if (_pendingWriteValue != 0) _zero = false;
                     break;
                 case AreaChannel.D:
-                    if (!_disableOutput) machine.WriteChipWordBus(address, writeValue);
+                    if (!_disableOutput && !machine.HasUnallocatedSpriteSelection(cycle))
+                        machine.WriteChipWordBus(address, writeValue);
                     _lineLastDrawnY = _lineY;
                     break;
             }

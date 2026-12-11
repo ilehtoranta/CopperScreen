@@ -208,9 +208,11 @@ internal sealed class LightweightSpriteDma
         => _hasPendingOutput && _pendingOutputCycle == cycle ||
             LastOutputCycle == cycle;
 
+    internal bool HasUnallocatedSelection(long cycle) => cycle == _unallocatedOutputCycle;
+
     internal void ResolveAreaBlitterCollision(long cycle, short modulo, bool descending)
     {
-        if (cycle == _unallocatedOutputCycle)
+        if (HasUnallocatedSelection(cycle))
         {
             // The area blitter retains its own address and drives its modulo
             // onto the selected sprite pointer without a sprite transfer.

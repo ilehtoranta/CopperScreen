@@ -230,6 +230,58 @@ public sealed class LightweightSpriteDmaTests
         Assert.Equal(spriteFetchAddress + 2, machine.GetLiveSpritePointer(3));
     }
 
+    [Theory]
+    [InlineData(0x1911, 0x191F, 0x0FCA, 0x8000, 0x034046, 0x6222)]
+    [InlineData(0x1911, 0x191F, 0x0FCA, 0x8020, 0x034046, 0x5111)]
+    [InlineData(0x18C3, 0x191D, 0x0BCA, 0x8000, 0x03405C, 0x0008)]
+    [InlineData(0x18C3, 0x191D, 0x0BCA, 0x8020, 0x03405C, 0x0000)]
+    public void OcsSpriteEnableOverlapSuppressesTheLineBlitterRamTransfer(
+        ushort blitterStart, ushort spriteEnable, ushort bltcon0, ushort dmacon,
+        uint destination, ushort expected)
+    {
+        using var machine = CreateStoppedMachine();
+        const uint copperList = 0x30200;
+        ushort[] copper = [LightweightRegisters.DmaconWrite, 0x0020,
+            blitterStart, 0xFFFE, LightweightRegisters.Bltsize, 0x0802,
+            spriteEnable, 0xFFFE, LightweightRegisters.DmaconWrite, dmacon,
+            LightweightRegisters.DmaconWrite, 0x0020, 0xFFFF, 0xFFFE];
+        for (var word = 0; word < copper.Length; word++)
+            SeedWord(machine, copperList + (uint)(word * 2), copper[word]);
+
+        SeedWord(machine, 0x34044, 0x1111);
+        SeedWord(machine, 0x34046, 0x2222);
+        SeedWord(machine, 0x35000, 0xFFFF);
+        WriteRegister(machine, LightweightRegisters.Copcon, 2, 0);
+        WriteRegister(machine, LightweightRegisters.Bltcon0, bltcon0, 0);
+        WriteRegister(machine, LightweightRegisters.Bltcon1, 0x0011, 0);
+        WriteRegister(machine, LightweightRegisters.Bltafwm, 0xFFFF, 0);
+        WriteRegister(machine, LightweightRegisters.Bltalwm, 0xFFFF, 0);
+        WriteRegister(machine, LightweightRegisters.Bltcpth, 3, 0);
+        WriteRegister(machine, LightweightRegisters.Bltcpth + 2, 0x4000, 0);
+        WriteRegister(machine, LightweightRegisters.Bltbpth, 3, 0);
+        WriteRegister(machine, LightweightRegisters.Bltbpth + 2, 0x5000, 0);
+        WriteRegister(machine, LightweightRegisters.Bltdpth, 3, 0);
+        WriteRegister(machine, LightweightRegisters.Bltdpth + 2, 0x4000, 0);
+        WriteRegister(machine, LightweightRegisters.Bltcmod, 2, 0);
+        WriteRegister(machine, LightweightRegisters.Bltdmod, 2, 0);
+        WriteRegister(machine, LightweightRegisters.Bltbdat, 0xFFFF, 0);
+        WriteRegister(machine, LightweightRegisters.Bltadat, 0x8000, 0);
+
+        // Run the list once at line 100, as in the boot fixture. Its second
+        // run draws at the programmed raster and starts with the advanced pointers.
+        var start = At(100, 35);
+        machine.AdvanceHardwareTo(start);
+        WriteRegister(machine, LightweightRegisters.Cop1lch, (ushort)(copperList >> 16), start);
+        WriteRegister(machine, LightweightRegisters.Cop1lcl, (ushort)(copperList & 0xFFFF), start);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, 0x86C0, start);
+        WriteRegister(machine, LightweightRegisters.Copjmp1, 0, start);
+
+        machine.AdvanceHardwareTo(At(312 + 82, 0));
+
+        Assert.False(machine.BlitterBusy);
+        Assert.Equal(expected, machine.ReadChipWordDma(destination));
+    }
+
     [Fact]
     public void BlankEndDeadlineFollowsMixedFieldLengthsAndReset()
     {

@@ -1275,6 +1275,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     internal void ResolveAreaBlitterSpriteCollision(long cycle, short modulo, bool descending)
         => _spriteDma.ResolveAreaBlitterCollision(cycle, modulo, descending);
 
+    internal bool HasUnallocatedSpriteSelection(long cycle)
+        => _spriteDma.HasUnallocatedSelection(cycle);
+
     [System.Runtime.CompilerServices.MethodImpl(
         System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal bool IsHigherPriorityOutputOwned(long outputCycle)
