@@ -440,10 +440,12 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         ThrowIfDisposed();
         _autoconfig?.ResetConfiguration();
         _hdf?.Reset();
-        // The 8371 and 8372A start a PAL ROM boot with LOF clear.
-        // ROM-free workloads retain their fixed long-field timing.
+        // The 8371, 8372A and NTSC CD32 start ROM boots with LOF clear.
+        // The 262-line NTSC field keeps the 227/228 CCK alternation aligned
+        // across the field boundary.
         var startsWithShortField = _romLoaded &&
-            AgnusModel is (LightweightAgnusModel.Mos8371 or LightweightAgnusModel.Mos8372A);
+            (AgnusModel is LightweightAgnusModel.Mos8371 or LightweightAgnusModel.Mos8372A ||
+             Cd32Region == LightweightCd32Region.Ntsc);
         _clock.Reset(longField: !startsWithShortField);
         _adaptiveCpuClockMultiplier = 0;
         _adaptiveCpuCycleOffset = 0;

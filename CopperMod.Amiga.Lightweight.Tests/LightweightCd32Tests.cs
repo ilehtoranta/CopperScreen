@@ -34,6 +34,35 @@ public sealed class LightweightCd32Tests
     }
 
     [Fact]
+    public void NtscRomResetKeepsTheLongLineOnTheSameRasterAcrossFields()
+    {
+        using var machine = new LightweightA500Machine(
+            LightweightA500Configuration.CreateCd32(LightweightCd32Region.Ntsc));
+        var kickstart = new byte[512 * 1024];
+        BinaryPrimitives.WriteUInt32BigEndian(kickstart, 0x001FF000);
+        BinaryPrimitives.WriteUInt32BigEndian(kickstart.AsSpan(4), 0x00F80008);
+        machine.LoadCd32RomBanks(kickstart, new byte[kickstart.Length]);
+
+        const int twoLineCycles = (227 + 228) * LightweightClock.CpuCyclesPerColorClock;
+        const int shortFieldCycles = 131 * twoLineCycles;
+        machine.AdvanceHardwareTo(shortFieldCycles - LightweightClock.CpuCyclesPerColorClock);
+        Assert.Equal(0, machine.CompletedFrames);
+        Assert.Equal(261, machine.BeamLine);
+        Assert.Equal(227, machine.BeamColorClock);
+
+        machine.AdvanceHardwareTo(shortFieldCycles);
+        Assert.Equal(1, machine.CompletedFrames);
+        Assert.Equal(0, machine.BeamLine);
+        Assert.Equal(227, machine.ColorClocksPerLine);
+        machine.AdvanceHardwareTo(shortFieldCycles + 12 * twoLineCycles);
+        Assert.Equal(24, machine.BeamLine);
+        Assert.Equal(227, machine.ColorClocksPerLine);
+        machine.AdvanceHardwareTo(machine.Cycle + 227 * LightweightClock.CpuCyclesPerColorClock);
+        Assert.Equal(25, machine.BeamLine);
+        Assert.Equal(228, machine.ColorClocksPerLine);
+    }
+
+    [Fact]
     public void BootstrapBanksMirrorAndFirstCiaAWriteReleasesTheOverlay()
     {
         using var machine = Create();
