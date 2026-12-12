@@ -63,9 +63,21 @@ on a write.
 On both PAL and NTSC CD32, the cached six-read EEPROM delay loop takes 120
 motherboard clocks per iteration, matching WinUAE 6.1.0. Some loops with NOPs
 between reads still differ. An odd CIA-B word write of `$DEF0` stores `$F0`
-here and `$FF` in WinUAE. Physical readback is unverified. The Sqrxz boot
-already trails WinUAE at the first Exec vertical blank handler, before the
-EEPROM routine starts.
+here and `$FF` in WinUAE. Physical readback is unverified.
+
+The local Copper68k development package `1.5.35-ec020.1` is required in
+`artifacts/copper68k-feed/` until a published package replaces the pin.
+The [development source](https://github.com/ilehtoranta/Copper68k/commit/c61bb9125f84aeab97de50f917b42e8ef6d53a71)
+is based on 1.5.34. Locked restores require the original package hash.
+It counts the blocking operand read within cached EC020 indirect and
+postincrement CMP.W and MOVE.W timings. The CD32 bridge uses 32-bit port
+timing in the empty expansion window and the gap below Kickstart.
+
+With 40.60 firmware, zeroed NVRAM and normal CD speed, the resident scan
+at `$F80E66` takes six motherboard clocks per word in both regions, matching
+WinUAE 6.1.0. The first sampled Exec vertical blank vector appears at PAL
+field 108 and NTSC field 129 (WinUAE 109 and 129). Repeated compares and
+shifted loop alignment still show instruction pipeline differences.
 
 CopperScreen also accepts a separately supplied, hash-qualified
 [standalone CopperStart ROM](../docs/COPPERSTART_APP.md) on the bounded PAL OCS

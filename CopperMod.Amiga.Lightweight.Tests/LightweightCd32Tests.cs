@@ -62,6 +62,23 @@ public sealed class LightweightCd32Tests
         Assert.Equal(228, machine.ColorClocksPerLine);
     }
 
+    [Theory]
+    [InlineData(0x400000u)]
+    [InlineData(0xF00000u)]
+    public void UnmappedFastPortUsesOneTransferPerAlignedLongword(uint address)
+    {
+        using var machine = Create();
+        var bus = new LightweightAcceleratorBus(machine, machine.CpuModel);
+        long cycle = 20;
+        Assert.Equal(0xFFFF, bus.ReadWord(address, ref cycle, Read));
+        Assert.Equal(22, cycle);
+        bus.WriteLong(address, 0, ref cycle, Write);
+        Assert.Equal(24, cycle);
+        Assert.Equal(uint.MaxValue, bus.ReadLong(address + 1, ref cycle, Read));
+        Assert.Equal(27, cycle);
+        Assert.Equal(cycle, machine.Cycle);
+    }
+
     [Fact]
     public void RomTransfersRoundOncePerOperandAndRespectThePortWidth()
     {
@@ -452,8 +469,9 @@ public sealed class LightweightCd32Tests
     }
 
     [Theory]
-    [InlineData(0x001FFFFDu, 0x1FFFFC, 0xFF112233u, 0x112233FFu, 8)]
-    [InlineData(0x001FFFFFu, 0x1FFFFC, 0xFFFFFF11u, 0x11FFFFFFu, 12)]
+    // One Chip RAM slot with address phase (4), then one empty FAST32 port (2).
+    [InlineData(0x001FFFFDu, 0x1FFFFC, 0xFF112233u, 0x112233FFu, 6)]
+    [InlineData(0x001FFFFFu, 0x1FFFFC, 0xFFFFFF11u, 0x11FFFFFFu, 6)]
     [InlineData(0x00FFFFFFu, 0, 0x223344FFu, 0xFF223344u, 8)]
     public void Ec020LongAccessDecodesEachSideOfChipRamBoundary(uint address, int inspectAt, uint expected, uint readback, int cycles)
     {

@@ -21,9 +21,23 @@ public sealed partial class LightweightA500Machine
     // WinUAE's CD32 maps the two high ROM banks as FAST16. The boot
     // overlay and A8/B0 mirrors use FAST32. Let the normal split path
     // decode each side of a bank boundary, including the 24-bit wrap.
-    internal bool TryTransferCd32Rom(uint address, int size, ref long cycle, bool write, out uint value)
+    internal bool TryTransferCd32FastPort(uint address, int size, ref long cycle, bool write, out uint value)
     {
         value = 0;
+        // Empty CD32 expansion space and the gap below Kickstart use the
+        // default 32-bit port. Keep the existing undriven data value and let
+        // the normal decoder handle fitted expansion RAM and boundary splits.
+        if ((address is >= 0xF00000 and < RomBase && address + size <= RomBase) ||
+            (address is >= 0x200000 and < 0xA00000 && address + size <= 0xA00000 && _fastRam is null))
+        {
+            long startCycle = Math.Max(cycle, Cycle);
+            cycle = startCycle + 2;
+            AdvanceHardwareTo(cycle);
+            if ((address & 3) + size > 4)
+                AdvanceHardwareTo(++cycle);
+            if (!write) value = uint.MaxValue >> (32 - size * 8);
+            return true;
+        }
         if ((address < KickstartAlias && !_overlayEnabled) ||
             !TryGetRomRange(address, size, out var rom, out var offset))
             return false;
