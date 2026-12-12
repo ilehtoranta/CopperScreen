@@ -18,6 +18,39 @@ public sealed partial class LightweightA500Machine
     public LightweightCd32Region? Cd32Region => _configuration.Cd32Region;
     public int MotherboardClockHz { get; }
 
+    // WinUAE's CD32 maps the two high ROM banks as FAST16. The boot
+    // overlay and A8/B0 mirrors use FAST32. Let the normal split path
+    // decode each side of a bank boundary, including the 24-bit wrap.
+    internal bool TryTransferCd32Rom(uint address, int size, ref long cycle, bool write, out uint value)
+    {
+        value = 0;
+        if ((address < KickstartAlias && !_overlayEnabled) ||
+            !TryGetRomRange(address, size, out var rom, out var offset))
+            return false;
+
+        // Three native clocks per port access, two per motherboard clock.
+        // Round the cumulative deadline, so a pair of words costs three
+        // motherboard clocks. Writes still occupy the read-only port.
+        int width = address >= ExtensionRomBase ? 2 : 4;
+        long start = Math.Max(cycle, Cycle);
+        int nativeClocks = 0;
+        while (size > 0)
+        {
+            int bytes = Math.Min(size, width - (offset & (width - 1)));
+            nativeClocks += 3;
+            cycle = start + (nativeClocks + 1) / 2;
+            AdvanceHardwareTo(cycle);
+            if (!write)
+            {
+                for (int lane = 0; lane < bytes; lane++)
+                    value = (value << 8) | rom[offset + lane];
+            }
+            offset += bytes;
+            size -= bytes;
+        }
+        return true;
+    }
+
     private static void ValidateCd32Configuration(LightweightA500Configuration configuration)
     {
         if (configuration.Cd32Region is not { } region) return;

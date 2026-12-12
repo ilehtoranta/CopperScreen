@@ -63,6 +63,51 @@ public sealed class LightweightCd32Tests
     }
 
     [Fact]
+    public void RomTransfersRoundOncePerOperandAndRespectThePortWidth()
+    {
+        using var machine = Create();
+        var reset = new byte[512 * 1024];
+        var extension = new byte[reset.Length];
+        BinaryPrimitives.WriteUInt32BigEndian(reset, 0x001FF000);
+        BinaryPrimitives.WriteUInt32BigEndian(reset.AsSpan(4), 0x00F80100);
+        BinaryPrimitives.WriteUInt32BigEndian(reset.AsSpan(0x100), 0x12345678);
+        BinaryPrimitives.WriteUInt32BigEndian(extension.AsSpan(0x100), 0x89ABCDEF);
+        BinaryPrimitives.WriteUInt16BigEndian(reset.AsSpan(reset.Length - 2), 0xFACE);
+        machine.LoadCd32RomBanks(reset, extension);
+        var bus = new LightweightAcceleratorBus(machine, M68kCpuModel.M68EC020);
+        long cycle = 20;
+        Assert.Equal(0x12345678u, bus.ReadLong(0xF80100, ref cycle, M68kBusAccessKind.CpuInstructionFetch));
+        Assert.Equal(23, cycle);
+        Assert.Equal(0x89ABCDEFu, bus.ReadLong(0xE00100, ref cycle, Read));
+        Assert.Equal(26, cycle);
+        Assert.Equal(0xABCD, bus.ReadWord(0xE00101, ref cycle, Read));
+        Assert.Equal(29, cycle);
+        Assert.Equal(0x34567800u, bus.ReadLong(0xF80101, ref cycle, Read));
+        Assert.Equal(34, cycle);
+        Assert.Equal(0x34, bus.ReadByte(0xF80101, ref cycle, Read));
+        Assert.Equal(36, cycle);
+        bus.WriteLong(0xF80100, 0, ref cycle, Write);
+        Assert.Equal(39, cycle);
+        Assert.Equal(0x1234, bus.ReadWord(0xF80100, ref cycle, Read));
+        Assert.Equal(41, cycle);
+        Assert.Equal(0x12345678u, bus.ReadLong(0xA80100, ref cycle, Read));
+        Assert.Equal(0x89ABCDEFu, bus.ReadLong(0xB00100, ref cycle, Read));
+        Assert.Equal(0x12345678u, bus.ReadLong(0x000100, ref cycle, Read));
+        Assert.Equal(47, cycle);
+        Assert.Equal(0xFACE001Fu, bus.ReadLong(0xFFFFFE, ref cycle, Read));
+        Assert.Equal(51, cycle);
+        Assert.Equal(0x00FACE00u, bus.ReadLong(0xFFFFFD, ref cycle, Read));
+        Assert.Equal(56, cycle);
+        Assert.Equal(0xCE001FF0u, bus.ReadLong(0xFFFFFF, ref cycle, Read));
+        Assert.Equal(60, cycle);
+        Assert.Equal(cycle, machine.Cycle);
+        bus.WriteByte(0xBFE001, 2, ref cycle, Write);
+        Assert.False(machine.RomOverlayEnabled);
+        bus.WriteLong(0x000100, 0xCAFEBABE, ref cycle, Write);
+        Assert.Equal(0xCAFEBABEu, bus.ReadLong(0x000100, ref cycle, Read));
+    }
+
+    [Fact]
     public void BootstrapBanksMirrorAndFirstCiaAWriteReleasesTheOverlay()
     {
         using var machine = Create();

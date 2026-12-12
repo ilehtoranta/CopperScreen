@@ -10,6 +10,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     : IM68EC020WrappingBus, IM68kCodeReader, IM68kJitBus, IM68kStablePhysicalAddressMap, IM68kFixedPhysicalAddressMap
 {
     private readonly uint _addressMask = model == M68kCpuModel.M68EC020 ? 0x00FF_FFFFu : uint.MaxValue;
+    private readonly bool _cd32 = machine.Cd32Region.HasValue;
     private readonly bool _supportsUnalignedLanes = model is not (M68kCpuModel.M68040 or M68kCpuModel.M68060);
     public bool WrapsM68EC020Operands => _addressMask == 0x00FF_FFFFu;
     protected LightweightA500Machine Machine => machine;
@@ -48,6 +49,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     public byte ReadByte(uint address, ref long cycle, M68kBusAccessKind kind)
     {
         address &= _addressMask;
+        if (_cd32 && machine.TryTransferCd32Rom(address, 1, ref cycle, false, out var rom)) return (byte)rom;
         BeginTransfer(ref cycle);
         var requested = cycle;
         var result = address <= 0x00FF_FFFF ? machine.ReadByte(address, ref cycle, kind) : machine.ReadExpansionByte(address);
@@ -58,6 +60,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     public ushort ReadWord(uint address, ref long cycle, M68kBusAccessKind kind)
     {
         address &= _addressMask;
+        if (_cd32 && machine.TryTransferCd32Rom(address, 2, ref cycle, false, out var rom)) return (ushort)rom;
         if ((address & 1) != 0)
         {
             if (_supportsUnalignedLanes && (address & 3) == 1 && machine.HasAgaLongBus(address & ~3u))
@@ -76,6 +79,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     public uint ReadLong(uint address, ref long cycle, M68kBusAccessKind kind)
     {
         address &= _addressMask;
+        if (_cd32 && machine.TryTransferCd32Rom(address, 4, ref cycle, false, out var rom)) return rom;
         if ((address & 3) == 0 && machine.HasAgaLongBus(address))
             return ReadWideLanes(address, 4, ref cycle);
         if ((address & 1) == 0)
@@ -91,6 +95,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     private uint ReadThreeBytes(uint address, ref long cycle, M68kBusAccessKind kind)
     {
         address &= _addressMask;
+        if (_cd32 && machine.TryTransferCd32Rom(address, 3, ref cycle, false, out var rom)) return rom;
         if (_supportsUnalignedLanes && machine.HasAgaLongBus(address & ~3u))
             return ReadWideLanes(address, 3, ref cycle);
         if ((address & 1) == 0)
@@ -110,6 +115,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     public void WriteByte(uint address, byte value, ref long cycle, M68kBusAccessKind kind)
     {
         address &= _addressMask;
+        if (_cd32 && machine.TryTransferCd32Rom(address, 1, ref cycle, true, out _)) return;
         BeginTransfer(ref cycle);
         var requested = cycle;
         if (address <= 0x00FF_FFFF) machine.WriteByte(address, value, ref cycle, kind);
@@ -120,6 +126,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     public void WriteWord(uint address, ushort value, ref long cycle, M68kBusAccessKind kind)
     {
         address &= _addressMask;
+        if (_cd32 && machine.TryTransferCd32Rom(address, 2, ref cycle, true, out _)) return;
         if ((address & 1) != 0)
         {
             if (_supportsUnalignedLanes && (address & 3) == 1 && machine.HasAgaLongBus(address & ~3u))
@@ -141,6 +148,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
 
     public void WriteLong(uint address, uint value, ref long cycle, M68kBusAccessKind kind)
     {
+        if (_cd32 && machine.TryTransferCd32Rom(address & _addressMask, 4, ref cycle, true, out _)) return;
         if ((address & 3) == 0 && machine.HasAgaLongBus(address & _addressMask))
         {
             WriteWideLanes(address & _addressMask, value, 4, ref cycle);
@@ -169,6 +177,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     private void WriteThreeBytes(uint address, uint value, ref long cycle, M68kBusAccessKind kind)
     {
         address &= _addressMask;
+        if (_cd32 && machine.TryTransferCd32Rom(address, 3, ref cycle, true, out _)) return;
         if (_supportsUnalignedLanes && machine.HasAgaLongBus(address & ~3u))
         {
             WriteWideLanes(address, value, 3, ref cycle);
