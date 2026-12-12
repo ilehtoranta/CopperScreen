@@ -97,6 +97,21 @@ public sealed class LightweightAgnusMemoryTests
         Assert.Equal(0x1111, m.ReadWord(2, ref cycle, M68kBusAccessKind.CpuDataRead));
     }
 
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371, 512, 0xC00000u)]
+    [InlineData(LightweightAgnusModel.Mos8375Pal2M, 1024, 0xC00000u)]
+    [InlineData(LightweightAgnusModel.Mos8375Pal2M, 1024, 0xDFF000u)]
+    public void BltddatAndItsGaryMirrorDoNotEchoRamProbeWrites(
+        LightweightAgnusModel model, int chip, uint address)
+    {
+        using var machine = Machine(model, chip);
+        long cycle = 100;
+        machine.WriteWord(address, 0x5555, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(0xFFFF, machine.ReadWord(address, ref cycle, M68kBusAccessKind.CpuDataRead));
+        machine.WriteWord(address, 0xAAAA, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(0xFFFF, machine.ReadWord(address, ref cycle, M68kBusAccessKind.CpuDataRead));
+    }
+
     [Fact]
     public void Unfitted8375SecondBankDoesNotAliasItsFittedFirstBank()
     {

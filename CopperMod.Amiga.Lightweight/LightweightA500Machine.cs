@@ -2129,6 +2129,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                     ((ReadBeamVerticalPosition() >> 8) & (IsEcsAgnus ? 7 : 1))),
                 LightweightRegisters.Vhposr => (ushort)(((ReadBeamVerticalPosition() & 0xFF) << 8) |
                     (_clock.SyncStopped ? 0 : (_clock.ColorClock + LightweightClock.BeamReadbackLeadColorClocks) % _clock.ColorClocksPerLine)),
+                // BLTDDAT does not drive the classic CPU bus. This also applies
+                // to Gary mirrors such as $C00000 when slow RAM is absent.
+                0x000 when !IsAga => ReadUndrivenCustomBus(),
                 LightweightRegisters.Dmaconr =>
                     (ushort)(_registers.Dmacon | _blitter.ReadStatusBits(Cycle)),
                 LightweightRegisters.Dskbytr => ReadDiskByteStatus(Cycle),
