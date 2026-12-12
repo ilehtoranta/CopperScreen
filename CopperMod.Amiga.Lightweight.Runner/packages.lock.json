@@ -4,9 +4,9 @@
     "net10.0": {
       "Copper68k": {
         "type": "Direct",
-        "requested": "[1.5.35-ec020.1, 1.5.35-ec020.1]",
-        "resolved": "1.5.35-ec020.1",
-        "contentHash": "RyNutYb8kp7k8tkWOLkNZk7mOctELsTOEWbW24C6xFTD/bS3C8NW3E3g/x7H77ZhJbpFQZTNyHR/EFHEZb+HAA==",
+        "requested": "[1.5.35, 1.5.35]",
+        "resolved": "1.5.35",
+        "contentHash": "wthTmXBqTD089LakqTOlU4oZMG0cPJ5AoSV+KVQbIONxCndELxP/JzNd7PXcQN2fzPRocuPqiBa8Hwo72ukPAQ==",
         "dependencies": {
           "CopperFloat": "[1.0.0]"
         }
@@ -27,7 +27,7 @@
       "coppermod.amiga.lightweight": {
         "type": "Project",
         "dependencies": {
-          "Copper68k": "[1.5.35-ec020.1, 1.5.35-ec020.1]",
+          "Copper68k": "[1.5.35, 1.5.35]",
           "CopperDisk": "[3.0.1-dev.3, )",
           "NLayer": "[3.0.1, 3.0.1]"
         }

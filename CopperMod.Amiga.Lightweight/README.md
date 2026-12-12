@@ -65,11 +65,8 @@ motherboard clocks per iteration, matching WinUAE 6.1.0. Some loops with NOPs
 between reads still differ. An odd CIA-B word write of `$DEF0` stores `$F0`
 here and `$FF` in WinUAE. Physical readback is unverified.
 
-The local Copper68k development package `1.5.35-ec020.1` is required in
-`artifacts/copper68k-feed/` until a published package replaces the pin.
-The [development source](https://github.com/ilehtoranta/Copper68k/commit/c61bb9125f84aeab97de50f917b42e8ef6d53a71)
-is based on 1.5.34. Locked restores require the original package hash.
-It counts the blocking operand read within cached EC020 indirect and
+[Copper68k 1.5.35](https://www.nuget.org/packages/Copper68k/1.5.35)
+counts the blocking operand read within cached EC020 indirect and
 postincrement CMP.W and MOVE.W timings. The CD32 bridge uses 32-bit port
 timing in the empty expansion window and the gap below Kickstart.
 
