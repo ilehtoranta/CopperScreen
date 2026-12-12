@@ -825,6 +825,23 @@ public sealed class LightweightA500MachineTests
         Assert.Equal(0x2000, machine.Intreq & 0x2000);
     }
 
+    [Theory]
+    [InlineData(22, 32)]
+    [InlineData(23, 42)]
+    public void Ec020OnGaryKeepsTheClassicCiaPhaseAndCompletesTheDataCycle(long cycle, long completion)
+    {
+        using var machine = new LightweightA500Machine(new LightweightA500Configuration
+        {
+            CpuModel = Copper68k.M68kCpuModel.M68EC020
+        });
+        var bus = new LightweightAcceleratorBus(machine, machine.CpuModel);
+        bus.WriteWord(0xBFC300, 0x1234, ref cycle, Copper68k.M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(completion, cycle);
+        Assert.Equal(0x1234, bus.ReadWord(0xBFC300, ref cycle, Copper68k.M68kBusAccessKind.CpuDataRead));
+        Assert.Equal(completion + 10, cycle);
+        Assert.Equal(cycle, machine.Cycle);
+    }
+
     [Fact]
     public void WritesToAnUnconnectedCiaByteLaneDoNotReachTheChip()
     {

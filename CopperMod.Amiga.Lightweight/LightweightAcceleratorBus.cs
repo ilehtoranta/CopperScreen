@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Copper68k;
 
 namespace CopperMod.Amiga.Lightweight;
@@ -50,6 +51,9 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     {
         address &= _addressMask;
         if (_cd32 && machine.TryTransferCd32Rom(address, 1, ref cycle, false, out var rom)) return (byte)rom;
+        // CIA synchronization starts at address presentation. The machine
+        // accounts for the complete peripheral cycle, including its data phase.
+        if (machine.IsEc020CiaAddress(address)) return machine.ReadByte(address, ref cycle, kind);
         BeginTransfer(ref cycle);
         var requested = cycle;
         var result = address <= 0x00FF_FFFF ? machine.ReadByte(address, ref cycle, kind) : machine.ReadExpansionByte(address);
@@ -61,6 +65,12 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     {
         address &= _addressMask;
         if (_cd32 && machine.TryTransferCd32Rom(address, 2, ref cycle, false, out var rom)) return (ushort)rom;
+        if (machine.IsEc020CiaAddress(address))
+        {
+            // An odd CIA word reverses the lanes of one register strobe.
+            var data = machine.ReadWord(address & ~1u, ref cycle, kind);
+            return (address & 1) == 0 ? data : BinaryPrimitives.ReverseEndianness(data);
+        }
         if ((address & 1) != 0)
         {
             if (_supportsUnalignedLanes && (address & 3) == 1 && machine.HasAgaLongBus(address & ~3u))
@@ -82,7 +92,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
         if (_cd32 && machine.TryTransferCd32Rom(address, 4, ref cycle, false, out var rom)) return rom;
         if ((address & 3) == 0 && machine.HasAgaLongBus(address))
             return ReadWideLanes(address, 4, ref cycle);
-        if ((address & 1) == 0)
+        if ((address & 1) == 0 || machine.IsEc020CiaAddress(address))
             return ((uint)ReadWord(address, ref cycle, kind) << 16) |
                 ReadWord(unchecked(address + 2), ref cycle, kind);
         if ((address & 3) == 1)
@@ -116,6 +126,11 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     {
         address &= _addressMask;
         if (_cd32 && machine.TryTransferCd32Rom(address, 1, ref cycle, true, out _)) return;
+        if (machine.IsEc020CiaAddress(address))
+        {
+            machine.WriteByte(address, value, ref cycle, kind);
+            return;
+        }
         BeginTransfer(ref cycle);
         var requested = cycle;
         if (address <= 0x00FF_FFFF) machine.WriteByte(address, value, ref cycle, kind);
@@ -127,6 +142,12 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
     {
         address &= _addressMask;
         if (_cd32 && machine.TryTransferCd32Rom(address, 2, ref cycle, true, out _)) return;
+        if (machine.IsEc020CiaAddress(address))
+        {
+            if ((address & 1) != 0) value = BinaryPrimitives.ReverseEndianness(value);
+            machine.WriteWord(address & ~1u, value, ref cycle, kind);
+            return;
+        }
         if ((address & 1) != 0)
         {
             if (_supportsUnalignedLanes && (address & 3) == 1 && machine.HasAgaLongBus(address & ~3u))
@@ -154,7 +175,7 @@ internal class LightweightAcceleratorBus(LightweightA500Machine machine, M68kCpu
             WriteWideLanes(address & _addressMask, value, 4, ref cycle);
             return;
         }
-        if ((address & 1) == 0)
+        if ((address & 1) == 0 || machine.IsEc020CiaAddress(address & _addressMask))
         {
             WriteWord(address, (ushort)(value >> 16), ref cycle, kind);
             WriteWord(unchecked(address + 2), (ushort)value, ref cycle, kind);

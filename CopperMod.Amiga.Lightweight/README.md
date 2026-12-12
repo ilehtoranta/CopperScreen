@@ -53,6 +53,20 @@ The [experimental CD32 runner](../docs/engine/CD32.md) fits a stock PAL or NTSC
 console with Akiko, CD32 pads, EEPROM and selected disc image formats. Native
 parity qualification is open.
 
+On the stock CD32 and A1200, 68EC020 CIA data transfers synchronize to phase
+4 of the ten-clock E period. The register strobe follows six motherboard clocks
+later and the bus stays occupied for another six. An odd word swaps the lanes
+of one transfer. Each word of a longword synchronizes separately. CD32 reads
+return zero on the unused CIA lane. Either byte lane drives the selected CIA
+on a write.
+
+On both PAL and NTSC CD32, the cached six-read EEPROM delay loop takes 120
+motherboard clocks per iteration, matching WinUAE 6.1.0. Some loops with NOPs
+between reads still differ. An odd CIA-B word write of `$DEF0` stores `$F0`
+here and `$FF` in WinUAE. Physical readback is unverified. The Sqrxz boot
+already trails WinUAE at the first Exec vertical blank handler, before the
+EEPROM routine starts.
+
 CopperScreen also accepts a separately supplied, hash-qualified
 [standalone CopperStart ROM](../docs/COPPERSTART_APP.md) on the bounded PAL OCS
 A500 configuration. It uses this engine's existing ROM/reset/floppy interfaces;

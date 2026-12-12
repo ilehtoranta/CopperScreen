@@ -205,9 +205,9 @@ public sealed class LightweightCd32Tests
     }
 
     [Theory]
-    [InlineData(0xBF0200u, 0xBFD200u, 0x56FF56FFu)]
-    [InlineData(0xBFF200u, 0xBFE200u, 0xFF78FF78u)]
-    [InlineData(0xBED200u, 0xBFD200u, 0x56FF56FFu)]
+    [InlineData(0xBF0200u, 0xBFD200u, 0x56005600u)]
+    [InlineData(0xBFF200u, 0xBFE200u, 0x00780078u)]
+    [InlineData(0xBED200u, 0xBFD200u, 0x56005600u)]
     public void CiaMirrorsSelectTheSameDataDirectionRegister(uint mirror, uint canonical, uint expected)
     {
         using var m = Create();
@@ -215,6 +215,80 @@ public sealed class LightweightCd32Tests
         m.WriteLong(mirror, 0x12345678, ref cycle, Write);
         Assert.Equal(expected, m.ReadLong(canonical, ref cycle, Read));
         Assert.Equal(expected, m.ReadLong(mirror, ref cycle, Read));
+    }
+
+    [Theory]
+    [InlineData(LightweightCd32Region.Pal, 24, 30)]
+    [InlineData(LightweightCd32Region.Ntsc, 25, 40)]
+    [InlineData(null, 24, 30)] // A1200
+    [InlineData(null, 25, 40)]
+    public void Ec020CiaSelectSamplesPhaseFourAndReleasesSixClocksAfterStrobe(
+        LightweightCd32Region? region, long cycle, long strobe)
+    {
+        var profile = LightweightA500Configuration.CreateCd32(region ?? LightweightCd32Region.Pal)
+            with { Cd32Region = region, FloppyDriveCount = region.HasValue ? 0 : 1 };
+        using var machine = new LightweightA500Machine(profile);
+        var bus = new LightweightAcceleratorBus(machine, machine.CpuModel);
+        bus.WriteByte(0xBFE101, 0x55, ref cycle, Write);
+        Assert.Equal(strobe + 6, cycle);
+        Assert.Equal(cycle, machine.Cycle);
+
+        // The parallel port PC pulse starts three E-clocks after the actual
+        // register write, so this also distinguishes the strobe from release.
+        machine.AdvanceHardwareTo(strobe + 29);
+        Assert.True(machine.ParallelStrobeHigh);
+        machine.AdvanceHardwareTo(strobe + 30);
+        Assert.False(machine.ParallelStrobeHigh);
+        machine.AdvanceHardwareTo(strobe + 40);
+        Assert.True(machine.ParallelStrobeHigh);
+    }
+
+    [Theory]
+    [InlineData(0xBFE301u)]
+    [InlineData(0xBFD300u)]
+    [InlineData(0xBFF301u)]
+    [InlineData(0xBEC300u)]
+    public void Ec020CiaByteTransfersHoldTheBusEvenOnTheUnusedLane(uint address)
+    {
+        using var machine = Create();
+        var bus = new LightweightAcceleratorBus(machine, machine.CpuModel);
+        long cycle = 24;
+        bus.WriteByte(address, 0x5A, ref cycle, Write);
+        Assert.Equal(36, cycle);
+        for (var i = 1; i <= 6; i++)
+        {
+            Assert.Equal(0x5A, bus.ReadByte(address, ref cycle, Read));
+            Assert.Equal(36 + 20 * i, cycle);
+        }
+        Assert.Equal(0, bus.ReadByte(address ^ 1, ref cycle, Read));
+        Assert.Equal(176, cycle);
+        bus.WriteByte(address ^ 1, 0xA5, ref cycle, Write);
+        Assert.Equal(196, cycle);
+        Assert.Equal(0xA5, bus.ReadByte(address, ref cycle, Read));
+        Assert.Equal(216, cycle);
+        Assert.Equal(cycle, machine.Cycle);
+    }
+
+    [Theory]
+    [InlineData(0xBFE300u, 0x0034, 0x00780078u)]
+    [InlineData(0xBFE301u, 0x1200, 0x56005600u)]
+    [InlineData(0xBFD300u, 0x1200, 0x56005600u)]
+    [InlineData(0xBFD301u, 0x0034, 0x00780078u)]
+    public void Ec020CiaEachWordUsesOneStrobeIncludingOddAddresses(
+        uint address, ushort word, uint repeatedWord)
+    {
+        using var machine = Create();
+        var bus = new LightweightAcceleratorBus(machine, machine.CpuModel);
+        long cycle = 24;
+        bus.WriteWord(address, 0x1234, ref cycle, Write);
+        Assert.Equal(36, cycle);
+        Assert.Equal(word, bus.ReadWord(address, ref cycle, Read));
+        Assert.Equal(56, cycle);
+        machine.WriteLong(address, 0x12345678, ref cycle, Write);
+        Assert.Equal(96, cycle);
+        Assert.Equal(repeatedWord, bus.ReadLong(address, ref cycle, Read));
+        Assert.Equal(136, cycle);
+        Assert.Equal(cycle, machine.Cycle);
     }
 
     [Fact]

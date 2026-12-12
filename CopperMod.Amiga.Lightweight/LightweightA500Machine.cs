@@ -1139,6 +1139,19 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         }
 
         var cia = DecodeCiaSelect(address);
+        if (cia != CiaSelect.None && CpuModel == M68kCpuModel.M68EC020)
+        {
+            // Select starts the E-clock handshake even on an unused byte lane.
+            // The A1200 and CD32 use the later phase (WinUAE's N2 profile).
+            var syncPhase = IsAga ? AgaCiaBusSyncPhase : CiaBusSyncPhase;
+            var preStrobe = IsAga ? AgaCiaBusPreStrobeCycles : CiaBusPreStrobeCycles;
+            var wait = syncPhase - start % LightweightCia.CpuCyclesPerTick;
+            if (wait < 0) wait += LightweightCia.CpuCyclesPerTick;
+            grantedCycle = start + wait + preStrobe;
+            completedCycle = grantedCycle + CiaBusTailCycles;
+            AdvanceHardwareTo(grantedCycle);
+            return false;
+        }
         if (byteAccess) cia &= CiaByteLane(address);
         if (cia != CiaSelect.None)
         {
@@ -2187,8 +2200,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         if (cia != CiaSelect.None)
         {
             var register = CiaRegister(address);
-            var high = (cia & CiaSelect.B) != 0 ? ReadCiaRegister(false, register, cycle) : 0xFF;
-            var low = (cia & CiaSelect.A) != 0 ? ReadCiaRegister(true, register, cycle) : 0xFF;
+            var unused = _akiko is not null ? 0 : 0xFF;
+            var high = (cia & CiaSelect.B) != 0 ? ReadCiaRegister(false, register, cycle) : unused;
+            var low = (cia & CiaSelect.A) != 0 ? ReadCiaRegister(true, register, cycle) : unused;
             return (ushort)((high << 8) | low);
         }
 
@@ -2224,9 +2238,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         else
         {
             StrobeCopperRead(address, cycle);
-            var lane = DecodeCiaSelect(address) & CiaByteLane(address);
+            var cia = DecodeCiaSelect(address);
+            var lane = cia & CiaByteLane(address);
             if (lane != CiaSelect.None)
                 return ReadCiaRegister(lane == CiaSelect.A, CiaRegister(address), cycle);
+            if (cia != CiaSelect.None && _akiko is not null) return 0;
             word = ReadWordRaw(address & ~1u);
         }
 
@@ -2332,8 +2348,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         var cia = DecodeCiaSelect(address);
         if (cia != CiaSelect.None)
         {
-            // A byte is present on both data lanes when Gary selects both CIAs.
-            if (cia == CiaSelect.Both || (cia & CiaByteLane(address)) != 0)
+            // EC020 byte writes drive the selected CIA on either lane. Gary's
+            // dual select also presents the same byte to both chips.
+            if (CpuModel == M68kCpuModel.M68EC020 || cia == CiaSelect.Both || (cia & CiaByteLane(address)) != 0)
                 WriteSelectedCias(cia, address, value, value, cycle);
             return;
         }
@@ -2963,10 +2980,16 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
 
     private const int CiaBusSyncPhase = 2;
     private const int CiaBusPreStrobeCycles = 4;
-    private const int CiaBusTailCycles = LightweightCia.CpuCyclesPerTick - CiaBusPreStrobeCycles;
+    private const int AgaCiaBusSyncPhase = 4;
+    private const int AgaCiaBusPreStrobeCycles = 6;
+    private const int CiaBusTailCycles = 6;
 
     [Flags]
     private enum CiaSelect : byte { None = 0, A = 1, B = 2, Both = A | B }
+
+    internal bool IsEc020CiaAddress(uint address) =>
+        (address & 0xFFE00000) == 0xA00000 && CpuModel == M68kCpuModel.M68EC020 &&
+        DecodeCiaSelect(address) != CiaSelect.None;
 
     private CiaSelect DecodeCiaSelect(uint address)
     {
