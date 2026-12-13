@@ -50,7 +50,7 @@ internal sealed partial class MainWindow
         try
         {
             var input = savedInput ?? _committedSettings.Input;
-            if (launch.DiscPath == CopperScreenBundledCopperzoid.Disc && launch.DiscPath != null &&
+            if (CopperScreenBundledCopperzoid.IsBundledDisc(launch.DiscPath) &&
                 input.GetProfileForPort(2).Kind == CopperScreenControllerKind.None)
                 input = input.WithPortAssignment(2, CopperScreenControllerProfile.NumpadJoystick.Id);
             var nvram = Path.Combine(_recentSession.DataDirectory, "cd32.nvr");

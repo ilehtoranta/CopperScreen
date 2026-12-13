@@ -112,6 +112,7 @@ internal sealed class CopperScreenRecentSession
 
     public void RememberConfiguration(CopperScreenSettingsDraft draft, string baseDirectory)
     {
+        if (CopperScreenCopperzoidEditions.IsEditionProfile(draft)) return;
         var choice = CopperScreenLaunchWorkflow.StartChoice(draft);
         if (choice < 0) return;
         CopperScreenProfileStore.SaveToPath(draft, ConfigurationPath(choice), baseDirectory: baseDirectory);

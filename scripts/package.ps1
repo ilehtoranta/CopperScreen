@@ -7,7 +7,8 @@ param(
     [switch]$Itch,
     [string]$ItchProjectUrl,
     [string]$CopperOsBundleDirectory,
-    [string]$CopperzoidMediaDirectory
+    [string]$CopperzoidMediaDirectory,
+    [string]$CopperzoidClassicDisc
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,6 +59,13 @@ if ($Itch) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'itch-readme.md') -Destination (Join-Path $publish 'README.md')
     $mediaDirectory = (New-Item -ItemType Directory -Path (Join-Path $publish 'Media')).FullName
     Copy-Item -LiteralPath $gameMedia -Destination $mediaDirectory
+    if ($CopperzoidClassicDisc) {
+        $classic = (Resolve-Path -LiteralPath $CopperzoidClassicDisc).Path
+        if ((Get-FileHash -LiteralPath $classic).Hash -ne "426C0306B631A253069E0D8A019F73D012CE81238FFB3CDD2762ADC2F52146FD") {
+            throw "The optional classic disc must be the qualified 1.2.2 Copperzoid ISO."
+        }
+        Copy-Item -LiteralPath $classic -Destination (Join-Path $mediaDirectory "Copperzoid-Classic.iso")
+    }
 }
 $suffix = if ($Itch) { '-itch' } else { '' }
 $archive = Join-Path $output "CopperScreen-$RuntimeIdentifier$suffix.zip"

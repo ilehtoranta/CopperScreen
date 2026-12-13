@@ -11,6 +11,30 @@ internal static class CopperScreenBundledCopperOs
     private sealed record SeedContract(string SeedId, int Bytes, string Sha256);
     private static readonly SeedContract Seed = ReadContract();
     private static readonly object PreparationGate = new();
+    internal static bool HasIgnitionSeed => Seed.SeedId == "copperbench-copperzoid-ignition-1.3.0";
+
+    internal static string? PreviousIgnitionDesktopPath(string userData)
+    {
+        var desktop = Path.Combine(userData, "CopperOS", "A1200-Desktop");
+        var file = Path.Combine(desktop, "CopperOS.hdf");
+        return File.Exists(file) && ReadMarker(desktop) != Seed ? file : null;
+    }
+
+    internal static CopperScreenSettingsDraft PrepareIgnitionDesktop(CopperScreenSettingsDraft current, string userData)
+    {
+        if (!CopperScreenBootMethods.CopperStartEnabled || !HasIgnitionSeed)
+            throw new NotSupportedException("The Copperzoid Ignition hard disk is not included.");
+        lock (PreparationGate)
+        {
+            var desktop = Path.Combine(userData, "CopperOS", "A1200-Desktop");
+            var useNormalFolder = !Directory.Exists(desktop) || ReadMarker(desktop) == Seed;
+            var prepared = PrepareOwned(current, userData, useNormalFolder ? "A1200-Desktop" : "A1200-Desktop-Ignition");
+            var prior = current.HardDrives.FirstOrDefault(d =>
+                CopperScreenGameLibrary.SamePath(d.Path, prepared.HardDrives[0].Path));
+            if (prior != null) prepared.HardDrives[0] = prior;
+            return prepared;
+        }
+    }
 
     public static CopperScreenSettingsDraft PrepareForLaunch(CopperScreenSettingsDraft current, string userData)
     {
@@ -25,7 +49,10 @@ internal static class CopperScreenBundledCopperOs
             draft.KickstartRomPath = PrepareRom(userData);
             if (string.IsNullOrWhiteSpace(draft.DriveDiskPaths[0]))
             {
-                draft.DriveDiskPaths[0] = CopperScreenBundledCopperzoid.PrepareFloppy(floppy, userData);
+                draft.DriveDiskPaths[0] = HasIgnitionSeed &&
+                    !File.Exists(CopperScreenBundledCopperzoid.PersonalFloppyPath(userData))
+                    ? CopperScreenBundledCopperzoid.PrepareIgnitionFloppy(floppy, userData)
+                    : CopperScreenBundledCopperzoid.PrepareFloppy(floppy, userData);
                 draft.DriveWriteProtected[0] = false;
                 if (draft.Input.GetProfileForPort(2).Kind == CopperScreenControllerKind.None)
                     draft.Input = draft.Input.WithPortAssignment(2, CopperScreenControllerProfile.NumpadJoystick.Id);
@@ -125,11 +152,11 @@ internal static class CopperScreenBundledCopperOs
         return romPath;
     }
 
-    private static CopperScreenSettingsDraft PrepareOwned(CopperScreenSettingsDraft current, string userData)
+    private static CopperScreenSettingsDraft PrepareOwned(CopperScreenSettingsDraft current, string userData, string? folder = null)
     {
         var romPath = PrepareRom(userData);
         var parent = Path.Combine(userData, "CopperOS");
-        var workspace = Path.Combine(parent, DesktopFolder(current));
+        var workspace = Path.Combine(parent, folder ?? DesktopFolder(current));
         var image = Path.Combine(workspace, "CopperOS.hdf");
         var createdImage = false;
         if (!Directory.Exists(workspace))

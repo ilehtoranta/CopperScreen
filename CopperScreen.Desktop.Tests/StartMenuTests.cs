@@ -168,7 +168,7 @@ public sealed partial class LaunchWorkflowTests
             CopperScreenBundledCopperOs.Prepare(CopperScreenLaunchWorkflow.SelectStartChoice(new(), 3), _root))));
         Assert.Single(drafts.Select(d => d.HardDrives.Single().Path).Distinct());
         using var stream = File.OpenRead(drafts[0].HardDrives[0].Path);
-        Assert.Equal("AA6F7C315018A4841C0739A7D1F9ECE310F3442D4C61BC123EE017F444107F61",
+        Assert.Equal("F07156BC7B07C001A3321F35D61F29DF8B3063A8AE80F9395217476942340FDD",
             Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)));
         Assert.Empty(Directory.GetDirectories(Path.Combine(_root, "CopperOS"), ".a1200-*"));
     }

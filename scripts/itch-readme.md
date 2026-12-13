@@ -17,3 +17,11 @@ The portable Windows build stores settings, writable disks and CD32 saves in `%L
 ## Use your own media
 
 Use the tested media list on the CopperScreen itch.io page for model settings, supported operations and the tested CD32 disc editions. Choose a local image in the floppy, hard disk or CD32 launcher.
+
+### Copperzoid editions
+
+Choose **Games and setups > Copperzoid editions** before starting the Amiga.
+Select a machine, then **Play Ignition** or **Play existing disk**. The first
+Ignition game uses its own writable floppy or CopperBench disk and starts with
+an empty score table; existing disks and scores stay where they are. CD32
+offers the original disc alongside Ignition and keeps its existing console saves.

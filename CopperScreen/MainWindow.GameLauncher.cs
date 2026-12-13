@@ -55,6 +55,7 @@ internal sealed partial class MainWindow
         {
             ItemSpacing = 6, LineSpacing = 6, Children = { open, whdLoad, lastWhdLoad }
         };
+        if (CopperScreenCopperzoidEditions.Available) actions.Children.Add(CreatePanelButton("Copperzoid editions.", () => _ = OpenCopperzoidEditionsAsync()));
         var body = new StackPanel
         {
             Spacing = 8,

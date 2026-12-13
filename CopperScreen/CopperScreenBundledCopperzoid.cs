@@ -6,6 +6,15 @@ internal static class CopperScreenBundledCopperzoid
 
     internal static string? Floppy => FindMedia("Copperzoid.adf");
     internal static string? Disc => FindMedia("Copperzoid.iso");
+    internal static string? ClassicDisc => FindMedia("Copperzoid-Classic.iso");
+    internal static bool IsBundledDisc(string? path) => path != null &&
+        (path == Disc || path == ClassicDisc);
+
+    internal static string PersonalFloppyPath(string userData) =>
+        Path.Combine(userData, "Copperzoid", "Copperzoid.adf");
+
+    internal static string PrepareIgnitionFloppy(string seedPath, string userData) =>
+        PrepareFloppyAt(seedPath, Path.Combine(userData, "Copperzoid", "Ignition", "Copperzoid.adf"));
 
     private static string? FindMedia(string fileName)
     {
@@ -14,10 +23,12 @@ internal static class CopperScreenBundledCopperzoid
         return File.Exists(path) ? path : null;
     }
 
-    internal static string PrepareFloppy(string seedPath, string userData)
+    internal static string PrepareFloppy(string seedPath, string userData) =>
+        PrepareFloppyAt(seedPath, PersonalFloppyPath(userData));
+
+    private static string PrepareFloppyAt(string seedPath, string personalDisk)
     {
-        var directory = Path.Combine(userData, "Copperzoid");
-        var personalDisk = Path.Combine(directory, "Copperzoid.adf");
+        var directory = Path.GetDirectoryName(personalDisk)!;
         if (File.Exists(personalDisk)) return personalDisk;
 
         using var seed = File.OpenRead(seedPath);
