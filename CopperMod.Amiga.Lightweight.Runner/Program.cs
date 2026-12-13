@@ -11,10 +11,24 @@ if (args.Contains("--help"))
     Console.WriteLine("""
         Lightweight runner: --rom <ROM> [--frames <count>] [--disk <ADF/IPF/SCP>]
           ROM may be a standard reset image or a 1 MiB CopperStart pair (E00000 bank, then F80000 bank).
+          Amiga Forever ROMs use the matching rom.key beside the ROM or ZIP.
+        --rom-sha256 <ROM>
+          Print the decoded SHA-256 without starting a machine. Select ZIP entries with archive.zip#/entry.
+        --inspect-field <N> <new JSON file>
+          Record DMA and executed Copper instructions for one absolute field (1-based, after warmup).
+        --load-state <file> --save-state <new file>
+          Resume at a field boundary against the same ROMs and media. Script field numbers stay absolute.
+          --frames counts additional fields. Save files are created after measurement and must not exist.
+        --writable-drive <drive> --export-adf <drive> <path>
+          Explicit ADF export after execution. Restored sessions require a new destination.
         --cd32 [--video-standard <pal|ntsc>] --rom <stock CD32 or CopperStart Full ROM>
           Experimental CD32. For split ROMs add --extended-rom <path>. --fast-ram-kib adds optional Zorro II Fast RAM.
-          Use --nvram <path> for persistent saves.
-          --cd <image> mounts Mode 1 ISO/BIN/IMG, CUE, or ZIP containing a disc and its tracks.
+          Use --nvram <path> for persistent saves. Restoring a state keeps the EEPROM private.
+          --export-nvram <new file> saves a separate copy, including after restore.
+          --cd-trace samples the CD32 command queues after each field.
+          --signal-probe prints per-field A/V checks for cue and resume comparisons.
+          --fmv-rom <path> fits the CD32 FMV cartridge. --fmv-trace logs bounded device events.
+          --cd <image> mounts ISO or Mode 1/2 BIN/IMG, CUE, or ZIP containing a disc and its tracks.
           Use archive.zip#/path/to/disc.cue when a ZIP contains multiple discs. --cd-turbo accelerates data reads.
         --hdf-ffs <existing-image> <DEVICE:HEADS:BLOCKS-PER-TRACK:FIRST-CYLINDER:LAST-CYLINDER>
           One explicit FFS/DOS1 partition, 512-byte blocks, inclusive cylinders; TD64 supports offsets above 4 GiB.
@@ -30,12 +44,14 @@ if (args.Contains("--help"))
         --floppy-phase-ccks <0..3> <count> sets the starting color clocks since index.
         --floppy-ready-cycles <0..3> <count> sets the READY delay in motherboard CPU cycles.
           Explicit values override their corresponding seeded value independently.
+        --a600 [--chip-ram-kib 1024|2048] [--ide <HDF> | --ide-writable <HDF>] [--ide-cf] [--ata-trace]
         --agnus 8372a --chip-ram-kib 1024 --slow-ram-kib 512
           PAL 8372A with 1 MiB Chip RAM and a separate 512 KiB Slow RAM bank at $C00000.
         --robocop3-dongle fits the original dongle to controller port 2.
         --cpu 68040 --jit --cpu-clock-multiplier <power-of-two>
           Optional accelerated CPU clock and zero-wait Fast RAM and ROM with the original motherboard clock.
         --boot-probe <directory> --boot-probe-extended --boot-probe-storage
+        --boot-probe-interval <n> --boot-probe-fields <additional field numbers separated by commas>
           Optional diagnostic backing-file snapshots before disposal; observing storage does not flush it.
         --startup-diagnostic --rom <ROM>
           Optionally set --startup-ram <default|zero|ff|aa55|uint32 seed> for Chip, Slow and Fast RAM.
@@ -46,6 +62,21 @@ if (args.Contains("--help"))
     return;
 }
 
+if (args is ["--rom-sha256", var imagePath])
+{
+    try
+    {
+        Console.WriteLine(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(ReadRom(imagePath))));
+    }
+    catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
+        ArgumentException or NotSupportedException)
+    {
+        Console.Error.WriteLine(ex.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
 var frames = 10;
 var warmup = 0;
 var romPath = (string?)null;
@@ -53,7 +84,12 @@ var cd32 = false;
 bool? cd32Ntsc = null;
 LightweightA500Configuration? cd32Configuration = null;
 string? extendedRomPath = null;
-string? nvramPath = null;
+string? nvramPath = null, exportNvramPath = null;
+string? fmvRomPath = null;
+int inspectField = -1;
+string? inspectPath = null;
+bool traceFmv = false, signalProbe = false, cdTrace = false;
+string? loadStatePath = null, saveStatePath = null;
 string? cdPath = null;
 var cdTurbo = false;
 var adfPath = (string?)null;
@@ -75,6 +111,10 @@ var fastRamKiB = 0;
 var rtcEnabled = false;
 var deniseModel = LightweightDeniseModel.Mos8362;
 var agnusModel = LightweightAgnusModel.Mos8371;
+var a600 = false;
+var ideCf = false;
+var traceAta = false;
+AmigaHardfileConfiguration? ideMaster = null;
 var chipRamKiB = 512;
 int? slowRamKiB = null;
 var syntheticRomLoop = false;
@@ -102,6 +142,7 @@ string? bootProbeDirectory = null;
 string? inputScriptPath = null;
 var probeContinueUnsupported = false;
 var bootProbeInterval = 60;
+HashSet<long>? bootProbeFields = null;
 var bootProbeExtended = false;
 var bootProbeStorage = false;
 var startupDiagnostic = false;
@@ -115,6 +156,8 @@ try
 for (var i = 0; i < args.Length; i++)
 {
     if (args[i] == "--frames" && i + 1 < args.Length && int.TryParse(args[++i], out var parsed)) frames = parsed;
+    else if (args[i] == "--load-state" && i + 1 < args.Length) loadStatePath = Path.GetFullPath(args[++i]);
+    else if (args[i] == "--save-state" && i + 1 < args.Length) saveStatePath = Path.GetFullPath(args[++i]);
     else if (args[i] == "--warmup" && i + 1 < args.Length && int.TryParse(args[++i], out var warmupFrames)) warmup = warmupFrames;
     else if (args[i] == "--rom" && i + 1 < args.Length) romPath = args[++i];
     else if (args[i] == "--cd32") cd32 = true;
@@ -129,13 +172,24 @@ for (var i = 0; i < args.Length; i++)
             _ => throw new ArgumentException("--video-standard requires pal or ntsc.")
         } : throw new ArgumentException("--video-standard requires pal or ntsc.");
     }
-    else if (args[i] is "--extended-rom" or "--nvram" or "--cd")
+    else if (args[i] == "--cd-trace") cdTrace = true;
+    else if (args[i] == "--inspect-field")
+    {
+        if (inspectPath != null || i + 2 >= args.Length || !int.TryParse(args[++i], out inspectField) || inspectField < 1)
+            throw new ArgumentException("Specify --inspect-field once with an absolute field number and a new JSON path.");
+        inspectPath = args[++i];
+    }
+    else if (args[i] == "--signal-probe") signalProbe = true;
+    else if (args[i] == "--fmv-trace") traceFmv = true;
+    else if (args[i] is "--extended-rom" or "--nvram" or "--export-nvram" or "--cd" or "--fmv-rom")
     {
         var option = args[i];
         if (++i >= args.Length || args[i].StartsWith("--", StringComparison.Ordinal))
             throw new ArgumentException(option + " requires a file path.");
         if (option == "--extended-rom") extendedRomPath = args[i];
+        else if (option == "--fmv-rom") fmvRomPath = args[i];
         else if (option == "--nvram") nvramPath = Path.GetFullPath(args[i]);
+        else if (option == "--export-nvram") exportNvramPath = Path.GetFullPath(args[i]);
         else cdPath = args[i];
     }
     else if (args[i] is "--adf" or "--ipf" or "--disk" && i + 1 < args.Length) adfPath = args[++i];
@@ -143,6 +197,16 @@ for (var i = 0; i < args.Length; i++)
     {
         var drive = args[i][^1] - '1';
         extraAdfPaths[drive] = args[++i];
+    }
+    else if (args[i] == "--a600") a600 = true;
+    else if (args[i] == "--ata-trace") traceAta = true;
+    else if (args[i] == "--ide-cf") ideCf = true;
+    else if (args[i] is "--ide" or "--ide-writable")
+    {
+        if (ideMaster != null) throw new ArgumentException("Only one Gayle IDE master is supported.");
+        var protect = args[i] == "--ide";
+        if (++i >= args.Length || !File.Exists(args[i])) throw new ArgumentException("Select an existing IDE image.");
+        ideMaster = new(0, Path.GetFullPath(args[i]), readOnly: protect);
     }
     else if (args[i] is "--hdf-rdb" or "--hdf-rdb-writable")
     {
@@ -305,6 +369,16 @@ for (var i = 0; i < args.Length; i++)
         if (++i >= args.Length || !int.TryParse(args[i], out bootProbeInterval) || bootProbeInterval <= 0)
             throw new ArgumentException("--boot-probe-interval requires a positive field count.");
     }
+    else if (args[i] == "--boot-probe-fields")
+    {
+        if (++i >= args.Length) throw new ArgumentException("Expected a list of boot probe field numbers.");
+        foreach (var value in args[i].Split(','))
+        {
+            if (!long.TryParse(value, out var field) || field <= 0)
+                throw new ArgumentException("Use positive comma-separated field numbers with --boot-probe-fields.");
+            (bootProbeFields ??= []).Add(field);
+        }
+    }
     else if (args[i] == "--boot-probe-extended") bootProbeExtended = true;
     else if (args[i] == "--boot-probe-storage") bootProbeStorage = true;
     else if (args[i] == "--startup-diagnostic") startupDiagnostic = true;
@@ -347,6 +421,19 @@ if (startupDiagnostic)
     throw new ArgumentException("--startup-diagnostic requires the current engine source build.");
 #endif
 }
+if (a600)
+{
+    if (cd32 || cpuModel != M68kCpuModel.M68000 || args.Any(a => a == "--agnus" || a == "--denise") ||
+        slowRamKiB.GetValueOrDefault() != 0)
+        throw new ArgumentException("--a600 selects a PAL ECS 68000 board with no slow RAM.");
+    agnusModel = LightweightAgnusModel.Mos8375Pal2M;
+    deniseModel = LightweightDeniseModel.Mos8373;
+    if (!args.Contains("--chip-ram-kib")) chipRamKiB = 1024;
+    slowRamKiB = 0;
+}
+if (ideMaster != null && (cd32 || !a600 && agnusModel != LightweightAgnusModel.Mos8374Alice))
+    throw new ArgumentException("Native IDE requires --a600 or A1200.");
+if (ideCf && ideMaster == null) throw new ArgumentException("--ide-cf requires a drive.");
 if (cd32)
 {
 #if LIGHTWEIGHT_CD32
@@ -359,13 +446,20 @@ if (cd32)
         throw new ArgumentException("--cd32 requires a ROM (--rom) or a synthetic workload.");
     if (syntheticRom && (romPath is not null || extendedRomPath is not null))
         throw new ArgumentException("Choose either native CD32 ROMs or a synthetic workload.");
-    if (nvramPath is not null && (PathsEqual(nvramPath, romPath) || PathsEqual(nvramPath, extendedRomPath) ||
+    if (nvramPath is not null && (PathsEqual(nvramPath, romPath) || PathsEqual(nvramPath, extendedRomPath) || PathsEqual(nvramPath, fmvRomPath) ||
         (cdPath is not null && PathsEqual(nvramPath, LightweightCd32DiscImage.GetContainerPath(cdPath))) ||
-        PathsEqual(nvramPath, inputScriptPath)))
+        PathsEqual(nvramPath, inputScriptPath) || PathsEqual(nvramPath, saveStatePath) ||
+        PathsEqual(nvramPath, loadStatePath) || PathsEqual(nvramPath, inspectPath) || PathsEqual(nvramPath, exportNvramPath)))
         throw new ArgumentException("--nvram must specify a separate file.");
     var stock = LightweightA500Configuration.CreateCd32(cd32Ntsc == true ? LightweightCd32Region.Ntsc : LightweightCd32Region.Pal);
     if (fastRamKiB > 8192) throw new ArgumentException("CD32 supports up to 8 MiB of Fast RAM.");
-    cd32Configuration = stock with { FastRamBytes = fastRamKiB * 1024 };
+    if (traceFmv && fmvRomPath is null) throw new ArgumentException("--fmv-trace requires --fmv-rom.");
+    cd32Configuration = stock with
+    {
+        FastRamBytes = fastRamKiB * 1024,
+        Cd32FmvRom = fmvRomPath is null ? default : ReadRom(fmvRomPath),
+        Cd32FmvObserver = traceFmv ? new FmvTrace().Observe : null
+    };
     cpuModel = stock.CpuModel;
     agnusModel = stock.AgnusModel;
     deniseModel = stock.DeniseModel;
@@ -376,8 +470,8 @@ if (cd32)
     throw new ArgumentException("CD32 requires the current engine source build.");
 #endif
 }
-else if (cd32Ntsc.HasValue || extendedRomPath is not null || nvramPath is not null || cdPath is not null || cdTurbo)
-    throw new ArgumentException("--video-standard, --extended-rom, --nvram, --cd and --cd-turbo require --cd32.");
+else if (cd32Ntsc.HasValue || fmvRomPath is not null || traceFmv || extendedRomPath is not null || nvramPath is not null || exportNvramPath is not null || cdPath is not null || cdTurbo)
+    throw new ArgumentException("--video-standard, --extended-rom, --fmv-rom, --fmv-trace, --nvram, --export-nvram, --cd and --cd-turbo require --cd32.");
 
 if (args.Any(a => a is "--hdf-ffs" or "--hdf-ffs-writable") &&
     (hardfiles.Count != 1 || romPath is null || args.Any(a => a.StartsWith("--synthetic-", StringComparison.Ordinal))))
@@ -421,10 +515,34 @@ if (inputScriptPath is not null && (romPath is null || inputReplay ||
     throw new ArgumentException("--input-script requires a native --rom and no synthetic input/workload.");
 if (probeContinueUnsupported && bootProbeDirectory is null)
     throw new ArgumentException("--probe-continue-unsupported requires --boot-probe; it cannot produce a successful benchmark.");
-if ((bootProbeExtended || bootProbeStorage || bootProbeInterval != 60) && bootProbeDirectory is null)
+if ((bootProbeExtended || bootProbeStorage || bootProbeFields is not null || bootProbeInterval != 60) && bootProbeDirectory is null)
     throw new ArgumentException("Boot probe capture options require --boot-probe.");
 if (writableDrives.Any(d => d < 0 || d >= driveCount) || exportDisks.Any(d => d.Drive < 0 || d.Drive >= driveCount))
     throw new ArgumentException("Writable/export drive must be connected.");
+// Fail before opening writable media, and still enforce create-new when
+// publishing a private export in case another process won the race.
+var outputs = new HashSet<string>(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+    ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+string? outputError = null;
+foreach (var path in exportDisks.Select(d => d.Path).Concat([saveStatePath, inspectPath, exportNvramPath, nvramPath]))
+{
+    if (path != null && !outputs.Add(Path.GetFullPath(path)))
+    {
+        outputError = "Use separate output files for save states, inspection, NVRAM and each disk export.";
+        break;
+    }
+}
+if (loadStatePath != null && exportDisks.Any(d => File.Exists(d.Path)))
+    outputError = "Restored floppy exports require new files.";
+else if (File.Exists(saveStatePath)) outputError = "Refusing to overwrite an existing file with a save state.";
+else if (File.Exists(inspectPath)) outputError = "The inspector output file already exists.";
+else if (File.Exists(exportNvramPath)) outputError = "--export-nvram requires a new file.";
+if (outputError != null)
+{
+    Console.Error.WriteLine(outputError);
+    Environment.ExitCode = 2;
+    return;
+}
 if (driveTypes.Keys.Any(unit => unit >= driveCount))
     throw new ArgumentException("--drive-type requires a connected drive; increase --drives.");
 if (floppyTimings.Keys.Any(unit => unit >= driveCount))
@@ -448,14 +566,18 @@ var machineConfiguration = cd32Configuration ?? (acceleratedCpu ?? new Lightweig
     FramebufferWidth = deniseModel != LightweightDeniseModel.Mos8362 ? 1816 : romPath is null && !wideOutput ? 454 : 908,
     FloppyDriveCount = driveCount, FloppyDriveTypes = Enumerable.Range(0, driveCount).Select(unit => driveTypes.GetValueOrDefault(unit)).ToArray(),
     FloppyTimings = floppyTimings.Count == 0 ? [] : Enumerable.Range(0, driveCount).Select(unit => floppyTimings.GetValueOrDefault(unit)).ToArray(),
+    A600 = a600,
+    StorageObserver = traceAta ? new AtaTrace() : null,
+    IdeMaster = ideMaster == null ? null : new(ideMaster) { Timing = ideCf ? LightweightDriveTimingProfile.Cf : LightweightDriveTimingProfile.Hdd },
     Hardfiles = hardfiles, HostDirectories = hostDirectories, CpuModel = cpuModel, CpuExecutionMode = cpuExecutionMode, FastRamBytes = fastRamKiB * 1024,
     AgnusModel = agnusModel, DeniseModel = deniseModel, ChipRamBytes = chipRamKiB * 1024,
     SlowRamBytes = (slowRamKiB ?? (chipRamKiB == 512 ? 512 : 0)) * 1024, RtcEnabled = rtcEnabled
 };
 if (roboCop3Dongle) machineConfiguration = machineConfiguration with { RoboCop3DongleEnabled = true };
-using var machine = new LightweightA500Machine(
+using var initialMachine = new LightweightA500Machine(
     configuration: machineConfiguration,
     enableConservativeCpuLoopBatch: !scalarCpu);
+var machine = initialMachine;
 if (cpuClockMultiplier != 1)
     Console.WriteLine($"CPU_CLOCK multiplier={cpuClockMultiplier} memory=zero-wait-fast-ram-and-rom motherboard=pal");
 #if LIGHTWEIGHT_CD32
@@ -504,11 +626,11 @@ if (cd32)
         }
         else if (romPath is not null)
         {
-            var image = ReadImage(romPath, ".rom", ".bin", ".kick");
-            var extension = extendedRomPath is null ? [] : ReadImage(extendedRomPath, ".rom", ".bin", ".kick");
+            var image = ReadRom(romPath);
+            var extension = extendedRomPath is null ? [] : ReadRom(extendedRomPath);
             machine.LoadCd32Rom(image, extension);
         }
-        if (nvramPath is not null && File.Exists(nvramPath))
+        if (loadStatePath is null && nvramPath is not null && File.Exists(nvramPath))
             machine.LoadCd32Nvram(File.ReadAllBytes(nvramPath));
         if (cdPath is not null) machine.MountCd32Image(cdPath);
         machine.SetCd32TurboReads(cdTurbo);
@@ -526,7 +648,7 @@ if (syntheticRom)
     machine.LoadKickstart(CreateSyntheticRom(stopped: !syntheticRomLoop));
 else if (romPath is not null)
 {
-    var image = ReadImage(romPath, ".rom", ".bin", ".kick");
+    var image = ReadRom(romPath);
     if (image.Length == 1048576)
     {
         machine.LoadKickstart(image.AsSpan(524288));
@@ -535,9 +657,9 @@ else if (romPath is not null)
     }
     else machine.LoadKickstart(image);
 }
-if (adfPath is not null) NativeInputScript.Mount(machine, 0, ReadImage(adfPath, ".adf", ".adz", ".dms", ".ipf", ".scp"), adfPath);
+if (adfPath is not null) NativeInputScript.Mount(machine, 0, ReadImage(adfPath), adfPath);
 for (var i = 0; i < extraAdfPaths.Length; i++)
-    if (extraAdfPaths[i] is { } path) NativeInputScript.Mount(machine, i + 1, ReadImage(path, ".adf", ".adz", ".dms", ".ipf", ".scp"), path);
+    if (extraAdfPaths[i] is { } path) NativeInputScript.Mount(machine, i + 1, ReadImage(path), path);
 foreach (var drive in writableDrives) machine.SetDriveWriteProtected(drive, false);
 if (syntheticCiaTimer) ConfigureSyntheticCiaTimer(machine);
 if (syntheticCopper) ConfigureSyntheticCopper(machine);
@@ -588,15 +710,39 @@ if (diskDma)
 }
 if (ciaTod) ConfigureTod(machine, cpuClockMultiplier);
 if (inputReplay) ConfigureInputReplay(machine, cpuClockMultiplier);
+static LightweightA500Machine? ResumeMachine(LightweightA500Machine initial, string? path)
+{
+    if (path is null) return null;
+    using var state = File.OpenRead(path);
+    var candidate = initial.CreateStateCandidate(state);
+    initial.Dispose();
+    return candidate;
+}
+LightweightA500Machine? candidate;
+try { candidate = ResumeMachine(machine, loadStatePath); }
+catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+{
+    Console.Error.WriteLine("Cannot load state: " + ex.Message);
+    Environment.ExitCode = 2;
+    return;
+}
+using var restored = candidate;
+if (restored is not null) machine = restored;
+var firstField = checked((int)machine.CompletedFrames);
+if (inspectPath != null)
+{
+    if (inspectField <= checked(firstField + warmup) || inspectField > checked(firstField + warmup + frames))
+        throw new ArgumentException("The selected field must follow warmup and fall inside the run.");
+}
 var todStartCycle = machine.Cycle;
 var todStartFrame = machine.CompletedFrames;
 var bootProbe = bootProbeDirectory is null ? null : new NativeBootProbe(
-    bootProbeDirectory, probeContinueUnsupported, bootProbeInterval, bootProbeExtended, bootProbeStorage ? hardfiles : null);
+    bootProbeDirectory, probeContinueUnsupported, bootProbeInterval, bootProbeExtended, bootProbeStorage ? hardfiles : null, bootProbeFields);
 NativeInputScript? inputScript;
 try
 {
     inputScript = inputScriptPath is null ? null : new NativeInputScript(inputScriptPath,
-        path => ReadImage(path, ".adf", ".adz", ".dms", ".ipf", ".scp"), driveCount, cd32,
+        path => ReadImage(path), driveCount, cd32,
         startupInputDelayFields.GetValueOrDefault());
 #if LIGHTWEIGHT_STARTUP_DIAGNOSTIC
     if (startupDiagnostic)
@@ -623,11 +769,12 @@ catch (ArgumentException ex) when (startupDiagnostic)
     Environment.ExitCode = 2;
     return;
 }
-if (!startupDiagnostic && bootProbe is null && inputScript?.ChangesMediaBetween(warmup, checked(warmup + frames)) == true)
+inputScript?.Seek(firstField);
+if (!startupDiagnostic && bootProbe is null && inputScript?.ChangesMediaBetween(checked(firstField + warmup), checked(firstField + warmup + frames)) == true)
     throw new ArgumentException("Scripted media changes must precede measurement or use --boot-probe.");
 for (var frame = 0; frame < warmup; frame++)
 {
-    inputScript?.Apply(machine, frame);
+    inputScript?.Apply(machine, firstField + frame);
     if (inputReplay) BeginInputReplayFrame(machine, frame, cpuClockMultiplier);
     if (diskDma) PrepareDiskDmaFrame(machine);
     ExecuteMeasuredFrame(machine, syntheticCiaTimer, serviceBlitter, serviceDescendingFill, serviceLineMode, syntheticSpriteDma || syntheticPaulaManual, syntheticPaulaManual);
@@ -645,25 +792,35 @@ ulong diskRamChecksum = 1469598103934665603UL;
 ulong inputChecksum = 1469598103934665603UL;
 for (var frame = 0; frame < frames; frame++)
 {
-    inputScript?.Apply(machine, warmup + frame);
+    inputScript?.Apply(machine, firstField + warmup + frame);
     if (inputReplay) BeginInputReplayFrame(machine, warmup + frame, cpuClockMultiplier);
     var diskRemainingBefore = diskDma ? PrepareDiskDmaFrame(machine) : 0;
+    using var inspection = inspectField == firstField + warmup + frame + 1 ? machine.OpenDebugger() : null;
+    inspection?.RecordTrace(FieldInspector.Capacity);
     if (bootProbe is null)
         ExecuteMeasuredFrame(machine, syntheticCiaTimer, serviceBlitter, serviceDescendingFill, serviceLineMode, syntheticSpriteDma || syntheticPaulaManual, syntheticPaulaManual);
     else
         bootProbe.ExecuteFrame(machine, frame == frames - 1);
+    if (inspection != null) FieldInspector.Save(inspection, inspectField, inspectPath!);
+    if (signalProbe) SignalProbe.Report(machine);
+    if (cdTrace && frame < 25000 && machine.InspectCd32() is { } cdView)
+        Console.WriteLine($"CD {machine.CompletedFrames} {cdView}");
     checksum = AccumulateOutputChecksum(machine, checksum, frame);
     if (diskDma) diskRamChecksum = ConsumeDiskDmaFrame(machine, diskRemainingBefore, diskRamChecksum);
     if (inputReplay) inputChecksum = ConsumeInputReplayFrame(machine, warmup + frame, inputChecksum, cpuClockMultiplier);
 }
 stopwatch.Stop();
+if (signalProbe || traceFmv || cdTrace || inspectPath != null) Console.WriteLine("Output diagnostics active. Timing and allocation totals are not acceptance measurements.");
 if (cd32) Console.WriteLine("CPU_PROFILE experimental CD32 68EC020: 2 native clocks per motherboard clock; 32-bit Chip RAM, 16-bit ROM.");
+else if (machine.IsA600) Console.WriteLine($"CPU_PROFILE PAL {(ideMaster == null ? "A600" : "A600HD")} 68000, ECS, Gayle IDE {(ideMaster == null ? "empty" : ideMaster.ReadOnly ? "read-only" : "writable")}, empty PCMCIA.");
 else if (machine.IsAga) Console.WriteLine("CPU_PROFILE experimental PAL A1200 68EC020: 2 native clocks per motherboard clock; 32-bit Chip/ROM, 16-bit custom, byte CIA/Gayle; physical timing not certified.");
 else if (cpuModel != M68kCpuModel.M68000) Console.WriteLine($"CPU_PROFILE experimental {cpuModel}: {(cpuModel == M68kCpuModel.M68010 ? 1 : cpuModel == M68kCpuModel.M68060 ? 8 : cpuModel == M68kCpuModel.M68040 ? 4 : 2)} native clocks per motherboard clock, 16-bit OCS bus; physical CPU timing is not hardware-certified.");
+if (traceAta && machine.GetInspectorView().Gayle?.Drive is { } ata)
+    Console.WriteLine($"ATA_STOP {machine.Cycle} command={ata.Command:X2} status={ata.Status:X2} pio={ata.PioOffset}/{ata.PioLength} buffered={ata.BufferedWriteBytes} next={ata.NextCycle}");
 if (machine.JitStatistics is { } jit) Console.WriteLine($"JIT compiledTraces={jit.CompiledTraces} compiledInstructions={jit.CompiledInstructions} fallbackInstructions={jit.FallbackInstructions} invalidations={jit.Invalidations}");
 if (bootProbe is not null) Console.WriteLine("BOOT_PROBE diagnostic run: FPS/allocation totals are not acceptance measurements; native gameplay is not verified.");
 var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-if (inputReplay && machine.CompletedFrames != (long)warmup + frames)
+if (inputReplay && machine.CompletedFrames != (long)firstField + warmup + frames)
     throw new InvalidOperationException("Input replay advanced beyond its requested complete-field interval.");
 var cpuChecksum = CreateCpuChecksum(machine.Cpu);
 var hardwareChecksum = CreateHardwareChecksum(
@@ -732,40 +889,43 @@ if (inputReplay)
 if (wideOutput) workload += "-wide";
 if (hires) workload += "-hires";
 if (startupDiagnostic) workload += "-startup-diagnostic";
-var timingPolicy = cd32 ? "cd32-initial-v1" : machine.IsAga ? cpuModel == M68kCpuModel.M68EC020 ? "a1200-initial-v1" : "a1200-accelerator-v1" : "ocs-accelerator-v1";
+var timingPolicy = cd32 ? "cd32-data-seek-v2" : machine.IsAga ? cpuModel == M68kCpuModel.M68EC020 ? "a1200-initial-v1" : "a1200-accelerator-v1" : "ocs-accelerator-v1";
 Console.WriteLine($"engine={(cd32 ? "lightweight-cd32" : "lightweight-a500")} workload={workload}{(cpuModel == M68kCpuModel.M68000 ? string.Empty : $" cpuModel={cpuModel} timingPolicy={timingPolicy}")} executionMode={cpuExecutionMode} cpuMode={(scalarCpu ? "scalar" : "conservative-batch")} warmup={warmup} frames={frames} completed={machine.CompletedFrames} fps={frames / stopwatch.Elapsed.TotalSeconds:F2} cycle={machine.Cycle} cpu=0x{cpuChecksum:X16} hardware=0x{hardwareChecksum:X16} output=0x{checksum:X16} pixels={machine.Framebuffer.Length} audioSamples={machine.AudioSamples.Length} pcm={(producesPcm ? "real" : "placeholder")} allocated={allocatedBytes} adf={machine.IsAdfMounted} unsupported={unsupported}");
 if (unsupported != "none")
     Environment.ExitCode = 2;
 // Host exports are after all timing/allocation samples and never replace the input implicitly.
-foreach (var export in exportDisks)
+try
 {
-    File.WriteAllBytes(export.Path, machine.ExportAdf(export.Drive));
-    Console.WriteLine($"Exported DF{export.Drive}: {Path.GetFullPath(export.Path)}");
+    if (saveStatePath != null) SaveMachine(machine, saveStatePath);
+    foreach (var export in exportDisks)
+    {
+        WriteExport(Path.GetFullPath(export.Path), machine.ExportAdf(export.Drive), overwrite: restored is null);
+        Console.WriteLine($"Exported DF{export.Drive} to {Path.GetFullPath(export.Path)}");
+    }
+}
+catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
+{
+    Console.Error.WriteLine("State or disk export failed: " + ex.Message);
+    Environment.ExitCode = 2;
 }
 #if LIGHTWEIGHT_CD32
-if (nvramPath is not null && machine.IsCd32NvramDirty)
+if (cd32 && (exportNvramPath != null || (restored == null && nvramPath != null)))
 {
-    var temporary = Path.Combine(Path.GetDirectoryName(nvramPath)!, Path.GetRandomFileName());
-    var ownTemporary = false;
+    var contents = machine.GetCd32NvramForSave(out bool changed);
     try
     {
-        using (var target = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
+        if (restored == null && nvramPath != null && changed)
         {
-            ownTemporary = true;
-            target.Write(machine.Cd32Nvram.Span);
-            target.Flush(flushToDisk: true);
+            WriteExport(nvramPath, contents, overwrite: true);
+            machine.MarkCd32NvramSaved();
         }
-        File.Move(temporary, nvramPath, overwrite: true);
-        machine.MarkCd32NvramSaved();
+        if (exportNvramPath != null)
+            WriteExport(exportNvramPath, contents, overwrite: false);
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
     {
         Console.Error.WriteLine("CD32 NVRAM save failed: " + ex.Message);
         Environment.ExitCode = 2;
-    }
-    finally
-    {
-        if (ownTemporary) File.Delete(temporary);
     }
 }
 
@@ -778,6 +938,44 @@ static bool PathsEqual(string fullPath, string? other)
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 }
 #endif
+
+static void SaveMachine(LightweightA500Machine machine, string path)
+{
+    long length = 0;
+    string? hash = null;
+    WriteOutput(path, false, state =>
+    {
+        machine.SaveState(state);
+        length = state.Length;
+        state.Position = 0;
+        hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(state));
+    });
+    Console.WriteLine($"STATE field={machine.CompletedFrames} bytes={length} sha256={hash}");
+}
+
+static void WriteExport(string path, ReadOnlyMemory<byte> contents, bool overwrite)
+    => WriteOutput(path, overwrite, target => target.Write(contents.Span));
+
+static void WriteOutput(string path, bool overwrite, Action<FileStream> write)
+{
+    var temporary = Path.Combine(Path.GetDirectoryName(path)!, Path.GetRandomFileName());
+    var ownTemporary = false;
+    try
+    {
+        using (var target = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+        {
+            ownTemporary = true;
+            write(target);
+            target.Flush(flushToDisk: true);
+        }
+        File.Move(temporary, path, overwrite);
+        ownTemporary = false;
+    }
+    finally
+    {
+        if (ownTemporary) File.Delete(temporary);
+    }
+}
 
 // Separate methods keep the same runner usable with frozen pre-DMA engines.
 [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -1421,17 +1619,21 @@ static void WriteLong(Span<byte> bytes, int offset, uint value)
     bytes[offset + 3] = (byte)value;
 }
 
-static byte[] ReadImage(string path, params string[] extensions)
+static byte[] ReadRom(string path) => ReadImage(path, rom: true);
+
+static byte[] ReadImage(string path, bool rom = false)
 {
     var split = path.IndexOf("#/", StringComparison.Ordinal);
     var archivePath = split >= 0 ? path[..split] : path;
     var entryName = split >= 0 ? path[(split + 2)..].Replace('\\', '/') : null;
     if (!archivePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-        return File.ReadAllBytes(path);
+        return rom ? CopperScreen.NativeRomImage.Read(path) : File.ReadAllBytes(path);
     using var archive = ZipFile.OpenRead(archivePath);
+    string[] extensions = rom ? [".rom", ".bin", ".kick"] : [".adf", ".adz", ".dms", ".ipf", ".scp"];
     var entries = archive.Entries.Where(e => extensions.Contains(Path.GetExtension(e.Name), StringComparer.OrdinalIgnoreCase)).ToArray();
     var entry = entryName is not null ? archive.GetEntry(entryName) : entries.Length == 1 ? entries[0] : null;
     if (entry is null || !entries.Contains(entry)) throw new InvalidDataException("Select a single supported ZIP entry with archive.zip#/entry.");
+    if (rom) return CopperScreen.NativeRomImage.Read(archivePath, entry);
     using var stream = entry.Open();
     using var output = new MemoryStream(checked((int)entry.Length));
     stream.CopyTo(output);

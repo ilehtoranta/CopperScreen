@@ -90,14 +90,14 @@ internal sealed partial class MainWindow
         CopperScreenControllerKind.Mouse => "Mouse",
         _ when profile.Id == "numpad-joystick" && profile.DisplayName == CopperScreenControllerProfile.NumpadJoystick.DisplayName => "Numpad",
         _ when profile.Id == "wasd-joystick" && profile.DisplayName == CopperScreenControllerProfile.WasdJoystick.DisplayName => "WASD",
-        _ => profile.DisplayName
+        _ => profile.ToString()
     };
 
     private static string InputDisplayName(CopperScreenControllerProfile profile) => profile.Kind switch
     {
         CopperScreenControllerKind.None => "No input",
         CopperScreenControllerKind.KeyboardJoystick => "Keyboard · " + InputShortName(profile),
-        CopperScreenControllerKind.Gamepad => "Gamepad · " + profile.DisplayName,
+        CopperScreenControllerKind.Gamepad => "Gamepad · " + profile,
         _ => InputShortName(profile)
     };
 
@@ -139,14 +139,15 @@ internal sealed partial class MainWindow
         UpdateInputSummary();
     }
 
-    private static void RefreshPortBindings(StackPanel panel, CopperScreenControllerProfile profile)
+    private void RefreshPortBindings(StackPanel panel, CopperScreenControllerProfile profile)
     {
         panel.Children.Clear();
         if (profile.Kind == CopperScreenControllerKind.KeyboardJoystick)
         {
             var keys = profile.JoystickKeys;
-            foreach (var binding in new[] { ("Up", keys.Up), ("Down", keys.Down), ("Left", keys.Left), ("Right", keys.Right), ("Fire", keys.Fire), ("Second fire", keys.SecondFire) })
+            for (var i = 0; i < (_runtime?.IsCd32 == true ? CopperScreenJoystickKeyMap.Actions.Length : 6); i++)
             {
+                var binding = (CopperScreenJoystickKeyMap.Actions[i], keys.Binding(i));
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("82,*"), ColumnSpacing = 10 };
                 row.Children.Add(new TextBlock { Text = binding.Item1, Foreground = MutedText, FontSize = 12 });
                 var value = new TextBlock { Text = FormatControlKeys(binding.Item2), TextWrapping = TextWrapping.Wrap, FontSize = 12 };
@@ -161,7 +162,9 @@ internal sealed partial class MainWindow
             Text = profile.Kind switch
             {
                 CopperScreenControllerKind.Mouse => "Click the Amiga display to capture the mouse. F10 releases it.",
-                CopperScreenControllerKind.Gamepad => "D-pad / left stick: move · A / × or right trigger: fire\nB / ○ or left trigger: second fire",
+                CopperScreenControllerKind.Gamepad => string.Join("\n", CopperScreenJoystickKeyMap.Actions
+                    .Take(_runtime?.IsCd32 == true ? CopperScreenJoystickKeyMap.Actions.Length : 6)
+                    .Select((action, i) => action + " · " + profile.Gamepad.Bindings[i].Replace(",", " / "))),
                 _ => "No device assigned to this port."
             },
             FontSize = 12, Foreground = MutedText, TextWrapping = TextWrapping.Wrap

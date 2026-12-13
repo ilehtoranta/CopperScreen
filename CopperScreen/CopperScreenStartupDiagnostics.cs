@@ -11,16 +11,23 @@ internal sealed record CopperScreenStartupDiagnostics(
     int CpuDelayCycles = 0)
 {
     internal static readonly CopperScreenStartupDiagnostics Default = new();
-    internal const int MaxCpuDelayCycles = (int)LightweightClock.PalLongFieldCycles - 1;
+
+    // Disabled profiles may keep the previous board's delay. The desktop
+    // startup diagnostic applies to PAL computer profiles, not CD32 boots.
+    internal static int MaxCpuDelayCycles(DmaChipModel chip, bool enabled)
+        => (int)(enabled && chip != DmaChipModel.EcsAgnus &&
+            LightweightAgnus.PalRomStartsWithShortField(CopperScreenLightweightSession.GetAgnusModel(chip))
+            ? LightweightClock.PalShortFieldCycles : LightweightClock.PalLongFieldCycles) - 1;
 
     internal CopperScreenStartupDiagnostics Effective => Enabled ? this : Default;
 
-    internal CopperScreenStartupDiagnostics Validate()
+    internal CopperScreenStartupDiagnostics Validate(DmaChipModel chip)
     {
         if (!Enum.IsDefined(RamPattern))
             throw new InvalidOperationException("Select a startup RAM pattern.");
-        if (CpuDelayCycles < 0 || CpuDelayCycles > MaxCpuDelayCycles)
-            throw new InvalidOperationException($"CPU boot delay must be between 0 and {MaxCpuDelayCycles} motherboard cycles.");
+        var max = MaxCpuDelayCycles(chip, Enabled);
+        if (CpuDelayCycles < 0 || CpuDelayCycles > max)
+            throw new InvalidOperationException($"CPU boot delay must be between 0 and {max} motherboard cycles.");
         return this;
     }
 }

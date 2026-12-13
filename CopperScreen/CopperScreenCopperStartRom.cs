@@ -14,6 +14,10 @@ internal static class CopperScreenCopperStartRom
     public static string ProducerCommit => Qualified.ProducerCommit;
     public static string Sha256 => Qualified.Sha256;
     public static string Sha256For(bool a1200) => Select(a1200).Sha256;
+    public static bool IsQualifiedFull(ReadOnlySpan<byte> rom) =>
+        QualifiedA1200.FileSystemProfile == "Full" && rom.Length == QualifiedA1200.Bytes &&
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(rom))
+            .Equals(QualifiedA1200.Sha256, StringComparison.OrdinalIgnoreCase);
     public static bool HasFullFileSystemsFor(bool a1200) => Select(a1200).FileSystemProfile == "Full";
     public static string Requirements => Qualified.Requirements;
     public static string Description => DescriptionFor(false);

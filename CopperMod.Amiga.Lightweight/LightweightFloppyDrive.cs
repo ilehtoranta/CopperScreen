@@ -4,7 +4,7 @@ using CopperDisk;
 namespace CopperMod.Amiga.Lightweight;
 
 /// <summary>Owned floppy tracks, control pins and independent spindle.</summary>
-internal sealed class LightweightFloppyDrive
+internal sealed partial class LightweightFloppyDrive
 {
     internal LightweightFloppyDrive(int index = 0,
         LightweightFloppyDriveType type = LightweightFloppyDriveType.DoubleDensity,
@@ -98,6 +98,7 @@ internal sealed class LightweightFloppyDrive
             tracks[track] = AmigaDosTrackEncoder.EncodeTrack(media, track / 2, track & 1);
         _highDensityMedia = image.Length == HighDensityAdfBytes;
         _image = ownedImage;
+        _preservedBase = null;
         _tracks = tracks;
         Format = LightweightFloppyFormat.Adf;
         _trackLengths = null;
@@ -137,6 +138,7 @@ internal sealed class LightweightFloppyDrive
         _highDensityMedia = false;
         _revolutionSeed = _mediaSeed = seed ^ (uint)_selectMask;
         _image = null;
+        _preservedBase = image;
         _tracks = tracks;
         _trackLengths = lengths;
         _unstableMasks = masks;
@@ -154,6 +156,7 @@ internal sealed class LightweightFloppyDrive
     {
         _highDensityMedia = false;
         _image = null;
+        _preservedBase = null;
         _tracks = null;
         _trackLengths = null;
         _unstableMasks = null;

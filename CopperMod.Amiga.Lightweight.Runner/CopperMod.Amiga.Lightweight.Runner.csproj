@@ -15,6 +15,7 @@
     <Reference Include="CopperDisk" HintPath="$([System.IO.Path]::GetDirectoryName('$(LightweightReferencePath)'))/CopperDisk.dll" Private="true" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../CopperScreen/NativeRomImage.cs" Link="NativeRomImage.cs" />
     <PackageReference Include="Copper68k" Version="[$(Copper68kBoundaryVersion)]" />
   </ItemGroup>
 </Project>

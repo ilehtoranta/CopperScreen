@@ -103,7 +103,7 @@ namespace CopperMod.Amiga.Lightweight
         bool TryWriteBoardByte(uint address, byte value);
     }
 
-    internal abstract class AutoconfigBoard : IAutoconfigBoard
+    internal abstract partial class AutoconfigBoard : IAutoconfigBoard
     {
         protected AutoconfigBoard(AutoconfigIdentity identity)
         {
@@ -169,7 +169,7 @@ namespace CopperMod.Amiga.Lightweight
         }
     }
 
-    internal sealed class AutoconfigChain
+    internal sealed partial class AutoconfigChain
     {
         public const uint ZorroIIConfigBase = 0x00E8_0000;
         public const uint ZorroIIIConfigBase = 0xFF00_0000;

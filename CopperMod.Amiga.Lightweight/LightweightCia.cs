@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace CopperMod.Amiga.Lightweight;
 
-internal sealed class LightweightCia
+internal sealed partial class LightweightCia
 {
     internal const byte TimerAInterrupt = 0x01;
     internal const byte TimerBInterrupt = 0x02;
@@ -13,9 +13,9 @@ internal sealed class LightweightCia
     private const uint TodLowMask = 0x0000_0FFF;
     private const uint TodHighMask = TodMask ^ TodLowMask;
     private readonly bool _compareTodRollover;
-    private readonly byte[] _registers = new byte[16];
-    private readonly CiaTimer _timerA = new(isTimerB: false);
-    private readonly CiaTimer _timerB = new(isTimerB: true);
+    private byte[] _registers = new byte[16];
+    private CiaTimer _timerA = new(isTimerB: false);
+    private CiaTimer _timerB = new(isTimerB: true);
     private byte _interruptMask;
     private byte _pendingInterrupts;
     private uint _tod;
@@ -411,7 +411,7 @@ internal sealed class LightweightCia
         return (newBits & _interruptMask) != 0 ? cycle : long.MaxValue;
     }
 
-    private sealed class CiaTimer
+    private sealed partial class CiaTimer
     {
         private readonly bool _isTimerB;
         private long _nextTickCycle;

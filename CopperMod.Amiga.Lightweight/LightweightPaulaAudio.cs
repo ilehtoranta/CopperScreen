@@ -193,7 +193,7 @@ internal sealed partial class LightweightPaulaAudio
         PendingOutputCycle = output;
     }
 
-    private struct Channel
+    private partial struct Channel
     {
         private readonly int _index;
         private ushort _holdingLatch;

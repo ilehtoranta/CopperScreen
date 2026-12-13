@@ -10,9 +10,6 @@ namespace CopperScreen;
 
 internal static class CopperScreenKickstartRomArchive
 {
-	private const long MaximumRomImageSize = 16 * 1024 * 1024;
-	private const int MaximumRomKeySize = 512 * 1024;
-	private const string EncodedRomHeader = "AMIROMTYPE1";
 	private static readonly string[] RomExtensions = [".rom", ".bin", ".kick"];
 
 	internal static byte[] ReadNativeRom(string path, KickstartVersion versionHint)
@@ -46,10 +43,10 @@ internal static class CopperScreenKickstartRomArchive
 		CopperScreenKickstartSource source,
 		KickstartVersion version)
 	{
+		var specified = CopperScreenDiskImageArchive.TrySplitEntryPath(path, out var container, out var entryName);
+		if (specified) path = container;
 		if (!Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
-		{
-			return DecodeCloantoRomIfNeeded(path, File.ReadAllBytes(path));
-		}
+			return NativeRomImage.Read(path);
 
 		using var archive = ZipFile.OpenRead(path);
 		var candidates = archive.Entries
@@ -60,48 +57,17 @@ internal static class CopperScreenKickstartRomArchive
 			throw new InvalidOperationException("ZIP archive does not contain a Kickstart ROM image (.rom, .bin, or .kick).");
 		}
 
-		var selected = SelectEntry(candidates, source, version);
+		var selected = specified
+			? candidates.SingleOrDefault(e => e.FullName.Replace('\\', '/').Equals(entryName.Replace('\\', '/'), StringComparison.Ordinal))
+				?? throw new InvalidDataException($"The ROM entry {entryName} was not found in {path}.")
+			: SelectEntry(candidates, source, version);
 		if (selected == null)
 		{
 			throw new InvalidOperationException(
 				"ZIP archive contains multiple equally suitable Kickstart ROM images; use an archive with one ROM image or pass an extracted ROM.");
 		}
 
-		if (selected.Length > MaximumRomImageSize)
-		{
-			throw new InvalidOperationException($"Kickstart ROM entry '{selected.FullName}' is too large ({selected.Length} bytes).");
-		}
-
-		using var input = selected.Open();
-		using var rom = new MemoryStream(checked((int)selected.Length));
-		input.CopyTo(rom);
-		return DecodeCloantoRomIfNeeded(path, rom.ToArray());
-	}
-
-	private static byte[] DecodeCloantoRomIfNeeded(string romPath, byte[] image)
-	{
-		var header = System.Text.Encoding.ASCII.GetBytes(EncodedRomHeader);
-		if (image.Length < header.Length || !image.AsSpan(0, header.Length).SequenceEqual(header))
-			return image;
-
-		var directory = Path.GetDirectoryName(Path.GetFullPath(romPath))!;
-		var keyPath = Path.Combine(directory, "rom.key");
-		if (!File.Exists(keyPath))
-			throw new InvalidDataException("This ROM is Amiga Forever encoded (AMIROMTYPE1). Put its rom.key file in the same folder, then select the ROM again.");
-
-		var keyLength = new FileInfo(keyPath).Length;
-		if (keyLength is <= 0 or > MaximumRomKeySize)
-			throw new InvalidDataException("The rom.key file beside this encoded ROM is empty or too large.");
-
-		var key = File.ReadAllBytes(keyPath);
-		if (image.Length - header.Length > MaximumRomImageSize)
-			throw new InvalidDataException("The encoded Kickstart ROM is too large.");
-
-		var decoded = image.AsSpan(header.Length).ToArray();
-		for (var i = 0; i < decoded.Length; i++)
-			decoded[i] ^= key[i % key.Length];
-
-		return decoded;
+		return NativeRomImage.Read(path, selected);
 	}
 
 	private static ZipArchiveEntry? SelectEntry(
@@ -150,7 +116,7 @@ internal static class CopperScreenKickstartRomArchive
 		var versionToken = version switch
 		{
 			KickstartVersion.Kickstart13 => new[] { "13", "130", "1.3" },
-			KickstartVersion.Kickstart20 => new[] { "204", "2.04", "37.175", "20", "200", "2.0" },
+			KickstartVersion.Kickstart20 => new[] { "204", "2.04", "37.175", "205", "2.05", "37.350", "37.300", "20", "200", "2.0" },
 			KickstartVersion.Kickstart30 => new[] { "30", "300", "3.0" },
 			KickstartVersion.Kickstart31 => new[] { "31", "310", "3.1" },
 			KickstartVersion.CopperStartMini => new[] { "copperstartmini" },

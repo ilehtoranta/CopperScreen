@@ -4,7 +4,7 @@ namespace CopperMod.Amiga.Lightweight;
 
 // The CD DAC consumes 588 stereo samples per sector at 44,100 Hz. Resample
 // its held level at Paula's output sample edges on the same board clock.
-internal sealed class LightweightCd32Audio(int clockFrequency)
+internal sealed partial class LightweightCd32Audio(int clockFrequency)
 {
     private const int CdSampleRate = 44_100;
     private const int OutputRate = LightweightPaulaAudio.OutputSampleRate;

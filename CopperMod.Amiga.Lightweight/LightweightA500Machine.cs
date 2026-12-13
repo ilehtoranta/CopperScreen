@@ -71,9 +71,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private readonly LightweightVideo _video;
     private readonly M68kCoreFactory _cpuFactory = M68kCoreFactory.Default;
     private readonly LightweightAcceleratorBus? _acceleratorBus;
-    private readonly IM68kCore _cpu;
-    private readonly Func<long, int, bool>? _isNextCpuBusTransferAt;
-    private readonly IM68kBatchCore _batchCpu;
+    private IM68kCore _cpu;
+    private Func<long, int, bool>? _isNextCpuBusTransferAt;
+    private IM68kBatchCore _batchCpu;
     private readonly LightweightCpuBoundary _cpuBoundary;
     private readonly bool _enableConservativeCpuLoopBatch;
     private LightweightInputState _input;
@@ -120,7 +120,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         LightweightA500Configuration? configuration,
         bool enableConservativeCpuLoopBatch,
         LightweightHdfBus? previousHardfiles,
-        LightweightRealTimeClock? previousRtc = null)
+        LightweightRealTimeClock? previousRtc = null, CopperDisk.AmigaHardfile? previousIde = null)
     {
         _configuration = configuration ?? new LightweightA500Configuration();
         ValidateCd32Configuration(_configuration);
@@ -135,13 +135,15 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         {
             _akiko = new(MotherboardClockHz);
             _cd32Pads = new();
+            if (!_configuration.Cd32FmvRom.IsEmpty)
+                _fmv = new(_configuration.Cd32FmvRom.Span, MotherboardClockHz, _configuration.Cd32FmvObserver);
         }
         _hasClockedStorage = _akiko is not null || _configuration.IdeMaster is not null || _configuration.HardfileTimings.Count != 0;
         _rtc = _configuration.RtcEnabled
             ? previousRtc?.CreateRestartClock(_configuration.RtcNowProvider) ?? new(_configuration.RtcNowProvider)
             : null;
         _clock = new(_configuration.AgnusModel != LightweightAgnusModel.Mos8371 ||
-            _configuration.DeniseModel != LightweightDeniseModel.Mos8362, IsAga);
+            _configuration.DeniseModel != LightweightDeniseModel.Mos8362, IsAga, _fmv is not null);
         if (_configuration.CpuModel is not (M68kCpuModel.M68000 or M68kCpuModel.M68010 or M68kCpuModel.M68EC020 or M68kCpuModel.M68020 or M68kCpuModel.M68030 or M68kCpuModel.M68040 or M68kCpuModel.M68060))
             throw new ArgumentException("Lightweight supports 68000/68010 and experimental 68EC020/68020/68030/68040/68060 OCS accelerators.", nameof(configuration));
         if (_configuration.CpuExecutionMode is not (M68kExecutionMode.Interpreter or M68kExecutionMode.Jit) ||
@@ -167,9 +169,13 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             throw new ArgumentException("Alice and Lisa require the complete A1200 configuration.", nameof(configuration));
         if (IsAga && _configuration.CpuModel is M68kCpuModel.M68000 or M68kCpuModel.M68010)
             throw new ArgumentException("A1200 requires 68EC020 or a 68020/030/040/060 upgrade.", nameof(configuration));
-        _a1200Io = IsAga ? new(cd32: Cd32Region.HasValue) : null;
-        if (_configuration.IdeMaster is not null && !IsAga)
-            throw new ArgumentException("Native Gayle IDE requires an A1200 motherboard.", nameof(configuration));
+        if (_configuration.A600 && (_configuration.CpuModel != M68kCpuModel.M68000 ||
+            _configuration.AgnusModel != LightweightAgnusModel.Mos8375Pal2M ||
+            _configuration.DeniseModel != LightweightDeniseModel.Mos8373 || _configuration.Cd32Region.HasValue))
+            throw new ArgumentException("The A600 requires a 68000, PAL 8375 Agnus and 8373 Denise.", nameof(configuration));
+        _a1200Io = IsAga || _configuration.A600 ? new(cd32: Cd32Region.HasValue) : null;
+        if (_configuration.IdeMaster is not null && _a1200Io is null)
+            throw new ArgumentException("Native Gayle IDE requires an A600 or A1200 motherboard.", nameof(configuration));
         _registers = new(IsEcsAgnus ? 0x001F_FFFEu : 0x0007_FFFEu);
         _copper = new(_registers.DmaAddressMask);
         _bitplanes = new(_registers.DmaAddressMask, IsEcsAgnus, IsAga);
@@ -195,7 +201,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             throw new ArgumentException("The lightweight A500 output supports 48 kHz stereo PCM.", nameof(configuration));
 
         _chipRam = new byte[_configuration.ChipRamBytes];
-        if (IsAga) InitializeAgaChipRam(_chipRam);
+        if (IsAga && !_configuration.ClearChipRamOnPowerUp) InitializeAgaChipRam(_chipRam);
         _slowRam = new byte[_configuration.SlowRamBytes];
         if (_configuration.FastRamBytes != 0) _fastRam = new(_configuration.FastRamBytes);
         _video = new LightweightVideo(_configuration);
@@ -213,26 +219,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _ => new LightweightAcceleratorBus(this, _configuration.CpuModel)
         };
         IM68kBus cpuBus = (IM68kBus?)_acceleratorBus ?? this;
-        var cpuOptions = new M68kCoreOptions
-        {
-            ExecutionMode = _configuration.CpuExecutionMode,
-            DisableM68060FpuOnReset = _configuration.DisableM68060FpuOnReset
-        };
-        if (_cpuClockShift != 0)
-            EnableUncachedFastRamTraces(cpuOptions);
-        _cpu = IsAga && _configuration.CpuModel == M68kCpuModel.M68EC020
-            ? _cpuFactory.CreateA1200Ec020(cpuBus)
-            : _cpuFactory.Create(_configuration.CpuModel, cpuBus, cpuOptions);
-        if (_cpu is IM68000PipelineStateTransfer)
-        {
-            // The published CPU pin predates this timing query. Bind the optional
-            // interface member once, before any CIA access.
-            _isNextCpuBusTransferAt = typeof(IM68000PipelineStateTransfer)
-                .GetMethod("IsNextBusTransferAt")?.CreateDelegate<Func<long, int, bool>>(_cpu);
-        }
-        if (UsesAcceleratedCpuClock && !IsEcsAgnus && !IsAga)
-            _timedCpuBatchBoundary = GetTimedCpuBatchBoundaryRequest(_cpu);
+        _cpu = CreateCpu(cpuBus);
         _batchCpu = (IM68kBatchCore)_cpu;
+        BindCpuTiming();
         _cpuBoundary = (_configuration.CpuModel, _configuration.CpuExecutionMode) switch
         {
             (M68kCpuModel.M68040, M68kExecutionMode.Jit) => new Lightweight040JitCpuBoundary(this),
@@ -242,12 +231,13 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _enableConservativeCpuLoopBatch = enableConservativeCpuLoopBatch;
         try
         {
-            if (_configuration.IdeMaster is { } ide) _a1200Io!.Attach(ide, _configuration.StorageObserver);
+            if (_configuration.IdeMaster is { } ide) _a1200Io!.Attach(ide, _configuration.StorageObserver, previousIde);
             if (_configuration.Hardfiles.Count != 0 || _configuration.HostDirectories.Count != 0)
                 _hdf = new(this, _configuration.Hardfiles, previousHardfiles, _configuration.HostDirectories);
-            if (_fastRam is not null || _hdf is not null)
+            if (_fastRam is not null || _hdf is not null || _fmv is not null)
             {
                 var boards = new List<IAutoconfigBoard>(2);
+                if (_fmv is not null) boards.Add(_fmv);
                 if (_fastRam is not null) boards.Add(_fastRam);
                 if (_hdf?.CopperHdf.IsPresent == true) boards.Add(_hdf.CopperHdf);
                 if (_hdf?.HostFs is { } hostFs) boards.Add(hostFs);
@@ -259,7 +249,38 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         catch { try { _hdf?.Dispose(); _a1200Io?.Dispose(); } finally { _cpu.Dispose(); } throw; }
     }
 
+    private IM68kCore CreateCpu(IM68kBus cpuBus)
+    {
+        var cpuOptions = new M68kCoreOptions
+        {
+            ExecutionMode = _configuration.CpuExecutionMode,
+            // A worker finishing a trace at a different guest instruction
+            // would make even uninterrupted 68040 runs diverge.
+            SynchronousJit = _configuration.CpuExecutionMode == M68kExecutionMode.Jit,
+            DisableM68060FpuOnReset = _configuration.DisableM68060FpuOnReset
+        };
+        if (_cpuClockShift != 0)
+            EnableUncachedFastRamTraces(cpuOptions);
+        return IsAga && _configuration.CpuModel == M68kCpuModel.M68EC020
+            ? _cpuFactory.CreateA1200Ec020(cpuBus)
+            : _cpuFactory.Create(_configuration.CpuModel, cpuBus, cpuOptions);
+    }
+
+    private void BindCpuTiming()
+    {
+        if (_cpu is IM68000PipelineStateTransfer)
+        {
+            // The published CPU pin predates this timing query. Bind the optional
+            // interface member once, before any CIA access.
+            _isNextCpuBusTransferAt = typeof(IM68000PipelineStateTransfer)
+                .GetMethod("IsNextBusTransferAt")?.CreateDelegate<Func<long, int, bool>>(_cpu);
+        }
+        if (UsesAcceleratedCpuClock && !IsEcsAgnus && !IsAga)
+            _timedCpuBatchBoundary = GetTimedCpuBatchBoundaryRequest(_cpu);
+    }
+
     public M68kCpuState Cpu => _cpu.State;
+    public bool IsA600 => _configuration.A600;
     public M68kCpuModel CpuModel => _configuration.CpuModel;
     public LightweightAgnusModel AgnusModel => _configuration.AgnusModel;
     public LightweightDeniseModel DeniseModel => _configuration.DeniseModel;
@@ -444,9 +465,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         // The 262-line NTSC field keeps the 227/228 CCK alternation aligned
         // across the field boundary.
         var startsWithShortField = _romLoaded &&
-            (AgnusModel is LightweightAgnusModel.Mos8371 or LightweightAgnusModel.Mos8372A ||
-             Cd32Region == LightweightCd32Region.Ntsc);
+            (LightweightAgnus.PalRomStartsWithShortField(AgnusModel) || Cd32Region == LightweightCd32Region.Ntsc);
         _clock.Reset(longField: !startsWithShortField);
+        _debugger?.OnColdReset();
         _adaptiveCpuClockMultiplier = 0;
         _adaptiveCpuCycleOffset = 0;
         _chipBusLatch = 0;
@@ -1217,7 +1238,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         if (address is >= 0xB90000 and < 0xBA0000 or >= 0xC00000 and < 0xD00000 && _akiko is not null)
             return true;
         // On the A500, fitted slow RAM takes precedence over the Gary custom mirrors.
-        return address is >= 0xC00000 and < 0xDF0000 && !IsAga &&
+        // Both A600 and A1200 use Gayle. In particular DE109A is a
+        // motherboard address, not the INTENA mirror tested by scsi.device.
+        return address is >= 0xC00000 and < 0xDF0000 && _a1200Io is null &&
             (address < 0xD80000 && address - 0xC00000 >= _slowRam.Length || address >= 0xDE0000);
     }
 
@@ -1753,6 +1776,14 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             _blitter.Step(cycle, this);
         }
 
+        if (TPath.Trace)
+        {
+            if (_diskDma.LastOutputCycle == cycle) TraceDma(LightweightDmaOwner.Disk);
+            if (_paula.LastOutputCycle == cycle) TraceDma(LightweightDmaOwner.Audio);
+            if (_spriteDma.LastOutputCycle == cycle) TraceDma(LightweightDmaOwner.Sprite);
+            if (_blitter.LastBusOutputCycle == cycle) TraceDma(LightweightDmaOwner.Blitter);
+        }
+
         if (cycle >= _nextVerticalBlankLatchCycle)
         {
             _nextVerticalBlankLatchCycle = long.MaxValue;
@@ -1804,7 +1835,16 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         if (_unsynchronizedField)
             _video.DiscardUnsynchronizedField(cycle, this);
         else
+        {
             _video.CompleteFrame(cycle, completedFieldLines, this);
+            if (_akiko is not null && _fmv is not null)
+            {
+                bool lowerField = (_video.EffectiveBplcon0 & 4) != 0
+                    ? !_clock.IsLongField : (_completedFrames & 1) != 0;
+                _video.CompositeFmv(_fmv, cycle, lowerField);
+                if (_fmv.InterruptAsserted) RefreshStorageSchedule(cycle);
+            }
+        }
         _unsynchronizedField = false;
         _completedFrames++;
         _nextOutputCycle = cycle + MaximumOutputIntervalCycles;
@@ -2185,8 +2225,17 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private ushort ReadWordAt(uint address, long cycle)
     {
         if (IsAkikoAddress(address)) return (ushort)ReadAkiko(address, 2, cycle);
-        if (_hasClockedStorage && address >= 0x200000 && _hdf?.CopperHdf.TryReadCompletionWord(address, out var completion) == true)
-        { RefreshStorageSchedule(cycle); return completion; }
+        if (_hasClockedStorage && address >= 0x200000)
+        {
+            if (_hdf?.CopperHdf.TryReadCompletionWord(address, out var completion) == true)
+            { RefreshStorageSchedule(cycle); return completion; }
+            if (_fmv?.ContainsBoardAddress(address) == true)
+            {
+                var response = _fmv.Read(address - _fmv.ConfiguredBase, 2, cycle);
+                RefreshStorageSchedule(cycle);
+                return (ushort)response;
+            }
+        }
         if (_a1200Io is not null && IsA1200IoAddress(address))
         { var value = _a1200Io.ReadWord(address, cycle); if (_a1200Io.HasDrive) { _configuration.StorageObserver?.AtaAccess(address, 2, false, value, cycle); RefreshStorageSchedule(cycle); } return value; }
         if ((address & 0x1FE) == LightweightRegisters.Clxdat && IsCustomAddress(address))
@@ -2223,8 +2272,17 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     private byte ReadByteAt(uint address, long cycle, bool chipTransfer)
     {
         if (IsAkikoAddress(address)) return (byte)ReadAkiko(address, 1, cycle);
-        if (_hasClockedStorage && address >= 0x200000 && _hdf?.CopperHdf.TryReadCompletionByte(address, out var completion) == true)
-        { RefreshStorageSchedule(cycle); return completion; }
+        if (_hasClockedStorage && address >= 0x200000)
+        {
+            if (_hdf?.CopperHdf.TryReadCompletionByte(address, out var completion) == true)
+            { RefreshStorageSchedule(cycle); return completion; }
+            if (_fmv?.ContainsBoardAddress(address) == true)
+            {
+                var response = _fmv.Read(address - _fmv.ConfiguredBase, 1, cycle);
+                RefreshStorageSchedule(cycle);
+                return (byte)response;
+            }
+        }
         if (_rtc is not null && _rtc.TryReadByte(address, out var rtcValue)) return rtcValue;
         if (_a1200Io is not null && IsA1200IoAddress(address))
         { var value = _a1200Io.ReadByte(address, true, cycle); if (_a1200Io.HasDrive) { _configuration.StorageObserver?.AtaAccess(address, 1, false, value, cycle); RefreshStorageSchedule(cycle); } return value; }
@@ -2364,7 +2422,16 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         if (_rtc is not null && _rtc.TryWriteByte(address, value)) return;
         if (_a1200Io is not null && IsA1200IoAddress(address))
         { _a1200Io.WriteByte(address, value, cycle); if (_a1200Io.HasDrive) { _configuration.StorageObserver?.AtaAccess(address, 1, true, value, cycle); RefreshStorageSchedule(cycle); } return; }
-        if (address >= 0x200000 && TryWriteExpansionByte(address, value)) return;
+        if (address >= 0x200000)
+        {
+            if (_fmv?.ContainsBoardAddress(address) == true)
+            {
+                _fmv.Write(address - _fmv.ConfiguredBase, 1, value, cycle);
+                RefreshStorageSchedule(cycle);
+                return;
+            }
+            if (TryWriteExpansionByte(address, value)) return;
+        }
         var aligned = address & ~1u;
         if (IsCustomAddress(aligned))
         {
@@ -2431,7 +2498,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             return;
         }
         if (_a1200Io is not null && IsA1200IoAddress(address))
-        { _a1200Io.WriteByte(address, (byte)(value >> 8), cycle); _a1200Io.WriteByte(address + 1, (byte)value, cycle); if (_a1200Io.HasDrive) { _configuration.StorageObserver?.AtaAccess(address, 2, true, value, cycle); RefreshStorageSchedule(cycle); } return; }
+        { _a1200Io.WriteWord(address, value, cycle); if (_a1200Io.HasDrive) { _configuration.StorageObserver?.AtaAccess(address, 2, true, value, cycle); RefreshStorageSchedule(cycle); } return; }
         if (_rtc is not null && LightweightRealTimeClock.ContainsAddress(address))
         {
             _rtc.TryWriteByte(address, (byte)(value >> 8));
@@ -2440,6 +2507,12 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         }
         if (_autoconfig is not null)
         {
+            if (_fmv?.ContainsBoardAddress(address) == true)
+            {
+                _fmv.Write(address - _fmv.ConfiguredBase, 2, value, cycle);
+                RefreshStorageSchedule(cycle);
+                return;
+            }
             if (_autoconfig.CurrentBoard?.Identity.BusKind == AutoconfigBusKind.ZorroIII && TryWriteExpansionWord(address, value)) return;
             TryWriteExpansionByte(address, (byte)(value >> 8));
             TryWriteExpansionByte(address + 1, (byte)value);
@@ -2764,9 +2837,8 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         }
     }
 
-    private byte ReadCiaRegister(bool ciaA, int register, long cycle)
+    private byte ReadCiaPins(bool ciaA, int register, long cycle)
     {
-        var cia = ciaA ? _ciaA : _ciaB;
         var pins = (byte)0xFF;
         if (ciaA && register == 1) pins = _parallelInputPins;
         if (ciaA && register == 0)
@@ -2776,7 +2848,13 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             pins &= _controllers.ReadFirePins(_cd32Pads?.IsConnected(0) == true);
             if (_cd32Pads is not null) pins = _cd32Pads.FirePins(pins);
         }
-        var value = cia.ReadRegister(register, pins, cycle, out var interruptCycle);
+        return pins;
+    }
+
+    private byte ReadCiaRegister(bool ciaA, int register, long cycle)
+    {
+        var cia = ciaA ? _ciaA : _ciaB;
+        var value = cia.ReadRegister(register, ReadCiaPins(ciaA, register, cycle), cycle, out var interruptCycle);
         HandleCiaInterrupt(ciaA, interruptCycle);
         RefreshCiaInterruptCycle();
         return value;

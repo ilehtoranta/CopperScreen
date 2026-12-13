@@ -6,7 +6,7 @@ namespace CopperMod.Amiga.Lightweight;
 /// Compact OCS Copper state. Address input and Chip-RAM output are separate
 /// CCK phases; accepted addresses survive later pointer and control writes.
 /// </summary>
-internal sealed class LightweightCopper
+internal sealed partial class LightweightCopper
 {
     private enum ControlStage : byte
     {
@@ -200,7 +200,7 @@ internal sealed class LightweightCopper
 
         if (_pendingOutputCycle == cycle)
         {
-            CompleteWord(cycle, machine);
+            CompleteWord<TPath>(cycle, machine);
         }
 
         if (_beamStopped || !_dmaEnabled)
@@ -355,7 +355,8 @@ internal sealed class LightweightCopper
 #endif
     }
 
-    private void CompleteWord(long cycle, LightweightA500Machine machine)
+    private void CompleteWord<TPath>(long cycle, LightweightA500Machine machine)
+        where TPath : struct, ILightweightExecutionPath
     {
         var purpose = _pendingPurpose;
         var address = _pendingAddress;
@@ -367,6 +368,7 @@ internal sealed class LightweightCopper
         var value = machine.IsAga
             ? LastBusWord = machine.ReadChipWordDma(address)
             : machine.ReadChipWordBus(address);
+        if (TPath.Trace) machine.TraceDma(LightweightDmaOwner.Copper, address, value, 16);
         if (purpose == WordPurpose.WrapDummy || generation != _decodeGeneration)
         {
             return;
@@ -381,6 +383,13 @@ internal sealed class LightweightCopper
 
         if (purpose == WordPurpose.Second)
         {
+            if (TPath.Trace)
+            {
+                var move = (_firstWord & 1) == 0;
+                var written = move && !_skipNextMove &&
+                    CanWriteRegister((ushort)(_firstWord & 0x1FE), machine.GetCustomRegister(LightweightRegisters.Copcon), machine.IsEcsAgnus);
+                machine.TraceCopper(MaskAddress(unchecked(address - 2)), _firstWord, value, written);
+            }
             DecodeInstruction(value, cycle, machine);
         }
         else if (purpose == WordPurpose.JumpDiscard)

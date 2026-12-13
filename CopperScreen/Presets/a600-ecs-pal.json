@@ -1,0 +1,23 @@
+{
+  "id": "a600-ecs-pal",
+  "displayName": "Amiga 600 ECS PAL",
+  "description": "PAL A600 with a 68000, ECS, 1 MiB Chip RAM and an empty PCMCIA slot. Attach an RDB hardfile for an A600HD. Use an IDE-capable Kickstart such as 2.05 revision 37.350 for hard disk boot.",
+  "machine": {
+    "model": "A600",
+    "agnus": "8375-318069-10",
+    "denise": "ECS",
+    "videoStandard": "PAL",
+    "chipRamKb": 1024,
+    "pseudoFastRamKb": 0,
+    "realFastRamKb": 0,
+    "rtcEnabled": false,
+    "floppyDriveCount": 1
+  },
+  "cpu": {
+    "backend": "AccurateM68000"
+  },
+  "kickstart": {
+    "source": "KickstartRom",
+    "version": "2.05"
+  }
+}

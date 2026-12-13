@@ -2,7 +2,7 @@ namespace CopperMod.Amiga.Lightweight;
 
 // Disk serial words queue in Paula, then Agnus accepts a RAM address
 // before the following output phase transfers the word.
-internal struct LightweightDiskDma
+internal partial struct LightweightDiskDma
 {
     public LightweightDiskDma() { }
 

@@ -38,7 +38,7 @@ public sealed record LightweightDriveTimingProfile
     }
 }
 
-/// <summary>Read-only ATA master on the A1200's native Gayle interface.</summary>
+/// <summary>Optional ATA master on the A600 or A1200 Gayle interface. Media controls write access.</summary>
 public sealed record LightweightIdeDriveConfiguration(AmigaHardfileConfiguration Media)
 {
     public LightweightDriveTimingProfile Timing { get; init; } = LightweightDriveTimingProfile.Hdd;

@@ -1,6 +1,11 @@
 # First-run onboarding and everyday launches
 
-P1-05 implements the desktop workflows on Lightweight. CopperStart and CopperOS
+See [Games, saves and inspection](../PLAYING.md) for the development build's
+drag-and-drop launcher, ROM scan, A600, CD32, controller assignments, save
+slots, capture and debugger shortcuts. In the debugger, F10 and F11 step the
+CPU. Use Esc to return to the display controls.
+
+CopperStart and CopperOS
 remain explicitly labelled experimental previews. Legacy and host OS shims are
 unavailable.
 
@@ -37,6 +42,10 @@ on the main screen starts that setup directly. For a title that uses Kickstart
 emulation, supply its ROM and relocation files in **Kickstarts drawer**.
 If a title needs a data drawer override, enter its path relative to the slave.
 CopperScreen offers a choice when the archive has several slaves.
+
+During preparation, use **Cancel launch** or **Esc** to keep your previous
+setup. Closing the window requests cancellation too. CopperScreen releases
+the temporary files and save lock before closing.
 
 CopperStart Full boots a temporary HDF containing a copy of the game and its
 data. Saves are stored under `WHDLoad/Saves` in CopperScreen's user-data
@@ -149,9 +158,10 @@ floppy prevents the transition and keeps the session available for retry/export.
 Click the display for guest input. **F10** releases mouse capture; **More → Release
 input** releases captured keys and mouse. **More → Export workspace** saves a
 versioned `.copperos` backup elsewhere. Saved workspaces also offer previous-checkpoint
-export and confirmed recovery; import creates a new workspace. See the
-[media protection and recovery guide](MEDIA_PERSISTENCE.md). Export before uninstalling:
-Windows removes package-private workspaces, profiles and preferences on uninstall.
+export and confirmed recovery; import creates a new workspace. See [how restored disks are kept](../PLAYING.md#what-happens-to-disk-changes)
+and the [earlier media protection and recovery guide](https://github.com/ilehtoranta/CopperScreen/blob/283d3076a170f342088d43d27b0a43c973c097fa/docs/MEDIA_PERSISTENCE.md).
+Export before uninstalling. Windows removes package-private workspaces,
+profiles and preferences on uninstall.
 Updates retain app data under the established
 [workspace](COPPEROS_STORAGE.md) and [profile](PROFILE_STORAGE.md) contracts.
 
@@ -195,8 +205,9 @@ both projects; its qualified-pair case is explicitly unavailable without local a
 The earlier [native Shell/Demo](COPPEROS_BOOT_PROOF_2026-10-16.md),
 [writable-storage](COPPEROS_STORAGE.md) and
 [signed installed update](COPPEROS_MSIX_VALIDATION_2026-10-17.md) evidence remains
-separate. The earlier [WACK record](MSIX_WACK_VALIDATION_2026-10-17.md) describes
-its exact older package hashes; it does not certify this changed UI build.
+separate. The earlier [WACK record](https://github.com/ilehtoranta/CopperScreen/blob/283d3076a170f342088d43d27b0a43c973c097fa/docs/MSIX_WACK_VALIDATION_2026-10-17.md) describes
+the older package hashes. See the [development build checks](../scripts/qualification/README.md#build-and-suites)
+for current coverage.
 
 P1-05's final Store acceptance still requires an admitted shipping pair and an
 offline walkthrough of the final signed package by a clean-account tester using

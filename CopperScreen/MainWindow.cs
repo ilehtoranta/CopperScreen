@@ -85,7 +85,7 @@ internal sealed partial class MainWindow : Window
 	private readonly TextBlock _debuggerTitle;
 	private readonly TextBlock _debuggerMessage;
 	private readonly TextBlock _debuggerRegisters;
-	private readonly TextBlock _debuggerDisassembly;
+	private readonly ListBox _debuggerDisassembly;
 	private readonly TextBlock _debuggerStack;
 	private readonly TextBlock _debuggerDevices;
 	private readonly Button _benchToggleButton;
@@ -99,13 +99,12 @@ internal sealed partial class MainWindow : Window
 	private readonly CopperScreenStartupOptions _initialStartupOptions;
 	private CopperScreenSettingsDraft _settingsDraft;
 	private CopperScreenInputOptions _inputOptions = CopperScreenInputOptions.Default;
-	private readonly CopperScreenJoystickActions[] _pressedJoystickActionsByPort = new CopperScreenJoystickActions[2];
+	private readonly CopperScreenKeyboardJoystick[] _keyboardPorts = [new(), new()];
 	private readonly Dictionary<string, string> _gamepadProfileIdsByControllerId = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, CopperController> _gamepadControllersById = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, int> _gamepadPortMasksByControllerId = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, CopperScreenJoystickActions> _lastGamepadActionsByControllerId = new(StringComparer.Ordinal);
 	private readonly HashSet<string> _connectedGamepadControllerIds = new(StringComparer.Ordinal);
-	private readonly Queue<string> _gamepadAssignmentControllerQueue = new();
 	private readonly HashSet<string> _queuedGamepadAssignmentControllerIds = new(StringComparer.Ordinal);
 	private readonly HashSet<string> _ignoredGamepadAssignmentControllerIds = new(StringComparer.Ordinal);
 	private readonly List<string> _gamepadControllerIdsToRemove = new();
@@ -117,7 +116,7 @@ internal sealed partial class MainWindow : Window
 	private TextBlock _gamepadAssignmentPort1 = null!;
 	private TextBlock _gamepadAssignmentPort2 = null!;
 	private string? _activeGamepadAssignmentControllerId;
-	private bool _activeGamepadAssignmentNeedsNeutral;
+	private readonly HashSet<string> _neutralGamepads = new(StringComparer.Ordinal);
 	private TextBlock _settingsStatus = null!;
 	private Button _settingsCloseButton = null!;
 	private Button _settingsStartButton = null!;
@@ -157,7 +156,6 @@ internal sealed partial class MainWindow : Window
 	private ComboBox _controllerProfileChooser = null!;
 	private TextBox _controllerProfileNameBox = null!;
 	private ComboBox _controllerProfileKindBox = null!;
-	private readonly TextBox[] _joystickKeyBoxes = new TextBox[6];
 	private bool _settingsVisible;
 	private bool _updatingSettingsUi;
 	private long _lastSeenFrameNumber;
@@ -212,14 +210,17 @@ internal sealed partial class MainWindow : Window
 		var migrationError = CopperScreenProfileStore.MigrateLegacyProfiles(AppContext.BaseDirectory, _recentSession.DataDirectory);
 		_initialStartupOptions = CopperScreenStartupOptions.Parse(args, AppContext.BaseDirectory, userDataDirectory: _recentSession.DataDirectory);
 		_settingsDraft = CopperScreenSettingsDraft.FromStartupOptions(_initialStartupOptions);
-		if (args.Length == 0 && _recentSession.LoadMachine(AppContext.BaseDirectory) is { } lastMachine)
+		var lastMachine = args.Length == 0 ? _recentSession.LoadMachine(AppContext.BaseDirectory) : null;
+		if (lastMachine != null)
 			_settingsDraft = lastMachine;
 		else if (args.Length == 0 && _initialStartupOptions.Error == null && CopperScreenBundledCopperzoid.Floppy != null)
 			_settingsDraft = CopperScreenLaunchWorkflow.SelectStartChoice(_settingsDraft,
 				CopperScreenBootMethods.Choice(CopperScreenMachinePresets.Identify(_settingsDraft), CopperScreenBootMethod.CopperStart));
 		if (args.Length == 0)
 			_settingsDraft = _recentSession.RestoreDisks(_recentSession.RestoreKickstart(_settingsDraft), clearIfMissing: false);
-		if (!_initialStartupOptions.HasExplicitProfile && _initialStartupOptions.Error == null)
+		// A saved native setup can still be waiting for a ROM. Do not silently
+		// select the bundled firmware after the user has configured the model.
+		if (lastMachine == null && !_initialStartupOptions.HasExplicitProfile && _initialStartupOptions.Error == null)
 			CopperScreenLaunchWorkflow.UseDefaultRom(_settingsDraft);
 		_outputVolume = _recentSession.Volume;
 		_outputMuted = _recentSession.Muted;
@@ -283,7 +284,7 @@ internal sealed partial class MainWindow : Window
 		_debuggerTitle = new TextBlock();
 		_debuggerMessage = new TextBlock();
 		_debuggerRegisters = new TextBlock();
-		_debuggerDisassembly = new TextBlock();
+		_debuggerDisassembly = new ListBox();
 		_debuggerStack = new TextBlock();
 		_debuggerDevices = new TextBlock();
 		_benchToggleButton = CreateToolbarButton("Bench", ToggleCopperBench, "Show or hide the CopperBench overlay");
@@ -335,7 +336,7 @@ internal sealed partial class MainWindow : Window
 		_root.Children.Add(_faultBanner);
 		Content = _root;
 		ConfigureDiskDrop(_presenter, 0);
-		ConfigureDiskDrop(_idlePanel, 0);
+		ConfigureDiskDrop(_idlePanel, 0, bootWhenIdle: true);
 		ApplyWindowPresentationMode();
 		RefreshCopperBenchUi();
 		RefreshDebuggerUi(_latestState.DebugSnapshot);
@@ -345,6 +346,7 @@ internal sealed partial class MainWindow : Window
 			_runtime.FramePublished += QueueFramePresentation;
 			_runtime.HostClipboardTextChanged += PublishGuestClipboardText;
 			_runtime.HostClipboardImageChanged += PublishGuestClipboardImage;
+			_runtime.RecordingFailed += ShowRecordingFailure;
 		}
 
 		Opened += (_, _) =>
@@ -424,7 +426,12 @@ internal sealed partial class MainWindow : Window
 		Closing += async (_, args) =>
 		{
 			if (_checkingDiskChanges) { args.Cancel = true; return; }
-			if (_applyingSettings) { args.Cancel = true; return; }
+			if (_applyingSettings)
+			{
+				args.Cancel = true;
+				CancelWhdLoadPreparation(close: true);
+				return;
+			}
 			RememberSettingsEdits();
 			if (!_allowDiscardOnClose && _runtime != null)
 			{
@@ -484,6 +491,7 @@ internal sealed partial class MainWindow : Window
 				runtime.FramePublished -= QueueFramePresentation;
 				runtime.HostClipboardTextChanged -= PublishGuestClipboardText;
 				runtime.HostClipboardImageChanged -= PublishGuestClipboardImage;
+				runtime.RecordingFailed -= ShowRecordingFailure;
 				try { runtime.Dispose(); }
 				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or AggregateException)
 				{ CopperScreenCrashLog.WriteException("Storage shutdown after explicit close", ex, ex); }
@@ -597,8 +605,10 @@ internal sealed partial class MainWindow : Window
 	{
 		var controllers = _gamepadHost.GetControllers();
 		_connectedGamepadControllerIds.Clear();
-		var profiles = _settingsDraft.Input.ControllerProfiles.ToDictionary(profile => profile.Id, StringComparer.OrdinalIgnoreCase);
-		var activeProfiles = _committedSettings.Input.ControllerProfiles.ToDictionary(profile => profile.Id, StringComparer.OrdinalIgnoreCase);
+		var connected = controllers.Where(c => CopperScreenGamepadInput.IsJoystickController(c.Info))
+			.Select(c => CopperScreenGamepadInput.CreateProfile(c.Info)).ToArray();
+		_settingsDraft.Input = CopperScreenGamepadInput.Reconnect(_settingsDraft.Input, connected);
+		_committedSettings.Input = CopperScreenGamepadInput.Reconnect(_committedSettings.Input, connected);
 		foreach (var controller in controllers)
 		{
 			if (!CopperScreenGamepadInput.IsJoystickController(controller.Info))
@@ -609,17 +619,19 @@ internal sealed partial class MainWindow : Window
 			var profile = CopperScreenGamepadInput.CreateProfile(controller.Info);
 			_connectedGamepadControllerIds.Add(controller.Info.Id);
 			_gamepadProfileIdsByControllerId[controller.Info.Id] = profile.Id;
-			profiles[profile.Id] = profile;
-			activeProfiles[profile.Id] = profile;
 			AttachGamepadController(controller);
 			QueueGamepadAssignmentIfNeeded(controller, profile.Id);
 		}
 
 		RemoveDisconnectedGamepadControllers();
-		_settingsDraft.Input = _settingsDraft.Input.WithControllerProfiles(profiles.Values);
-		_committedSettings.Input = _committedSettings.Input.WithControllerProfiles(activeProfiles.Values);
+		if (_activeGamepadAssignmentControllerId is { } active)
+			RefreshGamepadAssignmentOverlayText(_gamepadControllersById[active]);
+		// Setting input options releases active controls. An unrelated change
+		// to the list of available devices must leave both live ports alone.
+		var old = _inputOptions;
 		_inputOptions = _committedSettings.Input;
-		_runtime?.SetInputOptions(_inputOptions);
+		if (old.Port1ProfileId != _inputOptions.Port1ProfileId || old.Port2ProfileId != _inputOptions.Port2ProfileId)
+			_runtime?.SetInputOptions(_inputOptions);
 		if (_port1ControllerBox != null)
 		{
 			RefreshControllerSelectors();
@@ -672,6 +684,7 @@ internal sealed partial class MainWindow : Window
 			_gamepadPortMasksByControllerId.Remove(controllerId);
 			_lastGamepadActionsByControllerId.Remove(controllerId);
 			_queuedGamepadAssignmentControllerIds.Remove(controllerId);
+			_neutralGamepads.Remove(controllerId);
 			if (string.Equals(_activeGamepadAssignmentControllerId, controllerId, StringComparison.Ordinal))
 			{
 				_activeGamepadAssignmentControllerId = null;
@@ -684,28 +697,29 @@ internal sealed partial class MainWindow : Window
 	{
 		_gamepadPortMasksByControllerId.Clear();
 		_lastGamepadActionsByControllerId.Clear();
-		var boundPortMask = 0;
-		for (var portIndex = 0; portIndex < _pressedJoystickActionsByPort.Length; portIndex++)
+		for (var portIndex = 0; portIndex < _keyboardPorts.Length; portIndex++)
 		{
 			var profile = _inputOptions.GetProfileForPort(portIndex + 1);
-			if (profile.Kind != CopperScreenControllerKind.Gamepad ||
-				!CopperScreenGamepadInput.TryFindControllerIdForProfile(profile.Id, _gamepadProfileIdsByControllerId, out var controllerId))
+			if (profile.Kind != CopperScreenControllerKind.Gamepad) continue;
+			if (!CopperScreenGamepadInput.TryFindControllerIdForProfile(profile.Id,
+				_gamepadProfileIdsByControllerId, out var controllerId))
 			{
+				// Release a removed gamepad without dropping a held mouse
+				// button or a keyboard joystick on the other port.
+				SetJoystickPort(portIndex, CopperScreenJoystickActions.None);
 				continue;
 			}
 
+			_queuedGamepadAssignmentControllerIds.Remove(controllerId);
+			_neutralGamepads.Remove(controllerId);
+			if (_activeGamepadAssignmentControllerId == controllerId)
+			{
+				_activeGamepadAssignmentControllerId = null;
+				_gamepadAssignmentOverlay.IsVisible = false;
+			}
 			var portMask = 1 << portIndex;
-			boundPortMask |= portMask;
 			_gamepadPortMasksByControllerId.TryGetValue(controllerId, out var controllerPortMask);
 			_gamepadPortMasksByControllerId[controllerId] = controllerPortMask | portMask;
-		}
-
-		for (var portIndex = 0; portIndex < _pressedJoystickActionsByPort.Length; portIndex++)
-		{
-			if ((boundPortMask & (1 << portIndex)) == 0)
-			{
-				SetJoystickPort(portIndex, CopperScreenJoystickActions.None);
-			}
 		}
 	}
 
@@ -755,14 +769,28 @@ internal sealed partial class MainWindow : Window
 
 	private void ApplyGamepadSnapshot(CopperController controller)
 	{
+		if (_settingsVisible && _controllerProfileChooser.SelectedItem is CopperScreenControllerProfile selected &&
+			_gamepadProfileIdsByControllerId.TryGetValue(controller.Info.Id, out var selectedId) && selected.Id == selectedId)
+		{
+			var state = controller.GetSnapshot();
+			_padCapture?.Invoke(state);
+			var active = selected.Gamepad.GetActions(state);
+			for (var i = 0; i < _bindingLabels.Length; i++)
+				_bindingLabels[i].Foreground = ((int)active & (1 << i)) != 0 ? Accent : CopperScreenAppearance.Text;
+			return;
+		}
+		if (_settingsVisible || !IsActive) return;
 		if (_runtime == null)
 		{
 			return;
 		}
 
-		if (string.Equals(_activeGamepadAssignmentControllerId, controller.Info.Id, StringComparison.Ordinal))
+		if (IsGamepadAssignmentOverlayVisible() &&
+			(string.Equals(_activeGamepadAssignmentControllerId, controller.Info.Id, StringComparison.Ordinal) ||
+			 _queuedGamepadAssignmentControllerIds.Contains(controller.Info.Id)))
 		{
 			ApplyGamepadAssignmentSnapshot(controller);
+			return;
 		}
 
 		if (!_gamepadPortMasksByControllerId.TryGetValue(controller.Info.Id, out var portMask))
@@ -771,7 +799,8 @@ internal sealed partial class MainWindow : Window
 		}
 
 		var snapshot = controller.GetSnapshot();
-		var actions = snapshot.IsConnected ? CopperScreenGamepadInput.GetActions(snapshot) : CopperScreenJoystickActions.None;
+		var profile = _inputOptions.GetProfileForPort((portMask & 1) != 0 ? 1 : 2);
+		var actions = profile.Gamepad.GetActions(snapshot);
 		if (_lastGamepadActionsByControllerId.TryGetValue(controller.Info.Id, out var previousActions) &&
 			previousActions == actions)
 		{
@@ -779,7 +808,7 @@ internal sealed partial class MainWindow : Window
 		}
 
 		_lastGamepadActionsByControllerId[controller.Info.Id] = actions;
-		for (var portIndex = 0; portIndex < _pressedJoystickActionsByPort.Length; portIndex++)
+		for (var portIndex = 0; portIndex < _keyboardPorts.Length; portIndex++)
 		{
 			if ((portMask & (1 << portIndex)) != 0)
 			{
@@ -798,8 +827,8 @@ internal sealed partial class MainWindow : Window
 			return;
 		}
 
-		_gamepadAssignmentControllerQueue.Enqueue(controller.Info.Id);
 		_queuedGamepadAssignmentControllerIds.Add(controller.Info.Id);
+		ObserveNeutral(controller.GetSnapshot());
 	}
 
 	private bool IsGamepadProfileAssigned(string profileId)
@@ -820,9 +849,9 @@ internal sealed partial class MainWindow : Window
 			return;
 		}
 
-		while (_gamepadAssignmentControllerQueue.Count > 0)
+		while (_queuedGamepadAssignmentControllerIds.Count > 0)
 		{
-			var controllerId = _gamepadAssignmentControllerQueue.Dequeue();
+			var controllerId = _queuedGamepadAssignmentControllerIds.First();
 			_queuedGamepadAssignmentControllerIds.Remove(controllerId);
 			if (!_gamepadControllersById.TryGetValue(controllerId, out var controller) ||
 				!_gamepadProfileIdsByControllerId.TryGetValue(controllerId, out var profileId) ||
@@ -833,10 +862,9 @@ internal sealed partial class MainWindow : Window
 			}
 
 			_activeGamepadAssignmentControllerId = controllerId;
-			_activeGamepadAssignmentNeedsNeutral = true;
 			RefreshGamepadAssignmentOverlayText(controller);
 			RefreshGamepadAssignmentOverlayVisibility();
-			ApplyGamepadAssignmentSnapshot(controller);
+			ObserveNeutral(controller.GetSnapshot());
 			return;
 		}
 
@@ -860,52 +888,46 @@ internal sealed partial class MainWindow : Window
 	private void RefreshGamepadAssignmentOverlayText(CopperController controller)
 	{
 		_gamepadAssignmentTitle.Text = "Assign Gamepad";
-		_gamepadAssignmentDetails.Text = string.IsNullOrWhiteSpace(controller.Info.DisplayName)
-			? "Move the controller left or right to choose an Amiga joystick port."
-			: controller.Info.DisplayName + Environment.NewLine + "Move left or right to choose an Amiga joystick port.";
+		var id = _gamepadProfileIdsByControllerId[controller.Info.Id];
+		var profile = _settingsDraft.Input.ControllerProfiles.FirstOrDefault(p => p.Id == id)
+			?? CopperScreenGamepadInput.CreateProfile(controller.Info);
+		_gamepadAssignmentDetails.Text = profile + Environment.NewLine +
+			(_queuedGamepadAssignmentControllerIds.Count == 0
+				? "Move left or right to choose an Amiga joystick port."
+				: "Move any unassigned gamepad left or right to choose its port.");
 		_gamepadAssignmentPort1.Text = "Move left" + Environment.NewLine + "Port 1" + Environment.NewLine + "Currently: " + GetPortAssignmentDisplayName(1);
 		_gamepadAssignmentPort2.Text = "Move right" + Environment.NewLine + "Port 2" + Environment.NewLine + "Currently: " + GetPortAssignmentDisplayName(2);
 	}
 
 	private string GetPortAssignmentDisplayName(int port)
-		=> _settingsDraft.Input.GetProfileForPort(port).DisplayName;
+		=> _settingsDraft.Input.GetProfileForPort(port).ToString();
+
+	private void ObserveNeutral(CopperControllerSnapshot snapshot)
+	{
+		if (snapshot.IsConnected && (CopperScreenGamepadInput.GetActions(snapshot) &
+			(CopperScreenJoystickActions.Left | CopperScreenJoystickActions.Right)) == 0)
+			_neutralGamepads.Add(snapshot.ControllerId);
+	}
 
 	private void ApplyGamepadAssignmentSnapshot(CopperController controller)
 	{
-		if (!IsGamepadAssignmentOverlayVisible() ||
-			!string.Equals(_activeGamepadAssignmentControllerId, controller.Info.Id, StringComparison.Ordinal))
-		{
-			return;
-		}
-
+		// Enumeration order is invisible to the players. The first neutral
+		// unassigned device moved by a player should claim that port.
+		var id = controller.Info.Id;
+		if (!_gamepadProfileIdsByControllerId.TryGetValue(id, out var profileId) ||
+			IsGamepadProfileAssigned(profileId)) return;
 		var snapshot = controller.GetSnapshot();
 		if (!CopperScreenGamepadInput.TryGetAssignmentPort(snapshot, out var port))
 		{
-			var horizontalActions = CopperScreenGamepadInput.GetActions(snapshot) &
-				(CopperScreenJoystickActions.Left | CopperScreenJoystickActions.Right);
-			if (horizontalActions == CopperScreenJoystickActions.None)
-			{
-				_activeGamepadAssignmentNeedsNeutral = false;
-			}
-
+			ObserveNeutral(snapshot);
 			return;
 		}
-
-		if (_activeGamepadAssignmentNeedsNeutral)
+		if (!_neutralGamepads.Remove(id)) return;
+		_queuedGamepadAssignmentControllerIds.Remove(id);
+		if (_activeGamepadAssignmentControllerId == id)
 		{
-			return;
-		}
-
-		AssignActiveGamepadToPort(port);
-	}
-
-	private void AssignActiveGamepadToPort(int port)
-	{
-		if (_activeGamepadAssignmentControllerId == null ||
-			!_gamepadProfileIdsByControllerId.TryGetValue(_activeGamepadAssignmentControllerId, out var profileId))
-		{
-			IgnoreActiveGamepadAssignment();
-			return;
+			_activeGamepadAssignmentControllerId = null;
+			_gamepadAssignmentOverlay.IsVisible = false;
 		}
 
 		ClearSettingsStartupError();
@@ -913,11 +935,12 @@ internal sealed partial class MainWindow : Window
 		_committedSettings.Input = _settingsDraft.Input;
 		_inputOptions = _settingsDraft.Input;
 		_runtime?.SetInputOptions(_inputOptions);
-		_activeGamepadAssignmentControllerId = null;
-		_gamepadAssignmentOverlay.IsVisible = false;
+		if (_activeGamepadAssignmentControllerId is { } waiting)
+			RefreshGamepadAssignmentOverlayText(_gamepadControllersById[waiting]);
 		RefreshControllerSelectors();
 		RebuildGamepadPortBindings();
 		ApplyCurrentGamepadSnapshots();
+		RememberCurrentSession();
 		UpdateSettingsStatus();
 		TryShowNextGamepadAssignmentOverlay();
 	}
@@ -926,6 +949,7 @@ internal sealed partial class MainWindow : Window
 	{
 		if (_activeGamepadAssignmentControllerId != null)
 		{
+			_neutralGamepads.Remove(_activeGamepadAssignmentControllerId);
 			_ignoredGamepadAssignmentControllerIds.Add(_activeGamepadAssignmentControllerId);
 		}
 
@@ -1376,6 +1400,25 @@ internal sealed partial class MainWindow : Window
 			return;
 		}
 
+        if (args.Key == Key.Escape && _whdLoadPreparation != null)
+        {
+            args.Handled = true;
+            CancelWhdLoadPreparation();
+            return;
+        }
+
+        if (_runtime != null && args.KeyModifiers == KeyModifiers.Control && args.Key is Key.F5 or Key.F9)
+        {
+            args.Handled = true;
+            if (!_stateShortcutDown)
+            {
+                _stateShortcutDown = true;
+                await UseStateSlotAsync(0, load: args.Key == Key.F9);
+            }
+            return;
+        }
+        if (await HandleDebuggerShortcutAsync(args)) return;
+
 		if (args.Key == Key.F1)
 		{
 			ReleaseMouseGrab();
@@ -1472,10 +1515,8 @@ internal sealed partial class MainWindow : Window
 			return;
 		}
 
-		if (_numpadMode == NumpadInputMode.Joystick && TryGetJoystickActions(args, out var joystickPortIndex, out var joystickActions))
+		if (_numpadMode == NumpadInputMode.Joystick && TrySetJoystickKey(args, pressed: true))
 		{
-			_pressedJoystickActionsByPort[joystickPortIndex] |= joystickActions;
-			UpdateJoystickPort(joystickPortIndex);
 			args.Handled = true;
 			PresentFrame(catchUpAudio: false);
 			return;
@@ -1500,6 +1541,12 @@ internal sealed partial class MainWindow : Window
 
 	private void OnKeyUp(object? sender, KeyEventArgs args)
 	{
+        if (_stateShortcutDown && args.Key is Key.F5 or Key.F9)
+        {
+            _stateShortcutDown = false;
+            args.Handled = true;
+            return;
+        }
 		if (_settingsVisible || _runtime == null)
 		{
 			return;
@@ -1511,10 +1558,8 @@ internal sealed partial class MainWindow : Window
 			return;
 		}
 
-		if (_numpadMode == NumpadInputMode.Joystick && TryGetJoystickActions(args, out var joystickPortIndex, out var joystickActions))
+		if (_numpadMode == NumpadInputMode.Joystick && TrySetJoystickKey(args, pressed: false))
 		{
-			_pressedJoystickActionsByPort[joystickPortIndex] &= ~joystickActions;
-			UpdateJoystickPort(joystickPortIndex);
 			args.Handled = true;
 			PresentFrame(catchUpAudio: false);
 			return;
@@ -1532,58 +1577,21 @@ internal sealed partial class MainWindow : Window
 		}
 	}
 
-	private void UpdateJoystickPort(int portIndex)
-	{
-		if (_runtime == null)
-		{
-			return;
-		}
-
-		var actions = _pressedJoystickActionsByPort[portIndex];
-		SetJoystickPort(portIndex, actions);
-	}
-
 	private void SetJoystickPort(int portIndex, CopperScreenJoystickActions actions)
+		=> _runtime?.SetJoystickActions(portIndex, actions);
+
+	private bool TrySetJoystickKey(KeyEventArgs args, bool pressed)
 	{
-		if (_runtime == null)
+		var handled = false;
+		for (var port = 0; port < _keyboardPorts.Length; port++)
 		{
-			return;
-		}
-
-		_runtime.SetJoystickPort(
-			portIndex,
-			IsPressed(actions, CopperScreenJoystickActions.Up),
-			IsPressed(actions, CopperScreenJoystickActions.Down),
-			IsPressed(actions, CopperScreenJoystickActions.Left),
-			IsPressed(actions, CopperScreenJoystickActions.Right),
-			IsPressed(actions, CopperScreenJoystickActions.Fire),
-			IsPressed(actions, CopperScreenJoystickActions.SecondFire));
-	}
-
-	private static bool IsPressed(CopperScreenJoystickActions pressed, CopperScreenJoystickActions keys)
-	{
-		return (pressed & keys) != 0;
-	}
-
-	private bool TryGetJoystickActions(KeyEventArgs args, out int portIndex, out CopperScreenJoystickActions joystickActions)
-	{
-		for (portIndex = 0; portIndex < _pressedJoystickActionsByPort.Length; portIndex++)
-		{
-			if (!_inputOptions.TryGetKeyboardJoystickMap(portIndex, out var keyMap))
-			{
+			if (!_inputOptions.TryGetKeyboardJoystickMap(port, out var map)) continue;
+			if (!_keyboardPorts[port].Set(map, args.Key, args.PhysicalKey, _runtime?.IsCd32 == true, pressed))
 				continue;
-			}
-
-			joystickActions = keyMap.GetActions(args.Key, args.PhysicalKey);
-			if (joystickActions != CopperScreenJoystickActions.None)
-			{
-				return true;
-			}
+			SetJoystickPort(port, _keyboardPorts[port].Actions);
+			handled = true;
 		}
-
-		portIndex = -1;
-		joystickActions = CopperScreenJoystickActions.None;
-		return false;
+		return handled;
 	}
 
 	private static bool TryGetJoystickKey(KeyEventArgs args, out JoystickKeys joystickKey)
@@ -1636,9 +1644,11 @@ internal sealed partial class MainWindow : Window
 
 	private void ReleaseInteractiveInput()
     {
+        _stateShortcutDown = false;
         var keys = _pressedAmigaKeys.ToArray();
         _pressedAmigaKeys.Clear();
-        Array.Clear(_pressedJoystickActionsByPort);
+        foreach (var port in _keyboardPorts) port.Clear();
+        _lastGamepadActionsByControllerId.Clear();
         _runtime?.ReleaseInteractiveInput(keys);
         ReleaseMouseGrab();
     }
@@ -2173,17 +2183,13 @@ internal sealed partial class MainWindow : Window
 		layout.Children.Add(CreateSettingsGroup("Controller Profile", profile));
 
 		var keyboardMap = CreateSettingsGroupForm();
-		var labels = new[] { "Up", "Down", "Left", "Right", "Fire", "Second fire" };
-		for (var i = 0; i < _joystickKeyBoxes.Length; i++)
-		{
-			var box = new TextBox { IsReadOnly = true };
+		var labels = CopperScreenJoystickKeyMap.Actions;
+		for (var i = 0; i < labels.Length; i++)
 			keyboardMap.Children.Add(CreateKeyBindingRow(labels[i], i));
-			var index = i;
-			box.LostFocus += (_, _) => ApplyControllerProfileEditor();
-			_joystickKeyBoxes[index] = box;
-		}
 		keyboardMap.Children.Add(DisabledSettingsNote(_bindingButtons[0], "Select a keyboard joystick profile to change its keys."));
-		layout.Children.Add(CreateSettingsGroup("Keyboard Joystick Map", keyboardMap));
+		keyboardMap.Children.Add(SettingsNote("CD32 uses Fire and Second fire for red and blue. The five extra buttons apply only to CD32. Press a gamepad button to check its mapping."));
+		keyboardMap.Children.Add(CreatePanelButton("Restore standard bindings", ResetControllerBindings));
+		layout.Children.Add(CreateSettingsGroup("Joystick and CD32 controls", keyboardMap));
 
 		return CreateScrollableSettingsPage(layout);
 	}
@@ -2739,7 +2745,7 @@ internal sealed partial class MainWindow : Window
 		}
 	}
 
-	private async Task<bool> StartRuntimeFromSettingsAsync()
+	private async Task<bool> StartRuntimeFromSettingsAsync(CopperScreenGameEntry? game = null)
 	{
 		if (_applyingSettings) return false;
 		if (!TryApplySettingsFromUi(out var error)) { SetSettingsError(error); return false; }
@@ -2748,6 +2754,8 @@ internal sealed partial class MainWindow : Window
 		try
 		{
 			var options = _settingsDraft.ToStartupOptions(AppContext.BaseDirectory);
+            if ((game ?? _playingGame) is { Media.Kind: CopperScreenLaunchKind.Floppy } floppy)
+                options.FloppyGame = floppy;
 			var previous = _runtime;
 			var wasPaused = previous?.CurrentState.IsPaused ?? false;
 			var resumePreviousOnFailure = previous != null && !wasPaused;
@@ -2768,6 +2776,7 @@ internal sealed partial class MainWindow : Window
 				previous.FramePublished -= QueueFramePresentation;
 				previous.HostClipboardTextChanged -= PublishGuestClipboardText;
 				previous.HostClipboardImageChanged -= PublishGuestClipboardImage;
+				previous.RecordingFailed -= ShowRecordingFailure;
 			}
 			_settingsDraft.ClearRestartRequired();
 			_committedSettings = _settingsDraft.Clone();
@@ -2793,6 +2802,7 @@ internal sealed partial class MainWindow : Window
 		runtime.FramePublished += QueueFramePresentation;
 		runtime.HostClipboardTextChanged += PublishGuestClipboardText;
 		runtime.HostClipboardImageChanged += PublishGuestClipboardImage;
+		runtime.RecordingFailed += ShowRecordingFailure;
 		_latestState = runtime.CurrentState;
 		_lastSeenFrameNumber = 0;
 		_presentedFrames = 0;
@@ -2832,7 +2842,7 @@ internal sealed partial class MainWindow : Window
 			throw new InvalidOperationException("RTG VRAM MB must be between 0 and 2048.");
 		}
 		draft.RtcEnabled = _rtcEnabledBox.IsChecked == true;
-		draft.StartupDiagnostics = ReadStartupDiagnostics();
+		draft.StartupDiagnostics = ReadStartupDiagnostics(draft.Chipset.DmaChip);
 		draft.FloppyDriveCount = ParseDriveCount(_floppyDriveCountBox.SelectedItem);
 		for (var driveIndex = 0; driveIndex < _drivePathBoxes.Length; driveIndex++)
 		{
@@ -2896,19 +2906,7 @@ internal sealed partial class MainWindow : Window
 		{
 			_controllerProfileNameBox.Text = profile.DisplayName;
 			_controllerProfileKindBox.SelectedItem = profile.Kind.ToString();
-			var keyboardProfile = profile.Kind == CopperScreenControllerKind.KeyboardJoystick;
-			for (var i = 0; i < _joystickKeyBoxes.Length; i++)
-			{
-				_joystickKeyBoxes[i].IsEnabled = keyboardProfile;
-			}
-
-			_joystickKeyBoxes[0].Text = string.Join(", ", profile.JoystickKeys.Up);
-			_joystickKeyBoxes[1].Text = string.Join(", ", profile.JoystickKeys.Down);
-			_joystickKeyBoxes[2].Text = string.Join(", ", profile.JoystickKeys.Left);
-			_joystickKeyBoxes[3].Text = string.Join(", ", profile.JoystickKeys.Right);
-			_joystickKeyBoxes[4].Text = string.Join(", ", profile.JoystickKeys.Fire);
-			_joystickKeyBoxes[5].Text = string.Join(", ", profile.JoystickKeys.SecondFire);
-			RefreshKeyBindingLabels(profile.Kind == CopperScreenControllerKind.KeyboardJoystick);
+			RefreshKeyBindingLabels(profile);
 		}
 		finally
 		{
@@ -2931,14 +2929,7 @@ internal sealed partial class MainWindow : Window
 				DisplayName = string.IsNullOrWhiteSpace(_controllerProfileNameBox.Text)
 					? profile.DisplayName
 					: _controllerProfileNameBox.Text.Trim(),
-				Kind = ParseControllerKindSelection(_controllerProfileKindBox.SelectedItem),
-				JoystickKeys = CopperScreenJoystickKeyMap.Create(
-					SplitKeyList(_joystickKeyBoxes[0].Text),
-					SplitKeyList(_joystickKeyBoxes[1].Text),
-					SplitKeyList(_joystickKeyBoxes[2].Text),
-					SplitKeyList(_joystickKeyBoxes[3].Text),
-					SplitKeyList(_joystickKeyBoxes[4].Text),
-					SplitKeyList(_joystickKeyBoxes[5].Text))
+				Kind = ParseControllerKindSelection(_controllerProfileKindBox.SelectedItem)
 			};
 			var profiles = _settingsDraft.Input.ControllerProfiles
 				.Select(existing => string.Equals(existing.Id, updated.Id, StringComparison.OrdinalIgnoreCase) ? updated : existing)
@@ -3062,7 +3053,8 @@ internal sealed partial class MainWindow : Window
 		});
 		if (file?.TryGetLocalPath() is not { } path) return false;
         if (_runtime != runtime) { SetSettingsError("The session changed. Choose Save ADF again."); return false; }
-		var result = await runtime.SaveAdfAsync(driveIndex, path, overwriteExisting: File.Exists(path));
+		var result = await runtime.SaveAdfAsync(driveIndex, path, overwriteExisting: File.Exists(path),
+            stateDirectory: runtime.StateDirectory(_recentSession.DataDirectory));
 		if (_runtime != runtime) return false;
 		_latestState = result.State;
 		if (!result.Success) SetSettingsError(result.Message);
@@ -3410,11 +3402,6 @@ internal sealed partial class MainWindow : Window
 		return result;
 	}
 
-	private static IEnumerable<string> SplitKeyList(string? value)
-		=> string.IsNullOrWhiteSpace(value)
-			? Array.Empty<string>()
-			: value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
 	private Border CreateCopperBenchPanel()
 	{
 		var panel = new Grid
@@ -3579,8 +3566,8 @@ internal sealed partial class MainWindow : Window
 		{
 			ColumnDefinitions =
 			{
-				new ColumnDefinition(new GridLength(DebuggerLeftColumnWidth)),
-				new ColumnDefinition(new GridLength(1, GridUnitType.Star))
+				new ColumnDefinition(new GridLength(DebuggerLeftColumnWidth, GridUnitType.Star)),
+				new ColumnDefinition(new GridLength(DebuggerPanelWidth - DebuggerLeftColumnWidth, GridUnitType.Star))
 			},
 			RowDefinitions =
 			{
@@ -3598,11 +3585,7 @@ internal sealed partial class MainWindow : Window
 		Grid.SetRow(registerPane, 0);
 		details.Children.Add(registerPane);
 
-		_debuggerDisassembly.FontFamily = FontFamily.Parse("Consolas");
-		_debuggerDisassembly.FontSize = 12;
-		_debuggerDisassembly.Foreground = new SolidColorBrush(Color.FromRgb(226, 238, 216));
-		_debuggerDisassembly.TextWrapping = TextWrapping.NoWrap;
-		var disassemblyPane = CreateDebuggerPane(_debuggerDisassembly);
+		var disassemblyPane = BuildDisassemblyPane();
 		disassemblyPane.Margin = new Thickness(10, 0, 0, 0);
 		Grid.SetColumn(disassemblyPane, 1);
 		Grid.SetRow(disassemblyPane, 0);
@@ -3628,20 +3611,20 @@ internal sealed partial class MainWindow : Window
 		Grid.SetRow(stackPane, 1);
 		details.Children.Add(stackPane);
 
-		Grid.SetRow(details, 2);
-		panel.Children.Add(details);
+        _debuggerCpuView = details;
+        Grid.SetRow(details, 2);
+        panel.Children.Add(details);
+        _debuggerInspector = new TextBlock { FontFamily = _debuggerRegisters.FontFamily, FontSize = 13,
+            Foreground = _debuggerRegisters.Foreground, TextWrapping = TextWrapping.NoWrap };
+        _debuggerInspectorPane = CreateDebuggerPane(_debuggerInspector);
+        _debuggerInspectorPane.IsVisible = false;
+        Grid.SetRow(_debuggerInspectorPane, 2);
+        panel.Children.Add(_debuggerInspectorPane);
+        _debugGraphicsPane = CreateGraphicsPane();
+        Grid.SetRow(_debugGraphicsPane, 2);
+        panel.Children.Add(_debugGraphicsPane);
 
-		var commands = new StackPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 6,
-			Margin = new Thickness(0, 10, 0, 0)
-		};
-		commands.Children.Add(CreatePanelButton("Copy report", CopyDebuggerReport));
-		commands.Children.Add(CreatePanelButton("Reset", async () =>
-		{
-			await ResetRuntimeAsync().ConfigureAwait(true);
-		}));
+        var commands = BuildDebuggerCommands();
 		Grid.SetRow(commands, 3);
 		panel.Children.Add(commands);
 
@@ -4246,11 +4229,17 @@ internal sealed partial class MainWindow : Window
 		}
 	}
 
-	private Task InsertNextDiskAsync()
-		=> _runtime == null ? Task.CompletedTask : CompleteDiskCommandAsync(_runtime.InsertNextDiskAsync());
+	private Task InsertNextDiskAsync() => ChangeGameDiskAsync(1);
 
-	private Task InsertPreviousDiskAsync()
-		=> _runtime == null ? Task.CompletedTask : CompleteDiskCommandAsync(_runtime.InsertPreviousDiskAsync());
+	private Task InsertPreviousDiskAsync() => ChangeGameDiskAsync(-1);
+
+	private Task ChangeGameDiskAsync(int delta)
+	{
+		if (_runtime == null) return Task.CompletedTask;
+		var next = _playingGame?.Media.Adjacent(_runtime.CurrentState.DiskPath, delta);
+		return next != null ? InsertDriveDiskAsync(0, next) :
+			CompleteDiskCommandAsync(delta > 0 ? _runtime.InsertNextDiskAsync() : _runtime.InsertPreviousDiskAsync());
+	}
 
 	private async Task ToggleWriteProtectAsync()
 	{
@@ -4274,6 +4263,22 @@ internal sealed partial class MainWindow : Window
 		PresentFrame(catchUpAudio: false);
 	}
 
+	private void SyncDiskSettings(CopperScreenState state)
+	{
+		_bench.ResetPath();
+		foreach (var drive in state.Drives)
+		{
+			_committedSettings.DriveDiskPaths[drive.Index] = drive.DiskPath;
+			_settingsDraft.DriveDiskPaths[drive.Index] = drive.DiskPath;
+			_committedSettings.DriveWriteProtected[drive.Index] = _settingsDraft.DriveWriteProtected[drive.Index] = drive.WriteProtected;
+			SetDrivePathTextSilently(drive.Index, drive.DiskPath ?? string.Empty);
+		}
+		var wasUpdating = _updatingSettingsUi;
+		_updatingSettingsUi = true;
+		try { _setupDiskBox.Text = _settingsDraft.DriveDiskPaths[0] ?? string.Empty; }
+		finally { _updatingSettingsUi = wasUpdating; }
+	}
+
 	private async Task CompleteDiskCommandAsync(Task<CopperScreenCommandResult> command)
 	{
 		if (_runtime == null)
@@ -4288,18 +4293,7 @@ internal sealed partial class MainWindow : Window
 		_latestState = result.State;
 		if (result.Success)
 		{
-			_bench.ResetPath();
-			foreach (var drive in result.State.Drives)
-			{
-				_committedSettings.DriveDiskPaths[drive.Index] = drive.DiskPath;
-				_settingsDraft.DriveDiskPaths[drive.Index] = drive.DiskPath;
-				_committedSettings.DriveWriteProtected[drive.Index] = _settingsDraft.DriveWriteProtected[drive.Index] = drive.WriteProtected;
-				SetDrivePathTextSilently(drive.Index, drive.DiskPath ?? string.Empty);
-			}
-			var wasUpdating = _updatingSettingsUi;
-			_updatingSettingsUi = true;
-			try { _setupDiskBox.Text = _settingsDraft.DriveDiskPaths[0] ?? string.Empty; }
-			finally { _updatingSettingsUi = wasUpdating; }
+			SyncDiskSettings(result.State);
 			RememberCurrentSession();
 		}
 		ShowDiskFeedback(result.Message, result.Success);
@@ -4353,15 +4347,20 @@ internal sealed partial class MainWindow : Window
 			return;
 		}
 
+        var priorInstruction = _visibleDebugSnapshot?.InstructionAddresses.FirstOrDefault();
+        var openingDebugger = _visibleDebugSnapshot == null && snapshot != null;
 		_visibleDebugSnapshot = snapshot;
+        if (openingDebugger) ReleaseInteractiveInput();
 		_debuggerPanel.IsVisible = snapshot != null;
 		_benchPanel.IsVisible = _bench.IsOverlayVisible && snapshot == null;
 		if (snapshot == null)
 		{
+            ShowGraphics(null);
+            _debuggerInspector.Text = "";
 			_debuggerTitle.Text = "Debugger";
 			_debuggerMessage.Text = string.Empty;
 			_debuggerRegisters.Text = string.Empty;
-			_debuggerDisassembly.Text = string.Empty;
+			_debuggerDisassembly.ItemsSource = null;
 			_debuggerStack.Text = string.Empty;
 			_debuggerDevices.Text = string.Empty;
 			TryShowNextGamepadAssignmentOverlay();
@@ -4371,39 +4370,28 @@ internal sealed partial class MainWindow : Window
 		_debuggerTitle.Text = "Debugger - " + snapshot.ReasonCode;
 		_debuggerMessage.Text = snapshot.Message;
 		_debuggerRegisters.Text = snapshot.Cpu.FormatRegisters();
-		_debuggerDisassembly.Text = string.Join(Environment.NewLine, snapshot.Disassembly);
+		ShowDisassembly(snapshot, priorInstruction);
 		_debuggerStack.Text = string.Join(Environment.NewLine, snapshot.StackWords);
 		_debuggerDevices.Text = FormatDebuggerDevices(snapshot);
+        UpdateDebuggerInspector(snapshot);
 		TryShowNextGamepadAssignmentOverlay();
 	}
 
 	private static string FormatDebuggerDevices(CopperScreenDebugSnapshot snapshot)
 	{
 		var builder = new StringBuilder();
-		builder.AppendLine($"Profile: {snapshot.ProfileName}");
-		builder.AppendLine($"CPU: {snapshot.CpuBackendName}");
-		builder.AppendLine($"Frame: {snapshot.FrameNumber}");
-		builder.AppendLine($"Disk: {snapshot.DiskName}");
+		foreach (var stop in snapshot.Diagnostics) builder.AppendLine(stop);
+		if (snapshot.Diagnostics.Length > 0) builder.AppendLine();
+		builder.AppendLine($"{snapshot.CpuBackendName}   Frame {snapshot.FrameNumber:N0}");
+		builder.AppendLine(snapshot.ProfileName);
+		if (snapshot.DiskName != snapshot.ProfileName) builder.AppendLine(snapshot.DiskName);
+		foreach (var drive in snapshot.Drives)
+			if (drive.Connected) builder.AppendLine(CopperScreenDebugSnapshot.FormatDrive(drive));
 		if (!string.IsNullOrWhiteSpace(snapshot.DiskPath))
 		{
+			builder.AppendLine();
 			builder.AppendLine(snapshot.DiskPath);
 		}
-
-		builder.AppendLine();
-		for (var i = 0; i < snapshot.Drives.Length; i++)
-		{
-			builder.AppendLine(CopperScreenDebugSnapshot.FormatDrive(snapshot.Drives[i]));
-		}
-
-		if (snapshot.Diagnostics.Length > 0)
-		{
-			builder.AppendLine();
-			for (var i = 0; i < snapshot.Diagnostics.Length; i++)
-			{
-				builder.AppendLine(snapshot.Diagnostics[i]);
-			}
-		}
-
 		return builder.ToString();
 	}
 

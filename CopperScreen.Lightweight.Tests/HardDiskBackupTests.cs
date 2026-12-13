@@ -12,6 +12,66 @@ public sealed class HardDiskBackupTests : IDisposable
     public void Dispose() => Directory.Delete(_root, true);
     private string PathOf(string name) => Path.Combine(_root, name);
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SnapshotExportRestoresLatestLogicalSectorsAndLeavesBothSourcesIntact(bool vhd)
+    {
+        var draft = Draft();
+        draft.HardDrives.RemoveAt(1);
+        var path = draft.HardDrives.Single().Path;
+        var current = new byte[4 * 1024 * 1024];
+        current[733] = 9;
+        if (vhd)
+        {
+            using var file = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+            using var disk = CopperDisk.AmigaHardfileImage.CreateDynamicVhd(file, current.Length);
+            disk.Write(current.AsSpan(0, 1024));
+        }
+        else File.WriteAllBytes(path, current);
+
+        var original = File.ReadAllBytes(path);
+        using var buffer = new MemoryStream();
+        using (var journal = new BinaryWriter(buffer, Encoding.UTF8, leaveOpen: true))
+        {
+            journal.Write("CSDISK01"u8);
+            journal.Write((long)current.Length / 512);
+            journal.Write(System.Security.Cryptography.SHA256.HashData(original));
+            // Include an older version of the same sector, then the live one.
+            foreach (var value in new byte[] { 2, 3 })
+            {
+                current[^1] = value;
+                var record = new byte[8 + 512];
+                System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(record, current.Length / 512 - 1);
+                current.AsSpan(current.Length - 512).CopyTo(record.AsSpan(8));
+                journal.Write(record);
+                journal.Write(System.Security.Cryptography.SHA256.HashData(record));
+            }
+        }
+        var delta = buffer.ToArray();
+        File.WriteAllBytes(path + ".copper-delta", delta);
+        var backup = PathOf("snapshot.copperhdf");
+        CopperScreenHardDiskBackup.Export(draft, backup, AppContext.BaseDirectory, PathOf("store"));
+        var restored = CopperScreenHardDiskBackup.Restore(backup, PathOf("restored"), AppContext.BaseDirectory);
+        var copy = restored.HardDrives.Single().Path;
+        Assert.False(File.Exists(copy + ".copper-delta"));
+        Assert.Equal(current, File.ReadAllBytes(copy));
+        Assert.Equal(original, File.ReadAllBytes(path));
+        Assert.Equal(delta, File.ReadAllBytes(path + ".copper-delta"));
+    }
+
+    [Fact]
+    public void InvalidSnapshotPreventsStaleBaseBackup()
+    {
+        var draft = Draft();
+        var path = draft.HardDrives[0].Path;
+        File.WriteAllBytes(path + ".copper-delta", [1, 2, 3]);
+        var destination = PathOf("incomplete.copperhdf");
+        Assert.Throws<InvalidDataException>(() =>
+            CopperScreenHardDiskBackup.Export(draft, destination, AppContext.BaseDirectory, PathOf("store")));
+        Assert.False(File.Exists(destination));
+    }
+
+    [Theory]
     [InlineData(false)] [InlineData(true)]
     public void SparseRestorePreservesLogicalBytesAndTrailingHolesFromBothZipEncodings(bool legacy)
     {

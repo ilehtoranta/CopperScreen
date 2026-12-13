@@ -2,7 +2,7 @@ namespace CopperMod.Amiga.Lightweight;
 
 // AT24C08. SDA is open drain. Page writes start on STOP and wrap within the
 // addressed 16-byte page. Sequential reads wrap across the whole device.
-internal sealed class LightweightCd32Eeprom(int clockFrequency)
+internal sealed partial class LightweightCd32Eeprom(int clockFrequency)
 {
     internal const int Capacity = 1024;
     private const int Scl = 0x80;
@@ -87,15 +87,33 @@ internal sealed class LightweightCd32Eeprom(int clockFrequency)
     internal void CommitWrite(long cycle)
     {
         if (_readyCycle == 0 || cycle < _readyCycle) return;
-        var pageAddress = _address & ~(PageSize - 1);
-        for (var i = 0; i < PageSize; i++)
-        {
-            if ((_pendingBytes & (1 << i)) == 0) continue;
-            Dirty |= _contents[pageAddress + i] != _page[i];
-            _contents[pageAddress + i] = _page[i];
-        }
+        Dirty |= ApplyPage(_contents);
         _pendingBytes = 0;
         _readyCycle = 0;
+    }
+
+    internal ReadOnlyMemory<byte> ForSave(out bool changed)
+    {
+        changed = Dirty;
+        if (_readyCycle == 0) return _contents;
+        // STOP has launched a self-timed write. Include it on host close,
+        // without advancing the guest clock or shortening the busy period.
+        var result = (byte[])_contents.Clone();
+        changed |= ApplyPage(result);
+        return result;
+    }
+
+    private bool ApplyPage(byte[] contents)
+    {
+        bool changed = false;
+        int page = _address & ~(PageSize - 1);
+        for (int i = 0; i < PageSize; i++)
+        {
+            if ((_pendingBytes & (1 << i)) == 0) continue;
+            changed |= contents[page + i] != _page[i];
+            contents[page + i] = _page[i];
+        }
+        return changed;
     }
 
     private void UpdateLines(long cycle)

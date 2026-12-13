@@ -5,8 +5,9 @@ using System.Text.Json;
 
 namespace CopperScreen;
 
-// Host-side, stopped-machine backups. Images are streamed intact, including RDB
-// metadata and unpartitioned space. No guest filesystem reconstruction is used.
+// Stopped-machine backups retain the original container for ordinary disks.
+// A disk with a journal becomes one self-contained raw HDF with the latest
+// logical sectors, including RDB metadata and unpartitioned space.
 internal static class CopperScreenHardDiskBackup
 {
 #if COPPERSCREEN_INSTALLED_TESTS
@@ -43,7 +44,7 @@ internal static class CopperScreenHardDiskBackup
         var id = Guid.NewGuid().ToString("N");
         var temporary = Path.Combine(Path.GetDirectoryName(destination)!, ".hdf-backup-" + id + ".tmp");
         using var operation = CopperScreenHardDiskBackupCleanup.Begin(userDataDirectory, "export", temporary, id);
-        var sources = new List<FileStream>();
+        var sources = new List<Stream>();
         try
         {
             // Hold all sources against writes/replacement for the entire snapshot.
@@ -53,6 +54,13 @@ internal static class CopperScreenHardDiskBackup
                 var source = new FileStream(CopperScreenStartupOptions.ResolveOptionalPath(drive.Path, baseDirectory)!, FileMode.Open, FileAccess.Read, FileShare.Read);
                 sources.Add(source);
                 var (capacity, _) = CopperDisk.AmigaHardfileImage.Inspect(source);
+                if (CopperDisk.AmigaHardfileImage.HasSnapshotJournal(source.Name))
+                {
+                    // Transfer the read lease without a gap between inspection
+                    // and opening the logical view. A damaged delta aborts export.
+                    sources[^1] = CopperDisk.AmigaHardfileImage.OpenRead(source.Name);
+                    source.Dispose();
+                }
                 if (capacity == 0 || capacity % 512 != 0) throw new InvalidDataException("A hard disk image must contain complete 512-byte blocks.");
             }
             Observe("export-opening", temporary);

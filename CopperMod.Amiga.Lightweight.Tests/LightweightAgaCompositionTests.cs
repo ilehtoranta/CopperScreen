@@ -10,9 +10,10 @@ public sealed class LightweightAgaCompositionTests
     private static void Write(LightweightA500Machine m, ushort r, ushort v)
     { m.WriteCustomRegisterFromCopper(r, v, m.Cycle); m.AdvanceHardwareTo(m.Cycle + 4); }
 
-    private static LightweightA500Machine Create(int[] codes, ushort control = 0x0A10, int resolution = 1, int fetch = 3)
+    internal static LightweightA500Machine Create(int[] codes, ushort control = 0x0A10, int resolution = 1, int fetch = 3,
+        LightweightA500Configuration? configuration = null)
     {
-        var m = new LightweightA500Machine(new() { AgnusModel = LightweightAgnusModel.Mos8374Alice,
+        var m = new LightweightA500Machine(configuration ?? new() { AgnusModel = LightweightAgnusModel.Mos8374Alice,
             DeniseModel = LightweightDeniseModel.Lisa4203, CpuModel = M68kCpuModel.M68EC020,
             ChipRamBytes = 2097152, SlowRamBytes = 0, FramebufferWidth = 1816 });
         m.WriteChipWordDma(0x1000, 0x4E72); m.WriteChipWordDma(0x1002, 0x2700); m.Reset();

@@ -170,9 +170,17 @@ namespace CopperDisk
 
         /// <summary>Expose a boot/mount node to expansion.library; manual mounts can leave this false.</summary>
         public bool ExposeBootNode { get; init; } = true;
+
+        /// <summary>Private content-addressed storage for a generated disk that is
+        /// rebuilt between runs. Leave unset for user-mounted hardfiles.</summary>
+        public string? StateBaseDirectory { get; init; }
+
+        // Set only by the mounted owner. Restoring borrows the active handle,
+        // never opens a startup path or evaluates a partially written live RDB.
+        internal bool ResumeMounted { get; init; }
     }
 
-    internal sealed class AmigaHardfile : IDisposable
+    internal sealed partial class AmigaHardfile : IDisposable
     {
         public const int SectorSize = 512;
         private sealed class Backing(FileStream stream, VhdImage? vhd)
@@ -180,6 +188,7 @@ namespace CopperDisk
             internal readonly FileStream Stream = stream;
             internal readonly VhdImage? Vhd = vhd;
             internal int References = 1;
+            internal SectorJournal? Journal;
         }
         private readonly Backing _backing;
         private readonly IAmigaHardfileIoHook? _ioHook;
@@ -219,13 +228,13 @@ namespace CopperDisk
 
         public AmigaHardfilePartitionMetadata? Partition { get; }
 
-        public long Length => _backing.Vhd?.Length ?? _stream.Length;
+        public long Length => _archivedBase?.Length ?? _backing.Vhd?.Length ?? _stream.Length;
 
         public long SectorCount => Length / SectorSize;
 
         // The synchronous controller validates the whole request before borrowing
         // the raw stream. VHD mapping and I/O hooks require the sector APIs.
-        internal FileStream? RawTransferStream => _backing.Vhd is null && _ioHook is null ? _stream : null;
+        internal FileStream? RawTransferStream => !HasOverlay && _backing.Vhd is null && _ioHook is null ? _stream : null;
 
         internal bool SupportsDiscard => !ReadOnly && _backing.Vhd is null && (_ioHook is null ? _sparseDiscard : _ioHook is IAmigaHardfileDiscardIoHook
             { SupportsDiscard: true, MaximumDiscardSectors: > 0 });
@@ -240,6 +249,13 @@ namespace CopperDisk
             ValidateRange(byteOffset, bytes);
             if (!SupportsDiscard || byteOffset % SectorSize != 0 || bytes <= 0 || bytes % SectorSize != 0 ||
                 bytes / SectorSize > MaximumDiscardSectors) throw new ArgumentOutOfRangeException(nameof(bytes));
+            if (HasOverlay)
+            {
+                Span<byte> zero = stackalloc byte[SectorSize];
+                zero.Clear();
+                for (var i = 0; i < bytes; i += SectorSize) WriteOverlay(byteOffset + i, zero);
+                return;
+            }
             if (_ioHook is IAmigaHardfileDiscardIoHook hook) hook.Discard(_stream, byteOffset, bytes);
             else AmigaSparseFile.Discard(_stream, byteOffset, bytes);
         }
@@ -247,10 +263,17 @@ namespace CopperDisk
         public bool HasRigidDiskBlock => AmigaRigidDiskBlock.TryFind(this, out _);
 
         public static AmigaHardfile Open(AmigaHardfileConfiguration configuration)
+            => Open(configuration, privateMedia: false, null);
+
+        internal static AmigaHardfile Open(AmigaHardfileConfiguration configuration, bool privateMedia, DetachedDisk? previous)
         {
             ArgumentNullException.ThrowIfNull(configuration);
+            if (configuration.ResumeMounted)
+                throw new InvalidDataException("A currently mounted hardfile is required to resume.");
             var fullPath = System.IO.Path.GetFullPath(configuration.Path);
             var creating = !File.Exists(fullPath);
+            if (creating && previous != null)
+                throw new FileNotFoundException("The private hardfile base is missing.", fullPath);
             if (creating)
             {
                 if (configuration.CreateSizeBytes <= 0)
@@ -261,6 +284,8 @@ namespace CopperDisk
                 CreateBlank(fullPath, configuration.CreateSizeBytes, configuration.SparseStorage ?? true);
             }
 
+            // Keep the configured lease across stopped machine replacement.
+            // Private media route guest writes through their in-memory sectors.
             var access = configuration.ReadOnly ? FileAccess.Read : FileAccess.ReadWrite;
             var sharing = configuration.ReadOnly ? FileShare.ReadWrite : FileShare.Read;
             var stream = new FileStream(fullPath, FileMode.Open, access, sharing);
@@ -282,8 +307,11 @@ namespace CopperDisk
                 new Backing(stream, vhd), configuration.IoHook, configuration.ExposeBootNode);
             try
             {
+                hardfile.StateBaseDirectory = configuration.StateBaseDirectory;
+                hardfile.OpenExistingJournal();
+                if (privateMedia) hardfile.AttachPrivateMedium(previous);
                 hardfile._sparseDiscard = vhd is null && !configuration.ReadOnly && configuration.IoHook is null &&
-                    (configuration.SparseStorage ?? creating) && AmigaSparseFile.TryEnable(stream);
+                    (configuration.SparseStorage ?? creating) && (privateMedia || AmigaSparseFile.TryEnable(stream));
                 if (configuration.MountMode == AmigaHardfileMountMode.RigidDiskBlock && !hardfile.HasRigidDiskBlock)
                     throw new InvalidDataException($"Hardfile '{fullPath}' was configured for RDB mounting but no valid RDB was found.");
                 return hardfile;
@@ -295,21 +323,35 @@ namespace CopperDisk
         /// The caller must never execute both owners concurrently. Disposing a
         /// failed candidate leaves this mount and its exclusive write handle intact.</summary>
         public AmigaHardfile PrepareReplacement(AmigaHardfileConfiguration configuration)
+            => PrepareReplacement(configuration, retainPrivateState: true);
+
+        // A cold reconfiguration opens the live journal. Only a remount
+        // inside the same restored machine inherits its private disk.
+        internal AmigaHardfile PrepareReplacement(AmigaHardfileConfiguration configuration, bool retainPrivateState)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (!string.Equals(System.IO.Path.GetFullPath(configuration.Path), Path, StringComparison.OrdinalIgnoreCase))
+            if (!MatchesPath(System.IO.Path.GetFullPath(configuration.Path)))
                 throw new ArgumentException("Replacement must refer to the same backing file.", nameof(configuration));
             Flush();
-            if (ReadOnly && !configuration.ReadOnly && !_stream.CanWrite) return Open(configuration);
+            if (!configuration.ReadOnly && !_stream.CanWrite && !configuration.ResumeMounted &&
+                !(retainPrivateState && IsPrivate)) return Open(configuration);
             System.Threading.Interlocked.Increment(ref _backing.References);
             var replacement = new AmigaHardfile(configuration.Unit, Path, configuration.ReadOnly,
                 configuration.MountMode, configuration.Partition, _backing, configuration.IoHook,
                 configuration.ExposeBootNode);
             try
             {
+                replacement.StateBaseDirectory = configuration.StateBaseDirectory;
+                if (retainPrivateState)
+                {
+                    replacement._privateSectors = _privateSectors;
+                    if (_archivedBase is { } archive)
+                        replacement._archivedBase = archive.PrepareReplacement(new(Unit, archive.Path, readOnly: true));
+                }
                 replacement._sparseDiscard = _backing.Vhd is null && !configuration.ReadOnly && configuration.IoHook is null &&
-                    (configuration.SparseStorage ?? _sparseDiscard) && (_sparseDiscard || AmigaSparseFile.TryEnable(_stream));
-                if (configuration.MountMode == AmigaHardfileMountMode.RigidDiskBlock && !replacement.HasRigidDiskBlock)
+                    (configuration.SparseStorage ?? _sparseDiscard) &&
+                    (_sparseDiscard || replacement.IsPrivate || AmigaSparseFile.TryEnable(_stream));
+                if (!configuration.ResumeMounted && configuration.MountMode == AmigaHardfileMountMode.RigidDiskBlock && !replacement.HasRigidDiskBlock)
                     throw new InvalidDataException($"Hardfile '{Path}' has no valid RDB.");
                 return replacement;
             }
@@ -375,6 +417,17 @@ namespace CopperDisk
         public void Read(long byteOffset, Span<byte> destination)
         {
             ValidateRange(byteOffset, destination.Length);
+            if (HasOverlay) ReadOverlay(byteOffset, destination);
+            else ReadBase(byteOffset, destination);
+        }
+
+        private void ReadBase(long byteOffset, Span<byte> destination)
+        {
+            if (_archivedBase is { } archive)
+            {
+                archive.Read(byteOffset, destination);
+                return;
+            }
             if (_backing.Vhd is { } vhd)
             {
                 vhd.Read(_stream, byteOffset, destination, _ioHook);
@@ -407,6 +460,11 @@ namespace CopperDisk
             }
 
             ValidateRange(byteOffset, source.Length);
+            if (HasOverlay)
+            {
+                WriteOverlay(byteOffset, source);
+                return;
+            }
             if (_backing.Vhd is { } vhd)
             {
                 vhd.Write(_stream, byteOffset, source, _ioHook);
@@ -442,6 +500,8 @@ namespace CopperDisk
 
         public void Flush()
         {
+            if (_privateSectors is not null) return;
+            if (_backing.Journal is { } journal) { journal.Flush(); return; }
             if (_ioHook is not null) _ioHook.Flush(_stream);
             else _stream.Flush(flushToDisk: true);
         }
@@ -451,7 +511,15 @@ namespace CopperDisk
             if (_disposed) return;
             _disposed = true;
             try { if (!ReadOnly && (_ioHook?.FlushOnDispose ?? true)) Flush(); }
-            finally { if (System.Threading.Interlocked.Decrement(ref _backing.References) == 0) _stream.Dispose(); }
+            finally
+            {
+                _archivedBase?.Dispose();
+                if (System.Threading.Interlocked.Decrement(ref _backing.References) == 0)
+                {
+                    try { _backing.Journal?.Dispose(); }
+                    finally { _stream.Dispose(); }
+                }
+            }
         }
 
         private void ValidateRange(long byteOffset, int byteCount)

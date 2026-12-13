@@ -9,6 +9,7 @@ internal sealed class NativeBootProbe
     private readonly string _directory;
     private readonly bool _continueUnsupported;
     private readonly int _interval;
+    private readonly IReadOnlySet<long>? _fields;
     private readonly bool _extended;
     private readonly IReadOnlyList<AmigaHardfileConfiguration> _hardfiles;
     private bool _sawUnsupported;
@@ -16,12 +17,13 @@ internal sealed class NativeBootProbe
     private bool _wroteCpuProfile;
 
     internal NativeBootProbe(string directory, bool continueUnsupported, int interval = 60, bool extended = false,
-        IReadOnlyList<AmigaHardfileConfiguration>? hardfiles = null)
+        IReadOnlyList<AmigaHardfileConfiguration>? hardfiles = null, IReadOnlySet<long>? fields = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(interval);
         _directory = Path.GetFullPath(directory);
         _continueUnsupported = continueUnsupported;
         _interval = interval;
+        _fields = fields;
         _extended = extended;
         _hardfiles = hardfiles ?? [];
         Directory.CreateDirectory(_directory);
@@ -33,7 +35,7 @@ internal sealed class NativeBootProbe
         {
             var timingPolicy = machine.IsAga ? "a1200-initial-v1" : "ocs-accelerator-v1";
 #if LIGHTWEIGHT_CD32
-            if (machine.Cd32Region.HasValue) timingPolicy = "cd32-initial-v1";
+            if (machine.Cd32Region.HasValue) timingPolicy = "cd32-data-seek-v2";
 #endif
             File.WriteAllText(Path.Combine(_directory, "cpu-profile.json"), JsonSerializer.Serialize(new
             {
@@ -54,7 +56,7 @@ internal sealed class NativeBootProbe
         }
         var videoUnsupported = Field<LightweightVideo>(machine, "_video").UnsupportedActiveFeature;
         if (last || machine.CompletedFrames == 1 || machine.CompletedFrames % _interval == 0 ||
-            videoUnsupported != _lastVideoUnsupported ||
+            _fields?.Contains(machine.CompletedFrames) == true || videoUnsupported != _lastVideoUnsupported ||
             (!_sawUnsupported && machine.UnsupportedActiveFeature is not null))
             Capture(machine);
         _lastVideoUnsupported = videoUnsupported;

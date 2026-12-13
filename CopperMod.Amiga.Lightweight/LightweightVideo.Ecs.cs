@@ -75,16 +75,21 @@ internal sealed partial class LightweightVideo
 
     private void RenderEcsCck(int line, int x, bool previousLine, LightweightA500Machine machine)
     {
-        if (_aga) RenderEcsCck<AgaExecutionPath>(line, x, previousLine, machine);
+        if (machine.FmvInstalled) RenderEcsCck<FmvExecutionPath>(line, x, previousLine, machine);
+        else if (_aga) RenderEcsCck<AgaExecutionPath>(line, x, previousLine, machine);
         else RenderEcsCck<EcsExecutionPath>(line, x, previousLine, machine);
     }
 
     private bool InEcsWindow(int line, int x)
         => InEcsVerticalWindow(line) && InEcsHorizontalWindow(x);
 
+    // A bitplane display on ECS Denise and Lisa opens at the same first
+    // BPL1DAT load as ordinary sprites. Keep the existing zero-plane mode.
+    // The comparator, shifters and explicit border sprites keep running.
     private bool InEcsVerticalWindow(int line)
-        => line >= _verticalWindowStart && line < _verticalWindowStop ||
-            _verticalWindowStop > 4096 && line < _verticalWindowStop - 4096;
+        => (!_ecsDenise || IsSpriteOutputEnabled(line)) &&
+            (line >= _verticalWindowStart && line < _verticalWindowStop ||
+             _verticalWindowStop > 4096 && line < _verticalWindowStop - 4096);
 
     private bool InEcsHorizontalWindow(int x)
         => x >= _horizontalWindowStart && x < _horizontalWindowStop ||
@@ -136,7 +141,8 @@ internal sealed partial class LightweightVideo
         where TPath : struct, ILightweightExecutionPath
     {
         if (line < 0 || line >= _ecsHeight || x < 0 || x + 1 >= _ecsLineClocks * 2) return;
-        if (TPath.Aga) { RenderAgaCck(line, x, machine); return; }
+        if (TPath.Fmv) { RenderAgaCck<FmvExecutionPath>(line, x, machine); return; }
+        if (TPath.Aga) { RenderAgaCck<AgaExecutionPath>(line, x, machine); return; }
         var horizontalWindow = _ecsHorizontalWindowOffset >= 0 || _ecsHorizontalStrobeMasked && x == 0
             ? GetEcsWindowAfterMaskedStrobe(x, machine) : -1;
         if (IsEcsSuperHires)

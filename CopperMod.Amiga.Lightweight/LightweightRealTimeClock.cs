@@ -11,7 +11,7 @@ namespace CopperMod.Amiga.Lightweight
     // Bounded A501 register model: host local time plus a guest-set session
     // offset. HOLD/STOP retain a coherent calendar while native software writes
     // its digits. Physical BUSY/divider/interrupt phases remain unmodeled.
-    internal sealed class LightweightRealTimeClock
+    internal sealed partial class LightweightRealTimeClock
     {
         public const uint BaseAddress = 0x00DC_0000;
         public const uint ByteLength = 0x10000;

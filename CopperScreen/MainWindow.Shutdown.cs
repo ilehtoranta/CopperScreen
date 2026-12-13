@@ -11,6 +11,7 @@ internal sealed partial class MainWindow
         // and queued input notifications must not wake a disposed runtime.
         ReleaseInteractiveInput();
         var runtime = _runtime;
+        if (runtime != null && _playingGame != null) RememberGame(_playingGame);
         _runtime = null;
         _isClosed = true;
         _frameNotification.Dispose();
@@ -21,6 +22,7 @@ internal sealed partial class MainWindow
             runtime.FramePublished -= QueueFramePresentation;
             runtime.HostClipboardTextChanged -= PublishGuestClipboardText;
             runtime.HostClipboardImageChanged -= PublishGuestClipboardImage;
+            runtime.RecordingFailed -= ShowRecordingFailure;
         }
         _gamepadHost.ControllersChanged -= OnGamepadControllersChanged;
         foreach (var controller in _gamepadControllersById.Values)
@@ -40,6 +42,7 @@ internal sealed partial class MainWindow
             try { _gamepadHost.Dispose(); }
             catch (Exception ex) { CopperScreenCrashLog.WriteException("Gamepad shutdown", ex, ex); }
         });
+        await FinishWhdLoadAsync();
         _allowDiscardOnClose = true;
         // Even an already-completed await must not recursively destroy the
         // native window from inside its original Closing notification.

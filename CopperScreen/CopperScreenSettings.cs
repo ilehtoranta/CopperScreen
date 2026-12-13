@@ -314,7 +314,7 @@ internal static partial class CopperScreenProfileStore
 				Description = string.IsNullOrWhiteSpace(draft.Description) ? null : draft.Description.Trim(),
 				Machine = new MachineFile
 				{
-					Model = "A500PAL",
+					Model = draft.Chipset.A600 ? draft.HardDrives.Count == 0 ? "A600" : "A600HD" : "A500PAL",
 					Agnus = draft.Chipset.DmaChip switch { DmaChipModel.Agnus8372A => "8372a", DmaChipModel.Agnus8375Pal2M => "8375-318069-10", DmaChipModel.EcsAgnus => "ecs", DmaChipModel.AgaAlice => "aga", _ => "8371" },
 					Denise = draft.Chipset.DisplayChip switch { DisplayChipModel.EcsDenise => "ecs", DisplayChipModel.AgaLisa => "aga", _ => "ocs" },
 					VideoStandard = draft.Chipset.VideoStandard.ToString(),
@@ -403,6 +403,7 @@ internal static partial class CopperScreenProfileStore
 								Id = profile.Id,
 								DisplayName = profile.DisplayName,
 								Kind = profile.Kind.ToString(),
+								GamepadBindings = profile.Kind == CopperScreenControllerKind.Gamepad ? profile.Gamepad.Bindings : null,
 								JoystickKeys = profile.Kind == CopperScreenControllerKind.KeyboardJoystick
 									? new JoystickKeysFile
 									{
@@ -411,7 +412,12 @@ internal static partial class CopperScreenProfileStore
 										Left = profile.JoystickKeys.Left,
 										Right = profile.JoystickKeys.Right,
 										Fire = profile.JoystickKeys.Fire,
-										SecondFire = profile.JoystickKeys.SecondFire
+										SecondFire = profile.JoystickKeys.SecondFire,
+										Green = profile.JoystickKeys.Green,
+										Yellow = profile.JoystickKeys.Yellow,
+										Play = profile.JoystickKeys.Play,
+										Reverse = profile.JoystickKeys.Reverse,
+										Forward = profile.JoystickKeys.Forward
 									}
 									: null
 							})
@@ -437,12 +443,8 @@ internal static partial class CopperScreenProfileStore
 		}
 
 		private static bool SameKeys(CopperScreenJoystickKeyMap left, CopperScreenJoystickKeyMap right)
-			=> left.Up.SequenceEqual(right.Up, StringComparer.OrdinalIgnoreCase) &&
-				left.Down.SequenceEqual(right.Down, StringComparer.OrdinalIgnoreCase) &&
-				left.Left.SequenceEqual(right.Left, StringComparer.OrdinalIgnoreCase) &&
-				left.Right.SequenceEqual(right.Right, StringComparer.OrdinalIgnoreCase) &&
-				left.Fire.SequenceEqual(right.Fire, StringComparer.OrdinalIgnoreCase) &&
-				left.SecondFire.SequenceEqual(right.SecondFire, StringComparer.OrdinalIgnoreCase);
+			=> Enumerable.Range(0, CopperScreenJoystickKeyMap.Actions.Length)
+				.All(i => left.Binding(i).SequenceEqual(right.Binding(i), StringComparer.OrdinalIgnoreCase));
 
 		private static string FormatHardfileMountMode(AmigaHardfileMountMode mode)
 			=> mode switch
@@ -648,6 +650,8 @@ internal static partial class CopperScreenProfileStore
 
 		public string? Kind { get; set; }
 
+		public string[]? GamepadBindings { get; set; }
+
 		public JoystickKeysFile? JoystickKeys { get; set; }
 	}
 
@@ -664,6 +668,11 @@ internal static partial class CopperScreenProfileStore
 		public string[]? Fire { get; set; }
 
 		public string[]? SecondFire { get; set; }
+		public string[]? Green { get; set; }
+		public string[]? Yellow { get; set; }
+		public string[]? Play { get; set; }
+		public string[]? Reverse { get; set; }
+		public string[]? Forward { get; set; }
 	}
 }
 

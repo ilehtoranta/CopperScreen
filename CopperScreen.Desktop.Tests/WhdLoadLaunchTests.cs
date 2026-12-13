@@ -139,6 +139,170 @@ public sealed class WhdLoadLaunchTests : IDisposable
         Assert.Equal(new byte[] { 42 }, ReadDiskFile(mounted, "Saves", "Score"));
     }
 
+    [WhdLoadFullFact]
+    public Task FullDoesNotReplaceNewerHostFilesWhenGuestMadeNoChanges()
+        => ConcurrentFullSave(guestChanged: false);
+
+    [WhdLoadFullFact]
+    public Task FullKeepsBothSavesWhenTheGuestAndHostMadeChanges()
+        => ConcurrentFullSave(guestChanged: true);
+
+    private async Task ConcurrentFullSave(bool guestChanged)
+    {
+        var setup = NewSetup() with { UseOriginalKickstart = false };
+        var game = NewGame(archive: true);
+        var user = Path.Combine(_root.FullName, "User");
+        async Task<CopperScreenHardfileSettings> Prepare(CopperScreenWhdLoadLaunch launch)
+        {
+            var slave = launch.Slaves.Single(path => Path.GetFileName(path) == "A title.slave");
+            var draft = await launch.PrepareAsync(new(), setup, slave, "Data", user);
+            return Assert.Single(draft.HardDrives);
+        }
+        string file;
+        using (var seed = await CopperScreenWhdLoadLaunch.OpenAsync(game))
+        {
+            var disk = await Prepare(seed);
+            file = Path.Combine(user, "WHDLoad", "Saves", Path.GetFileName(disk.StateBaseDirectory!), "Progress");
+        }
+        File.WriteAllText(file, "two");
+        var launch = await CopperScreenWhdLoadLaunch.OpenAsync(game);
+        using (launch)
+        {
+            var disk = await Prepare(launch);
+            if (guestChanged)
+            {
+                using var image = DiskImageSession.Open(disk.Path);
+                var volume = Assert.Single(image.Volumes);
+                volume.Mount();
+                var saves = volume.ReadDirectory(volume.Root).Single(entry => entry.Name == "Saves");
+                var extra = Path.Combine(_root.FullName, "Guest");
+                File.WriteAllText(extra, "four");
+                image.Import(volume, saves, [extra]);
+            }
+            var stamp = File.GetLastWriteTimeUtc(file);
+            File.WriteAllText(file, "six");
+            File.SetLastWriteTimeUtc(file, stamp);
+        }
+        Assert.Equal("six", File.ReadAllText(file));
+        Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(file)!, "Guest")));
+        if (!guestChanged)
+        {
+            Assert.Null(launch.Recovery);
+            return;
+        }
+        var copy = Assert.IsType<CopperScreenWhdLoadLaunch.SaveRecovery>(launch.Recovery);
+        Assert.StartsWith(Path.GetDirectoryName(file) + ".recovered-", copy.Path);
+        Assert.Equal("two", File.ReadAllText(Path.Combine(copy.Path, "Progress")));
+        Assert.Equal("four", File.ReadAllText(Path.Combine(copy.Path, "Guest")));
+        launch.Dispose();
+        Assert.Equal("six", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public Task ArchivedGameRestoresPrivateSaveDrawerAcrossFreshLaunches() => RestoreGameAcrossLaunches(full: false);
+
+    [WhdLoadFullFact]
+    public Task FullRestoresArchivedHardfileAndExportsOnlyLiveSaves() => RestoreGameAcrossLaunches(full: true);
+
+    private async Task RestoreGameAcrossLaunches(bool full)
+    {
+        var setup = NewSetup() with { UseOriginalKickstart = !full };
+        var game = NewGame(archive: true);
+        var user = Path.Combine(_root.FullName, "User");
+        var two = Path.Combine(_root.FullName, "two.slot");
+        var recovered = Path.Combine(_root.FullName, "recovery.slot");
+        var proof = Path.Combine(_root.FullName, "restored.slot");
+        string key, save, firstDisk;
+        async Task<CopperScreenSettingsDraft> Prepare(CopperScreenWhdLoadLaunch launch)
+        {
+            Assert.Equal(2, launch.Slaves.Count);
+            var slave = launch.Slaves.Single(path => Path.GetFileName(path) == "A title.slave");
+            var draft = await launch.PrepareAsync(new(), setup, slave, "Data", user);
+            Assert.Equal(full, draft.WhdLoadFull);
+            return draft;
+        }
+        // Seed the same save drawer imported by the launcher in both modes.
+        using (var seed = await CopperScreenWhdLoadLaunch.OpenAsync(game))
+        {
+            var draft = await Prepare(seed);
+            var boot = Assert.Single(draft.HardDrives);
+            save = Path.Combine(user, "WHDLoad", "Saves", Path.GetFileName(boot.StateBaseDirectory!), "Progress");
+        }
+        File.WriteAllText(save, "level two");
+        using (var launch = await CopperScreenWhdLoadLaunch.OpenAsync(game))
+        {
+            var draft = await Prepare(launch);
+            firstDisk = Assert.Single(draft.HardDrives).Path;
+            using var session = new CopperScreenLightweightSession(draft.ToStartupOptions(AppContext.BaseDirectory));
+            key = session.StateKey;
+            session.RenderNextFrame(session.Framebuffer);
+            Assert.Null(session.FaultMessage);
+            session.SaveSlot(two);
+        }
+        Assert.False(File.Exists(firstDisk));
+        Assert.Equal("level two", File.ReadAllText(save));
+        File.WriteAllText(save, "level three");
+        // Force a different geometry for the regenerated Full boot disk.
+        if (full) File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(save)!, "Bonus"), new byte[131072]);
+        using (var launch = await CopperScreenWhdLoadLaunch.OpenAsync(game))
+        {
+            var draft = await Prepare(launch);
+            Assert.NotEqual(firstDisk, Assert.Single(draft.HardDrives).Path);
+            using var session = new CopperScreenLightweightSession(draft.ToStartupOptions(AppContext.BaseDirectory));
+            Assert.Equal(key, session.StateKey);
+            if (!full)
+            {
+                var gameRoot = Assert.Single(draft.HostDirectories, mount => mount.DeviceName == "GAME0").Path;
+                var file = Path.Combine(gameRoot, "Data", "Disk.1");
+                var original = File.ReadAllBytes(file);
+                var time = File.GetLastWriteTimeUtc(file);
+                File.WriteAllBytes(file, [41]);
+                File.SetLastWriteTimeUtc(file, time);
+                var error = Assert.Throws<InvalidDataException>(() => session.LoadSlot(two, recovered));
+                Assert.Contains(gameRoot, error.Message);
+                Assert.False(File.Exists(recovered));
+                Assert.Equal(0, session.Machine.CompletedFrames);
+                Assert.Equal("level three", File.ReadAllText(save));
+                File.WriteAllBytes(file, original);
+                File.SetLastWriteTimeUtc(file, time);
+            }
+            session.LoadSlot(two, recovered);
+            Assert.Equal(1, session.Machine.CompletedFrames);
+            session.SaveSlot(proof);
+            // The preview has its own wall clock and checksum. Compare the
+            // thumbnail, emulated time, then the entire machine payload.
+            using (var original = File.OpenRead(two))
+            using (var restored = File.OpenRead(proof))
+            {
+                var before = CopperScreenSlotPreview.Read(original);
+                var after = CopperScreenSlotPreview.Read(restored);
+                Assert.Equal(before.Field, after.Field);
+                Assert.Equal(before.Pixels, after.Pixels);
+                Assert.Equal(System.Security.Cryptography.SHA256.HashData(original),
+                    System.Security.Cryptography.SHA256.HashData(restored));
+            }
+            session.Reset();
+            session.RenderNextFrame(session.Framebuffer);
+            Assert.Null(session.FaultMessage);
+        }
+        Assert.Equal("level three", File.ReadAllText(save));
+        using var last = await CopperScreenWhdLoadLaunch.OpenAsync(game);
+        var fresh = await Prepare(last);
+        if (full)
+        {
+            using var disk = DiskImageSession.Open(Assert.Single(fresh.HardDrives).Path);
+            var volume = Assert.Single(disk.Volumes);
+            volume.Mount();
+            Assert.Equal("level three", Encoding.ASCII.GetString(ReadDiskFile(volume, "Saves", "Progress")));
+            Assert.Equal(131072, ReadDiskFile(volume, "Saves", "Bonus").Length);
+        }
+        else
+        {
+            var drawer = Assert.Single(fresh.HostDirectories, mount => mount.DeviceName == "SAVE0");
+            Assert.Equal("level three", File.ReadAllText(Path.Combine(drawer.Path, "Progress")));
+        }
+    }
+
     [Fact]
     public async Task ExtractionRejectsAbsolutePathsAndKeepsRelativePathsInsideStaging()
     {
@@ -225,7 +389,7 @@ public sealed class WhdLoadLaunchTests : IDisposable
         return slave;
     }
 
-    private static void WriteLha(string path, params (string Name, byte[] Data)[] files)
+    internal static void WriteLha(string path, params (string Name, byte[] Data)[] files)
     {
         using var output = File.Create(path);
         foreach (var (name, data) in files)
@@ -256,6 +420,58 @@ public sealed class WhdLoadLaunchTests : IDisposable
 
 public sealed partial class LaunchWorkflowTests
 {
+    [Theory]
+    [InlineData("close")]
+    [InlineData("choose")]
+    [InlineData("cancel")]
+    [InlineData("escape")]
+    public Task CancellingWhdLoadPreparationReleasesTheLaunchWithoutStartingTheGuest(string action) => UiAsync(async () =>
+    {
+        const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
+        var choose = action == "choose";
+        var title = WhdLoadLaunchTests.NewGame(_root, archive: choose);
+        var original = File.ReadAllBytes(title);
+        var setup = WhdLoadLaunchTests.NewSetup(_root) with
+        {
+            Game = title, Data = "Data", Slave = choose ? null : Path.GetFileName(title)
+        };
+        setup.Save(_root);
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        window.Closed += (_, _) => closed.TrySetResult();
+        window.Show();
+        var start = (Task)typeof(MainWindow).GetMethod("LaunchLastWhdLoadAsync", members)!.Invoke(window, null)!;
+        try
+        {
+            Assert.False(start.IsCompleted);
+            Assert.True(Button(window, "Cancel launch").IsEffectivelyEnabled);
+            Assert.True(Button(window, "Cancel launch").IsEffectivelyVisible);
+            if (choose) await Until(() => window.OwnedWindows.Any(w => w.Title == "Choose WHDLoad slave"));
+            if (action == "close" || choose) window.Close();
+            else if (action == "cancel") Click(Button(window, "Cancel launch"));
+            else window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            await start.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.Null(typeof(MainWindow).GetField("_runtime", members)!.GetValue(window));
+            Assert.Equal(setup, CopperScreenWhdLoadSetup.Load(_root));
+            Assert.Equal(original, File.ReadAllBytes(title));
+            if (action == "close" || choose) await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            else
+            {
+                Assert.False(closed.Task.IsCompleted);
+                Assert.True(Button(window, "Launch A title").IsEnabled);
+                Assert.False(Button(window, "Cancel launch").IsVisible);
+                Assert.Contains("cancelled", Named<TextBlock>(window, "Startup guidance").Text);
+            }
+        }
+        finally
+        {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            await start.WaitAsync(TimeSpan.FromSeconds(30));
+            if (!closed.Task.IsCompleted) window.Close();
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+    });
+
     [Fact]
     public Task WhdLoadRemembersTheGameOnlyAfterTheRuntimeStarts() => UiAsync(async () =>
     {
@@ -297,6 +513,60 @@ public sealed partial class LaunchWorkflowTests
             window.Closed += (_, _) => closed.TrySetResult();
             window.Close();
             await closed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+    });
+
+    [WhdLoadFullFact]
+    public Task FullShutdownShowsTheRecoveryPathBeforeClosingTheOwner() => UiAsync(async () =>
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var setup = WhdLoadLaunchTests.NewSetup(_root) with { UseOriginalKickstart = false };
+        var game = WhdLoadLaunchTests.NewGame(_root, archive: false);
+        using var launch = await CopperScreenWhdLoadLaunch.OpenAsync(game);
+        var draft = await launch.PrepareAsync(new(), setup, Assert.Single(launch.Slaves), "Data", _root);
+        var disk = Assert.Single(draft.HardDrives);
+        var folder = Path.Combine(_root, "WHDLoad", "Saves", Path.GetFileName(disk.StateBaseDirectory!));
+        var host = Path.Combine(folder, "Progress");
+        File.WriteAllText(host, "three");
+        using (var image = DiskImageSession.Open(disk.Path))
+        {
+            var volume = Assert.Single(image.Volumes);
+            volume.Mount();
+            var saves = volume.ReadDirectory(volume.Root).Single(entry => entry.Name == "Saves");
+            var guest = Path.Combine(_root, "Progress");
+            File.WriteAllText(guest, "four");
+            image.Import(volume, saves, [guest]);
+        }
+
+        // Recreate the point after the runtime has closed the guest disk.
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            typeof(MainWindow).GetField("_whdLoadLaunch", flags)!.SetValue(window, launch);
+            var shutdown = (Task)typeof(MainWindow).GetMethod("CompleteShutdownAsync", flags)!.Invoke(window, null)!;
+            await Until(() => closed || window.OwnedWindows.Any(w => w.Title == "WHDLoad save recovery"));
+            Assert.False(closed);
+            var dialog = window.OwnedWindows.Single(w => w.Title == "WHDLoad save recovery");
+            var path = SettingsNamed<TextBox>(dialog, "Recovery path");
+            Assert.True(path.IsReadOnly);
+            Assert.Equal(launch.Recovery!.Path, path.Text);
+            Assert.Equal("four", File.ReadAllText(Path.Combine(path.Text!, "Progress")));
+            Assert.Equal("three", File.ReadAllText(host));
+            Capture(dialog, "whd-save-recovery");
+            Click(dialog.GetLogicalDescendants().OfType<Button>().Single(b => b.Content is "Close"));
+            await shutdown;
+            await Until(() => closed);
+        }
+        finally
+        {
+            if (!closed)
+            {
+                foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+                window.Close();
+            }
         }
     });
 

@@ -2,7 +2,7 @@ namespace CopperMod.Amiga.Lightweight;
 
 // Paula UART on the canonical CCK timeline. External pins are supplied by the
 // execution owner; there are no background callbacks, queues or host I/O here.
-internal sealed class LightweightPaulaSerial
+internal sealed partial class LightweightPaulaSerial
 {
     private ushort _period;
     private ushort _holding;

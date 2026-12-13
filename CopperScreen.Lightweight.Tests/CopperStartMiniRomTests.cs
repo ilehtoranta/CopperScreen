@@ -80,8 +80,12 @@ public sealed class CopperStartMiniRomTests
         try
         {
             var rom = CopperScreenBundledMiniRom.Read();
-            Assert.Equal("BAD3C2ADB6F37167177479137D8FBFF399CA294429816A03C2C02E3323E3DB76",
-                Convert.ToHexString(SHA256.HashData(rom)));
+#if COPPERSCREEN_TRACKDISK_MINI
+            const string expected = "066598DCAC2409C69552ED7E580DBAF68B1763A0108DAEC87E8249D39BDAC23B";
+#else
+            const string expected = "BAD3C2ADB6F37167177479137D8FBFF399CA294429816A03C2C02E3323E3DB76";
+#endif
+            Assert.Equal(expected, Convert.ToHexString(SHA256.HashData(rom)));
             var path = Path.Combine(directory.FullName, "CopperStart-Mini.rom");
             File.WriteAllBytes(path, rom);
 

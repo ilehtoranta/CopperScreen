@@ -6,10 +6,10 @@
 namespace CopperMod.Amiga.Lightweight;
 
 /// <summary>
-/// A1200 motherboard decode with an optional read-only IDE master and no PCMCIA
+/// A600/A1200 motherboard decode with an optional IDE master and no PCMCIA
 /// card. Unfitted devices float high; no boot-delay shortcuts are used.
 /// </summary>
-internal sealed class LightweightA1200Io(bool cd32 = false) : IDisposable
+internal sealed partial class LightweightA1200Io(bool cd32 = false) : IDisposable
 {
     internal const uint PcmciaStart = 0x0060_0000;
     internal const uint PcmciaMemoryEndExclusive = 0x00A0_0000;
@@ -33,8 +33,10 @@ internal sealed class LightweightA1200Io(bool cd32 = false) : IDisposable
     private long _lastAccessEnd;
     internal bool HasDrive => _ide is not null;
     internal long NextCycle => _ide?.NextCycle ?? long.MaxValue;
-    internal void Attach(LightweightIdeDriveConfiguration configuration, ILightweightStorageObserver? observer)
-        => _ide = new(configuration, observer);
+    internal CopperDisk.AmigaHardfile? IdeMedia => _ide?.Media;
+    internal void Attach(LightweightIdeDriveConfiguration configuration, ILightweightStorageObserver? observer,
+        CopperDisk.AmigaHardfile? previous = null)
+        => _ide = new(configuration, observer, previous);
     internal void Step(long cycle) { if (_ide is null) return; _ide.Step(cycle); SyncInterrupt(); }
     internal void Grant(long cycle, out long grant, out long end)
     { grant = Math.Max(cycle, _lastAccessEnd); end = checked(grant + 5); _lastAccessEnd = end; }
@@ -107,7 +109,7 @@ internal sealed class LightweightA1200Io(bool cd32 = false) : IDisposable
                 var alternate = register == DeviceControl;
                 // Gayle only clocks the PIO data FIFO on a word transfer.
                 var value = _ide.ReadRegister(alternate ? 7 : register, alternate, strobe);
-                SyncInterrupt();
+                if (strobe) SyncInterrupt();
                 return value;
             }
             // An unattached ATA bus floats high. In particular, status is FF rather
@@ -123,9 +125,27 @@ internal sealed class LightweightA1200Io(bool cd32 = false) : IDisposable
     internal ushort ReadWord(uint address, long cycle, bool strobe = true)
     {
         if (_ide is not null && IsTimedIdeAddress(address) && IdeRegister(address & ~0x10000u) == 0)
-        { var result = _ide.ReadData(cycle, strobe); SyncInterrupt(); return result; }
+        {
+            var result = _ide.ReadData(cycle, strobe);
+            if (strobe) SyncInterrupt();
+            return result;
+        }
         return (ushort)((ReadByte(address, strobe, cycle) << 8) | ReadByte(address + 1, strobe, cycle));
     }
+
+    internal void WriteWord(uint address, ushort value, long cycle)
+    {
+        if (_ide is not null && IsTimedIdeAddress(address) && IdeRegister(address & ~0x10000u) == 0)
+        {
+            _ide.WriteData(value, cycle);
+            SyncInterrupt();
+            return;
+        }
+        WriteByte(address, (byte)(value >> 8), cycle);
+        WriteByte(address + 1, (byte)value, cycle);
+    }
+
+    internal void Flush() => _ide?.Flush();
 
     internal void WriteByte(uint address, byte value, long cycle = 0)
     {

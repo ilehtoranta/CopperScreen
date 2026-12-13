@@ -58,7 +58,7 @@ internal sealed partial class MainWindow
         _startupRamSeedBox.IsEnabled = enabled && selected >= 0 && StartupRamPatterns[selected].Pattern == StartupRamPattern.Seeded;
     }
 
-    private CopperScreenStartupDiagnostics ReadStartupDiagnostics()
+    private CopperScreenStartupDiagnostics ReadStartupDiagnostics(DmaChipModel chip)
     {
         var saved = _lastAutoSavedDraft?.StartupDiagnostics ?? _settingsDraft.StartupDiagnostics;
         var enabled = _startupDiagnosticsEnabledBox.IsChecked == true;
@@ -71,11 +71,12 @@ internal sealed partial class MainWindow
                 throw new InvalidOperationException("RAM seed must be a decimal number from 0 to 4294967295.");
             seed = saved.RamSeed;
         }
+        var max = CopperScreenStartupDiagnostics.MaxCpuDelayCycles(chip, enabled);
         if (!int.TryParse(_startupCpuDelayBox.Text?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var delay) ||
-            delay > CopperScreenStartupDiagnostics.MaxCpuDelayCycles)
+            delay > max)
         {
             if (enabled)
-                throw new InvalidOperationException($"CPU boot delay must be between 0 and {CopperScreenStartupDiagnostics.MaxCpuDelayCycles} motherboard cycles.");
+                throw new InvalidOperationException($"CPU boot delay must be between 0 and {max} motherboard cycles.");
             delay = saved.CpuDelayCycles;
         }
         return new CopperScreenStartupDiagnostics(enabled, pattern, seed, delay);

@@ -278,7 +278,7 @@ internal sealed partial class LightweightSprites
         }
     }
 
-    private struct AgaChannel
+    private partial struct AgaChannel
     {
         internal ulong DataA, DataB, ShiftA, ShiftB;
         internal int Start, Step, NextIndex, Pixel;

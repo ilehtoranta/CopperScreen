@@ -115,19 +115,25 @@ public sealed class LightweightHamTests
             Assert.Equal(0x2000u + (uint)(plane * 0x100), m.GetLiveBitplanePointer(plane));
     }
 
-    [Fact]
-    public void SevenPlaneEncodingFetchesFourPlanesButRetainsManualHamControlLatches()
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371, LightweightDeniseModel.Mos8362, 454)]
+    [InlineData(LightweightAgnusModel.Mos8372A, LightweightDeniseModel.Mos8362, 908)]
+    [InlineData(LightweightAgnusModel.Mos8372A, LightweightDeniseModel.Mos8373, 1816)]
+    [InlineData(LightweightAgnusModel.Mos8375Pal2M, LightweightDeniseModel.Mos8373, 1816)]
+    public void SevenPlaneEncodingFetchesFourPlanesButRetainsManualHamControlLatches(
+        LightweightAgnusModel agnus, LightweightDeniseModel denise, int width)
     {
-        using var m = Create(454, 0x7800, [1]);
+        using var m = Create(width, 0x7800, [1], agnus: agnus, denise: denise);
         long cycle = m.Cycle;
         Write(m, 0x118, 0xFFFF, ref cycle);
         Write(m, 0x11A, 0xFFFF, ref cycle);
         m.ExecuteFrame();
         Assert.Null(m.UnsupportedActiveFeature);
-        Pixel(m, 454, 129, 44, 0x113); // retained planes 5/6 select green
-        Assert.True(m.GetLiveBitplanePointer(0) > 0x2000u);
+        for (var plane = 0; plane < 4; plane++)
+            Assert.True(m.GetLiveBitplanePointer(plane) > 0x2000u + plane * 0x100u);
         Assert.Equal(0x2400u, m.GetLiveBitplanePointer(4));
         Assert.Equal(0x2500u, m.GetLiveBitplanePointer(5));
+        Pixel(m, width, 129, 44, 0x113); // retained planes 5/6 select green
     }
 
     [Theory]
@@ -173,9 +179,16 @@ public sealed class LightweightHamTests
         Pixel(m, 454, 133, 44, green);
     }
 
-    private static LightweightA500Machine Create(int width, ushort mode, int[] codes, int startX = 129)
+    private static LightweightA500Machine Create(int width, ushort mode, int[] codes, int startX = 129,
+        LightweightAgnusModel agnus = LightweightAgnusModel.Mos8371,
+        LightweightDeniseModel denise = LightweightDeniseModel.Mos8362)
     {
-        var m = new LightweightA500Machine(new() { FramebufferWidth = width });
+        var m = new LightweightA500Machine(new()
+        {
+            FramebufferWidth = width, AgnusModel = agnus, DeniseModel = denise,
+            ChipRamBytes = agnus == LightweightAgnusModel.Mos8371 ? 512 * 1024 : 1024 * 1024,
+            SlowRamBytes = agnus == LightweightAgnusModel.Mos8371 ? 512 * 1024 : 0
+        });
         long cycle = 0;
         m.WriteWord(0x1000, 0x4E72, ref cycle, M68kBusAccessKind.CpuDataWrite);
         m.WriteWord(0x1002, 0x2700, ref cycle, M68kBusAccessKind.CpuDataWrite);

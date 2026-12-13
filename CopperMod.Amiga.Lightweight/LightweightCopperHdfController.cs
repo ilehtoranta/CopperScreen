@@ -7,6 +7,8 @@ using System;
 using CopperDisk;
 using Copper68k;
 using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace CopperMod.Amiga.Lightweight
 {
@@ -140,6 +142,13 @@ namespace CopperMod.Amiga.Lightweight
         // trackdisk.device counts them) and the units with no medium inserted.
         private readonly Dictionary<int, uint> _changeCounts = new Dictionary<int, uint>();
         private readonly HashSet<int> _ejectedUnits = new HashSet<int>();
+        private Dictionary<string, AmigaHardfile.DetachedDisk>? _detached;
+
+        private static string MediumKey(string path)
+        {
+            var name = OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path;
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name)));
+        }
 
         public CopperHdfController(IEnumerable<AmigaHardfileConfiguration> configurations, CopperHdfController? previous = null)
             : base(AutoconfigIdentity.CreateIoBoard(
@@ -154,8 +163,9 @@ namespace CopperMod.Amiga.Lightweight
             foreach (var configuration in configurations)
             {
                 var path = System.IO.Path.GetFullPath(configuration.Path);
-                var existing = previous?._hardfiles.Values.FirstOrDefault(h => string.Equals(h.Path, path, StringComparison.OrdinalIgnoreCase));
-                var hardfile = existing?.PrepareReplacement(configuration) ?? AmigaHardfile.Open(configuration);
+                var existing = configuration.ResumeMounted ? previous?._hardfiles.GetValueOrDefault(configuration.Unit) :
+                    previous?._hardfiles.Values.FirstOrDefault(h => h.MatchesPath(path));
+                var hardfile = existing?.PrepareReplacement(configuration, retainPrivateState: false) ?? AmigaHardfile.Open(configuration);
                 if (_hardfiles.ContainsKey(hardfile.Unit))
                 {
                     hardfile.Dispose();
@@ -216,10 +226,24 @@ namespace CopperMod.Amiga.Lightweight
         {
             ArgumentNullException.ThrowIfNull(configuration);
             var current = ChangeableUnit(configuration.Unit);
-            EjectMedia(configuration.Unit);
-            var sameFile = string.Equals(System.IO.Path.GetFullPath(configuration.Path), current.Path, StringComparison.OrdinalIgnoreCase);
-            var inserted = sameFile ? current.PrepareReplacement(configuration) : AmigaHardfile.Open(configuration);
-            _hardfiles[configuration.Unit] = inserted;
+            var path = System.IO.Path.GetFullPath(configuration.Path);
+            var sameFile = current.MatchesPath(path);
+            var key = current.IsPrivate && !sameFile ? MediumKey(path) : null;
+            var inserted = sameFile ? current.PrepareReplacement(configuration) :
+                key == null ? AmigaHardfile.Open(configuration) :
+                AmigaHardfile.Open(configuration, privateMedia: true, _detached?.GetValueOrDefault(key));
+            try
+            {
+                if (key != null)
+                {
+                    var previous = current.DetachPrivateMedium();
+                    (_detached ??= new())[MediumKey(current.Path)] = previous;
+                    _detached.Remove(key);
+                }
+                EjectMedia(configuration.Unit);
+                _hardfiles[configuration.Unit] = inserted;
+            }
+            catch { inserted.Dispose(); throw; }
             current.Dispose();
             _ejectedUnits.Remove(configuration.Unit);
             _changeCounts[configuration.Unit] = ChangeCount(configuration.Unit) + 1;
@@ -411,6 +435,7 @@ namespace CopperMod.Amiga.Lightweight
             }
 
             _hardfiles.Clear();
+            _detached?.Clear();
             if (errors is not null) throw new AggregateException("CopperHDF shutdown failed to flush one or more units.", errors);
         }
 

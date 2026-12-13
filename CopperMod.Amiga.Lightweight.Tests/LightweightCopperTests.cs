@@ -368,12 +368,23 @@ public sealed class LightweightCopperTests
             (0x000F, 0x80FE), (0x0180, 0x0312), (0xFFFF, 0xFFFE));
 
         var lineStart = 37L * LightweightClock.CpuCyclesPerLine;
+        using var inspector = machine.OpenDebugger();
+        inspector.RecordTrace(1024);
         var paletteOutput = lineStart + 226L * LightweightClock.CpuCyclesPerColorClock;
         machine.AdvanceHardwareTo(paletteOutput - 1);
         Assert.Equal((ushort)0x0313, machine.GetCustomRegister(0x180));
         machine.AdvanceHardwareTo(paletteOutput);
         Assert.Equal((ushort)0x0312, machine.GetCustomRegister(0x180));
         Assert.Equal(paletteOutput, machine.CopperLastMoveCycle);
+        var output = inspector.RecentCopper().Last(e => e.WroteRegister);
+        Assert.Equal(paletteOutput, output.Beam.Cycle);
+        Assert.Equal(37, output.Beam.Line);
+        Assert.Equal(226, output.Beam.ColorClock);
+        Assert.Equal(0x180, output.Instruction.First);
+        Assert.Equal(0x0312, output.Instruction.Second);
+        Assert.Equal(inspector.ReadCopperList(ListAddress)[7], output.Instruction);
+        Assert.Contains(inspector.RecentTransfers(), t => t.Owner == LightweightDmaOwner.Bitplane);
+        Assert.Contains(inspector.RecentTransfers(), t => t.Owner == LightweightDmaOwner.Copper && t.Beam == output.Beam);
     }
 
     [Fact]

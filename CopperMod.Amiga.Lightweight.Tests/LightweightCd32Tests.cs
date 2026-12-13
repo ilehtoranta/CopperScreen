@@ -570,6 +570,16 @@ public sealed class LightweightCd32Tests
         machine.WriteWord(0xDFF034, 0, ref cycle, Write);
         machine.WriteWord(0xDFF034, (ushort)(0x0200 << (4 * port)), ref cycle, Write);
         machine.SetCd32PadButtons(port, LightweightCd32Buttons.None);
+        var console = machine.InspectCd32()!;
+        var pad = port == 0 ? console.Pad0 : console.Pad1;
+        Assert.Equal(LightweightCd32Buttons.None, pad.Buttons);
+        Assert.True(pad.Serial);
+        Assert.Equal(0x61, pad.Latched);
+        Assert.Equal(8, pad.Bit);
+        // A release during serial shifting takes effect on the next parallel load.
+        Assert.Equal(0, machine.ReadWord(0xDFF016, ref cycle, Read) & returnBit);
+        machine.WriteWord(0xDFF034, 0, ref cycle, Write);
+        machine.WriteWord(0xDFF034, (ushort)(0x0200 << (4 * port)), ref cycle, Write);
         Assert.NotEqual(0, machine.ReadWord(0xDFF016, ref cycle, Read) & returnBit);
     }
 
@@ -647,8 +657,28 @@ public sealed class LightweightCd32Tests
         Assert.True(Send(0xFF));
         Assert.True(Send(0xAB));
         Assert.True(Send(0xCD));
+        var beforeStop = machine.GetCd32NvramForSave(out var changed);
+        Assert.False(changed);
+        Assert.Equal(0, beforeStop.Span[0x3FF]);
         Stop();
         var completed = cycle + machine.MotherboardClockHz / 200;
+        using var writing = Fork(machine);
+        long now = writing.Cycle;
+        var pending = writing.InspectCd32()!.Eeprom;
+        Assert.Equal(2, pending.PendingBytes);
+        Assert.InRange(pending.ReadyCycle, now + 1, completed);
+        var persisted = writing.GetCd32NvramForSave(out changed);
+        Assert.True(changed);
+        Assert.Equal(0xAB, persisted.Span[0x3FF]);
+        Assert.Equal(0xCD, persisted.Span[0x3F0]);
+        Assert.Equal(now, writing.Cycle);
+        Assert.Equal(0, writing.Cd32Nvram.Span[0x3FF]);
+        Assert.False(writing.IsCd32NvramDirty);
+        writing.AdvanceHardwareTo(completed);
+        Assert.Equal(0, writing.InspectCd32()!.Eeprom.PendingBytes);
+        Assert.True(writing.IsCd32NvramDirty);
+        Assert.Equal(0xAB, writing.Cd32Nvram.Span[0x3FF]);
+        Assert.Equal(0xCD, writing.Cd32Nvram.Span[0x3F0]);
         Assert.False(machine.IsCd32NvramDirty);
         Start();
         Assert.False(Send(0xA6));
@@ -712,6 +742,46 @@ public sealed class LightweightCd32Tests
     }
 
     [Theory]
+    [InlineData(0x00, 0x08, 0x50, 500, 150, 240, 260)]
+    [InlineData(0x00, 0x08, 0x50, 500, 75, 240, 270)]
+    [InlineData(0x00, 0x15, 0x25, 1000, 150, 300, 435)]
+    [InlineData(0x02, 0x15, 0x25, 10000, 150, 560, 590)]
+    public void DataSeekPaysHeadTravelBeforeSectorDma(byte minute, byte second, byte frame,
+        int sector, int speed, int earliestMs, int latestMs)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"copper-seek-{Guid.NewGuid():N}.iso");
+        try
+        {
+            using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+            {
+                file.SetLength((sector + 2L) * 2048);
+                file.Position = sector * 2048L;
+                file.WriteByte(0x73);
+            }
+            using var machine = Create();
+            machine.MountCd32Image(path);
+            var cd = new AkikoRegisters(machine);
+            cd.Advance(454);
+            _ = cd.ReadPacket(3);
+            cd.Long(0x10, 0x20000);
+            cd.Long(0x24, 0x1C000000);
+            cd.Word(0x20, 1);
+            cd.SendPacket([0x34, minute, second, frame, 0, 0, 0, 0x80, (byte)(speed == 150 ? 0x40 : 0), 0, 0, 0]);
+            Assert.Equal(new byte[] { 0x34, 2, 0xC9 }, cd.ReadPacket(3));
+
+            // A successful command reply precedes the first actual transfer.
+            cd.Advance(earliestMs * (long)machine.MotherboardClockHz / 1000 - machine.Cycle);
+            Assert.Equal(1, cd.Word(0x20));
+            Assert.Equal(0u, cd.Long(0x04) & 0x04000000);
+            cd.Advance(latestMs * (long)machine.MotherboardClockHz / 1000 - machine.Cycle);
+            Assert.Equal(0, cd.Word(0x20));
+            Assert.Equal(0x04000000u, cd.Long(0x04) & 0x04000000);
+            Assert.Equal(0x7300, machine.ReadChipWordDma(0x20010));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
     [InlineData(0u, 0)]
     [InlineData(0x200000u, 8 * 1024 * 1024)]
     public void IsoReadDeliversEachCdBlockInPriorityOrderAndReportsMediaChanges(uint ramBase, int fastRamBytes)
@@ -766,6 +836,58 @@ public sealed class LightweightCd32Tests
             cd.Advance(454);
             Assert.False(machine.IsCd32DiscMounted);
             Assert.Equal(new byte[] { 0x0A, 0, 0xF5 }, cd.ReadPacket(3));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void LeadOutCompletesTheOutstandingBlockWithAnErrorAndNoDma()
+    {
+        const uint pbx = 0x04000000, error = 0x02000000;
+        const uint transfer = 0x1C000000, sectorRead = 0x04000000;
+        var path = Path.Combine(Path.GetTempPath(), $"copper-leadout-{Guid.NewGuid():N}.iso");
+        var data = new byte[4096];
+        data[2048] = 0xA5;
+        File.WriteAllBytes(path, data);
+        try
+        {
+            using var machine = Create();
+            machine.MountCd32Image(path);
+            var cd = new AkikoRegisters(machine);
+            cd.Advance(454);
+            Assert.Equal(new byte[] { 0x0A, 1, 0xF4 }, cd.ReadPacket(3));
+            machine.WriteChipWordDma(0x20010, 0xBEEF);
+            cd.Long(0x10, 0x20000);
+            // cd.device enables PBX, then checks the error latch inside that ISR.
+            cd.Long(0x08, pbx);
+            cd.Long(0x24, transfer);
+            cd.Word(0x20, 3);
+            cd.SendPacket([0x34, 0, 0x02, 1, 0, 0x02, 2, 0x80, 0, 0, 0, 0]);
+            Assert.Equal(new byte[] { 0x34, 2, 0xC9 }, cd.ReadPacket(3));
+
+            cd.Advance(2L * machine.MotherboardClockHz / 75 + 10_000 - machine.Cycle);
+            Assert.Equal(0xA500, machine.ReadChipWordDma(0x21010));
+            Assert.Equal(1, cd.Word(0x20));
+            Assert.Equal(pbx, cd.Long(0x04) & (pbx | error));
+            cd.Word(0x20, 0);
+            Assert.Equal(0u, cd.Long(0x04) & (pbx | error));
+
+            cd.Advance(100_000);
+            Assert.Equal(pbx | error, cd.Long(0x04) & (pbx | error));
+            Assert.Equal(8, cd.PaulaInterruptRequests & 8);
+            Assert.Equal(1, cd.Word(0x20));
+            Assert.Equal(0xBEEF, machine.ReadChipWordDma(0x20010));
+            cd.Word(0x20, 0);
+            cd.Advance(100_000);
+            Assert.Equal(error, cd.Long(0x04) & (pbx | error));
+            cd.Long(0x24, transfer & ~sectorRead);
+            cd.Long(0x24, transfer);
+            Assert.Equal(0u, cd.Long(0x04) & (pbx | error));
+            cd.SendPacket([0x44, 0, 0x02, 1, 0, 0x02, 2, 0x80, 0, 0, 0, 0]);
+            Assert.Equal(new byte[] { 0x44, 2, 0xB9 }, cd.ReadPacket(3));
+            cd.Advance(205_000);
+            Assert.Equal(pbx, cd.Long(0x04) & (pbx | error));
+            Assert.Equal(0xA500, machine.ReadChipWordDma(0x20010));
         }
         finally { File.Delete(path); }
     }
@@ -958,6 +1080,73 @@ public sealed class LightweightCd32Tests
         finally { File.Delete(path); }
     }
 
+    private sealed class StreamingZipOutput : MemoryStream
+    {
+        public override bool CanSeek => false;
+    }
+
+    [Theory]
+    [InlineData(CompressionLevel.NoCompression)]
+    [InlineData(CompressionLevel.Optimal)]
+    public void StreamedDiscZipAcceptsChecksumsFromTheDataDescriptor(CompressionLevel compression)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"copper-stream-{Guid.NewGuid():N}.zip");
+        try
+        {
+            using var output = new StreamingZipOutput();
+            using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                using var data = zip.CreateEntry("boot.iso", compression).Open();
+                data.Write(new byte[2048]);
+            }
+            var bytes = output.ToArray();
+            Assert.Equal(8, bytes[6] & 8);
+            Assert.True(bytes.AsSpan(14, 12).SequenceEqual(new byte[12]));
+            File.WriteAllBytes(path, bytes);
+            using var disc = LightweightCd32DiscImage.Open(path);
+            Assert.Equal(1, disc.SectorCount);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ZstandardZipStartsFromTheSheetAndChecksBothEntries()
+    {
+        // Independent, synthetic method-93 fixture. boot.cue describes one
+        // Mode 1 sector in map.iso, 0xBC followed by 2,047 zero bytes.
+        var archive = Convert.FromBase64String(
+            "UEsDBD8AAABdAAAAIQAIpDP2RgAAAD0AAAAIAAAAYm9vdC5jdWUotS/9ID3pAQBGSUxFICJtYXAuaXNvIiBCSU5BUlkKIFRSQUNL" +
+            "IDAxIE1PREUxLzIwNDgKIElOREVYIDAxIDAwOjAwOjAwUEsDBD8AAABdAAAAIQBlRsiOEwAAAAAIAAAHAAAAbWFwLmlzbyi1L/1g" +
+            "AAdNAAAQvAABAPv/AAtQSwECPwA/AAAAXQAAACEACKQz9kYAAAA9AAAACAAAAAAAAAAAAAAAAAAAAAAAYm9vdC5jdWVQSwECPwA/" +
+            "AAAAXQAAACEAZUbIjhMAAAAACAAABwAAAAAAAAAAAAAAAABsAAAAbWFwLmlzb1BLBQYAAAAAAgACAGsAAACkAAAAAAA=");
+        var path = Path.Combine(Path.GetTempPath(), $"copper-zstd-{Guid.NewGuid():N}.zip");
+        try
+        {
+            File.WriteAllBytes(path, archive);
+            Assert.Equal(["boot.cue"], LightweightA500Machine.ListCd32ArchiveDiscs(path));
+            LightweightCd32DiscImage.CheckReferences(path);
+            using (var disc = LightweightCd32DiscImage.Open(path + "#/boot.cue"))
+            {
+                var sector = new byte[LightweightCd32DiscImage.RawSectorBytes];
+                Assert.True(disc.Request(0));
+                Assert.True(disc.CopyRequestedSector(sector));
+                Assert.Equal(0xBC, sector[16]);
+                Assert.False(sector.AsSpan(17, 2047).ContainsAnyExcept((byte)0));
+            }
+            // Preflight must read only the small sheet. A damaged data
+            // checksum must fail on mount before the guest can see it.
+            var directory = "PK\u0001\u0002"u8;
+            archive[archive.AsSpan().LastIndexOf(directory) + 16] ^= 1;
+            File.WriteAllBytes(path, archive);
+            LightweightCd32DiscImage.CheckReferences(path);
+            Assert.Contains("map.iso", Assert.Throws<InvalidDataException>(() => LightweightCd32DiscImage.Open(path)).Message);
+            archive[archive.AsSpan().IndexOf(directory) + 16] ^= 1;
+            File.WriteAllBytes(path, archive);
+            Assert.Contains("boot.cue", Assert.Throws<InvalidDataException>(() => LightweightCd32DiscImage.CheckReferences(path)).Message);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void ZipWithMultipleDiscsRequiresSelectionAndRejectsReferencesOutsideTheArchive()
     {
@@ -1034,6 +1223,76 @@ public sealed class LightweightCd32Tests
             File.Delete(cue);
             File.Delete(iso);
             File.Delete(mp3);
+            directory.Delete();
+        }
+    }
+
+    [Theory]
+    [InlineData(0x10, 104)] // 32 kbit/s, 44.1 kHz
+    [InlineData(0x14, 96)]  // 32 kbit/s, 48 kHz
+    public void SeekingIntoMp3ReconstructsTheContinuousSamplesIncludingTheBitReservoir(byte rate, int bytes)
+    {
+        var directory = Directory.CreateTempSubdirectory("copper-mp3-seek-");
+        var cue = Path.Combine(directory.FullName, "disc.cue");
+        var track = Path.Combine(directory.FullName, "music.mp3");
+        try
+        {
+            // Mono MPEG-1 Layer III. Each granule contains one nonzero
+            // coefficient. Its three entropy bits are stored up to four frames
+            // earlier, exercising more history than a single frame of preroll.
+            var encoded = new byte[bytes * 40];
+            for (var frame = 0; frame < 40; frame++)
+            {
+                var bit = frame * bytes * 8;
+                void Put(int value, int width)
+                {
+                    for (var b = width - 1; b >= 0; b--, bit++)
+                        encoded[bit >> 3] |= (byte)(((value >> b) & 1) << (7 - (bit & 7)));
+                }
+                Put(0xFFFB, 16);
+                Put(rate, 8);
+                Put(0xC0, 8);
+                var back = Math.Min(4, frame);
+                Put(back * (bytes - 21 - 1), 9); // Reservoir excludes the header and side information.
+                Put(0, 9); // private and scale factor selection
+                for (var granule = 0; granule < 2; granule++)
+                {
+                    Put(3, 12);
+                    Put(1, 9);
+                    Put(206 + (frame + granule) % 4, 8);
+                    Put(0, 5);
+                    Put(1, 5);
+                    Put(0, 20);
+                }
+                bit -= back * (bytes - 1) * 8;
+                Put(2 + (frame % 3 == 1 ? 1 : 0), 3);
+                Put(2 + (frame % 5 == 3 ? 1 : 0), 3);
+            }
+            File.WriteAllBytes(track, encoded);
+            File.WriteAllText(cue, """
+                FILE "music.mp3" MP3
+                  TRACK 01 AUDIO
+                    INDEX 01 00:00:00
+                """);
+            static byte[] ReadSector(LightweightCd32DiscImage image, int lba)
+            {
+                var data = new byte[LightweightCd32DiscImage.RawSectorBytes];
+                Assert.True(image.Request(lba));
+                Assert.True(image.CopyRequestedSector(data));
+                return data;
+            }
+
+            using var continuous = LightweightCd32DiscImage.Open(cue);
+            var expected = Enumerable.Range(0, continuous.SectorCount).Select(i => ReadSector(continuous, i)).ToArray();
+            Assert.Contains(expected[38], value => value != 0);
+            using var reopened = continuous.Reopen();
+            foreach (var lba in new[] { 38, 39, 40, 4, 42, 0, expected.Length - 1, 8, 9 })
+                Assert.Equal(expected[lba], ReadSector(reopened, lba));
+        }
+        finally
+        {
+            File.Delete(cue);
+            File.Delete(track);
             directory.Delete();
         }
     }
@@ -1131,6 +1390,34 @@ public sealed class LightweightCd32Tests
     }
 
     [Fact]
+    public void PowerOnWithEmptyTrayReportsAnOpenDoorBeforeFirstInsertion()
+    {
+        using var machine = Create();
+        var cd = new AkikoRegisters(machine);
+        cd.SendPacket([0x17]);
+        var info = cd.ReadPacket(21);
+        Assert.Equal(0x17, info[0]);
+        Assert.Equal(0, info[1] & 1);
+        Assert.Equal(255, info.Sum(b => b) & 255);
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".iso");
+        try
+        {
+            File.WriteAllBytes(path, new byte[2048 * 32]);
+            machine.MountCd32Image(path);
+            cd.Advance(2000);
+            Assert.Equal(new byte[] { 0x0A, 1, 0xF4 }, cd.ReadPacket(3));
+            cd.SendPacket([0x27]);
+            Assert.Equal(1, cd.ReadPacket(21)[1] & 1);
+            machine.EjectCd32Disc();
+            cd.Advance(2000);
+            Assert.Equal(new byte[] { 0x0A, 0, 0xF5 }, cd.ReadPacket(3));
+            cd.SendPacket([0x37]);
+            Assert.Equal(0, cd.ReadPacket(21)[1] & 1);
+        }
+        finally { machine.EjectCd32Disc(); File.Delete(path); }
+    }
+
+    [Fact]
     public void PioReadDuringReceiveDmaAcknowledgesTheInterruptAndKeepsThePacket()
     {
         using var machine = Create();
@@ -1143,6 +1430,120 @@ public sealed class LightweightCd32Tests
         Assert.Equal(0u, cd.Long(0x04) & driveRx);
         cd.Long(0x24, 0);
         Assert.Equal(new byte[] { 0x10, 0xEF }, cd.ReadPacket(2));
+    }
+
+    [Theory]
+    [InlineData(0x31, 2)]
+    [InlineData(0x48, 4)]
+    [InlineData(0x59, 1)]
+    public void DriveWaitsForTheCompletePacketIncludingTheChecksum(int tag, int payloadBytes)
+    {
+        using var machine = Create();
+        var cd = new AkikoRegisters(machine);
+        cd.Byte(0x28, (byte)tag);
+        for (int i = 1; i < payloadBytes; i++) cd.Byte(0x28, 0);
+        cd.Advance(454);
+        Assert.Equal(0u, cd.Long(4) & 0x20000000u);
+        cd.Byte(0x28, (byte)(255 - tag));
+        cd.Advance(454);
+        Assert.Equal(0x20000000u, cd.Long(4) & 0x20000000u);
+        var packet = cd.ReadPacket(3);
+        Assert.Equal(tag == 0x31 ? 0x31 : (tag & 240) | 5, packet[0]);
+        Assert.Equal(255, packet.Sum(x => x) & 255);
+        cd.SendPacket([0x60]);
+        Assert.Equal(new byte[] { 0x60, 0x9F }, cd.ReadPacket(2));
+    }
+
+    private static LightweightA500Machine Fork(LightweightA500Machine machine)
+    {
+        using var buffer = new MemoryStream();
+        machine.SaveState(buffer);
+        buffer.Position = 0;
+        return machine.CreateStateCandidate(buffer);
+    }
+
+    [Fact]
+    public void RestoreMidShiftAndMidCommandPreservesTheLatchedButtonsAndRingPosition()
+    {
+        using var machine = Create();
+        long cycle = machine.Cycle;
+        machine.SetCd32PadButtons(1, LightweightCd32Buttons.Red | LightweightCd32Buttons.Green | LightweightCd32Buttons.Play);
+        machine.WriteWord(0xDFF034, 0x2000, ref cycle, Write);
+        machine.WriteByte(0xBFE201, 0x83, ref cycle, Write);
+        machine.WriteByte(0xBFE001, 0x80, ref cycle, Write);
+        machine.WriteByte(0xBFE001, 0, ref cycle, Write);
+        machine.SetCd32PadButtons(1, LightweightCd32Buttons.None);
+        const uint rings = 0x10000;
+        machine.WriteWord(rings + 0x200, 0x00FF, ref cycle, Write);
+        var cd = new AkikoRegisters(machine);
+        cd.Long(0x14, rings);
+        cd.Long(0x08, 0x18000000);
+        cd.Long(0x24, 0x60000000);
+        cd.Byte(0x1D, 2);
+        cd.Byte(0x1F, 2);
+        cd.Advance(machine.LineStartCycle + 3 * LightweightClock.CpuCyclesPerLine + 64 - machine.Cycle);
+        Assert.Equal(1, cd.Byte(0x19));
+        Assert.Equal(0, cd.Byte(0x1A));
+        using var resumed = Fork(machine);
+        foreach (var m in new[] { machine, resumed })
+        {
+            var now = m.Cycle;
+            // Blue already shifted. Red, yellow, green, forward, reverse, play and the two ID levels.
+            foreach (var high in new[] { false, true, false, true, true, false, true, false })
+            {
+                Assert.Equal(high, (m.ReadWord(0xDFF016, ref now, Read) & 0x4000) != 0);
+                m.WriteByte(0xBFE001, 0x80, ref now, Write);
+                m.WriteByte(0xBFE001, 0, ref now, Write);
+            }
+            var restored = new AkikoRegisters(m);
+            restored.Advance(LightweightClock.CpuCyclesPerLine);
+            Assert.Equal(2, restored.Byte(0x19));
+            Assert.Equal(2, restored.Byte(0x1A));
+            Assert.Equal(0x18000000u, restored.Long(0x04) & 0x18000000);
+            Assert.Equal(0x00FF, m.ReadChipWordDma(rings));
+        }
+        Assert.Equal(machine.Cycle, resumed.Cycle);
+    }
+
+    [Fact]
+    public void RestoredCdAudioRetainsSectorAndResamplerPhase()
+    {
+        var stem = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var bin = stem + ".bin";
+        var cue = stem + ".cue";
+        var samples = new byte[30 * 2352];
+        for (var i = 0; i < samples.Length; i += 2)
+            BinaryPrimitives.WriteInt16LittleEndian(samples.AsSpan(i), (short)(i * 13 - 1200));
+        File.WriteAllBytes(bin, samples);
+        File.WriteAllText(cue, $"""
+            FILE "{Path.GetFileName(bin)}" BINARY
+              TRACK 01 AUDIO
+                INDEX 01 00:00:00
+            """);
+        try
+        {
+            using var machine = Create();
+            machine.MountCd32Image(cue);
+            var cd = new AkikoRegisters(machine);
+            cd.Advance(454);
+            Assert.Equal(new byte[] { 0x0A, 1, 0xF4 }, cd.ReadPacket(3));
+            cd.SendPacket([4, 0, 0x02, 0, 0, 0x02, 0x30, 0, 0, 0, 0, 0]);
+            Assert.Equal(new byte[] { 4, 0x42, 0xB9 }, cd.ReadPacket(3));
+            machine.ExecuteFrame();
+            using var resumed = Fork(machine);
+            for (var i = 0; i < 10; i++)
+            {
+                machine.ExecuteFrame();
+                resumed.ExecuteFrame();
+                Assert.Contains(machine.AudioSamples.ToArray(), sample => sample > 10000);
+                Assert.True(machine.AudioSamples.Span.SequenceEqual(resumed.AudioSamples.Span));
+            }
+        }
+        finally
+        {
+            File.Delete(bin);
+            File.Delete(cue);
+        }
     }
 
     private sealed class AkikoRegisters(LightweightA500Machine machine)

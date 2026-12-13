@@ -100,9 +100,11 @@ public sealed class Kickstart31Tests : IDisposable
         Assert.Equal(KickstartVersion.Kickstart31, CopperScreenKickstartRomArchive.IdentifyNativeVersion(native31));
     }
 
+    // 10,000 fields on the pre-change baseline, including the short
+    // initial PAL field introduced in 49592d8. See the qualification notes.
     [NativeKickstart31Theory]
-    [InlineData(0, 1420928790L)]
-    [InlineData(2048, 1420928894L)]
+    [InlineData(0, 1420878402L)]
+    [InlineData(2048, 1420878462L)]
     public void SuppliedNativeWorkbench31BootsThroughTheDesktopSession(int fastKiB, long expectedCycle)
     {
         var rom = Environment.GetEnvironmentVariable("COPPERSCREEN_KICKSTART31_ROM")!;
@@ -123,8 +125,26 @@ public sealed class Kickstart31Tests : IDisposable
         Assert.Equal(0xF81476u, session.Machine.Cpu.ProgramCounter);
         Assert.Equal(fastKiB == 0 ? (uint?)null : 0x200000u, session.Machine.FastRamBase);
         // Reviewed native Workbench desktop, little-endian ARGB pixels from the full beam.
-        Assert.Equal("aae907938c788bd6f3f29521d2f3fffccc5ee4db0acc0634b19bc024080dd84f",
-            Hash(MemoryMarshal.AsBytes(session.Machine.Framebuffer.Span)));
+        AssertOcsWorkbench(session.Machine.Framebuffer.Span,
+            "e9e24a23027c752f0da6276b1079fe0d997fba9852a1ddfb34bde876eb5976b3",
+            "aae907938c788bd6f3f29521d2f3fffccc5ee4db0acc0634b19bc024080dd84f");
+    }
+
+    private static void AssertOcsWorkbench(ReadOnlySpan<int> pixels, string fullRaster, string earlierRaster)
+    {
+        const int pitch = 908;
+        Assert.Equal(pitch * 313, pixels.Length);
+        Assert.Equal(fullRaster, Hash(MemoryMarshal.AsBytes(pixels)));
+
+        // Before 0139fda and 3ed50fa the OCS raster blanked the final PAL
+        // display line and the 15 lores samples after the horizontal wrap.
+        // Keep the original SHA as a second, independent check on all the
+        // pixels that the historical captures could show.
+        var earlier = pixels.ToArray();
+        const int black = unchecked((int)0xFF000000);
+        for (var y = 0; y < 311; y++) earlier.AsSpan(y * pitch, 30).Fill(black);
+        earlier.AsSpan(311 * pitch).Fill(black);
+        Assert.Equal(earlierRaster, Hash(MemoryMarshal.AsBytes(earlier.AsSpan())));
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
@@ -175,9 +195,16 @@ public sealed class Kickstart31Tests : IDisposable
                     Assert.Equal((uint)(chipKiB * 1024), BinaryPrimitives.ReadUInt32BigEndian(chip.Slice(header + 24)));
                 }
                 // Reviewed Workbench desktop, after the hard disk's own startup script.
-                Assert.Equal(denise == "EcsDenise" ? "4a5ca369709e34dcf61fc6189d2683be8c23df44019c5e645dcce2afd4274945" :
-                    "6d9d59261ac424a3461a96ef8e518128b5cfbbcea11e5cd69bbc61798f7a30d1",
-                    Hash(MemoryMarshal.AsBytes(session.Machine.Framebuffer.Span)));
+                if (denise == "EcsDenise")
+                    Assert.Equal("4a5ca369709e34dcf61fc6189d2683be8c23df44019c5e645dcce2afd4274945",
+                        Hash(MemoryMarshal.AsBytes(session.Machine.Framebuffer.Span)));
+                else if (agnus == "OcsAgnus")
+                    AssertOcsWorkbench(session.Machine.Framebuffer.Span,
+                        "5875fa1ebc2e6f18c96d979bea14e1fc9bd8da04df106d19cc276c354f8a1157",
+                        "6d9d59261ac424a3461a96ef8e518128b5cfbbcea11e5cd69bbc61798f7a30d1");
+                else
+                    Assert.Equal("6d9d59261ac424a3461a96ef8e518128b5cfbbcea11e5cd69bbc61798f7a30d1",
+                        Hash(MemoryMarshal.AsBytes(session.Machine.Framebuffer.Span)));
             }
             var persisted = File.ReadAllBytes(image);
             Assert.Equal("CopperHDF Kickstart 3.1 native FFS persistence\n", ReadFfsProof(persisted, "ks31-hd-proof.txt"));

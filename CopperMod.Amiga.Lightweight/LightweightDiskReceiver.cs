@@ -4,7 +4,7 @@ namespace CopperMod.Amiga.Lightweight;
 // A pulse is a transition, not an already recovered bit. Empty windows emit
 // zero, including through no-flux spans. Index/seek never reset this receiver.
 // Patent transfer law is a bounded model; see STORAGE.md for silicon limits.
-internal struct LightweightDiskReceiver
+internal partial struct LightweightDiskReceiver
 {
     private int _phase, _rate, _history, _direction;
     private uint _phaseCorrections;

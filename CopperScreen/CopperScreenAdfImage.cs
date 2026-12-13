@@ -12,7 +12,7 @@ internal sealed class CopperScreenAdfImage
         => (Data, Name, Image) = (data, name, image);
     public byte[] Data { get; }
     public string Name { get; }
-    private LightweightFloppyImage Image { get; }
+    internal LightweightFloppyImage Image { get; }
     public LightweightFloppyFormat Format => Image.Format;
     public bool RequiresHighDensityDrive => Image.IsHighDensity;
     public bool CanWrite => Image.CanWrite;

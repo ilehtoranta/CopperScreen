@@ -2,7 +2,7 @@ namespace CopperMod.Amiga.Lightweight;
 
 // Ideal charge-time input, in horizontal scan periods. External RC tolerances
 // and sub-line comparator phases are outside this digital interface model.
-internal sealed class LightweightPotentiometers
+internal sealed partial class LightweightPotentiometers
 {
     private readonly int[] _thresholds = new int[4];
     private readonly int[] _counts = new int[4];

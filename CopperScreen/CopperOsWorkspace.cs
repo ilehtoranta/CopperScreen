@@ -14,6 +14,7 @@ internal sealed partial class CopperOsWorkspace : IDisposable
     private sealed record SeedContract(string PairId, string Sha256, Seed[]? CompatibleWorkspaceSeeds);
     private sealed record Identity(int Format, string Id, string UserDataRoot, string SeedPairId, string SeedSha256);
     private readonly FileStream _lease;
+    private string? _mountedHash;
     private int _owners = 1;
     internal CopperOsWorkspace Retain() { _owners++; return this; }
     public string ImagePath { get; }
@@ -119,7 +120,7 @@ internal sealed partial class CopperOsWorkspace : IDisposable
             using var writable = new FileStream(image, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
             if (writable.Length != 901120) throw new InvalidDataException("CopperOS workspace has the wrong size. Preserve it before repair.");
             var bytes = new byte[901120]; writable.ReadExactly(bytes); ValidateImage(bytes);
-            return new(image, identity, lease);
+            return new(image, identity, lease) { _mountedHash = Hash(bytes) };
         }
         catch { lease.Dispose(); throw; }
     }
@@ -166,6 +167,14 @@ internal sealed partial class CopperOsWorkspace : IDisposable
     private static uint U(ReadOnlySpan<byte> b, int at) => BinaryPrimitives.ReadUInt32BigEndian(b[at..]);
     private static bool Checksum(ReadOnlySpan<byte> b)
     { uint sum = 0; for (var at = 0; at < 512; at += 4) sum = unchecked(sum + U(b, at)); return sum == 0; }
+    internal void CheckpointBeforeLoad(LightweightA500Machine machine)
+    {
+        // A load is a stopped exchange. Unlike shutdown we cannot run the
+        // guest for extra fields to finish a workspace write after capture.
+        if (machine.IsDriveDirty(0) && !Checkpoint(machine))
+            throw new IOException("The CopperOS workspace is still being written. Resume until the disk is idle and retry.");
+    }
+
     public bool Checkpoint(LightweightA500Machine machine)
     {
         if (machine.GetDriveState(0) is { ActiveDma: true } or { MotorOn: true }) return false;
@@ -179,9 +188,71 @@ internal sealed partial class CopperOsWorkspace : IDisposable
     internal void Save(byte[] bytes)
     {
         ValidateImage(bytes);
+        // Record both permitted heads before the atomic ADF replacement. If
+        // interrupted, either the old or the new file is a valid checkpoint.
+        var head = File.Exists(HeadPath) ? VerifyHead() : null;
+        var next = Hash(bytes);
+        if (head != null) WriteHead(new(head.BaseHash, _mountedHash!, next));
         CopperScreenAtomicFile.Write(ImagePath, bytes, overwrite: true,
             backup: Path.Combine(DirectoryPath, "Previous.adf"));
+        _mountedHash = next;
+        if (head != null) WriteHead(new(head.BaseHash, next, null));
     }
+    private sealed record StateHead(string BaseHash, string CurrentHash, string? PendingHash);
+    private string HeadPath => Path.Combine(DirectoryPath, "state-disk.json");
+    private string StateBasePath => Path.Combine(DirectoryPath, "StateBase.adf");
+
+    // Slot payloads contain the tracks that differ from this immutable ADF.
+    // Normal autosaves keep publishing System.adf for the next cold boot.
+    internal byte[] SnapshotBase(bool create)
+    {
+        if (!File.Exists(HeadPath))
+        {
+            if (!create) throw new InvalidDataException("This workspace is missing its save-state disk identity.");
+            var live = ReadCheckedAdf(ImagePath);
+            if (Hash(live) != _mountedHash) throw new InvalidDataException($"Workspace image changed: {ImagePath}");
+            if (File.Exists(StateBasePath))
+            {
+                if (!live.AsSpan().SequenceEqual(ReadCheckedAdf(StateBasePath)))
+                    throw new InvalidDataException($"Workspace base does not match: {StateBasePath}");
+            }
+            else CopperScreenAtomicFile.Write(StateBasePath, live);
+            WriteHead(new(_mountedHash!, _mountedHash!, null));
+            return live;
+        }
+        var head = VerifyHead();
+        var original = ReadCheckedAdf(StateBasePath);
+        if (Hash(original) != head.BaseHash)
+            throw new InvalidDataException($"Workspace base changed: {StateBasePath}");
+        return original;
+    }
+
+    private StateHead VerifyHead()
+    {
+        RejectLinks(HeadPath);
+        if (new FileInfo(HeadPath).Length > 1024) throw new InvalidDataException("Invalid workspace disk identity.");
+        StateHead? head;
+        try { head = JsonSerializer.Deserialize<StateHead>(File.ReadAllBytes(HeadPath)); }
+        catch (JsonException ex) { throw new InvalidDataException("Invalid workspace disk identity.", ex); }
+        var live = Hash(ReadCheckedAdf(ImagePath));
+        if (head == null || _mountedHash != live || (head.CurrentHash != live && head.PendingHash != live))
+            throw new InvalidDataException($"Workspace image changed outside CopperScreen: {ImagePath}");
+        return head;
+    }
+
+    private void WriteHead(StateHead head)
+        => CopperScreenAtomicFile.Write(HeadPath, JsonSerializer.SerializeToUtf8Bytes(head), overwrite: true);
+
+    private static byte[] ReadCheckedAdf(string path)
+    {
+        RejectLinks(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length != 901120) throw new InvalidDataException($"Wrong workspace disk size: {path}");
+        var result = new byte[901120];
+        stream.ReadExactly(result);
+        return result;
+    }
+
     private static void WriteFile(string path, byte[] bytes)
     {
         using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);

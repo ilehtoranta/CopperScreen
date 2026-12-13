@@ -1,5 +1,8 @@
 using System.Buffers.Binary;
-using System.IO.Compression;
+using SharpCompress.Archives;
+using SharpCompress.Archives.Zip;
+using SharpCompress.Common;
+using SharpCompress.Crypto;
 using Microsoft.Win32.SafeHandles;
 using NLayer;
 
@@ -7,15 +10,16 @@ namespace CopperMod.Amiga.Lightweight;
 
 // One sector in flight. Only the execution owner consumes results and advances
 // the guest. The worker has no machine access.
-internal sealed class LightweightCd32DiscImage : IDisposable
+internal sealed partial class LightweightCd32DiscImage : IDisposable
 {
-    internal readonly record struct Track(int Number, int StartLba, int IndexZeroLba, bool Audio);
-    private readonly record struct CueTrack(int Start, int First, int Pregap, int SectorBytes, bool Audio);
+    internal readonly record struct Track(int Number, int StartLba, int IndexZeroLba, bool Audio, bool Mode2 = false);
+    private readonly record struct CueTrack(int Start, int First, int Pregap, int SectorBytes, bool Audio, bool Mode2);
     private readonly record struct TrackSource(SafeFileHandle? Handle, long Offset, int FirstLba, int SectorBytes,
         MpegFile? Mp3 = null);
 
     internal const int RawSectorBytes = 2352;
     private const int UserSectorBytes = 2048;
+    private const int XaSectorBytes = 2336;
     private const int MaxSectors = 449850;
     private const long MaxZipDiscBytes = (long)MaxSectors * RawSectorBytes + 64 * 1024 * 1024;
     private const int MaxZipCueBytes = 1024 * 1024;
@@ -62,15 +66,24 @@ internal sealed class LightweightCd32DiscImage : IDisposable
     internal static LightweightCd32DiscImage Open(string path)
     {
         var container = GetContainerPath(path);
+        var fullPath = Path.GetFullPath(container) + path[container.Length..];
+        var disc = OpenCore(fullPath);
+        disc._sourcePath = fullPath;
+        return disc;
+    }
+
+    private static LightweightCd32DiscImage OpenCore(string path)
+    {
+        var container = GetContainerPath(path);
         if (container.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-            return OpenZip(container, container.Length == path.Length ? null : path[(container.Length + 2)..]);
+            return ReadZip(container, files => OpenZip(files, ZipSelector(container, path)));
 
         var extension = Path.GetExtension(path);
         if (!extension.Equals(".cue", StringComparison.OrdinalIgnoreCase))
             return OpenDataImage(extension, () => OpenFile(path));
 
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
-        return OpenCue(File.ReadLines(path), file => OpenFile(ResolveCueCompanion(Path.GetFullPath(file, directory))));
+        return OpenCue(File.ReadLines(path), file => OpenFile(ResolveCueCompanion(CuePath(file, directory))));
     }
 
     internal static string GetContainerPath(string path)
@@ -93,14 +106,14 @@ internal sealed class LightweightCd32DiscImage : IDisposable
     {
         var sectorBytes = DataSectorBytes(extension);
         if (sectorBytes == 0)
-            throw new ArgumentException("Use a Mode 1 ISO, raw BIN/IMG, CUE, or ZIP disc image.");
+            throw new ArgumentException("Use an ISO, raw Mode 1 or Mode 2 BIN/IMG, CUE, or ZIP disc image.");
         var file = open();
         try
         {
             var handle = file.SafeFileHandle;
             var sectors = GetSectorCount(file.Length, sectorBytes);
-            if (sectorBytes == RawSectorBytes) ValidateRawDataHeader(handle, 0);
-            return new([file], [new(handle, 0, 0, sectorBytes)], sectors, [new(1, 0, 0, false)]);
+            var mode2 = sectorBytes == RawSectorBytes && ValidateDataTrack(handle, 0, sectorBytes, null);
+            return new([file], [new(handle, 0, 0, sectorBytes)], sectors, [new(1, 0, 0, false, mode2)]);
         }
         catch
         {
@@ -109,11 +122,58 @@ internal sealed class LightweightCd32DiscImage : IDisposable
         }
     }
 
-    private static LightweightCd32DiscImage OpenZip(string archivePath, string? selector)
+    private static string? ZipSelector(string container, string path)
+        => container.Length == path.Length ? null : path[(container.Length + 2)..];
+
+    private static T ReadZip<T>(string container, Func<IArchiveEntry[], T> read)
     {
-        using var archive = ZipFile.OpenRead(archivePath);
-        var files = archive.Entries.Where(e => e.Name.Length != 0).ToArray();
-        var selected = selector is null ? SelectDisc() : FindEntry(NormalizeZipPath(selector));
+        try
+        {
+            // Operate on this one stream. Never resolve a volume or extract a
+            // file using a name supplied by the archive.
+            using var file = OpenFile(container);
+            using var archive = ZipArchive.OpenArchive(file);
+            return read(archive.Entries.Where(e => !e.IsDirectory).ToArray());
+        }
+        catch (SharpCompressException ex)
+        {
+            throw new InvalidDataException($"Cannot read CD32 ZIP {Path.GetFileName(container)}. {ex.Message}", ex);
+        }
+    }
+
+    private static void CopyZipEntry(IArchiveEntry entry, Stream destination, byte[] buffer)
+    {
+        if (entry.IsEncrypted) throw new InvalidDataException($"Encrypted CD32 track '{entry.Key}' requires extraction.");
+        // Opening an entry switches the reader to its local header. Keep
+        // the size and CRC originally advertised in the central directory.
+        var remaining = entry.Size;
+        var crc = entry.Crc;
+        using var input = entry.OpenEntryStream();
+        using var output = new Crc32Stream(destination);
+        while (remaining > 0)
+        {
+            var n = input.Read(buffer, 0, (int)Math.Min(remaining, buffer.Length));
+            if (n == 0) throw new InvalidDataException($"Truncated ZIP entry '{entry.Key}'.");
+            output.Write(buffer, 0, n);
+            remaining -= n;
+        }
+        if (input.ReadByte() != -1) throw new InvalidDataException($"ZIP entry '{entry.Key}' exceeds its declared size.");
+        if (output.Crc != crc) throw new InvalidDataException($"ZIP checksum failed for '{entry.Key}'.");
+    }
+
+    private static StreamReader ReadZipCue(IArchiveEntry entry, byte[] buffer)
+    {
+        if (entry.Size is < 0 or > MaxZipCueBytes)
+            throw new InvalidDataException("A ZIP CUE sheet must be at most 1 MiB.");
+        var cue = new MemoryStream((int)entry.Size);
+        CopyZipEntry(entry, cue, buffer);
+        cue.Position = 0;
+        return new StreamReader(cue);
+    }
+
+    private static LightweightCd32DiscImage OpenZip(IArchiveEntry[] files, string? selector)
+    {
+        var selected = SelectZipDisc(files, selector);
         var selectedName = EntryName(selected);
         var extension = Path.GetExtension(selectedName);
         var buffer = new byte[64 * 1024];
@@ -121,42 +181,17 @@ internal sealed class LightweightCd32DiscImage : IDisposable
         if (!extension.Equals(".cue", StringComparison.OrdinalIgnoreCase))
             return OpenDataImage(extension, () => StageEntry(selected));
 
-        if (selected.Length > MaxZipCueBytes)
-            throw new InvalidDataException("The CUE sheet in the ZIP archive is larger than 1 MiB.");
-        using var cue = new StreamReader(StageEntry(selected));
+        using var cue = ReadZipCue(selected, buffer);
+        totalBytes += cue.BaseStream.Length;
         var directory = selectedName[..(selectedName.LastIndexOf('/') + 1)];
-        return OpenCue(ReadLines(), file => StageEntry(FindEntry(NormalizeZipPath(file, directory))));
+        return OpenCue(ReadLines(cue), file => StageEntry(FindZipEntry(files, NormalizeZipPath(file, directory))));
 
-        ZipArchiveEntry SelectDisc()
+        FileStream StageEntry(IArchiveEntry entry)
         {
-            var candidates = ListZipDiscs(files);
-            if (candidates.Length != 1)
-                throw new InvalidDataException("Select one CD32 disc with archive.zip#/path/to/disc.cue.");
-            return candidates[0];
-        }
-
-        IEnumerable<string> ReadLines()
-        {
-            while (cue.ReadLine() is { } line) yield return line;
-        }
-
-        ZipArchiveEntry FindEntry(string name)
-        {
-            var matching = files.Where(e => EntryName(e).Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
-            var exact = matching.Where(e => EntryName(e).Equals(name, StringComparison.Ordinal)).ToArray();
-            if (exact.Length == 1) return exact[0];
-            if (matching.Length == 1) return matching[0];
-            if (matching.Length == 0) throw new InvalidDataException($"The ZIP archive is missing '{name}'.");
-            throw new InvalidDataException($"The ZIP entry name is ambiguous: '{name}'.");
-        }
-
-        FileStream StageEntry(ZipArchiveEntry entry)
-        {
-            var remaining = entry.Length;
-            if (remaining < 0 || remaining > MaxZipDiscBytes - totalBytes)
+            if (entry.Size < 0 || entry.Size > MaxZipDiscBytes - totalBytes)
                 throw new InvalidDataException("The unpacked ZIP disc exceeds the supported size.");
 
-            // ZIP deflate streams do not support random access. The drive owns
+            // Compressed streams do not support random access. The drive owns
             // anonymous temporary backing for the lifetime of the mounted disc.
             var tempPath = Path.Combine(Path.GetTempPath(), $"copperscreen-cd32-{Guid.NewGuid():N}.tmp");
             var temp = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
@@ -164,18 +199,9 @@ internal sealed class LightweightCd32DiscImage : IDisposable
             try
             {
                 if (!OperatingSystem.IsWindows()) File.Delete(tempPath);
-                using var input = entry.Open();
-                while (remaining != 0)
-                {
-                    var chunk = buffer.AsSpan(0, (int)Math.Min(remaining, buffer.Length));
-                    input.ReadExactly(chunk);
-                    temp.Write(chunk);
-                    remaining -= chunk.Length;
-                }
-                if (input.ReadByte() != -1)
-                    throw new InvalidDataException("A ZIP entry exceeds its declared size.");
+                CopyZipEntry(entry, temp, buffer);
                 temp.Position = 0;
-                totalBytes += entry.Length;
+                totalBytes += temp.Length;
                 return temp;
             }
             catch
@@ -186,20 +212,103 @@ internal sealed class LightweightCd32DiscImage : IDisposable
         }
     }
 
+    private static IArchiveEntry SelectZipDisc(IArchiveEntry[] files, string? selector)
+    {
+        if (selector != null) return FindZipEntry(files, NormalizeZipPath(selector));
+        var candidates = ListZipDiscs(files);
+        if (candidates.Length != 1)
+            throw new InvalidDataException("Select one CD32 disc with archive.zip#/path/to/disc.cue.");
+        return candidates[0];
+    }
+
+    private static IArchiveEntry FindZipEntry(IArchiveEntry[] files, string name)
+    {
+        var matching = files.Where(e => EntryName(e).Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var exact = matching.Where(e => EntryName(e).Equals(name, StringComparison.Ordinal)).ToArray();
+        if (exact.Length == 1) return exact[0];
+        if (matching.Length == 1) return matching[0];
+        if (matching.Length == 0) throw new InvalidDataException($"The ZIP archive is missing '{name}'.");
+        throw new InvalidDataException($"The ZIP entry name is ambiguous: '{name}'.");
+    }
+
+    private static IEnumerable<string> ReadLines(TextReader cue)
+    {
+        while (cue.ReadLine() is { } line) yield return line;
+    }
+
+    private static string CueFileName(string line, string[] fields, out bool wave, out bool mp3)
+    {
+        wave = fields[^1].Equals("WAVE", StringComparison.OrdinalIgnoreCase);
+        mp3 = fields[^1].Equals("MP3", StringComparison.OrdinalIgnoreCase);
+        if (fields.Length < 3 || (!wave && !mp3 && !fields[^1].Equals("BINARY", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Supported CUE file types are BINARY, WAVE and MP3.");
+        var description = line.Trim().AsSpan();
+        var file = description[fields[0].Length..^fields[^1].Length].Trim();
+        if (file.Length >= 2 && file[0] == '"' && file[^1] == '"') file = file[1..^1];
+        if (file.IsEmpty) throw new InvalidDataException("Missing CUE track filename.");
+        return file.ToString();
+    }
+
+    private static string CuePath(string file, string directory)
+        => Path.GetFullPath(file.Replace('\\', Path.DirectorySeparatorChar), directory);
+
+    // Launcher preflight. Read only the CUE and directory entries. Mounting
+    // remains responsible for validating sectors and decoding audio headers.
+    internal static void CheckReferences(string path)
+    {
+        var container = GetContainerPath(path);
+        if (!File.Exists(container)) throw new FileNotFoundException($"Missing CD image — {container}", container);
+        if (container.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            ReadZip(container, files =>
+            {
+                var selected = SelectZipDisc(files, ZipSelector(container, path));
+                var name = EntryName(selected);
+                if (!name.EndsWith(".cue", StringComparison.OrdinalIgnoreCase)) return true;
+                using var reader = ReadZipCue(selected, new byte[4096]);
+                var directory = name[..(name.LastIndexOf('/') + 1)];
+                foreach (var file in Companions(ReadLines(reader)))
+                    _ = FindZipEntry(files, NormalizeZipPath(file, directory));
+                return true;
+            });
+        }
+        else if (container.EndsWith(".cue", StringComparison.OrdinalIgnoreCase))
+        {
+            var directory = Path.GetDirectoryName(Path.GetFullPath(container))!;
+            foreach (var file in Companions(File.ReadLines(container)))
+            {
+                var full = CuePath(file, directory);
+                if (full.StartsWith(@"\\", StringComparison.Ordinal))
+                    throw new InvalidDataException("Choose local CD tracks for this game.");
+                var track = ResolveCueCompanion(full);
+                if (!File.Exists(track)) throw new FileNotFoundException($"Missing CUE track — {track}", track);
+            }
+        }
+
+        static IEnumerable<string> Companions(IEnumerable<string> lines)
+        {
+            var count = 0;
+            foreach (var line in lines)
+            {
+                var fields = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+                if (fields.Length == 0 || !fields[0].Equals("FILE", StringComparison.OrdinalIgnoreCase)) continue;
+                if (++count > 99) throw new InvalidDataException("A CD can contain at most 99 tracks.");
+                yield return CueFileName(line, fields, out _, out _);
+            }
+            if (count == 0) throw new InvalidDataException("This CUE sheet has no track files.");
+        }
+    }
+
     internal static string[] ListZipDiscNames(string path)
+        => ReadZip(path, files => ListZipDiscs(files).Select(EntryName).ToArray());
+
+    private static IArchiveEntry[] ListZipDiscs(IArchiveEntry[] files)
     {
-        using var archive = ZipFile.OpenRead(path);
-        return ListZipDiscs(archive.Entries).Select(EntryName).ToArray();
+        var cues = files.Where(e => Path.GetExtension(EntryName(e)).Equals(".cue", StringComparison.OrdinalIgnoreCase)).ToArray();
+        return cues.Length != 0 ? cues : files.Where(e => DataSectorBytes(Path.GetExtension(EntryName(e))) != 0).ToArray();
     }
 
-    private static ZipArchiveEntry[] ListZipDiscs(IEnumerable<ZipArchiveEntry> entries)
-    {
-        var files = entries.Where(e => e.Name.Length != 0).ToArray();
-        var cues = files.Where(e => Path.GetExtension(e.Name).Equals(".cue", StringComparison.OrdinalIgnoreCase)).ToArray();
-        return cues.Length != 0 ? cues : files.Where(e => DataSectorBytes(Path.GetExtension(e.Name)) != 0).ToArray();
-    }
-
-    private static string EntryName(ZipArchiveEntry entry) => entry.FullName.Replace('\\', '/');
+    private static string EntryName(IArchiveEntry entry) => (entry.Key ?? "").Replace('\\', '/');
 
     private static string NormalizeZipPath(string file, string directory = "")
     {
@@ -233,6 +342,7 @@ internal sealed class LightweightCd32DiscImage : IDisposable
         var number = 0;
         var sectorBytes = 0;
         var audio = false;
+        var mode2 = false;
         int? indexZero = null;
         int? pregap = null;
         try
@@ -247,15 +357,7 @@ internal sealed class LightweightCd32DiscImage : IDisposable
                         continue;
                     case "FILE":
                         if (path is not null) FinishFile();
-                        wave = fields[^1].Equals("WAVE", StringComparison.OrdinalIgnoreCase);
-                        mp3 = fields[^1].Equals("MP3", StringComparison.OrdinalIgnoreCase);
-                        if (fields.Length < 3 || (!wave && !mp3 && !fields[^1].Equals("BINARY", StringComparison.OrdinalIgnoreCase)))
-                            throw new InvalidDataException("Supported CUE file types are BINARY, WAVE and MP3.");
-                        var description = line.Trim().AsSpan();
-                        var file = description[fields[0].Length..^fields[^1].Length].Trim();
-                        if (file.Length >= 2 && file[0] == '"' && file[^1] == '"')
-                            file = file[1..^1];
-                        path = file.ToString();
+                        path = CueFileName(line, fields, out wave, out mp3);
                         break;
                     case "TRACK":
                         if (path is null || !complete || fields.Length != 3 ||
@@ -264,15 +366,21 @@ internal sealed class LightweightCd32DiscImage : IDisposable
                         number = next;
                         var mode = fields[2].ToUpperInvariant();
                         audio = mode == "AUDIO";
+                        mode2 = mode is "MODE2/2336" or "MODE2/2352";
                         sectorBytes = mode switch
                         {
-                            "AUDIO" or "MODE1/2352" => RawSectorBytes,
+                            "AUDIO" or "MODE1/2352" or "MODE2/2352" => RawSectorBytes,
+                            "MODE2/2336" => XaSectorBytes,
                             "MODE1/2048" => UserSectorBytes,
-                            _ => throw new InvalidDataException("Supported CUE tracks are MODE1/2048, MODE1/2352 and AUDIO.")
+                            _ => throw new InvalidDataException("Supported CUE tracks are MODE1/2048, MODE1/2352, MODE2/2336, MODE2/2352 and AUDIO.")
                         };
                         if (((wave || mp3) && !audio) || (fileTracks.Count != 0 && sectorBytes != fileTracks[0].SectorBytes))
                             throw new InvalidDataException("Tracks sharing a CUE file must have the same sector size. WAVE and MP3 files hold only audio.");
                         indexZero = pregap = null;
+                        break;
+                    case "FLAGS" when !complete && fields.Length > 1 &&
+                        fields.Skip(1).All(flag => flag.Equals("DCP", StringComparison.OrdinalIgnoreCase)):
+                        // Digital copy permission has no bearing on the drive's sector layout.
                         break;
                     case "PREGAP" when !complete && fields.Length == 2 && !pregap.HasValue:
                         pregap = ParseMsf(fields[1]);
@@ -286,7 +394,7 @@ internal sealed class LightweightCd32DiscImage : IDisposable
                         if (first > start || (fileTracks.Count == 0 ? first != 0 : first <= fileTracks[^1].Start) ||
                             (number == 1 && (start != 0 || pregap.GetValueOrDefault() != 0)))
                             throw new InvalidDataException("CUE indexes must start at zero for each file and increase within it.");
-                        fileTracks.Add(new(start, first, pregap.GetValueOrDefault(), sectorBytes, audio));
+                        fileTracks.Add(new(start, first, pregap.GetValueOrDefault(), sectorBytes, audio, mode2));
                         break;
                     default:
                         throw new InvalidDataException($"Unsupported or misplaced CUE entry: {line.Trim()}.");
@@ -344,9 +452,10 @@ internal sealed class LightweightCd32DiscImage : IDisposable
                 var firstLba = sectorCount + track.First;
                 sectorCount += track.Pregap;
                 var fileOffset = offset + (long)track.First * bytes;
-                if (!track.Audio && bytes == RawSectorBytes) ValidateRawDataHeader(handle!, fileOffset);
+                if (!track.Audio && bytes != UserSectorBytes)
+                    ValidateDataTrack(handle!, offset + (long)track.Start * bytes, bytes, track.Mode2);
                 sources.Add(new(handle, fileOffset, firstLba + track.Pregap, bytes, decoder));
-                tracks.Add(new(tracks.Count + 1, sectorCount + track.Start, firstLba, track.Audio));
+                tracks.Add(new(tracks.Count + 1, sectorCount + track.Start, firstLba, track.Audio, track.Mode2));
             }
             sectorCount += sectors;
             if (sectorCount > MaxSectors) throw new InvalidDataException("The CUE disc exceeds the supported CD size.");
@@ -459,7 +568,8 @@ internal sealed class LightweightCd32DiscImage : IDisposable
                 {
                     // PREGAP sectors are generated by the drive and have no file bytes.
                     _sector.AsSpan().Clear();
-                    if (!_tracks[track].Audio) EncodeMode1(_sector, _requestedLba);
+                    if (_tracks[track].Mode2) EncodeXaGap(_sector, _requestedLba);
+                    else if (!_tracks[track].Audio) EncodeMode1(_sector, _requestedLba);
                 }
                 else if (source.Mp3 is { } decoder)
                 {
@@ -468,7 +578,13 @@ internal sealed class LightweightCd32DiscImage : IDisposable
                 else if (source.SectorBytes == RawSectorBytes)
                 {
                     ReadExactly(source.Handle!, _sector, offset);
-                    if (!_tracks[track].Audio) ValidateRawDataHeader(_sector);
+                    if (!_tracks[track].Audio) ValidateRawDataHeader(_sector, _tracks[track].Mode2);
+                }
+                else if (source.SectorBytes == XaSectorBytes)
+                {
+                    ReadExactly(source.Handle!, _sector.AsSpan(16), offset);
+                    MakeHeader(_sector, _requestedLba, 2);
+                    ValidateXa(_sector);
                 }
                 else
                 {
@@ -491,12 +607,17 @@ internal sealed class LightweightCd32DiscImage : IDisposable
         Span<float> samples = stackalloc float[MaxMp3FramesPerSector * 2];
         if (decoder.Position != position)
         {
-            // NLayer seeks to an MPEG frame boundary. Consume the remaining
-            // samples to reach this CD sector before filling its PCM buffer.
-            try { decoder.Position = position; }
-            catch (ArgumentOutOfRangeException ex)
+            // The MP3 bit reservoir, synthesis history and gapless trim affect
+            // the PCM even at exact frame boundaries. NLayer's random seek
+            // primes only one frame. Rewind backwards seeks and decode forward
+            // on this image worker, just as on uninterrupted playback.
+            if (decoder.Position > position)
             {
-                throw new InvalidDataException("The MP3 ended before the requested CD sector.", ex);
+                try { decoder.Position = 0; }
+                catch (ArgumentOutOfRangeException ex)
+                {
+                    throw new InvalidDataException("The MP3 could not be rewound.", ex);
+                }
             }
             while (decoder.Position < position)
             {
@@ -526,17 +647,35 @@ internal sealed class LightweightCd32DiscImage : IDisposable
     private static short ToPcm16(float sample)
         => (short)Math.Clamp(sample * 32768f, short.MinValue, short.MaxValue);
 
-    private static void ValidateRawDataHeader(SafeFileHandle handle, long offset)
+    private static bool ValidateDataTrack(SafeFileHandle handle, long offset, int sectorBytes, bool? mode2)
     {
-        Span<byte> header = stackalloc byte[16];
-        ReadExactly(handle, header, offset);
-        ValidateRawDataHeader(header);
+        Span<byte> sector = stackalloc byte[RawSectorBytes];
+        ReadExactly(handle, sector[(RawSectorBytes - sectorBytes)..], offset);
+        if (sectorBytes == XaSectorBytes) MakeHeader(sector, 0, 2);
+        var xa = mode2 ?? sector[15] == 2;
+        ValidateRawDataHeader(sector, xa);
+        return xa;
     }
 
-    private static void ValidateRawDataHeader(ReadOnlySpan<byte> header)
+    private static void ValidateRawDataHeader(ReadOnlySpan<byte> sector, bool mode2)
     {
-        if (header[0] != 0 || header[1..11].ContainsAnyExcept((byte)0xFF) || header[11] != 0 || header[15] != 1)
-            throw new InvalidDataException("The raw data sector is not CD-ROM Mode 1.");
+        if (sector[0] != 0 || sector[1..11].ContainsAnyExcept((byte)0xFF) ||
+            sector[11] != 0 || sector[15] != (mode2 ? 2 : 1))
+            throw new InvalidDataException("Raw CD-ROM sync pattern or sector mode mismatch.");
+        if (mode2) ValidateXa(sector);
+    }
+
+    private static void ValidateXa(ReadOnlySpan<byte> sector)
+    {
+        if (!sector[16..20].SequenceEqual(sector[20..24]))
+            throw new InvalidDataException("The XA subheader copies differ.");
+        var form2 = (sector[18] & 0x20) != 0;
+        var end = form2 ? 2348 : 2072;
+        var expected = BinaryPrimitives.ReadUInt32LittleEndian(sector[end..]);
+        // The last four bytes of Form 2 can be unused. In Form 1 a zero
+        // EDC is still a checksum and must match the subheader and data.
+        if ((!form2 || expected != 0) && Edc(sector[16..end]) != expected)
+            throw new InvalidDataException("XA sector checksum mismatch.");
     }
 
     private static void ReadExactly(SafeFileHandle handle, Span<byte> buffer, long offset)
@@ -550,19 +689,38 @@ internal sealed class LightweightCd32DiscImage : IDisposable
         }
     }
 
-    private static void EncodeMode1(Span<byte> sector, int lba)
+    private static void MakeHeader(Span<byte> sector, int lba, byte mode)
     {
         sector[0] = sector[11] = 0;
         sector[1..11].Fill(0xFF);
         WriteMsf(sector[12..15], lba + 150);
-        sector[15] = 1;
+        sector[15] = mode;
+    }
+
+    private static uint Edc(ReadOnlySpan<byte> bytes)
+    {
         uint edc = 0;
-        foreach (var data in sector[..2064])
+        foreach (var data in bytes)
         {
             edc ^= data;
             for (var bit = 0; bit < 8; bit++)
                 edc = (edc >> 1) ^ ((edc & 1) == 0 ? 0 : 0xD8018001);
         }
+        return edc;
+    }
+
+    private static void EncodeXaGap(Span<byte> sector, int lba)
+    {
+        // Blank Form 2 sectors have no P/Q parity.
+        MakeHeader(sector, lba, 2);
+        sector[18] = sector[22] = 0x20;
+        BinaryPrimitives.WriteUInt32LittleEndian(sector[2348..], Edc(sector[16..2348]));
+    }
+
+    private static void EncodeMode1(Span<byte> sector, int lba)
+    {
+        MakeHeader(sector, lba, 1);
+        var edc = Edc(sector[..2064]);
         BinaryPrimitives.WriteUInt32LittleEndian(sector[2064..], edc);
         sector[2068..2076].Clear();
         WriteParity(sector[12..2076], sector[2076..2248], 86, 24, 2, 86);

@@ -13,6 +13,8 @@ internal sealed partial class MainWindow
     private readonly CopperScreenRecentSession _recentSession;
     private Button _welcomeStart = null!, _welcomeRomButton = null!, _welcomeUseBundledRom = null!, _welcomeUseCopperOs = null!;
     private TextBlock _welcomeRom = null!, _welcomeMessage = null!;
+    private Control _welcomeIdeRow = null!;
+    private TextBlock _welcomeIde = null!;
     private StackPanel _welcomeRecent = null!;
     private ComboBox _welcomeModel = null!;
     private bool _updatingWelcomeModel;
@@ -23,6 +25,7 @@ internal sealed partial class MainWindow
     private TextBox _welcomeWorkspaceName = null!;
     private Button _welcomeCreateWorkspace = null!, _welcomeResumeWorkspace = null!, _welcomeSaveProfile = null!;
     private Button _welcomeLaunchLastWhdLoad = null!;
+    private Button _cancelWhdLoad = null!;
     private Expander _welcomeNewWorkspace = null!;
     private Control _welcomeResumeControls = null!;
 
@@ -43,7 +46,18 @@ internal sealed partial class MainWindow
         setup.Children.Add(_welcomeModel);
         setup.Children.Add(new TextBlock { Text = "ROM", Foreground = CopperScreenAppearance.Text, FontWeight = FontWeight.SemiBold });
         setup.Children.Add(WithAction(_welcomeRom, _welcomeRomButton));
-        setup.Children.Add(CommandGroup(_welcomeUseBundledRom, _welcomeUseCopperOs));
+        setup.Children.Add(CommandGroup(_welcomeUseBundledRom, _welcomeUseCopperOs,
+            CreatePanelButton("Scan ROM folder…", () => _ = ScanRomFolderAsync())));
+        _welcomeIde = new TextBlock { Foreground = MutedText, TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(_welcomeIde, "A600 IDE master");
+        _welcomeIdeRow = WithAction(_welcomeIde, CreatePanelButton("IDE disk…", () =>
+        {
+            ShowSettingsWindow();
+            SelectSettingsPage(3);
+            _storageTabs.SelectedIndex = 1;
+        }));
+        setup.Children.Add(_welcomeIdeRow);
         _welcomeRequirements = new TextBlock { Foreground = MutedText, FontSize = 13, TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetName(_welcomeRequirements, "ROM requirements");
         setup.Children.Add(_welcomeRequirements);
@@ -60,15 +74,22 @@ internal sealed partial class MainWindow
         setup.Children.Add(_welcomeWorkspacePanel);
         content.Children.Add(new Border { Background = Surface, CornerRadius = new CornerRadius(12), Padding = new Thickness(22), Height = 300, Child = new ScrollViewer { Content = setup, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } });
         _welcomeMessage = new TextBlock { Foreground = MutedText, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
+        AutomationProperties.SetName(_welcomeMessage, "Startup guidance");
+        var guidance = new ScrollViewer
+        {
+            Content = _welcomeMessage, MaxHeight = 64, IsVisible = false,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+        };
         _welcomeMessage.PropertyChanged += (_, args) =>
         {
-            if (args.Property == TextBlock.TextProperty) _welcomeMessage.IsVisible = !string.IsNullOrWhiteSpace(_welcomeMessage.Text);
+            if (args.Property == TextBlock.TextProperty) guidance.IsVisible = !string.IsNullOrWhiteSpace(_welcomeMessage.Text);
         };
-        AutomationProperties.SetName(_welcomeMessage, "Startup guidance");
-        content.Children.Add(new Border { Height = 44, Child = new ScrollViewer { Content = _welcomeMessage, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } });
+        content.Children.Add(guidance);
         _welcomeStart = CreatePanelButton("Start Amiga", () => _ = StartRuntimeFromSettingsAsync());
         MakePrimary(_welcomeStart);
         _welcomeStart.Padding = new Thickness(24, 10);
+        _cancelWhdLoad = CreatePanelButton("Cancel launch", () => CancelWhdLoadPreparation());
+        _cancelWhdLoad.IsVisible = false;
         var customise = CreatePanelButton("Configure Amiga…", ShowSettingsWindow);
         customise.Background = Brushes.Transparent;
         customise.BorderBrush = QuietBorder;
@@ -85,8 +106,9 @@ internal sealed partial class MainWindow
         {
             ItemSpacing = 6,
             LineSpacing = 6,
-            Children = { _welcomeStart, customise, diskManager, whdLoad, _welcomeLaunchLastWhdLoad }
+            Children = { _welcomeStart, _cancelWhdLoad, customise, diskManager }
         });
+        content.Children.Add(CreateGameLauncher(whdLoad, _welcomeLaunchLastWhdLoad));
         _welcomeProfiles = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(_welcomeProfiles, "Saved launch profiles");
         var load = CreatePanelButton("Load profile", LoadWelcomeProfile);
@@ -117,6 +139,15 @@ internal sealed partial class MainWindow
         _welcomeCopperOs = copperStart && CopperOsWorkspace.IsWorkspace(_settingsDraft.DriveDiskPaths[0]);
         _welcomeWorkspacePanel.IsVisible = _welcomeCopperOs;
         _welcomeHdfPanel.IsVisible = hdf;
+        _welcomeIdeRow.IsVisible = _settingsDraft.Chipset.A600;
+        _welcomeIdeRow.IsEnabled = !_settingsVisible && !_applyingSettings;
+        if (_welcomeIdeRow.IsVisible)
+        {
+            var master = _settingsDraft.HardDrives.FirstOrDefault(d => d.Unit == 0);
+            _welcomeIde.Text = master == null ? "No IDE disk · attach one for an A600HD"
+                : $"IDE 0 · {(master.ReadOnly ? "Read-only" : "Writable")} · {Path.GetFileName(master.Path)}";
+            ToolTip.SetTip(_welcomeIde, master?.Path);
+        }
         if (_welcomeRecent != null) _welcomeRecent.IsVisible = _recentSession.RecentDisks.Count > 0 && !_welcomeCopperOs && !hdf;
         _welcomeHdf.Text = _settingsDraft.HardDrives.FirstOrDefault() is { } hardfile
             ? Path.GetFileName(hardfile.Path) + (hardfile.ReadOnly ? " · read-only" : " · changes saved between sessions")
@@ -127,16 +158,18 @@ internal sealed partial class MainWindow
             : hdf ? "CopperStart ROM"
             : string.IsNullOrWhiteSpace(rom) ? "No ROM selected" : Path.GetFileName(rom);
         ToolTip.SetTip(_welcomeRom, rom);
-        _welcomeRequirements.Text = CopperScreenLaunchWorkflow.RomGuidance(_settingsDraft);
-        _welcomeRequirements.IsVisible = !minimal && (copperStart || string.IsNullOrWhiteSpace(rom));
+        _welcomeRequirements.Text = minimal && CopperScreenBundledMiniRom.Included
+            ? "Mini boots floppy disks. For Workbench or a game that needs AmigaOS, choose an original Kickstart ROM."
+            : CopperScreenLaunchWorkflow.RomGuidance(_settingsDraft);
+        _welcomeRequirements.IsVisible = minimal || copperStart || string.IsNullOrWhiteSpace(rom);
         var disk = _setupDiskBox.Text;
         var workspaceReady = !_welcomeCopperOs || CopperOsWorkspace.IsWorkspace(disk);
         _welcomeStart.IsEnabled = valid && workspaceReady && !_settingsVisible && !_applyingSettings;
         RefreshLastWhdLoadButton();
         _welcomeStart.Content = _applyingSettings ? "Starting…" : (_welcomeCopperOs || hdf) ? "Start CopperOS" : copperStart ? "Start CopperStart" : "Start Amiga";
         _welcomeRomButton.IsEnabled = !_settingsVisible && !_applyingSettings;
-        _welcomeUseBundledRom.IsVisible = CopperScreenBundledMiniRom.Included && !minimal;
-        _welcomeUseCopperOs.IsVisible = CopperScreenBootMethods.CopperStartEnabled && !copperStart;
+        _welcomeUseBundledRom.IsVisible = !_settingsDraft.Chipset.A600 && CopperScreenBundledMiniRom.Included && !minimal;
+        _welcomeUseCopperOs.IsVisible = !_settingsDraft.Chipset.A600 && CopperScreenBootMethods.CopperStartEnabled && !copperStart;
         _welcomeUseBundledRom.IsEnabled = _welcomeUseCopperOs.IsEnabled = _welcomeModel.IsEnabled = !_settingsVisible && !_applyingSettings;
         _welcomeHdfPanel.IsEnabled = !_settingsVisible && !_applyingSettings;
         if (_welcomeCreateWorkspace != null)
@@ -274,6 +307,7 @@ internal sealed partial class MainWindow
 
     private void RememberCurrentSession()
     {
+        if (_runtime != null && _playingGame != null) RememberGame(_playingGame);
         if (_whdLoadLaunch != null)
         {
             _recentSession.Save(null, _outputVolume, _outputMuted);
@@ -323,15 +357,17 @@ internal sealed partial class MainWindow
 
     internal static bool IsSupportedDiskDrop(string? path) => path != null && (CopperScreenAdfImage.IsSupported(path) || Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase));
 
-    private void ConfigureDiskDrop(Control target, int index)
+    private void ConfigureDiskDrop(Control target, int index, bool bootWhenIdle = false)
     {
         DragDrop.SetAllowDrop(target, true);
         target.AddHandler(DragDrop.DragOverEvent, (_, args) =>
         {
             var files = args.DataTransfer.TryGetFiles()?.ToArray();
-            var path = files is { Length: 1 } ? files[0].TryGetLocalPath() : null;
-            var supported = _runtime == null && CopperScreenWhdLoadLaunch.IsGame(path) ||
-                !_welcomeCopperOs && CopperScreenLaunchWorkflow.StartChoice(_settingsDraft) != 3 && IsSupportedDiskDrop(path);
+            var launch = bootWhenIdle && _runtime == null;
+            var supported = launch
+                ? files is { Length: > 0 and <= 256 } && files.All(f => f.TryGetLocalPath() is { } p && CopperScreenLaunchMedia.Supports(p))
+                : files is { Length: 1 } && !_welcomeCopperOs && CopperScreenLaunchWorkflow.StartChoice(_settingsDraft) != 3 &&
+                    IsSupportedDiskDrop(files[0].TryGetLocalPath());
             args.DragEffects = !_settingsVisible && !_applyingSettings && supported ? DragDropEffects.Copy : DragDropEffects.None;
             args.Handled = true;
         });
@@ -340,8 +376,13 @@ internal sealed partial class MainWindow
             args.Handled = true;
             if (_settingsVisible || _applyingSettings) return;
             var files = args.DataTransfer.TryGetFiles()?.ToArray();
+            if (bootWhenIdle && _runtime == null)
+            {
+                if (files is { Length: > 0 } && files.All(f => f.TryGetLocalPath() != null))
+                    await LaunchGameAsync(files.Select(f => f.TryGetLocalPath()!).ToArray());
+                return;
+            }
             var path = files is { Length: 1 } ? files[0].TryGetLocalPath() : null;
-            if (_runtime == null && CopperScreenWhdLoadLaunch.IsGame(path)) { await OpenWhdLoadAsync(path); return; }
             if (_welcomeCopperOs || CopperScreenLaunchWorkflow.StartChoice(_settingsDraft) == 3 || !IsSupportedDiskDrop(path)) return;
             try
             {

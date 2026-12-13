@@ -7,6 +7,29 @@ namespace CopperScreen.Tests;
 
 public sealed class CopperOsSystemUpdateTests
 {
+    [Fact]
+    public void UpgradeNeverParsesOrReplacesTheBaseOfALayeredWorkspace()
+    {
+        var root = Directory.CreateTempSubdirectory("CopperOS-Upgrade-");
+        try
+        {
+            var path = Path.Combine(root.FullName, "CopperOS.hdf");
+            // Intentionally invalid. A base with a companion journal must be
+            // rejected before the updater even attempts to parse its blocks.
+            var image = new byte[8388608];
+            image[^1] = 0xD3;
+            File.WriteAllBytes(path, image);
+            File.WriteAllText(path + ".copper-delta", "existing sector history");
+            Assert.Throws<InvalidDataException>(() =>
+                CopperScreenCopperOsSystemUpdate.TryCreateSystemImage(image, [], [], [], out _));
+            Assert.False(CopperScreenCopperOsSystemUpdate.TryUpgrade(path, [], [], []));
+            Assert.Equal(SHA256.HashData(image), SHA256.HashData(File.ReadAllBytes(path)));
+            Assert.Equal("existing sector history", File.ReadAllText(path + ".copper-delta"));
+            Assert.Single(root.EnumerateFiles("*.hdf"));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
     [CopperStartFact]
     public void CurrentThreeComponentBundleIsIdempotentAndMismatchedGuiDoesNotPublishPartialUpdates()
     {

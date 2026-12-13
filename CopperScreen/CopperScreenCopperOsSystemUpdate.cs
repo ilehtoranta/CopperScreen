@@ -80,7 +80,9 @@ internal static class CopperScreenCopperOsSystemUpdate
         {
             using var gate = new FileStream(Path.Combine(directory, "system-update.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            if (input.Length != 8388608) return false;
+            // A checkpoint and subsequent sector writes share this base.
+            // Replacing it would invalidate both the slot and the live disk.
+            if (input.Length != 8388608 || CopperDisk.AmigaHardfileImage.HasSnapshotJournal(path)) return false;
             var original = new byte[checked((int)input.Length)]; input.ReadExactly(original);
             if (!TryCreateSystemImage(original, replacement, command, gui, out var updated)) return false;
             if (updated is null) return true;

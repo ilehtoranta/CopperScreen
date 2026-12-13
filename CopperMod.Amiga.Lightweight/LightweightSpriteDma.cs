@@ -7,7 +7,7 @@ namespace CopperMod.Amiga.Lightweight;
 /// address-input CCK and a following Chip-RAM output CCK. Accepted addresses
 /// remain physical transactions even if control or pointers change meanwhile.
 /// </summary>
-internal sealed class LightweightSpriteDma
+internal sealed partial class LightweightSpriteDma
 {
     private enum WordPurpose : byte
     {
@@ -485,7 +485,7 @@ internal sealed class LightweightSpriteDma
     private uint MaskAddress(uint address)
         => address & _addressMask;
 
-    private struct ChannelState
+    private partial struct ChannelState
     {
         internal ushort Pos;
         internal ushort Ctl;

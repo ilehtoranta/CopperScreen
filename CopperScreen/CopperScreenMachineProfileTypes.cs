@@ -7,6 +7,7 @@ internal enum DisplayChipModel { OcsDenise, EcsDenise, AgaLisa }
 internal enum VideoStandard { Pal, Ntsc }
 internal readonly record struct AmigaChipset(DmaChipModel DmaChip, DisplayChipModel DisplayChip, VideoStandard VideoStandard)
 {
+    public bool A600 { get; init; }
     public static AmigaChipset OcsPal => new(DmaChipModel.OcsAgnus, DisplayChipModel.OcsDenise, VideoStandard.Pal);
 }
 internal enum KickstartVersion { Kickstart13, Kickstart20, Kickstart30, Kickstart31, CopperStartMini }

@@ -4,10 +4,10 @@ using CopperMod.Amiga.Lightweight;
 namespace CopperScreen;
 
 // One owner, one machine. Host commands run on CopperScreenRuntime's thread.
-internal sealed class CopperScreenLightweightSession : ICopperScreenSession
+internal sealed partial class CopperScreenLightweightSession : ICopperScreenSession
 {
     private const int PalAgaRasterWidth = 1816, NtscAgaRasterWidth = 1824;
-    private readonly LightweightA500Machine _machine;
+    private LightweightA500Machine _machine;
     private readonly CopperScreenAdaptiveCpuClock? _adaptiveCpuClock;
     private readonly IReadOnlyList<LightweightFloppyDriveType> _driveTypes;
     private readonly bool _bundledMini;
@@ -25,21 +25,24 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
     private bool _haveFrame, _audioAvailable, _faulted;
     private int _nativeWidth, _nativeHeight;
     private readonly CopperScreenAdfImage?[] _pendingAdf = new CopperScreenAdfImage?[4];
-    private readonly int[] _insertDelay = new int[4];
+    private readonly long[] _insertField = new long[4];
     private readonly string?[] _diskPaths = new string?[4];
 
     internal CopperScreenLightweightSession(CopperScreenCd32Launch launch, CopperScreenInputOptions input,
-        string baseDirectory, string nvramPath)
+        string baseDirectory, string nvramPath, string? gameSource = null)
     {
         BaseDirectory = baseDirectory;
         _driveTypes = [];
         _inputOptions = input;
         FloppyDriveAudioOptions = FloppyDriveAudioOptions.Default with { Enabled = false };
         _cd32NvramPath = nvramPath;
-        ProfileName = $"CD32 {launch.Region.ToString().ToUpperInvariant()} (Experimental)";
+        StateKey = MakeStateKey(launch.FmvRomPath == null ? "CD32" : "CD32-FMV",
+            gameSource ?? launch.DiscPath ?? launch.KickstartPath);
+        ProfileName = $"CD32{(launch.FmvRomPath != null ? " + FMV" : "")} {launch.Region.ToString().ToUpperInvariant()} (Experimental)";
         _machine = new LightweightA500Machine(LightweightA500Configuration.CreateCd32(launch.Region) with
         {
-            FastRamBytes = checked(launch.FastRamKiB * 1024)
+            FastRamBytes = checked(launch.FastRamKiB * 1024),
+            Cd32FmvRom = launch.FmvRomPath is { } board ? ReadRom(board) : default
         });
         try
         {
@@ -59,6 +62,19 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
     public CopperScreenLightweightSession(CopperScreenStartupOptions options, CopperScreenLightweightSession? previous = null)
     {
         Validate(options);
+        var boot = options.HardDrives.FirstOrDefault();
+        if (options.FloppyGame is { } game)
+        {
+            _floppyGame = game.Media;
+            StateKey = game.SetKey() is { } set
+                ? MakeStateKey("Floppy set", set) : MakeStateKey("Floppy game", game.Source);
+        }
+        else
+        {
+            StateKey = MakeStateKey(options.Profile.DisplayName,
+                boot?.StateBaseDirectory ?? options.DriveDiskPaths.FirstOrDefault(path => path != null)
+                ?? boot?.Path ?? options.KickstartRomPath ?? options.Profile.DisplayName);
+        }
         _startupDiagnostics = options.Profile.StartupDiagnostics;
         _driveTypes = options.Profile.FloppyDriveTypes;
         _copperStart = options.Profile.KickstartSource == CopperScreenKickstartSource.CopperStart;
@@ -69,6 +85,16 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         else if (_bundledMini) rom = CopperScreenBundledMiniRom.Read();
         else if (_copperStart) rom = CopperScreenCopperStartRom.Read(options.KickstartRomPath, options.Profile.Chipset.DisplayChip == DisplayChipModel.AgaLisa);
         else rom = CopperScreenKickstartRomArchive.ReadNativeRom(options.KickstartRomPath!, options.Profile.KickstartVersion);
+        var a600 = options.Profile.Chipset.A600;
+        var ide = a600 ? options.HardDrives.SingleOrDefault() : null;
+        if (ide != null)
+        {
+            var major = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(rom.AsSpan(12));
+            var revision = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(rom.AsSpan(14));
+            if (major < 37 || major == 37 && revision < 300 ||
+                rom.AsSpan().IndexOf("scsi.device"u8) < 0)
+                throw new NotSupportedException($"Kickstart {major}.{revision} has no supported A600 IDE driver. Choose Kickstart 2.05 revision 37.350 for an Amiga 600HD.");
+        }
         BaseDirectory = options.BaseDirectory;
         var backend = options.CpuBackendOverride ?? options.Profile.CpuBackend;
         if (backend == M68kBackendKind.JitM68040 && options.Profile.CpuFastestPossible)
@@ -77,7 +103,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             CopperScreenKickstartRomArchive.IdentifyNativeVersion(rom) != KickstartVersion.Kickstart31)
             throw new NotSupportedException(CopperScreenMachinePresets.Cpu68060Requirement);
         var modelName = options.Profile.Chipset.DisplayChip == DisplayChipModel.AgaLisa ? "Amiga 1200" : options.Profile.Chipset.DisplayChip == DisplayChipModel.EcsDenise ? "Amiga 500+" : "Amiga 500";
-        ProfileName = options.WhdLoadFull ? modelName + " · 68040 · CopperStart Full" : _bundledMini ? modelName + " · CopperStart Mini" : options.Profile.DisplayName + (backend == M68kBackendKind.AccurateM68000
+        ProfileName = a600 ? ide == null ? "Amiga 600" : "Amiga 600HD · Gayle IDE" : options.WhdLoadFull ? modelName + " · 68040 · CopperStart Full" : _bundledMini ? modelName + " · CopperStart Mini" : options.Profile.DisplayName + (backend == M68kBackendKind.AccurateM68000
             ? string.Empty : $" [{CopperScreenAvailability.ChoiceLabel(backend.ToString())}]");
         FloppyDriveAudioOptions = options.FloppyDriveAudio;
         _inputOptions = options.Input;
@@ -92,8 +118,15 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
                 AgnusModel = GetAgnusModel(options.Profile.Chipset.DmaChip),
                 ChipRamBytes = options.Profile.ChipRamSize, SlowRamBytes = options.Profile.ExpansionRamSize,
                 FastRamBytes = options.Profile.RealFastRamSize,
+                // Both qualified Full ROMs assume a zeroed allocator context
+                // before installing Exec vectors. Preserve their cold-start setup.
+                ClearChipRamOnPowerUp = options.WhdLoadFull ||
+                    (_copperStart && CopperScreenCopperStartRom.IsQualifiedFull(rom)),
                 RtcEnabled = options.Profile.RtcEnabled,
-                Hardfiles = options.HardDrives.Select(h => new CopperDisk.AmigaHardfileConfiguration(h.Unit, h.Path, h.ReadOnly, h.CreateSizeBytes, (CopperDisk.AmigaHardfileMountMode)h.Mode, ConvertPartition(h.Partition)) { SparseStorage = h.SparseStorage }).ToArray(),
+                A600 = a600,
+                IdeMaster = ide == null ? null : new(new CopperDisk.AmigaHardfileConfiguration(0, ide.Path, ide.ReadOnly,
+                    ide.CreateSizeBytes) { SparseStorage = ide.SparseStorage, ExposeBootNode = false }),
+                Hardfiles = a600 ? [] : options.HardDrives.Select(h => new CopperDisk.AmigaHardfileConfiguration(h.Unit, h.Path, h.ReadOnly, h.CreateSizeBytes, (CopperDisk.AmigaHardfileMountMode)h.Mode, ConvertPartition(h.Partition)) { SparseStorage = h.SparseStorage, StateBaseDirectory = h.StateBaseDirectory }).ToArray(),
                 HostDirectories = options.HostDirectories };
         if (previous is not null && !previous.IsPaused) throw new InvalidOperationException("Pause before preparing a replacement machine.");
         _machine = previous is { IsCd32: false } ? previous._machine.CreateRestartCandidate(configuration) : new(configuration);
@@ -131,7 +164,12 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             for (var i = 0; i < _machine.FloppyDriveCount; i++)
             {
                 var path = options.DriveDiskPaths[i];
-                if (path != null) CopperScreenDiskImageArchive.LoadDiskImage(path).Mount(_machine, i);
+                if (path != null)
+                {
+                    var image = CopperScreenDiskImageArchive.LoadDiskImage(path);
+                    image.Mount(_machine, i);
+                    if (i != 0 || _workspace == null) _adfMounts[i] = CopperScreenFloppyHistory.Mount.Attach(image, DiskSelector(path));
+                }
                 _machine.SetDriveWriteProtected(i, (_machine.IsDriveMounted(i) && !_machine.CanWriteDrive(i)) || (options.DriveWriteProtected[i] ?? true));
                 _diskPaths[i] = path;
             }
@@ -179,6 +217,15 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         var cpu = options.CpuBackendOverride ?? p.CpuBackend;
         var minimal = p.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot;
         var copperStart = p.KickstartSource == CopperScreenKickstartSource.CopperStart;
+        if (p.Chipset.A600)
+        {
+            if (minimal || copperStart || options.WhdLoadFull || cpu != M68kBackendKind.AccurateM68000 ||
+                p.Chipset.DisplayChip != DisplayChipModel.EcsDenise || p.Chipset.DmaChip != DmaChipModel.Agnus8375Pal2M ||
+                p.KickstartVersion is KickstartVersion.Kickstart13 or KickstartVersion.CopperStartMini)
+                return "Amiga 600 requires a PAL ECS 68000 and a native ROM. Choose Kickstart 2.05 (37.350) for IDE.";
+            if (options.HardDrives.Count > 1 || options.HardDrives.Any(h => h.Unit != 0 || h.Mode == AmigaHardfileMountMode.Partition))
+                return "Amiga 600HD accepts one whole disk image on unit 0. Select an RDB image for native boot.";
+        }
         if (minimal && !CopperScreenBundledMiniRom.Included) return CopperScreenBundledMiniRom.UnavailableMessage;
         if (options.WhdLoadFull)
         {
@@ -257,7 +304,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         return null;
     }
 
-    private static LightweightAgnusModel GetAgnusModel(DmaChipModel model) => model switch
+    internal static LightweightAgnusModel GetAgnusModel(DmaChipModel model) => model switch
     {
         DmaChipModel.AgaAlice => LightweightAgnusModel.Mos8374Alice,
         DmaChipModel.OcsAgnus => LightweightAgnusModel.Mos8371,
@@ -336,7 +383,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
     public FloppyDriveAudioOptions FloppyDriveAudioOptions { get; }
     public CopperScreenCpuState CpuState => new(_machine.Cpu.ProgramCounter,
         _machine.Cpu.LastInstructionProgramCounter, _machine.Cpu.StatusRegister);
-    public CopperScreenDebugSnapshot? DebugSnapshot => null;
+    public CopperScreenDebugSnapshot? DebugSnapshot { get; private set; }
     public string StatusText { get; private set; } = "Amiga 500";
     public string? FaultMessage => _faulted ? StatusText : null;
     public bool IsPaused { get; private set; }
@@ -375,24 +422,50 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         // Capacity, not a fixed sample count: a sync hold can extend a field.
         => sampleRate == AudioSampleRate ? 1024 : throw new NotSupportedException("Audio requires 48 kHz stereo.");
 
-    public void RenderNextFrame(int[] destination)
+    private void PreparePendingDisks()
     {
-        if (destination.Length != Framebuffer.Length) throw new ArgumentException("Wrong framebuffer size.");
-        if (IsPaused) { Framebuffer.CopyTo(destination, 0); return; }
         for (var i = 0; i < _machine.FloppyDriveCount; i++)
         {
-            if (_pendingAdf[i] is not { } adf || _insertDelay[i]-- > 0) continue;
+            if (_pendingAdf[i] is not { } adf || _machine.CompletedFrames < _insertField[i]) continue;
             adf.Mount(_machine, i);
             _machine.SetDriveWriteProtected(i, true);
             _pendingAdf[i] = null;
             StatusText = $"DF{i} inserted " + CopperScreenDiskImageArchive.GetDisplayName(_diskPaths[i]);
         }
+    }
+
+    public void RenderNextFrame(int[] destination)
+    {
+        if (destination.Length != Framebuffer.Length) throw new ArgumentException("Wrong framebuffer size.");
+        if (IsPaused) { Framebuffer.CopyTo(destination, 0); return; }
+        PreparePendingDisks();
         var field = _machine.IsLongField ? 0 : 1;
-        if (_adaptiveCpuClock is { } adaptiveCpuClock)
+        if (_debugger is { } debugger && (debugger.Recording || debugger.HasStops))
+        {
+            var before = _machine.CompletedFrames;
+            var stop = debugger.Run(LightweightDebugCommand.Continue);
+            if (stop != LightweightDebugStop.Frame)
+            {
+                // A watchpoint can fire on the same instruction that finishes
+                // the field. Only that case has new output to present and record.
+                var completed = before != _machine.CompletedFrames;
+                if (completed) CompleteField(destination, field);
+                else Framebuffer.CopyTo(destination, 0);
+                PauseForDebugger(stop.ToString());
+                _audioAvailable = completed;
+                return;
+            }
+        }
+        else if (_adaptiveCpuClock is { } adaptiveCpuClock)
             adaptiveCpuClock.ExecuteFrame(_machine);
         else
             _machine.ExecuteFrame();
-        if (_workspace != null && !_discardWorkspaceChanges && ++_checkpointFields >= 50)
+        CompleteField(destination, field);
+    }
+
+    private void CompleteField(int[] destination, int field)
+    {
+        if (_workspace != null && !_privateState && !_discardWorkspaceChanges && ++_checkpointFields >= 50)
         {
             _checkpointFields = 0;
             try
@@ -408,6 +481,12 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
             CaptureFatalException(new NotSupportedException("Unsupported feature: " + feature));
             throw new NotSupportedException(StatusText);
         }
+        PresentCompletedField(destination, field);
+        if (_fireFrames > 0 && --_fireFrames == 0) ApplyInput();
+    }
+
+    private void PresentCompletedField(int[] destination, int field)
+    {
         // Vertical weaving and the fixed raster's overscan layout are host presentation only.
         var interlaced = _machine.InterlaceEnabled;
         var pixels = _machine.Framebuffer.Span;
@@ -444,13 +523,18 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         CompletedInterlaceField = field;
         _haveFrame = _audioAvailable = true;
         if (!ReferenceEquals(destination, Framebuffer) && destination.Length == Framebuffer.Length) Framebuffer.CopyTo(destination, 0);
-        if (_fireFrames > 0 && --_fireFrames == 0) ApplyInput();
     }
 
     public int RenderAudio(Span<float> destination, int sampleRate, int channels)
     {
         if (sampleRate != AudioSampleRate || channels != 2) throw new NotSupportedException("48 kHz stereo required.");
-        if (IsPaused || !_audioAvailable) { destination.Clear(); return 0; }
+        if (IsPaused) { destination.Clear(); return 0; }
+        return TakeCompletedAudio(destination);
+    }
+
+    internal int TakeCompletedAudio(Span<float> destination)
+    {
+        if (!_audioAvailable) { destination.Clear(); return 0; }
         var pcm = _machine.AudioSamples.Span;
         if (destination.Length < pcm.Length) throw new ArgumentException("Audio buffer too small.");
         for (var i = 0; i < pcm.Length; i++) destination[i] = pcm[i] * (1.0f / 32768);
@@ -494,11 +578,12 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         {
             _machine.EjectAdf(drive);
             _pendingAdf[drive] = adf;
-            _insertDelay[drive] = 25;
+            _insertField[drive] = _machine.CompletedFrames + 25;
         }
         else { adf.Mount(_machine, drive); _pendingAdf[drive] = null; }
         _machine.SetDriveWriteProtected(drive, true);
         _diskPaths[drive] = path;
+        _adfMounts[drive] = CopperScreenFloppyHistory.Mount.Attach(disk, DiskSelector(path));
         StatusText = $"DF{drive} " + (markChanged ? "swapping " : "inserted ") + CopperScreenDiskImageArchive.GetDisplayName(path);
         return true;
     }
@@ -518,6 +603,7 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         _pendingAdf[drive] = null;
         _machine.EjectAdf(drive);
         _diskPaths[drive] = null;
+        _adfMounts[drive] = null;
         StatusText = $"DF{drive} ejected";
         return true;
     }
@@ -566,8 +652,10 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
     public byte[] ExportFloppyImage(int drive)
         => _workspace != null && drive == 0 ? ExportAdf(drive) : _machine.ExportFloppyImage(drive);
 
-    // Exporting elsewhere must not acknowledge an unsaved primary workspace.
-    public void MarkAdfSaved(int drive) { if (_workspace == null || drive != 0) _machine.MarkAdfSaved(drive); }
+    // A private restore can only export a copy. An export of the primary
+    // workspace must leave its autosave pending until it really commits.
+    internal bool IsRestoredSlot => _privateState;
+    public void MarkAdfSaved(int drive) { if (_privateState || _workspace == null || drive != 0) _machine.MarkAdfSaved(drive); }
     public void DiscardPersistentStorage() { _discardWorkspaceChanges = true; } // Direct host writes already made cannot be rolled back.
     private bool Reject(string message) { SetStatusText(message); return false; }
     public void SetStatusText(string message) { if (!_faulted) StatusText = message; }
@@ -577,6 +665,8 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
     {
         if (_faulted) return true;
         IsPaused = !IsPaused;
+        if (!IsPaused) DebugSnapshot = null;
+        else CancelRunTo();
         _audioAvailable = false;
         return IsPaused;
     }
@@ -597,9 +687,12 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
 
     private void ResetHostState()
     {
-        _adaptiveCpuClock?.Reset();
+        CancelRunTo();
+        DebugSnapshot = null;
+        _lastTraceField = null;
+        _adaptiveCpuClock?.Reset(_machine.JitStatistics.GetValueOrDefault());
         Array.Clear(_pendingAdf);
-        Array.Clear(_insertDelay);
+        Array.Clear(_insertField);
         _mouseButtons = _joystick0 = _joystick1 = 0;
         _fireFrames = 0;
         _haveFrame = _audioAvailable = _faulted = IsPaused = IsInterlaced = false;
@@ -609,7 +702,8 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         Array.Fill(Framebuffer, unchecked((int)0xFF000000));
         ApplyInput();
         if (IsCd32) UpdateCd32Pads();
-        StatusText = IsCd32 ? ProfileName
+        StatusText = _privateState ? "Restored session · save to a slot to keep changes"
+            : IsCd32 ? ProfileName
             : _workspace != null ? "CopperOS workspace - changes saved automatically"
             : _bundledMini || _whdLoadFull ? ProfileName
             : _copperStart ? CopperScreenCopperStartRom.DescriptionFor(_machine.IsAga)
@@ -637,11 +731,8 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         => SetJoystickPort(_inputOptions.JoystickPortIndex, up, down, left, right, primary, secondary);
     public void SetJoystickPort(int port, bool up, bool down, bool left, bool right, bool primary, bool secondary)
     {
-        if ((uint)port > 1) throw new ArgumentOutOfRangeException(nameof(port));
-        var value = (byte)((up ? 1 : 0) | (down ? 2 : 0) | (left ? 4 : 0) | (right ? 8 : 0) | (primary ? 16 : 0) | (secondary ? 32 : 0));
-        if (port == 0) _joystick0 = value; else _joystick1 = value;
-        ApplyInput();
-        if (IsCd32) UpdateCd32Pad(port, value);
+        SetJoystickActions(port, (CopperScreenJoystickActions)((up ? 1 : 0) | (down ? 2 : 0) | (left ? 4 : 0) |
+            (right ? 8 : 0) | (primary ? 16 : 0) | (secondary ? 32 : 0)));
     }
     public void SetInputOptions(CopperScreenInputOptions options)
     {
@@ -652,18 +743,37 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
         if (IsCd32) UpdateCd32Pads();
     }
 
-    private void UpdateCd32Pads()
+    public void SetJoystickActions(int port, CopperScreenJoystickActions actions)
     {
-        UpdateCd32Pad(0, _joystick0);
-        UpdateCd32Pad(1, _joystick1);
+        if ((uint)port > 1) throw new ArgumentOutOfRangeException(nameof(port));
+        var joystick = (byte)((int)actions & 63);
+        if (port == 0) _joystick0 = joystick; else _joystick1 = joystick;
+        ApplyInput();
+        if (IsCd32) UpdateCd32Pad(port, actions);
     }
 
-    private void UpdateCd32Pad(int port, byte joystick)
+    private void UpdateCd32Pads()
     {
-        var buttons = (joystick & 16) != 0 ? LightweightCd32Buttons.Red : LightweightCd32Buttons.None;
-        if ((joystick & 32) != 0) buttons |= LightweightCd32Buttons.Blue;
-        _machine.SetCd32PadButtons(port, _inputOptions.IsMousePort(port) ? null : buttons);
+        UpdateCd32Pad(0, (CopperScreenJoystickActions)_joystick0);
+        UpdateCd32Pad(1, (CopperScreenJoystickActions)_joystick1);
     }
+
+    internal static LightweightCd32Buttons Cd32Buttons(CopperScreenJoystickActions actions)
+    {
+        var buttons = LightweightCd32Buttons.None;
+        if ((actions & CopperScreenJoystickActions.Fire) != 0) buttons |= LightweightCd32Buttons.Red;
+        if ((actions & CopperScreenJoystickActions.SecondFire) != 0) buttons |= LightweightCd32Buttons.Blue;
+        if ((actions & CopperScreenJoystickActions.Green) != 0) buttons |= LightweightCd32Buttons.Green;
+        if ((actions & CopperScreenJoystickActions.Yellow) != 0) buttons |= LightweightCd32Buttons.Yellow;
+        if ((actions & CopperScreenJoystickActions.Play) != 0) buttons |= LightweightCd32Buttons.Play;
+        if ((actions & CopperScreenJoystickActions.Reverse) != 0) buttons |= LightweightCd32Buttons.Reverse;
+        if ((actions & CopperScreenJoystickActions.Forward) != 0) buttons |= LightweightCd32Buttons.Forward;
+        return buttons;
+    }
+
+    private void UpdateCd32Pad(int port, CopperScreenJoystickActions actions)
+        => _machine.SetCd32PadButtons(port, _inputOptions.IsMousePort(port) ? null : Cd32Buttons(actions));
+
     public void SetPresentationOptions(CopperScreenPresentationOptions options) { /* Host presenter owns these options. */ }
     public void KeyDown(AmigaRawKey key) => _machine.SetKeyState((byte)key, true);
     public void KeyUp(AmigaRawKey key) => _machine.SetKeyState((byte)key, false);
@@ -677,11 +787,16 @@ internal sealed class CopperScreenLightweightSession : ICopperScreenSession
     public void SavePersistentStorage()
     {
         _machine.FlushPersistentStorage();
-        if (_cd32NvramPath is { } nvramPath && _machine.IsCd32NvramDirty)
+        if (_privateState) return;
+        if (_cd32NvramPath is { } nvramPath)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(nvramPath)!);
-            CopperScreenAtomicFile.Write(nvramPath, _machine.Cd32Nvram.Span, overwrite: true);
-            _machine.MarkCd32NvramSaved();
+            var image = _machine.GetCd32NvramForSave(out bool changed);
+            if (changed)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(nvramPath)!);
+                CopperScreenAtomicFile.Write(nvramPath, image.Span, overwrite: true);
+                _machine.MarkCd32NvramSaved();
+            }
         }
         if (_workspace == null) return;
         var paused = IsPaused;

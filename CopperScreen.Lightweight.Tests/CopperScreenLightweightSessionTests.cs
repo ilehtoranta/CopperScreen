@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using CopperMod.Amiga.Lightweight;
 using CopperScreen;
 
@@ -233,6 +235,71 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
     }
 
     [Fact]
+    public void LoadingAdaptiveJitSlotResumesThePartlyCompletedClockRampInAFreshSession()
+    {
+        var draft = CopperScreenSettingsDraft.FromStartupOptions(Options());
+        draft.CpuBackend = M68kBackendKind.JitM68040;
+        draft.CpuFastestPossible = true;
+        var options = draft.ToStartupOptions(_directory);
+        var path = Path.Combine(_directory, "clock.cps");
+        byte[] expected;
+        using (var original = new CopperScreenLightweightSession(options))
+        {
+            Assert.True(original.UsesAdaptiveCpuClock);
+            // Drive the host clock with known observations, independent of host speed.
+            for (var i = 0; i < 7; i++) original.AdaptCpuClock(0.5, false, false);
+            var prior = State(original);
+            original.SaveSlot(path);
+            original.AdaptCpuClock(0.5, false, false);
+            expected = State(original);
+            Assert.NotEqual(prior, expected); // The fourth consecutive field raises the multiplier.
+        }
+        using var fresh = new CopperScreenLightweightSession(options);
+        fresh.LoadSlot(path, Path.Combine(_directory, "previous.cps"));
+        fresh.AdaptCpuClock(0.5, false, false);
+        Assert.Equal(expected, State(fresh));
+
+        static byte[] State(CopperScreenLightweightSession session)
+        {
+            using var state = new MemoryStream();
+            session.Machine.SaveState(state);
+            return state.ToArray();
+        }
+    }
+
+    [Fact]
+    public void MismatchedClockInValidSlotLeavesTheCurrentMachineAndRecoveryIntact()
+    {
+        var draft = CopperScreenSettingsDraft.FromStartupOptions(Options());
+        draft.CpuBackend = M68kBackendKind.JitM68040;
+        draft.CpuFastestPossible = true;
+        var path = Path.Combine(_directory, "clock.cps");
+        var recovery = Path.Combine(_directory, "previous.cps");
+        using var session = new CopperScreenLightweightSession(draft.ToStartupOptions(_directory));
+        session.SaveSlot(path);
+        var machine = session.Machine;
+        // Recreate a validly checksummed payload with the old host clock
+        // and the advanced hardware clock, with no change in frame number.
+        using (var stream = File.Open(path, FileMode.Open))
+        {
+            CopperScreenSlotPreview.Read(stream);
+            stream.Position += machine.FloppyDriveCount * 2 * SHA256.HashSizeInBytes;
+            var start = stream.Position;
+            using var copy = machine.CreateStateCandidate(stream, out var host);
+            for (var i = 0; i < 4; i++) session.AdaptCpuClock(0.5, false, false);
+            stream.Position = start;
+            machine.SaveState(stream, host);
+            stream.SetLength(stream.Position);
+        }
+        session.SaveSlot(recovery);
+        var previous = File.ReadAllBytes(recovery);
+        var error = Assert.Throws<InvalidDataException>(() => session.LoadSlot(path, recovery));
+        Assert.Contains("clock", error.Message);
+        Assert.Same(machine, session.Machine);
+        Assert.Equal(previous, File.ReadAllBytes(recovery));
+    }
+
+    [Fact]
     public void Cpu060SelectionIsRetainedButExplainsItsMachineAndRomRequirement()
     {
         var options = Options("--cpu", "68060");
@@ -380,23 +447,7 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
         Assert.True(session.InsertLoadedDisk(originalPath, CopperScreenDiskImageArchive.LoadDiskImage(originalPath), false));
         session.SetDriveWriteProtected(0, false);
         bytes[128] = 37; // Actual guest change; the imported archive must remain untouched.
-        var machine = session.Machine;
-        void WriteByte(uint address, byte value) { var cycle = machine.Cpu.Cycles; machine.WriteByte(address, value, ref cycle, Copper68k.M68kBusAccessKind.CpuDataWrite); machine.Cpu.Cycles = cycle; }
-        void WriteWord(uint address, ushort value) { var cycle = machine.Cpu.Cycles; machine.WriteWord(address, value, ref cycle, Copper68k.M68kBusAccessKind.CpuDataWrite); machine.Cpu.Cycles = cycle; }
-        WriteByte(0xBFE001, 2); // The synthetic ROM loop leaves the reset overlay enabled.
-        WriteByte(0xBFD100, 0x77); WriteByte(0xBFD300, 255);
-        for (var i = 0; i < 31; i++) session.RenderNextFrame(session.Framebuffer);
-        // Write a complete valid track through Paula DMA, including padding.
-        var track = CopperDisk.AmigaDosTrackEncoder.EncodeTrack(CopperDisk.AmigaDiskLoader.FromAdfBytes(bytes), 0, 0);
-        for (var i = 0; i < track.Length; i += 2)
-            WriteWord((uint)(0x20000 + i), (ushort)((track[i] << 8) | track[i + 1]));
-        WriteWord((uint)(0x20000 + track.Length), 0xAAAA);
-        WriteWord(0xDFF020, 2); WriteWord(0xDFF022, 0);
-        WriteWord(0xDFF096, 0x8210); WriteWord(0xDFF09E, 0x8100);
-        var length = (ushort)(0xC000 | (track.Length / 2 + 1));
-        WriteWord(0xDFF024, length); WriteWord(0xDFF024, length);
-        for (var i = 0; i < 12; i++) session.RenderNextFrame(session.Framebuffer);
-        Assert.True(machine.IsDriveDirty(0)); Assert.Equal(bytes, machine.ExportAdf());
+        WriteGuestTrack(session, bytes);
         session.TogglePaused();
         using var runtime = CopperScreenRuntime.CreateForTests(session); runtime.Start();
         var destination = Path.Combine(_directory, "saved.adf"); File.WriteAllBytes(destination, [1, 2, 3]);
@@ -420,6 +471,335 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
         Assert.Equal(originalArchive, File.ReadAllBytes(originalPath));
         using var reopened = new CopperScreenLightweightSession(Options(destination));
         Assert.Equal(bytes, reopened.ExportAdf(0));
+    }
+
+    private static void WriteGuestTrack(CopperScreenLightweightSession session, byte[] bytes)
+    {
+        var machine = session.Machine;
+        void WriteByte(uint address, byte value) { var cycle = machine.Cpu.Cycles; machine.WriteByte(address, value, ref cycle, Copper68k.M68kBusAccessKind.CpuDataWrite); machine.Cpu.Cycles = cycle; }
+        void WriteWord(uint address, ushort value) { var cycle = machine.Cpu.Cycles; machine.WriteWord(address, value, ref cycle, Copper68k.M68kBusAccessKind.CpuDataWrite); machine.Cpu.Cycles = cycle; }
+        WriteByte(0xBFE001, 2); // The synthetic ROM loop leaves the reset overlay enabled.
+        WriteByte(0xBFD100, 0x77); WriteByte(0xBFD300, 255);
+        for (var i = 0; i < 31; i++) session.RenderNextFrame(session.Framebuffer);
+        // Write a complete valid track through Paula DMA, including padding.
+        var track = CopperDisk.AmigaDosTrackEncoder.EncodeTrack(CopperDisk.AmigaDiskLoader.FromAdfBytes(bytes), 0, 0);
+        for (var i = 0; i < track.Length; i += 2)
+            WriteWord((uint)(0x20000 + i), (ushort)((track[i] << 8) | track[i + 1]));
+        WriteWord((uint)(0x20000 + track.Length), 0xAAAA);
+        WriteWord(0xDFF020, 2); WriteWord(0xDFF022, 0);
+        WriteWord(0xDFF096, 0x8210); WriteWord(0xDFF09E, 0x8100);
+        var length = (ushort)(0xC000 | (track.Length / 2 + 1));
+        WriteWord(0xDFF024, length); WriteWord(0xDFF024, length);
+        for (var i = 0; i < 12; i++) session.RenderNextFrame(session.Framebuffer);
+        Assert.True(machine.IsDriveDirty(0)); Assert.Equal(bytes, machine.ExportAdf());
+    }
+
+    [Fact]
+    public void WorkspaceRecoveryCapturesAnInFlightTrackAndWaitsForIdleWithoutRunningTheGuest()
+    {
+        // Exercise the workspace owner with a test seed and a 68000 ROM
+        // loop. No admission of this pair as a CopperOS launch.
+        var two = CopperOsWorkspaceTests.Image(2);
+        var seed = Path.Combine(_directory, "test-seed.adf");
+        File.WriteAllBytes(seed, two);
+        var path = CopperOsWorkspace.Prepare(_directory, "test", seed,
+            new("test", Convert.ToHexString(SHA256.HashData(two)).ToLowerInvariant()));
+        using var workspace = CopperOsWorkspace.Open(path);
+        using var session = new CopperScreenLightweightSession(Options(path));
+        var machine = session.Machine;
+        session.SetDriveWriteProtected(0, false);
+        var three = (byte[])two.Clone();
+        three[8 * 512] = 3;
+        var original = workspace.SnapshotBase(create: true);
+        using var first = new MemoryStream();
+        machine.SaveState(first, managedDf0Base: original);
+        WriteGuestTrack(session, three);
+        Assert.True(machine.DriveState.MotorOn);
+        var cycle = machine.Cycle;
+        var previous = Path.Combine(_directory, "previous.cps");
+        File.WriteAllBytes(previous, first.ToArray());
+        void Exchange() => CopperScreenAtomicFile.WriteSnapshot(previous,
+            stream => machine.SaveState(stream, managedDf0Base: original),
+            () => workspace.CheckpointBeforeLoad(machine));
+        Assert.Throws<IOException>(Exchange);
+        Assert.Equal(cycle, machine.Cycle);
+        Assert.True(machine.IsDriveDirty(0));
+        Assert.True(first.ToArray().AsSpan().SequenceEqual(File.ReadAllBytes(previous)));
+        Assert.True(two.AsSpan().SequenceEqual(File.ReadAllBytes(path)));
+
+        // Raise /MTR and reselect DF0 for the drive to latch motor off.
+        var time = machine.Cpu.Cycles;
+        foreach (byte value in new byte[] { 0xFF, 0xF7, 0xFF })
+            machine.WriteByte(0xBFD100, value, ref time, Copper68k.M68kBusAccessKind.CpuDataWrite);
+        machine.Cpu.Cycles = time;
+        Assert.False(machine.DriveState.MotorOn);
+        Exchange();
+        Assert.False(machine.IsDriveDirty(0));
+        Assert.True(three.AsSpan().SequenceEqual(File.ReadAllBytes(path)));
+        first.Position = 0;
+        using (var older = machine.CreateStateCandidate(first, out _, original))
+            Assert.True(two.AsSpan().SequenceEqual(older.ExportAdf()));
+        using var input = File.OpenRead(previous);
+        using var recovered = machine.CreateStateCandidate(input, out _, original);
+        Assert.True(three.AsSpan().SequenceEqual(recovered.ExportAdf()));
+    }
+
+    private CopperScreenStartupOptions GameOptions(string first, params string[] disks)
+    {
+        var options = Options(first);
+        options.FloppyGame = new(first, new(CopperScreenLaunchKind.Floppy, disks));
+        return options;
+    }
+
+    [Fact]
+    public void QuickSlotsDistinguishSetsSharingABootImageEvenWhenTheBootContentMatches()
+    {
+        var boot = Path.Combine(_directory, "Boot.adf");
+        var a = Path.Combine(_directory, "First.adf");
+        var b = Path.Combine(_directory, "Second.adf");
+        foreach (var disk in new[] { boot, a, b }) File.WriteAllBytes(disk, new byte[901120]);
+        var first = Save(boot, 1, boot, a);
+        var second = Save(boot, 3, boot, b);
+        Assert.NotEqual(first, second);
+        Assert.NotEqual(first, Save(boot, 2, boot));
+        Assert.NotEqual(first, Save(boot, 4, boot, a, a));
+
+        using var session = new CopperScreenLightweightSession(GameOptions(a, a, boot));
+        Assert.Equal(first, session.StateKey);
+        session.LoadSlot(Path.Combine(_directory, first + ".cps"), Path.Combine(_directory, "previous.cps"));
+        Assert.Equal(1, session.Machine.CompletedFrames);
+        Assert.Equal(boot, session.DiskPath);
+
+        string Save(string source, int frames, params string[] media)
+        {
+            using var running = new CopperScreenLightweightSession(GameOptions(source, media));
+            for (var i = 0; i < frames; i++) running.RenderNextFrame(running.Framebuffer);
+            running.SaveSlot(Path.Combine(_directory, running.StateKey + ".cps"));
+            return running.StateKey;
+        }
+    }
+
+    [Fact]
+    public void RelocatingASetRetainsQuickSlotsAndPublishedFloppyHistoryAcrossRestarts()
+    {
+        var a = Path.Combine(_directory, "A.adf");
+        var b = Path.Combine(_directory, "B.adf");
+        var newA = Path.Combine(_directory, "Moved-A.adf");
+        var newB = Path.Combine(_directory, "Moved-B.adf");
+        var level2 = new byte[901120];
+        var level3 = new byte[901120];
+        level2[732] = 2;
+        level3[732] = 3;
+        File.WriteAllBytes(a, new byte[901120]);
+        File.WriteAllBytes(b, level2);
+        string directory;
+        using (var running = new CopperScreenLightweightSession(GameOptions(a, a, b)))
+        {
+            directory = Path.Combine(_directory, "States", running.StateKey);
+            Assert.True(running.InsertLoadedDisk(b, CopperScreenDiskImageArchive.LoadDiskImage(b), false));
+            running.SaveSlot(CopperScreenRuntime.SlotPath(directory, 0));
+            running.ExportDisk(0, b, level3, true, directory);
+        }
+
+        File.Move(a, newA);
+        File.Move(b, newB);
+        var library = new CopperScreenGameLibrary(_directory);
+        var moved = new CopperScreenGameEntry(a,
+            new(CopperScreenLaunchKind.Floppy, [newA, newB], OriginalItems: [a, b]));
+        library.Remember(moved, CopperScreenSettingsDraft.FromStartupOptions(Options(newA)));
+        var fresh = Options(newA);
+        fresh.FloppyGame = new CopperScreenGameLibrary(_directory).FindFloppySet([newB, newA])!.Value.Entry;
+        using var session = new CopperScreenLightweightSession(fresh);
+        Assert.Equal(directory, Path.Combine(_directory, "States", session.StateKey));
+        var previous = CopperScreenRuntime.SlotPath(directory, -1);
+        session.LoadSlot(CopperScreenRuntime.SlotPath(directory, 0), previous);
+        Assert.Equal(newB, session.DiskPath);
+        Assert.Equal(level2, session.ExportAdf(0));
+        Assert.Equal(level3, File.ReadAllBytes(newB));
+        Assert.Throws<IOException>(() => session.ExportDisk(0, newA, level2, true, directory));
+        Assert.Equal(new byte[901120], File.ReadAllBytes(newA));
+        var export = Path.Combine(_directory, "Private.adf");
+        session.ExportDisk(0, export, level2, false, directory);
+        Assert.Equal(level2, File.ReadAllBytes(export));
+        session.LoadSlot(previous, previous);
+        Assert.Equal(newA, session.DiskPath);
+        Assert.False(File.Exists(a) || File.Exists(b));
+    }
+
+    [Fact]
+    public void SlotsSwitchOnlyBetweenApprovedDisksAndKeepPreviousIncludingEmptyDrive()
+    {
+        var a = Path.Combine(_directory, "A.adf");
+        var b = Path.Combine(_directory, "B.adf");
+        var diskA = new byte[901120];
+        var diskB = new byte[901120];
+        diskB[100] = 2;
+        File.WriteAllBytes(a, diskA);
+        File.WriteAllBytes(b, diskB);
+        var quick = Path.Combine(_directory, "quick.cps");
+        var previous = Path.Combine(_directory, "previous.cps");
+        using (var running = new CopperScreenLightweightSession(Options(a)))
+        {
+            Assert.True(running.InsertLoadedDisk(b, CopperScreenDiskImageArchive.LoadDiskImage(b), false));
+            running.SaveSlot(quick);
+        }
+        using (var single = new CopperScreenLightweightSession(GameOptions(a, a)))
+            Assert.Throws<InvalidDataException>(() => single.LoadSlot(quick, previous));
+        Assert.False(File.Exists(previous));
+        using var session = new CopperScreenLightweightSession(GameOptions(a, a, b));
+        File.WriteAllBytes(b, diskA);
+        Assert.Throws<InvalidDataException>(() => session.LoadSlot(quick, previous));
+        Assert.False(File.Exists(previous));
+        Assert.Equal(a, session.DiskPath);
+        Assert.Equal(diskA, session.ExportAdf(0));
+
+        File.WriteAllBytes(b, diskB);
+        session.LoadSlot(quick, previous);
+        Assert.Equal(b, session.DiskPath);
+        Assert.Equal(diskB, session.ExportAdf(0));
+        Assert.True(session.Machine.IsDriveWriteProtected(0));
+        session.LoadSlot(previous, previous);
+        Assert.Equal(a, session.DiskPath);
+        Assert.Equal(diskA, session.ExportAdf(0));
+        Assert.True(session.EjectDisk(0));
+        session.LoadSlot(quick, previous);
+        Assert.Equal(b, session.DiskPath);
+        session.LoadSlot(previous, previous);
+        Assert.Null(session.DiskPath);
+        Assert.False(session.Machine.IsDriveMounted(0));
+    }
+
+    [Fact]
+    public void ASlotCannotSelectAnUnapprovedDiskWithTheSameBytes()
+    {
+        var a = Path.Combine(_directory, "A.adf");
+        var b = Path.Combine(_directory, "B.adf");
+        File.WriteAllBytes(a, new byte[901120]);
+        File.Copy(a, b);
+        var quick = Path.Combine(_directory, "quick.cps");
+        var previous = Path.Combine(_directory, "previous.cps");
+        using (var first = new CopperScreenLightweightSession(Options(b))) first.SaveSlot(quick);
+        using var session = new CopperScreenLightweightSession(GameOptions(a, a));
+        Assert.Throws<InvalidDataException>(() => session.LoadSlot(quick, previous));
+        Assert.False(File.Exists(previous));
+        Assert.Equal(a, session.DiskPath);
+    }
+
+    [Fact]
+    public void SlotsMatchTheExactZipMemberAndFailClosedOnReplacedMember()
+    {
+        var zip = Path.Combine(_directory, "Set.zip");
+        var a = CopperScreenDiskImageArchive.CreateEntryPath(zip, "Disk.adf");
+        var b = CopperScreenDiskImageArchive.CreateEntryPath(zip, "disk.adf");
+        void Repack(int first, int second)
+        {
+            using var stream = File.Create(zip);
+            using var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create);
+            foreach (var (name, value) in new[] { ("Disk.adf", first), ("disk.adf", second) })
+            {
+                var bytes = new byte[901120];
+                bytes[700] = (byte)value;
+                using var output = archive.CreateEntry(name).Open();
+                output.Write(bytes);
+            }
+        }
+        var quick = Path.Combine(_directory, "quick.cps");
+        var previous = Path.Combine(_directory, "previous.cps");
+        Repack(1, 2);
+        using (var first = new CopperScreenLightweightSession(Options(a)))
+        using (var second = new CopperScreenLightweightSession(Options(b)))
+            Assert.NotEqual(first.StateKey, second.StateKey);
+        using (var session = new CopperScreenLightweightSession(Options()))
+        {
+            Assert.True(session.InsertLoadedDisk(b, CopperScreenDiskImageArchive.LoadDiskImage(b), false));
+            session.SaveSlot(quick);
+            var original = File.ReadAllBytes(quick);
+            Repack(1, 3);
+            Assert.Throws<InvalidDataException>(() => session.SaveSlot(quick));
+            Assert.Equal(original, File.ReadAllBytes(quick));
+        }
+        using (var session = new CopperScreenLightweightSession(GameOptions(a, a, b)))
+        {
+            Assert.True(session.InsertLoadedDisk(a, CopperScreenDiskImageArchive.LoadDiskImage(a), false));
+            Assert.Throws<InvalidDataException>(() => session.LoadSlot(quick, previous));
+            Assert.Equal(a, session.DiskPath);
+            Assert.False(File.Exists(previous));
+        }
+        Repack(7, 2);
+        using var fresh = new CopperScreenLightweightSession(GameOptions(a, a, b));
+        Assert.True(fresh.InsertLoadedDisk(a, CopperScreenDiskImageArchive.LoadDiskImage(a), false));
+        fresh.LoadSlot(quick, previous);
+        Assert.Equal(b, fresh.DiskPath);
+        Assert.Equal(2, fresh.ExportAdf(0)[700]);
+        fresh.LoadSlot(previous, previous);
+        Assert.Equal(a, fresh.DiskPath);
+        Assert.Equal(7, fresh.ExportAdf(0)[700]);
+    }
+
+    [Fact]
+    public async Task ReplacingTheOriginalAdfRetainsEarlierSlotsAndRejectsAnExternalChange()
+    {
+        var disk = Path.Combine(_directory, "game.adf");
+        var two = new byte[901120];
+        two[128] = 2;
+        File.WriteAllBytes(disk, two);
+        var three = (byte[])two.Clone();
+        three[128] = 3;
+        var session = new CopperScreenLightweightSession(Options(disk));
+        session.SetDriveWriteProtected(0, false);
+        var slots = Path.Combine(_directory, "States", session.StateKey);
+        session.SaveSlot(CopperScreenRuntime.SlotPath(slots, 0));
+        WriteGuestTrack(session, three);
+        session.TogglePaused();
+        using (var live = CopperScreenRuntime.CreateForTests(session))
+        {
+            live.Start();
+            var write = await live.SaveAdfAsync(0, disk, overwriteExisting: true);
+            Assert.True(write.Success, write.Message);
+            Assert.Equal(three, File.ReadAllBytes(disk));
+            var original = Assert.Single(Directory.GetFiles(Path.Combine(_directory, "States", "Floppies"),
+                "*.adf", SearchOption.AllDirectories));
+            Assert.Equal(two, File.ReadAllBytes(original));
+            File.WriteAllBytes(original, three);
+            Assert.False((await live.SaveSlotAsync(slots, 1)).Success);
+            Assert.False(File.Exists(CopperScreenRuntime.SlotPath(slots, 1)));
+            File.WriteAllBytes(original, two);
+            Assert.True((await live.SaveSlotAsync(slots, 1)).Success);
+        }
+
+        var fresh = new CopperScreenLightweightSession(Options(disk));
+        fresh.TogglePaused();
+        using (var restored = CopperScreenRuntime.CreateForTests(fresh))
+        {
+            restored.Start();
+            var load = await restored.LoadSlotAsync(slots, 0);
+            Assert.True(load.Success, load.Message);
+            Assert.Equal(two, fresh.ExportAdf(0));
+            Assert.False((await restored.SaveAdfAsync(0, disk, overwriteExisting: true)).Success);
+            Assert.Equal(three, File.ReadAllBytes(disk));
+            Assert.True((await restored.LoadSlotAsync(slots, -1)).Success);
+            Assert.Equal(three, fresh.ExportAdf(0));
+            Assert.True((await restored.LoadSlotAsync(slots, 1)).Success);
+            Assert.Equal(three, fresh.ExportAdf(0));
+            Assert.True((await restored.LoadSlotAsync(slots, 0)).Success);
+            Assert.Equal(two, fresh.ExportAdf(0));
+        }
+
+        using var last = new CopperScreenLightweightSession(Options(disk));
+        Assert.Equal(three, last.ExportAdf(0));
+        var old = last.Machine;
+        var slot = CopperScreenRuntime.SlotPath(slots, 0);
+        var contents = File.ReadAllBytes(slot);
+        var altered = (byte[])three.Clone();
+        altered[256] = 10;
+        File.WriteAllBytes(disk, altered);
+        Assert.Throws<InvalidDataException>(() => last.SaveSlot(slot));
+        Assert.Equal(contents, File.ReadAllBytes(slot));
+        Assert.Throws<InvalidDataException>(() => last.LoadSlot(slot, CopperScreenRuntime.SlotPath(slots, -1)));
+        Assert.Same(old, last.Machine);
+        using var external = new CopperScreenLightweightSession(Options(disk));
+        Assert.Throws<InvalidDataException>(() => external.LoadSlot(slot, CopperScreenRuntime.SlotPath(slots, -1)));
+        Assert.Equal(altered, external.ExportAdf(0));
     }
 
     [Fact]
@@ -971,6 +1351,11 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
         var script = Environment.GetEnvironmentVariable("COPPERSCREEN_LIGHTWEIGHT_NATIVE_SCRIPT")!;
         using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(script));
         var entries = json.RootElement.EnumerateArray().ToArray();
+        var protocol = Environment.GetEnvironmentVariable("COPPERSCREEN_LIGHTWEIGHT_NATIVE_PROTOCOL");
+        Assert.True(protocol is null or "" or "control-2026-12-13",
+            "Use control-2026-12-13 for the current correctness check or unset the protocol for the September reference.");
+        using var pictures = protocol == "control-2026-12-13"
+            ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : null;
         // Use lemmings-cpu-bus-timing-v1.json: the independently validated
         // four-clock CPU bus correction needs the later disk/menu input sequence.
         // Reject the old 3,600-field click before replaying its stale expectations.
@@ -1017,6 +1402,9 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
                 Assert.Equal(false, typeof(LightweightA500Machine).GetProperty("KeyboardWaitingForHandshake", flags)!.GetValue(session.Machine));
                 Assert.Equal(long.MaxValue, typeof(LightweightA500Machine).GetProperty("KeyboardNextCycle", flags)!.GetValue(session.Machine));
             }
+            // Hash complete native pictures at fields 12,000, 12,500, …, 18,000 and 18,120.
+            if (pictures != null && ((frame >= 11999 && frame % 500 == 499) || frame == warmupFields + measuredFields - 1))
+                pictures.AppendData(MemoryMarshal.AsBytes(session.Machine.Framebuffer.Span));
             if (frame < warmupFields) continue;
             var active = false;
             for (var i = 0; i < frames * 2; i++) if (audio[i] != 0) active = true;
@@ -1043,13 +1431,27 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
         cpuHash = (cpuHash ^ (ulong)cpu.Cycles) * prime;
         foreach (var value in cpu.D) cpuHash = (cpuHash ^ value) * prime;
         foreach (var value in cpu.A) cpuHash = (cpuHash ^ value) * prime;
-        // These identities were validated before timing on 2026-09-25, with
-        // scalar controls and level-one captures, for the corrected CPU bus
-        // spacing. See docs/engine/LOTUS_III_PERFORMANCE_2026-09-25.md.
-        // Earlier scripts, output identities and frozen protocols remain historical.
-        Assert.Equal(2574756850, session.Machine.Cycle);
-        if (!keyboard) Assert.Equal(0x505451D28DF1C053UL, cpuHash);
-        Assert.Equal(0x9DE548805866DC63UL, output);
+        if (pictures != null)
+        {
+            // Frozen December checkout, current engine and scalar control agree
+            // on both keyboard paths. This check is independent of throughput.
+            Assert.Equal(2574710472, session.Machine.Cycle);
+            Assert.Equal(0x312A90F58D6D1165UL, cpuHash);
+            Assert.Equal(0x653AA21AF4FB35A9UL, output);
+            Assert.Equal(measuredFields, activeFields);
+            Assert.Equal("60E1E227298ABADD71348625113F4E90C27D53D2E9FDD3596A6074E53313E566",
+                Convert.ToHexString(pictures.GetHashAndReset()));
+        }
+        else
+        {
+            // These identities were validated before timing on 2026-09-25, with
+            // scalar controls and level-one captures, for the corrected CPU bus
+            // spacing. See docs/engine/LOTUS_III_PERFORMANCE_2026-09-25.md.
+            // Earlier scripts, output identities and frozen protocols remain historical.
+            Assert.Equal(2574756850, session.Machine.Cycle);
+            if (!keyboard) Assert.Equal(0x505451D28DF1C053UL, cpuHash);
+            Assert.Equal(0x9DE548805866DC63UL, output);
+        }
         Assert.True(activeFields > 0);
         Assert.Equal(entries.Length, next);
         Assert.Null(session.Machine.UnsupportedActiveFeature);
@@ -1063,6 +1465,629 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
                 string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("COPPERSCREEN_LIGHTWEIGHT_NATIVE_" + suffix))))
                 Skip = "Set COPPERSCREEN_LIGHTWEIGHT_NATIVE_ROM, _ADF and _SCRIPT for native adapter replay (not a throughput gate).";
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InteractiveSlotUsesPresentButtonsAndNeverLeavesControlStuck(bool savedButtons)
+    {
+        var session = new CopperScreenLightweightSession(Options());
+        session.KeyDown(AmigaRawKey.Control);
+        session.KeyDown(AmigaRawKey.CapsLock);
+        session.KeyUp(AmigaRawKey.CapsLock);
+        session.SetMouseButtons(savedButtons, false);
+        session.SetJoystickActions(1, savedButtons ? CopperScreenJoystickActions.Fire : CopperScreenJoystickActions.None);
+        session.TogglePaused();
+        using var runtime = CopperScreenRuntime.CreateForTests(session);
+        var directory = runtime.StateDirectory(_directory)!;
+        runtime.Start();
+        Assert.True((await runtime.DebugAsync("set d1 3131")).Success);
+        Assert.True((await runtime.SaveSlotAsync(directory, 0)).Success);
+        runtime.KeyUp(AmigaRawKey.Control);
+        runtime.SetMouseButtons(!savedButtons, false);
+        runtime.SetJoystickActions(1, !savedButtons ? CopperScreenJoystickActions.Fire : CopperScreenJoystickActions.None);
+        var load = await runtime.LoadSlotAsync(directory, 0);
+        Assert.True(load.Success, load.Message);
+        Assert.True(session.Machine.KeyboardCapsLockOn);
+        Assert.Equal(!savedButtons, load.State.IsPrimaryFirePressed);
+        runtime.KeyDown(AmigaRawKey.LeftAmiga);
+        runtime.KeyDown(AmigaRawKey.RightAmiga);
+        var after = await runtime.DebugAsync("pause");
+        // A Ctrl held only when saving would reset the machine here.
+        Assert.Equal(0x3131u, after.State.DebugSnapshot!.Cpu.DataRegisters[1]);
+        using var raw = new CopperScreenLightweightSession(Options());
+        raw.LoadSlot(CopperScreenRuntime.SlotPath(directory, 0), Path.Combine(directory, "raw-prev.cps"));
+        Assert.Equal(savedButtons, raw.IsPrimaryFirePressed);
+    }
+
+    [Fact]
+    public async Task SlotsRestoreOnOwnerPreserveTheOutgoingBranchAndRejectDamagedStates()
+    {
+        var session = new CopperScreenLightweightSession(Options());
+        session.RenderNextFrame(session.Framebuffer);
+        session.TogglePaused();
+        using var runtime = CopperScreenRuntime.CreateForTests(session);
+        var directory = runtime.StateDirectory(_directory)!;
+        runtime.Start();
+        Assert.True((await runtime.DebugAsync("set d1 2222")).Success);
+        Assert.True((await runtime.SaveSlotAsync(directory, 0)).Success);
+        var path = CopperScreenRuntime.SlotPath(directory, 0);
+        using (var stream = File.OpenRead(path))
+        {
+            var preview = CopperScreenSlotPreview.Read(stream);
+            Assert.Equal(1, preview.Field);
+            Assert.Equal(176 * 110, preview.Pixels.Length);
+        }
+        Assert.True((await runtime.DebugAsync("set d1 3333")).Success);
+        Assert.True((await runtime.DebugAsync("frame")).Success);
+        Assert.True((await runtime.LoadSlotAsync(directory, 0)).Success);
+        Assert.True(session.IsPaused);
+        Assert.Equal(0x2222u, session.Machine.Cpu.D[1]);
+        Assert.Equal(1, session.Machine.CompletedFrames);
+        Assert.True((await runtime.LoadSlotAsync(directory, -1)).Success);
+        Assert.Equal(0x3333u, session.Machine.Cpu.D[1]);
+        Assert.Equal(2, session.Machine.CompletedFrames);
+        var bytes = File.ReadAllBytes(path);
+        bytes[^7] ^= 128;
+        File.WriteAllBytes(path, bytes);
+        var live = session.Machine;
+        Assert.False((await runtime.LoadSlotAsync(directory, 0)).Success);
+        Assert.Same(live, session.Machine);
+        Assert.Equal(0x3333u, session.Machine.Cpu.D[1]);
+        Assert.True((await runtime.LoadSlotAsync(directory, -1)).Success);
+        Assert.Equal(0x2222u, session.Machine.Cpu.D[1]);
+    }
+
+    [Fact]
+    public void AtomicSlotSurvivesFailedReplacementAndReopensInANewSession()
+    {
+        var path = Path.Combine(_directory, "quick.cps");
+        using (var first = new CopperScreenLightweightSession(Options()))
+        {
+            first.RenderNextFrame(first.Framebuffer);
+            first.SaveSlot(path);
+        }
+        Assert.Throws<IOException>(() => CopperScreenAtomicFile.WriteSnapshot(path, stream =>
+        {
+            stream.Write([1, 2, 3]);
+            throw new IOException("out of space");
+        }));
+        Assert.Empty(Directory.GetFiles(_directory, ".slot-*.tmp"));
+        using var fresh = new CopperScreenLightweightSession(Options());
+        fresh.LoadSlot(path, Path.Combine(_directory, "previous.cps"));
+        Assert.Equal(1, fresh.Machine.CompletedFrames);
+        fresh.RenderNextFrame(fresh.Framebuffer);
+        Assert.Equal(2, fresh.Machine.CompletedFrames);
+    }
+
+    [Fact]
+    public void DebuggerReportsLiveBankedPointersAndFullAddresses()
+    {
+        using var session = new CopperScreenLightweightSession(Options());
+        Assert.True(session.Debug("set a7 12345678", out _));
+        var state = session.DebugSnapshot!.Cpu;
+        Assert.Equal(0x12345678u, state.SupervisorStackPointer);
+        Assert.Contains("SSP=$12345678", state.FormatRegisters());
+        session.Machine.Cpu.StatusRegister = 0;
+        Assert.True(session.Debug("set a7 7fff0", out _));
+        state = session.DebugSnapshot!.Cpu;
+        Assert.Equal(0x7fff0u, state.UserStackPointer);
+        Assert.Equal(0x12345678u, state.SupervisorStackPointer);
+        var expanded = state with
+        {
+            ProgramCounter = 0x08012344, LastInstructionProgramCounter = 0x08012342,
+            M68020StateEnabled = true, MasterStackPointer = 0x08876540
+        };
+        var text = expanded.FormatRegisters();
+        Assert.Contains("PC=$08012344", text);
+        Assert.Contains("LastPC=$08012342", text);
+        Assert.Contains("MSP=$08876540", text);
+    }
+
+    [Fact]
+    public void DebuggerTogglesAliasedInstructionAddressesAndValidatesCommandsBeforeRunning()
+    {
+        using var session = new CopperScreenLightweightSession(Options());
+        Assert.True(session.Debug("break fffc0100", out _));
+        Assert.Single(session.DebugSnapshot!.Diagnostics);
+        Assert.True(session.Debug("break fffc0100", out _));
+        Assert.Empty(session.DebugSnapshot!.Diagnostics);
+        var clock = session.Machine.Cycle;
+        foreach (var command in new[] { "break 1001", "run now", "step bad", "frame 1000", "close all", "trace off", "d 123" })
+        {
+            Assert.False(session.Debug(command, out _), command);
+            Assert.True(session.IsPaused);
+            Assert.Equal(clock, session.Machine.Cycle);
+            Assert.NotNull(session.DebugSnapshot);
+        }
+        Assert.True(session.Debug("break\t$fc0100", out _));
+        Assert.Single(session.DebugSnapshot!.Diagnostics);
+        Assert.True(session.Debug("d fffc0100", out _));
+        Assert.StartsWith(">● 00FC0100", session.DebugSnapshot!.Disassembly[0]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DebuggerRunsToAnInstructionOnceAndKeepsAnyExistingBreakpoint(bool persistent)
+    {
+        var rom = File.ReadAllBytes(_rom);
+        // MOVE.L #$12345678,D0 · NOP · BRA.B back to the first instruction.
+        new byte[] { 0x20, 0x3c, 0x12, 0x34, 0x56, 0x78, 0x4e, 0x71, 0x60, 0xf6 }.CopyTo(rom, 0x100);
+        File.WriteAllBytes(_rom, rom);
+        using var session = new CopperScreenLightweightSession(Options());
+        Assert.True(session.Debug("d 100", out _));
+        if (persistent) Assert.True(session.Debug("break fc0106", out _));
+        Assert.False(session.Debug("until fc0107", out _));
+        Assert.False(session.Debug("until fc0106 1", out _));
+        Assert.True(session.IsPaused);
+        Assert.True(session.Debug("until $fffc0106", out var message), message);
+        Assert.False(session.IsPaused);
+        Assert.Null(session.DebugSnapshot);
+        session.RenderNextFrame(session.Framebuffer);
+        var stop = Assert.IsType<CopperScreenDebugSnapshot>(session.DebugSnapshot);
+        Assert.True(session.IsPaused);
+        Assert.Equal(0xfc0106u, stop.Cpu.ProgramCounter);
+        Assert.Equal(0x12345678u, stop.Cpu.DataRegisters[0]);
+        Assert.Contains("00FC0106", stop.Disassembly[0]);
+        Assert.Equal(persistent ? 1 : 0, stop.Diagnostics.Length);
+        Assert.True(session.Debug("run", out _));
+        session.RenderNextFrame(session.Framebuffer);
+        Assert.Equal(persistent, session.IsPaused);
+        Assert.Equal(persistent ? 0 : 1, session.Machine.CompletedFrames);
+    }
+
+    [Theory]
+    [InlineData("pause")]
+    [InlineData("toggle")]
+    [InlineData("break")]
+    [InlineData("reset")]
+    public void DebuggerDropsARunToStopOnAnEarlierPauseOrReset(string interrupt)
+    {
+        using var session = new CopperScreenLightweightSession(Options());
+        if (interrupt == "break") Assert.True(session.Debug("break fc0100", out _));
+        Assert.True(session.Debug("until fc0200", out var message), message);
+        if (interrupt == "reset") session.Reset();
+        if (interrupt == "toggle") session.TogglePaused();
+        if (interrupt == "break")
+        {
+            session.RenderNextFrame(session.Framebuffer);
+            Assert.True(session.IsPaused);
+            Assert.Contains("00FC0100", Assert.Single(session.DebugSnapshot!.Diagnostics));
+        }
+        else
+        {
+            Assert.True(session.Debug("pause", out _));
+            Assert.Empty(session.DebugSnapshot!.Diagnostics);
+        }
+    }
+
+    [Fact]
+    public void DebuggerContinuesCpuTraceWithoutAnUnrelatedBreakpoint()
+    {
+        using var session = new CopperScreenLightweightSession(Options());
+        Assert.True(session.Debug("trace", out _));
+        Assert.True(session.Debug("run", out _));
+        session.RenderNextFrame(session.Framebuffer);
+        Assert.True(session.Debug("pause", out _));
+        var trace = session.DebugSnapshot!.Inspector["CPU trace"];
+        Assert.Contains("00FC0100  60FE", trace);
+        Assert.Equal(1, session.Machine.CompletedFrames);
+        Assert.True(session.Debug("trace", out _));
+        Assert.Contains("Choose Trace", session.DebugSnapshot!.Inspector["CPU trace"]);
+    }
+
+    [Fact]
+    public void DebuggerTogglesSignExtendedWatchAndMemoryAddressesOnThe24BitBus()
+    {
+        using var session = new CopperScreenLightweightSession(Options());
+        Assert.True(session.Debug("watch w ffdff180 2", out var message), message);
+        Assert.Contains("00DFF180", Assert.Single(session.DebugSnapshot!.Diagnostics));
+        Assert.True(session.Debug("watch w dff180 2", out _));
+        Assert.Empty(session.DebugSnapshot!.Diagnostics);
+        Assert.True(session.Debug("m fffc0101", out _));
+        Assert.StartsWith("00FC0100  60FE", session.DebugSnapshot!.Inspector["Memory"]);
+        Assert.False(session.Debug("watch rw ffffffff 2", out _));
+    }
+
+    [Fact]
+    public void DebuggerTimesSwapsAndPulsesByGuestFieldsAcrossRepeatedStops()
+    {
+        using var session = new CopperScreenLightweightSession(Options());
+        var disk = CopperScreenAdfImage.FromAdfBytes(new byte[901120], "blank.adf");
+        Assert.True(session.InsertLoadedDisk("blank.adf", disk, true));
+        session.PulsePrimaryFire(2);
+        Assert.True(session.Debug("break fc0100", out _));
+        for (var i = 0; i < 30; i++)
+        {
+            Assert.True(session.Debug("run", out _));
+            session.RenderNextFrame(session.Framebuffer);
+            Assert.Equal("Breakpoint", session.DebugSnapshot!.ReasonCode);
+        }
+        Assert.Equal(0, session.Machine.CompletedFrames);
+        Assert.False(session.Machine.IsAdfMounted);
+        Assert.True(session.Debug("clear", out _));
+        for (var i = 1; i <= 26; i++)
+        {
+            Assert.True(session.Debug("frame", out _));
+            Assert.Equal(i, session.Machine.CompletedFrames);
+            Assert.Equal(i < 2, session.IsPrimaryFirePressed);
+            Assert.Equal(i > 25, session.Machine.IsAdfMounted);
+        }
+        Assert.False(session.IsDiskSwapPending);
+    }
+
+    [Theory]
+    [InlineData("over")]
+    [InlineData("out")]
+    public async Task DebuggerRecordsEveryCompletedFieldBeforeTheSubroutineReturns(string command)
+    {
+        var bytes = File.ReadAllBytes(_rom);
+        // BSR +4, BRA *, NOP, MOVE.W #40000,D0, DBF D0,*, RTS
+        Convert.FromHexString("610460FE4E71303C9C4051C8FFFE4E75").CopyTo(bytes, 0x100);
+        File.WriteAllBytes(_rom, bytes);
+        var session = new CopperScreenLightweightSession(Options());
+        var m = session.Machine;
+        long cycle = m.Cycle;
+        m.WriteByte(0xbfe201, 3, ref cycle, Copper68k.M68kBusAccessKind.CpuDataWrite);
+        m.WriteByte(0xbfe001, 2, ref cycle, Copper68k.M68kBusAccessKind.CpuDataWrite);
+        m.Cpu.Cycles = m.Cycle;
+        session.TogglePaused();
+        session.PulsePrimaryFire(2);
+        using var runtime = CopperScreenRuntime.CreateForTests(session);
+        runtime.Start();
+        var movie = Path.Combine(_directory, command + ".mkv");
+        Assert.True((await runtime.StartRecordingAsync(movie)).Success);
+        if (command == "out") Assert.True((await runtime.DebugAsync("step")).Success);
+        var stop = await runtime.DebugAsync(command);
+        Assert.True(stop.Success, stop.Message);
+        var snapshot = stop.State.DebugSnapshot!;
+        Assert.Equal("Step", snapshot.ReasonCode);
+        Assert.Equal(0xfc0102u, snapshot.Cpu.ProgramCounter);
+        Assert.InRange(snapshot.FrameNumber, 2, 8);
+        var next = await runtime.DebugAsync("frame");
+        Assert.Equal(snapshot.FrameNumber + 1, next.State.DebugSnapshot!.FrameNumber);
+        var result = await runtime.StopRecordingAsync();
+        Assert.True(result.Success, result.Message);
+        Assert.Contains($"Saved {snapshot.FrameNumber + 1} fields", result.Message);
+        Assert.False(stop.State.IsPrimaryFirePressed);
+        var file = File.ReadAllBytes(movie);
+        var duration = file.AsSpan().IndexOf(new byte[] { 0x44, 0x89, 0x88 });
+        var seconds = BinaryPrimitives.ReadDoubleBigEndian(file.AsSpan(duration + 3)) / 10000;
+        Assert.InRange(Math.Abs(seconds - (snapshot.FrameNumber + 1) / 50d), 0, 0.001);
+    }
+
+    [Theory]
+    [InlineData("OcsAgnus", 312)]
+    [InlineData("Agnus8372A", 312)]
+    [InlineData("Agnus8375Pal2M", 313)]
+    [InlineData("AgaAlice", 313)]
+    public void StartupDelayMustFinishInsideTheActualFirstRomField(string dma, int lines)
+    {
+        var chip = Enum.Parse<DmaChipModel>(dma);
+        var draft = CopperScreenSettingsDraft.FromStartupOptions(Options());
+        draft.Chipset = draft.Chipset with { DmaChip = chip };
+        if (chip == DmaChipModel.Agnus8375Pal2M)
+        {
+            draft.ChipRamKb = 2048;
+            draft.PseudoFastRamKb = 0;
+        }
+        if (chip == DmaChipModel.AgaAlice)
+        {
+            var rom = new byte[524288];
+            BinaryPrimitives.WriteUInt32BigEndian(rom, 0x70000);
+            BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), 0xF80100);
+            BinaryPrimitives.WriteUInt16BigEndian(rom.AsSpan(12), 40);
+            BinaryPrimitives.WriteUInt16BigEndian(rom.AsSpan(0x100), 0x60FE);
+            File.WriteAllBytes(_rom, rom);
+            draft = CopperScreenMachinePresets.Apply(draft, CopperScreenMachineModel.Amiga1200);
+            draft.KickstartRomPath = _rom;
+            draft.RomVersion = KickstartVersion.Kickstart31;
+        }
+        var end = lines * 454;
+        draft.StartupDiagnostics = draft.StartupDiagnostics with { Enabled = true, CpuDelayCycles = end - 1 };
+        using var session = new CopperScreenLightweightSession(draft.ToStartupOptions(_directory));
+        Assert.Equal(end - 1, session.Machine.Cycle);
+        session.RenderNextFrame(session.Framebuffer);
+        Assert.Equal(1, session.Machine.CompletedFrames);
+        session.Reset();
+        Assert.Equal(end - 1, session.Machine.Cycle);
+        draft.StartupDiagnostics = draft.StartupDiagnostics with { CpuDelayCycles = end };
+        var error = Assert.Throws<InvalidOperationException>(() => draft.ToStartupOptions(_directory));
+        Assert.Contains((end - 1).ToString(), error.Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WatchpointRecordsOnlyWhenTheIssuingInstructionCompletesAField(bool crossing)
+    {
+        var bytes = File.ReadAllBytes(_rom);
+        // MOVE.W #$1234,$DFF180, then BRA *.
+        Convert.FromHexString("33FC123400DFF18060FE").CopyTo(bytes, 0x100);
+        File.WriteAllBytes(_rom, bytes);
+        var draft = CopperScreenSettingsDraft.FromStartupOptions(Options());
+        draft.StartupDiagnostics = draft.StartupDiagnostics with
+        {
+            Enabled = crossing,
+            CpuDelayCycles = 312 * 454 - 1
+        };
+        var session = new CopperScreenLightweightSession(draft.ToStartupOptions(_directory));
+        session.TogglePaused();
+        session.PulsePrimaryFire(1);
+        using var runtime = CopperScreenRuntime.CreateForTests(session);
+        runtime.Start();
+        Assert.True((await runtime.DebugAsync("watch w ffdff180 2")).Success);
+        Assert.True((await runtime.StartRecordingAsync(Path.Combine(_directory, "stop.mkv"))).Success);
+        Assert.True((await runtime.DebugAsync("run")).Success);
+        long lastSeen = -1;
+        for (var n = 0; n < 200 && runtime.CurrentState.DebugSnapshot?.ReasonCode != "Watchpoint"; n++)
+        {
+            runtime.TryAcquireNextPresentationFrame(ref lastSeen)?.Dispose();
+            await Task.Delay(5);
+        }
+        var state = runtime.CurrentState;
+        var stop = Assert.IsType<CopperScreenDebugSnapshot>(state.DebugSnapshot);
+        Assert.Equal("Watchpoint", stop.ReasonCode);
+        Assert.Equal(crossing ? 1 : 0, stop.FrameNumber);
+        Assert.Equal(!crossing, state.IsPrimaryFirePressed);
+        var next = await runtime.DebugAsync("frame");
+        Assert.True(next.Success, next.Message);
+        var movie = await runtime.StopRecordingAsync();
+        Assert.True(movie.Success, movie.Message);
+        Assert.Contains(crossing ? "Saved 2 fields" : "Saved 1 fields", movie.Message);
+    }
+
+    [Fact]
+    public void DebuggerDoesNotReuseTheFirstFieldOfAPreviousBoot()
+    {
+        using var session = new CopperScreenLightweightSession(Options());
+        Assert.True(session.Debug("trace", out _));
+        Assert.True(session.Debug("frame", out _));
+        var first = Assert.IsType<CopperScreenDebugField>(session.DebugSnapshot!.Graphics!.Field);
+        session.Reset();
+        Assert.True(session.Debug("pause", out _));
+        Assert.Null(session.DebugSnapshot!.Graphics!.Field);
+        Assert.True(session.Debug("frame", out _));
+        var fresh = Assert.IsType<CopperScreenDebugField>(session.DebugSnapshot!.Graphics!.Field);
+        Assert.Equal(first.Number, fresh.Number);
+        Assert.NotSame(first, fresh);
+    }
+
+    [Fact]
+    public async Task DebuggerRunsOnOwnerAndRefreshesViewsOnlyAtStops()
+    {
+        var session = new CopperScreenLightweightSession(Options());
+        session.TogglePaused();
+        using var runtime = CopperScreenRuntime.CreateForTests(session);
+        runtime.Start();
+        var opened = await runtime.DebugAsync();
+        Assert.True(opened.Success);
+        var snapshot = Assert.IsType<CopperScreenDebugSnapshot>(opened.State.DebugSnapshot);
+        Assert.True(opened.State.IsPaused);
+        Assert.Contains("BRA.B", snapshot.Disassembly[0]);
+        Assert.Contains("DMACON", snapshot.Inspector["Chipset"]);
+        Assert.Contains("COP1LC", snapshot.Inspector["Copper RAM"]);
+        Assert.Contains("AUD3", snapshot.Inspector["Paula"]);
+        Assert.Contains("60FE", (await runtime.DebugAsync("m fc0100")).State.DebugSnapshot!.Inspector["Memory"]);
+        Assert.False((await runtime.DebugAsync("watch w ffffffff 2")).Success);
+        Assert.True((await runtime.DebugAsync("break fc0100")).Success);
+        Assert.True((await runtime.DebugAsync("set d1 1234")).Success);
+        var traced = await runtime.DebugAsync("trace");
+        Assert.Contains("Trace on", traced.State.DebugSnapshot!.Message);
+        var run = await runtime.DebugAsync("run");
+        Assert.Null(run.State.DebugSnapshot);
+        long lastSeen = -1;
+        for (var n = 0; n < 200 && runtime.CurrentState.DebugSnapshot?.ReasonCode != "Breakpoint"; n++)
+        {
+            runtime.TryAcquireNextPresentationFrame(ref lastSeen)?.Dispose();
+            await Task.Delay(5);
+        }
+        Assert.True(runtime.CurrentState.IsPaused, runtime.CurrentState.ToString());
+        var stopped = Assert.IsType<CopperScreenDebugSnapshot>(runtime.CurrentState.DebugSnapshot);
+        Assert.Equal("Breakpoint", stopped.ReasonCode);
+        Assert.Equal(0x1234u, stopped.Cpu.DataRegisters[1]);
+        Assert.Equal(0u, snapshot.Cpu.DataRegisters[1]);
+        var step = await runtime.DebugAsync("step");
+        Assert.True(step.State.DebugSnapshot!.Cpu.Cycles > stopped.Cpu.Cycles);
+        Assert.Contains("60FE", step.State.DebugSnapshot.Inspector["CPU trace"]);
+        Assert.True((await runtime.DebugAsync("clear")).Success);
+        var frame = await runtime.DebugAsync("frame");
+        Assert.Equal(snapshot.FrameNumber + 1, frame.State.DebugSnapshot!.FrameNumber);
+        Assert.True(frame.State.IsPaused);
+        var graphics = frame.State.DebugSnapshot.Graphics!;
+        Assert.True(graphics.Recording);
+        Assert.NotEmpty(graphics.Levels);
+        var field = Assert.IsType<CopperScreenDebugField>(graphics.Field);
+        Assert.Equal(snapshot.FrameNumber, field.Number);
+        Assert.Equal(field.Width * field.Height, field.Pixels.Length);
+        Assert.Equal(227, field.ClocksPerLine);
+        Assert.Same(field, (await runtime.DebugAsync("step")).State.DebugSnapshot!.Graphics!.Field);
+        var off = (await runtime.DebugAsync("trace")).State.DebugSnapshot!.Graphics!;
+        Assert.False(off.Recording);
+        Assert.Empty(off.Levels);
+        Assert.Null(off.Field);
+        var release = await runtime.DebugAsync("close");
+        Assert.True(release.Success);
+        Assert.Null(release.State.DebugSnapshot);
+        Assert.False(release.State.IsPaused);
+    }
+
+    private sealed class NativeIdeFactAttribute : FactAttribute
+    {
+        public NativeIdeFactAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("COPPERSCREEN_KICKSTART205_ROM")) ||
+                string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("COPPERSCREEN_A600_IDE_PROOF")))
+                Skip = "Set COPPERSCREEN_KICKSTART205_ROM and COPPERSCREEN_A600_IDE_PROOF for the A600HD guest write.";
+        }
+    }
+
+    [NativeIdeFact]
+    public void NativeA600HdSlotResumesMidWriteAndPreservesTheNewerGuestFilesOnClose()
+    {
+        var path = Path.Combine(_directory, "master.hdf");
+        var fixture = Environment.GetEnvironmentVariable("COPPERSCREEN_A600_IDE_PROOF")!;
+        File.Copy(Path.Combine(fixture, "boot.hdf"), path);
+        var original = Digest(path);
+        var quick = Path.Combine(_directory, "quick.cps");
+        var previous = Path.Combine(_directory, "previous.cps");
+        var draft = CopperScreenMachinePresets.Apply(CopperScreenSettingsDraft.FromStartupOptions(Options()),
+            CopperScreenMachineModel.Amiga600);
+        draft.KickstartSource = CopperScreenKickstartSource.KickstartRom;
+        draft.KickstartRomPath = Environment.GetEnvironmentVariable("COPPERSCREEN_KICKSTART205_ROM");
+        draft.RomVersion = KickstartVersion.Kickstart20;
+        draft.HardDrives.Add(new(0, path, false, 0));
+        var options = draft.ToStartupOptions(_directory);
+        byte[] expected;
+        using (var live = new CopperScreenLightweightSession(options))
+        {
+            Step(live, 1);
+            live.SaveSlot(quick);
+            Step(live, 234);
+            // Stop the guest in the data phase. The subsequent field end
+            // already has the whole sector buffered and BSY asserted.
+            Assert.True(live.Debug("watch w da2000 2", out _));
+            Assert.True(live.Debug("run", out _));
+            Step(live, 1);
+            Assert.True(live.IsPaused, $"Did not catch data write at {live.Machine.Cycle}");
+            Assert.Equal(235, live.Machine.CompletedFrames);
+            live.SaveSlot(quick);
+            var active = State(live);
+            Assert.True(live.Debug("m da2000", out _));
+            var board = live.DebugSnapshot!.Inspector["Chipset"];
+            Assert.Contains("ATA master  writable  command 30  status 58", board);
+            Assert.Contains("PIO ", board);
+            Assert.DoesNotContain("PIO 0/", board);
+            Assert.True(live.Debug("close", out _));
+            Assert.Equal(active, State(live));
+            Step(live, 1);
+            Assert.True(live.Debug("m da201c", out _));
+            var busy = live.DebugSnapshot!.Inspector["Chipset"];
+            Assert.Contains("ATA master  writable  command 30  status 80", busy);
+            Assert.Contains("Buffered write 512 bytes", busy);
+            Assert.Contains("Next drive cycle", busy);
+            Assert.True(live.Debug("close", out _));
+            Step(live, 364);
+            expected = State(live);
+        }
+        CheckFiles(verified: false);
+        // The shipped A600 profile must see the same IDE sector journal as the desktop.
+        var fromCommand = CopperScreenStartupOptions.Parse(
+            ["--profile", "a600-ecs-pal", "--kickstart", draft.KickstartRomPath!, "--hdf-rdb-writable", path],
+            AppContext.BaseDirectory, userDataDirectory: _directory);
+        Assert.Null(fromCommand.Error);
+        using (var secondBoot = new CopperScreenLightweightSession(fromCommand)) Step(secondBoot, 750);
+        CheckFiles(verified: true);
+        var journal = Digest(path + ".copper-delta");
+        using (var restored = new CopperScreenLightweightSession(options))
+        {
+            restored.LoadSlot(quick, previous, interactive: true);
+            Assert.Equal(235, restored.Machine.CompletedFrames);
+            Step(restored, 365);
+            Assert.Equal(expected, State(restored));
+            restored.SaveSlot(Path.Combine(_directory, "fork.cps"));
+        }
+        Assert.Equal(journal, Digest(path + ".copper-delta"));
+        Assert.Equal(original, Digest(path));
+        CheckFiles(verified: true);
+
+        static byte[] Digest(string file)
+        {
+            using var source = File.OpenRead(file);
+            return SHA256.HashData(source);
+        }
+        static void Step(CopperScreenLightweightSession session, int fields)
+        {
+            for (var i = 0; i < fields; i++) session.RenderNextFrame(session.Framebuffer);
+        }
+        static byte[] State(CopperScreenLightweightSession session)
+        {
+            using var state = new MemoryStream();
+            session.Machine.SaveState(state);
+            return SHA256.HashData(state.GetBuffer().AsSpan(0, (int)state.Length));
+        }
+        void CheckFiles(bool verified)
+        {
+            using var disk = CopperDisk.FileSystem.DiskImageSession.Open(path);
+            var volume = Assert.Single(disk.Volumes);
+            volume.Mount();
+            var entries = volume.ReadDirectory(volume.Root);
+            byte[] Read(string name)
+            {
+                using var buffer = new MemoryStream();
+                volume.CopyFileTo(Assert.Single(entries, e => e.Name == name), buffer);
+                return buffer.ToArray();
+            }
+            Assert.Equal(Enumerable.Range(0, 1200).Select(n => (byte)(n * 17 + (n >> 5))), Read("proof.bin"));
+            if (verified)
+                Assert.Equal("Second boot compared 1200 bytes through dos.library.\n"u8.ToArray(), Read("verified.txt"));
+            else Assert.DoesNotContain(entries, e => e.Name == "verified.txt");
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 1024)]
+    [InlineData(true, 2048)]
+    public void A600PersistsAsDistinctEcsMotherboardAndRestartsWithWritableIde(bool hd, int chip)
+    {
+        var current = CopperScreenSettingsDraft.FromStartupOptions(Options());
+        var model = CopperScreenMachineModel.Amiga600;
+        var draft = CopperScreenLaunchWorkflow.SelectStartChoice(current,
+            CopperScreenBootMethods.Choice(model, CopperScreenBootMethod.KickstartRom));
+        Assert.Equal(model, CopperScreenMachinePresets.Identify(draft));
+        Assert.Equal(9, CopperScreenLaunchWorkflow.StartChoice(draft));
+        Assert.Equal(["AccurateM68000"], CopperScreenMachinePresets.CpuChoices(draft));
+        Assert.False(CopperScreenMachinePresets.CanUseMinimalBoot(draft));
+        var rom = new byte[524288];
+        BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(), 0x70000);
+        BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), 0xf80100);
+        BinaryPrimitives.WriteUInt16BigEndian(rom.AsSpan(12), 37);
+        BinaryPrimitives.WriteUInt16BigEndian(rom.AsSpan(14), 350);
+        "scsi.device"u8.CopyTo(rom.AsSpan(128));
+        rom[256] = 0x60; rom[257] = 0xfe;
+        var path = Path.Combine(_directory, "k205.rom");
+        File.WriteAllBytes(path, rom);
+        draft.KickstartRomPath = path;
+        draft.ChipRamKb = chip;
+        if (hd)
+        {
+            var image = Path.Combine(_directory, "master.hdf");
+            File.WriteAllBytes(image, new byte[1024 * 1024]);
+            draft.HardDrives.Add(new(0, image, false, 0));
+        }
+        var config = CopperScreenProfileStore.Save(draft, _directory, _directory);
+        Assert.True(CopperScreenProfile.TryLoad(config, _directory, out var profile, out var error), error);
+        var reloaded = CopperScreenSettingsDraft.FromProfile(profile);
+        Assert.Equal(model, CopperScreenMachinePresets.Identify(reloaded));
+        var options = reloaded.ToStartupOptions(_directory);
+        using var session = new CopperScreenLightweightSession(options);
+        Assert.True(session.Machine.IsA600);
+        Assert.Equal(chip * 1024, session.Machine.ChipRam.Length);
+        Assert.Contains(hd ? "600HD" : "600", session.ProfileName);
+        Assert.True(session.Debug("m da201c", out _));
+        var panels = session.DebugSnapshot!.Inspector;
+        Assert.Contains("Gayle", panels["Chipset"]);
+        Assert.Contains(hd ? "ATA master" : "IDE empty", panels["Chipset"]);
+        Assert.Contains("PRA", panels["Chipset"]);
+        Assert.Contains(hd ? "00DA201C  50FF" : "00DA201C  FFFF", panels["Memory"]);
+        Assert.True(session.Debug("close", out _));
+        session.RenderNextFrame(session.Framebuffer);
+        session.TogglePaused();
+        using (var replacement = new CopperScreenLightweightSession(options, session))
+        {
+            replacement.RenderNextFrame(replacement.Framebuffer);
+            Assert.True(replacement.Machine.IsA600);
+        }
+        if (!hd) return;
+        BinaryPrimitives.WriteUInt16BigEndian(rom.AsSpan(14), 299);
+        File.WriteAllBytes(path, rom);
+        Assert.Contains("37.350", Assert.Throws<NotSupportedException>(() =>
+            new CopperScreenLightweightSession(options, session)).Message);
+        session.TogglePaused();
+        session.RenderNextFrame(session.Framebuffer);
+        Assert.Null(session.FaultMessage);
     }
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);

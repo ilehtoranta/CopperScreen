@@ -160,6 +160,19 @@ internal sealed partial class MainWindow
         more.Children.Add(SectionLabel("Session"));
         more.Children.Add(_releaseInputButton);
         more.Children.Add(_exportWorkspaceButton);
+        _savePicture = CreatePanelButton("Save PNG…", () => _ = CaptureAsync(video: false));
+        _recordVideo = CreatePanelButton("Record video…", () => _ = CaptureAsync(video: true));
+        more.Children.Add(CommandGroup(_savePicture, _recordVideo));
+        _quickSave = CreatePanelButton("Quick save", () => _ = UseStateSlotAsync(0, load: false));
+        _quickLoad = CreatePanelButton("Quick load", () => _ = UseStateSlotAsync(0, load: true));
+        _stateSlots = CreatePanelButton("Save states…", () => _ = ShowStateSlotsAsync());
+        ToolTip.SetTip(_quickSave, "Replace this game's quick slot (Ctrl+F5)");
+        ToolTip.SetTip(_quickLoad, "Resume this game's quick slot (Ctrl+F9)");
+        more.Children.Add(CommandGroup(_quickSave, _quickLoad));
+        more.Children.Add(_stateSlots);
+        _openDebugger = CreatePanelButton("Debugger and chipset inspector…", () => _ = RunDebuggerCommandAsync(""));
+        ToolTip.SetTip(_openDebugger, "Pause and inspect the machine (Ctrl+Shift+D)");
+        more.Children.Add(_openDebugger);
         more.Children.Add(CreatePanelButton("Disk Image Manager…", () => _ = ShowDiskImageManagerAsync()));
         if (CopperScreenItchUpdates.Configured is { } updates)
         {
@@ -201,7 +214,7 @@ internal sealed partial class MainWindow
             Text = "Alt+Enter   Fullscreen / window\nF10   Release the mouse\nF11   Show / hide controls\nF12 / Shift+F12   Next / previous disk\nNumLock   Switch keyboard joystick mode\nF1   Show this help",
             Foreground = MutedText, TextWrapping = TextWrapping.Wrap, LineHeight = 24
         });
-        _moreButton.Flyout = new Flyout { Content = more };
+        _moreButton.Flyout = new Flyout { Content = new ScrollViewer { MaxHeight = 600, Content = more } };
 
         _browseDiskButton = CreateToolbarButton("Browse…", () => _ = OpenDiskPickerAsync(0), "Choose an ADF, ADZ, DMS, IPF, SCP or ZIP archive for DF0");
         _ejectDiskButton = CreateToolbarButton("Eject", () => _ = EjectDriveDiskAsync(0), "Eject the disk from DF0");
@@ -413,6 +426,10 @@ internal sealed partial class MainWindow
         _exportWorkspaceButton.IsVisible = running && workspace;
         _exportWorkspaceButton.IsEnabled = !_applyingSettings && !_checkingDiskChanges;
         _releaseInputButton.IsEnabled = running;
+        _openDebugger.IsEnabled = running && !_applyingSettings && !_checkingDiskChanges;
+        _savePicture.IsEnabled = _recordVideo.IsEnabled = running && !_choosingCapture;
+        _quickSave.IsEnabled = _quickLoad.IsEnabled = _stateSlots.IsEnabled = running && !_stateBusy;
+        _recordVideo.Content = _runtime?.Recording == true ? "Stop recording" : "Record video…";
         SetShellButtonLabel(_pauseButton, sessionState.IsPaused ? "Resume" : "Pause", sessionState.IsPaused ? "play" : "pause");
         SetShellButtonLabel(_fullscreenButton, WindowState == WindowState.FullScreen ? "Windowed" : "Fullscreen", "fullscreen");
         SetShellButtonLabel(_volumeButton, _outputMuted ? "Muted" : "Sound", _outputMuted ? "muted" : "sound");
@@ -429,8 +446,10 @@ internal sealed partial class MainWindow
             _navigationDiskPath = state.DiskPath;
             try
             {
-                _hasPreviousDisk = CopperScreenDiskNavigation.ResolveAdjacentDiskPath(state.DiskPath, -1) != null;
-                _hasNextDisk = CopperScreenDiskNavigation.ResolveAdjacentDiskPath(state.DiskPath, 1) != null;
+                _hasPreviousDisk = _playingGame?.Media.Adjacent(state.DiskPath, -1) != null ||
+                    CopperScreenDiskNavigation.ResolveAdjacentDiskPath(state.DiskPath, -1) != null;
+                _hasNextDisk = _playingGame?.Media.Adjacent(state.DiskPath, 1) != null ||
+                    CopperScreenDiskNavigation.ResolveAdjacentDiskPath(state.DiskPath, 1) != null;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             { _hasPreviousDisk = _hasNextDisk = false; }
@@ -443,7 +462,7 @@ internal sealed partial class MainWindow
         AutomationProperties.SetName(_muteButton, _muteButton.Content.ToString()!);
         _sessionStatus.Text = !running ? "Ready when you are" : sessionState.FaultMessage != null ? "Stopped" : sessionState.IsPaused ? "Paused" : "Running · " + (cd32 ? sessionState.ProfileName : MachineName(_committedSettings));
         _sessionStatus.Foreground = sessionState.IsPaused ? Accent : MutedText;
-        _captureStatus.Text = !running ? "" : _mouseGrabActive ? "Mouse captured · F10 to release" : cd32 ? "Primary fire maps to Red · secondary fire maps to Blue" : workspace ? "CopperOS: type Demo at the Shell prompt · F10 releases input · More for help/export" : WindowState == WindowState.FullScreen ? "F11 controls · Alt+Enter windowed" : _inputOptions.IsMousePort(0) ? "Click display to capture mouse · F1 help" : "Inputs: switch devices and view controls · F1 help";
+        _captureStatus.Text = !running ? "" : _mouseGrabActive ? "Mouse captured · F10 to release" : cd32 ? "CD32 · Fire = Red · Second fire = Blue · Inputs for all seven buttons" : workspace ? "CopperOS: type Demo at the Shell prompt · F10 releases input · More for help/export" : WindowState == WindowState.FullScreen ? "F11 controls · Alt+Enter windowed" : _inputOptions.IsMousePort(0) ? "Click display to capture mouse · F1 help" : "Inputs: switch devices and view controls · F1 help";
         _captureStatus.Foreground = _mouseGrabActive ? Accent : MutedText;
         if (!_toolbar.IsVisible && WindowState != WindowState.FullScreen)
             _captureStatus.Text += " · F11 controls";

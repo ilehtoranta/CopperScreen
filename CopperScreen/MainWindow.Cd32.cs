@@ -26,45 +26,83 @@ internal sealed partial class MainWindow
     private Button _mountCd32Disc = null!, _ejectCd32Disc = null!;
     private bool _changingCd32Disc;
 
-    private async Task OpenCd32LauncherAsync()
+    private async Task OpenCd32LauncherAsync(string? discPath = null, CopperScreenCd32Launch? recalled = null,
+        CopperScreenInputOptions? savedInput = null, bool review = false, string? savedSource = null)
     {
         if (_runtime != null || _applyingSettings) return;
         CopperScreenCd32Launch? launch;
-        try { launch = await ShowCd32LaunchDialogAsync(); }
+        CheckBox? relocate = null;
+        try
+        {
+            var problem = recalled == null ? null : await Task.Run(recalled.CheckFiles);
+            if (savedSource != null && problem != null && recalled?.DiscPath is { } missing &&
+                await Task.Run(() => CopperScreenCd32Launch.CheckDisc(missing)) != null)
+                relocate = new CheckBox { Content = "Keep this game’s settings and slots at the new disc location", IsChecked = true };
+            if (_runtime != null || _applyingSettings) return;
+            launch = review || recalled == null || problem != null
+                ? await ShowCd32LaunchDialogAsync(discPath, recalled, problem, relocate) : recalled;
+        }
         catch (Exception ex) when (IsCd32MediaError(ex)) { SetSettingsError(ex.Message); return; }
         if (launch is null || _runtime != null || _applyingSettings) return;
-        _lastCd32Launch = launch;
         _applyingSettings = true;
         UpdateSettingsStatus();
         if (_welcomeMessage != null) _welcomeMessage.Text = "Starting CD32…";
         try
         {
-            var input = _committedSettings.Input;
+            var input = savedInput ?? _committedSettings.Input;
             if (launch.DiscPath == CopperScreenBundledCopperzoid.Disc && launch.DiscPath != null &&
                 input.GetProfileForPort(2).Kind == CopperScreenControllerKind.None)
                 input = input.WithPortAssignment(2, CopperScreenControllerProfile.NumpadJoystick.Id);
             var nvram = Path.Combine(_recentSession.DataDirectory, "cd32.nvr");
-            var replacement = await Task.Run(() => CopperScreenRuntime.CreateCd32(launch, input, AppContext.BaseDirectory, nvram));
+            // Keep the original label for a repaired disc. The engine
+            // independently validates every track when loading a slot.
+            bool keep = savedSource != null && launch.DiscPath != null &&
+                (relocate?.IsChecked == true || (recalled?.DiscPath is { } previous &&
+                    CopperScreenGameLibrary.SamePath(previous, launch.DiscPath)));
+            if (launch.DiscPath is { } path)
+                launch = launch with { DiscPath = await Task.Run(() => CopperScreenCd32Launch.DiscReference(path)) };
+            var identity = keep ? savedSource : launch.DiscPath;
+            var replacement = await Task.Run(() => CopperScreenRuntime.CreateCd32(
+                launch, input, AppContext.BaseDirectory, nvram, identity));
             _runtime = replacement;
+            _lastCd32Launch = launch;
+            _settingsDraft.Input = _committedSettings.Input = input;
             StartAttachedRuntime(replacement, wasPaused: false);
             ClearSettingsStartupError();
             PresentNextFrame(forceStatus: true);
+            if (launch.DiscPath is { } source)
+                RememberGame(new(identity ?? source, new(CopperScreenLaunchKind.CompactDisc, [source]), Cd32: launch));
         }
         catch (Exception ex) when (IsCd32MediaError(ex)) { SetSettingsError(ex.Message); }
         finally { _applyingSettings = false; UpdateSettingsStatus(); UpdateToolbarStatus(); }
     }
 
-    private Task<CopperScreenCd32Launch?> ShowCd32LaunchDialogAsync()
+    private Task<CopperScreenCd32Launch?> ShowCd32LaunchDialogAsync(string? discPath, CopperScreenCd32Launch? recalled,
+        string? problem, CheckBox? relocate)
     {
         var bundledDisc = CopperScreenBundledCopperzoid.Disc;
         var dialog = CreateCd32Dialog(bundledDisc != null ? "Launch CD32" : "Launch CD32 (Experimental)");
-        var previous = _lastCd32Launch;
-        if (previous == null && bundledDisc != null)
+        var previous = recalled ?? _lastCd32Launch;
+        var roms = CopperScreenRomLibrary.Load(_recentSession.DataDirectory).Images;
+        if (previous == null || (discPath != null && recalled == null))
+        {
+            var main = roms.FirstOrDefault(r => r.Kind is CopperScreenRomKind.Cd32 or CopperScreenRomKind.Cd32Combined);
+            var ext = roms.FirstOrDefault(r => r.Kind == CopperScreenRomKind.Cd32Extended);
+            if (main != null && (main.Kind == CopperScreenRomKind.Cd32Combined || ext != null))
+                previous = new(main.Path, main.Kind == CopperScreenRomKind.Cd32 ? ext!.Path : null, discPath,
+                    LightweightCd32Region.Pal, 0);
+        }
+        if (previous == null && bundledDisc != null && discPath == null)
             previous = new CopperScreenCd32Launch(CopperScreenBundledCopperOs.PrepareRom(_recentSession.DataDirectory),
                 null, bundledDisc, LightweightCd32Region.Pal, 0);
         var kickstart = new TextBox { Text = previous?.KickstartPath };
         var extension = new TextBox { Text = previous?.ExtendedRomPath };
-        var disc = new TextBox { Text = previous?.DiscPath };
+        var fmv = new TextBox { Text = previous?.FmvRomPath, PlaceholderText = "Empty for a stock console" };
+        var detectedFmv = roms.FirstOrDefault(r => r.Kind == CopperScreenRomKind.Fmv);
+        var useDetected = CreatePanelButton("Use indexed cartridge", () => fmv.Text = detectedFmv?.Path);
+        useDetected.IsVisible = detectedFmv != null;
+        var removeFmv = CreatePanelButton("Remove cartridge", () => fmv.Text = null);
+        var disc = new TextBox { Text = discPath ?? previous?.DiscPath };
         var region = new ComboBox { ItemsSource = new[] { "PAL", "NTSC" }, SelectedIndex = previous?.Region == LightweightCd32Region.Ntsc ? 1 : 0 };
         int[] fastSizes = [0, 512, 1024, 2048, 4096, 8192];
         var fastRam = new ComboBox
@@ -72,36 +110,62 @@ internal sealed partial class MainWindow
             ItemsSource = new[] { "None", "512 KiB", "1 MiB", "2 MiB", "4 MiB", "8 MiB" },
             SelectedIndex = Array.IndexOf(fastSizes, previous?.FastRamKiB ?? 0)
         };
-        var error = new TextBlock { Foreground = CopperScreenAppearance.Text, TextWrapping = TextWrapping.Wrap };
+        const string tooMuchRam = "Select at most 4 MiB of Fast RAM to leave space for the FMV cartridge.";
+        const string chooseRam = "Choose a Fast RAM size.";
+        var error = new TextBlock { Text = problem, Foreground = CopperScreenAppearance.Text, TextWrapping = TextWrapping.Wrap };
+        // A validation message belongs to the values that produced it.
+        // Observe edits synchronously, including the shortcut buttons.
+        foreach (var field in new[] { kickstart, extension, disc, fmv })
+            field.PropertyChanged += (_, e) =>
+            {
+                if (e.Property != TextBox.TextProperty) return;
+                ToolTip.SetTip(field, field.Text);
+                error.Text = null;
+            };
+        fastRam.SelectionChanged += (_, _) =>
+        {
+            if (error.Text is tooMuchRam or chooseRam) error.Text = null;
+        };
         var start = CreatePanelButton("Start CD32", () =>
         {
             if (string.IsNullOrWhiteSpace(kickstart.Text)) { error.Text = "Choose a CD32 ROM."; return; }
+            if (fastRam.SelectedIndex < 0) { error.Text = chooseRam; return; }
+            if (OptionalPath(fmv.Text) != null && fastSizes[fastRam.SelectedIndex] > 4096)
+            {
+                error.Text = tooMuchRam;
+                return;
+            }
             dialog.Close(new CopperScreenCd32Launch(kickstart.Text.Trim(), OptionalPath(extension.Text), OptionalPath(disc.Text),
-                region.SelectedIndex == 1 ? LightweightCd32Region.Ntsc : LightweightCd32Region.Pal, fastSizes[fastRam.SelectedIndex]));
+                region.SelectedIndex == 1 ? LightweightCd32Region.Ntsc : LightweightCd32Region.Pal, fastSizes[fastRam.SelectedIndex], OptionalPath(fmv.Text)));
         });
         MakePrimary(start);
         var cancel = CreatePanelButton("Cancel", () => dialog.Close(null));
         LabelField(region, "Video standard");
         LabelField(fastRam, "Fast RAM");
-        dialog.Content = new StackPanel
+        var launchPanel = new StackPanel
         {
             Margin = new Thickness(22), Spacing = 10,
             Children =
             {
-                SettingsNote("Stock console · PAL by default · Alice/Lisa AGA · 68EC020 · 2 MiB Chip RAM · Akiko CD-ROM · no floppy or Fast RAM"),
+                SettingsNote("CD32 · Alice/Lisa AGA · 68EC020 · 2 MiB Chip RAM · Akiko CD-ROM"),
                 FileRow("Stock CD32 or CopperStart Full ROM", kickstart, () => PickCd32LocalFileAsync(dialog, "Choose CD32 ROM", Cd32RomFiles)),
                 FileRow("CD32 extended ROM (for split ROMs)", extension, () => PickCd32LocalFileAsync(dialog, "Choose CD32 extended ROM", Cd32RomFiles)),
+                FileRow("FMV cartridge ROM (optional)", fmv, () => PickCd32LocalFileAsync(dialog, "Choose a 256 KiB CD32 FMV cartridge ROM", Cd32RomFiles)),
+                CommandGroup(useDetected, removeFmv),
                 FileRow("CD32 disc (optional)", disc, () => PickCd32DiscPathAsync(dialog)),
                 CommandGroup(new StackPanel { Children = { SectionLabel("Video standard"), region } },
                     new StackPanel { Children = { SectionLabel("Fast RAM"), fastRam } }),
                 error, CommandGroup(start, cancel)
             }
         };
+        if (relocate != null) launchPanel.Children.Insert(launchPanel.Children.IndexOf(error), relocate);
+        dialog.Content = new ScrollViewer { MaxHeight = 620, Content = launchPanel };
         return dialog.ShowDialog<CopperScreenCd32Launch?>(this);
 
         Control FileRow(string label, TextBox field, Func<Task<string?>> pick)
         {
             LabelField(field, label);
+            ToolTip.SetTip(field, field.Text);
             var browse = CreatePanelButton("Browse…", async () =>
             {
                 try { if (await pick() is { } path) { field.Text = path; error.Text = null; } }
@@ -133,7 +197,7 @@ internal sealed partial class MainWindow
         if (path == null || !Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase)) return path;
         var discs = await Task.Run(() => LightweightA500Machine.ListCd32ArchiveDiscs(path));
         if (discs.Count == 0) throw new InvalidDataException("The ZIP contains no supported CD32 disc image.");
-        if (discs.Count == 1) return path;
+        if (discs.Count == 1) return CopperScreenDiskImageArchive.CreateEntryPath(path, discs[0]);
 
         var dialog = CreateCd32Dialog("Choose a disc in " + Path.GetFileName(path));
         var choices = new ComboBox { ItemsSource = discs, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -146,7 +210,7 @@ internal sealed partial class MainWindow
             Children = { choices, CommandGroup(select, CreatePanelButton("Cancel", () => dialog.Close(null))) }
         };
         var entry = await dialog.ShowDialog<string?>(owner);
-        return entry is null ? null : path + "#/" + entry;
+        return entry is null ? null : CopperScreenDiskImageArchive.CreateEntryPath(path, entry);
     }
 
     private Window CreateCd32Dialog(string title) => new()

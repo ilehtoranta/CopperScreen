@@ -9,7 +9,11 @@ namespace CopperScreen;
 
 internal sealed partial class MainWindow
 {
+    private TabControl _storageTabs = null!;
     private StackPanel _hardfileRows = null!;
+    private Button _addHardfile = null!, _createHardfile = null!;
+    private TextBlock _ideNote = null!;
+    private Control _copperStartDiskHelp = null!, _ideHelp = null!;
     private readonly List<Func<CopperScreenHardfileSettings>> _hardfileReaders = [];
     private TextBlock _hardDiskBackupStatus = null!;
 
@@ -31,6 +35,7 @@ internal sealed partial class MainWindow
         };
         tabs.SelectedIndex = 0;
         AutomationProperties.SetName(tabs, "Storage tabs");
+        _storageTabs = tabs;
         return tabs;
     }
 
@@ -54,13 +59,17 @@ internal sealed partial class MainWindow
     private Control CreateHardfileSettings()
     {
         var layout = new StackPanel { Spacing = 10 };
-        layout.Children.Add(SettingsHelp("How does CopperStart attach a hard disk?", "Hard disks attach when the Amiga starts. CopperStart accepts one existing image on unit 0: choose RDB to discover its FFS partitions and boot priorities, or Partition to enter exact geometry. TD64 supports FFS offsets above 4 GiB. Changes require a restart."));
+        layout.Children.Add(_copperStartDiskHelp = SettingsHelp("How does CopperStart attach a hard disk?", "Hard disks attach when the Amiga starts. CopperStart accepts one existing image on unit 0: choose RDB to discover its FFS partitions and boot priorities, or Partition to enter exact geometry. TD64 supports FFS offsets above 4 GiB. Changes require a restart."));
         layout.Children.Add(SettingsNote("Attach an existing image or create a new one. Changes apply when the Amiga restarts."));
+        layout.Children.Add(_ideHelp = SettingsHelp("How do I start an Amiga 600HD?",
+            "Choose Amiga 600 / 600HD and a native Kickstart 2.05 (37.350) ROM. Attach one whole IDE hard disk on unit 0. Use a bootable RDB with no floppy inserted to boot it. Leave write protection enabled unless the guest should change this image."));
+        _ideNote = SettingsNote(string.Empty);
+        layout.Children.Add(_ideNote);
         _hardfileRows = new StackPanel { Spacing = 10 };
         layout.Children.Add(_hardfileRows);
-        layout.Children.Add(CommandGroup(
-            CreatePanelButton("Add existing disk…", async () => await AddExistingHardDiskAsync()),
-            CreatePanelButton("Create disk image…", async () => await CreateHardDiskImageAsync())));
+        _addHardfile = CreatePanelButton("Add existing disk…", async () => await AddExistingHardDiskAsync());
+        _createHardfile = CreatePanelButton("Create disk image…", async () => await CreateHardDiskImageAsync());
+        layout.Children.Add(CommandGroup(_addHardfile, _createHardfile));
         return CreateSettingsGroup("Hard disks", layout);
     }
 
@@ -102,12 +111,20 @@ internal sealed partial class MainWindow
     private void RefreshHardfileSettings()
     {
         if (_hardfileRows is null) return;
+        var ide = _settingsDraft.Chipset.A600;
+        _copperStartDiskHelp.IsVisible = !ide;
+        _ideNote.IsVisible = _ideHelp.IsVisible = ide;
+        _ideNote.Text = _settingsDraft.HardDrives.Count == 0
+            ? "Gayle IDE · Attach one whole disk to start an Amiga 600HD. Native boot requires an IDE-capable ROM and a bootable RDB."
+            : "Gayle IDE · One master on unit 0. Use Browse image to change disks or remove the current disk to attach another.";
+        _addHardfile.IsEnabled = _createHardfile.IsEnabled = !ide || _settingsDraft.HardDrives.Count == 0;
         _hardfileRows.Children.Clear(); _hardfileReaders.Clear();
         foreach (var (settings, index) in _settingsDraft.HardDrives.Select((h, i) => (h, i)))
         {
             var form = CreateSettingsGroupForm();
             var diskOptions = CreateSettingsGroupForm();
             var unit = AddTextSetting(diskOptions, "Unit"); unit.Text = settings.Unit.ToString(CultureInfo.InvariantCulture);
+            unit.IsReadOnly = ide && settings.Unit == 0;
             var path = AddTextSetting(form, "Image path"); path.Text = settings.Path;
             bool? sparseEnabled = settings.SparseStorage;
             var sparseForm = CreateSettingsGroupForm();
@@ -150,7 +167,12 @@ internal sealed partial class MainWindow
             path.TextChanged += (_, _) => { sparseEnabled = null; enableSparse.IsEnabled = RefreshAllocation(); };
             enableSparse.IsEnabled = RefreshAllocation();
             var readOnly = new CheckBox { Content = "Read-only", IsChecked = settings.ReadOnly };
-            path.TextChanged += (_, _) => { if (path.Text != settings.Path) readOnly.IsChecked = true; };
+            // TextChanged is deferred. Protect a replacement even if Start or
+            // autosave reads the controls immediately after a paste.
+            path.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == TextBox.TextProperty) readOnly.IsChecked = true;
+            };
             form.Children.Add(CreatePanelButton("Browse image…", async () =>
             {
                 var owner = _settingsVisible ? (TopLevel)_settingsWindow : this;
@@ -159,8 +181,11 @@ internal sealed partial class MainWindow
                 if (selected.Count == 1) { path.Text = selected[0].TryGetLocalPath(); readOnly.IsChecked = true; }
             }));
             readOnly.IsCheckedChanged += (_, _) => MarkSettingsRestartRequired(); form.Children.Add(readOnly);
-            form.Children.Add(SettingsWriteWarning(readOnly, "Writes directly to this file.", $"Hard disk {settings.Unit} write warning"));
-            var mode = AddComboSetting(diskOptions, "Image layout", ["Auto", "RDB", "Partition"]); mode.SelectedIndex = (int)settings.Mode;
+            form.Children.Add(SettingsWriteWarning(readOnly,
+                "Saves changes to this disk. After a snapshot, keep the .copper-delta file with the image.",
+                $"Hard disk {settings.Unit} write warning"));
+            var mode = AddComboSetting(diskOptions, "Image layout", ide ? ["Auto", "RDB"] : ["Auto", "RDB", "Partition"]);
+            mode.SelectedIndex = ide && settings.Mode == AmigaHardfileMountMode.Partition ? -1 : (int)settings.Mode;
             var layoutHint = SettingsNote(string.Empty);
             diskOptions.Children.Add(layoutHint);
             var createSizeBytes = settings.CreateSizeBytes;
@@ -204,6 +229,9 @@ internal sealed partial class MainWindow
             {
                 layoutHint.Text = (AmigaHardfileMountMode)mode.SelectedIndex switch
                 {
+                    AmigaHardfileMountMode.Auto when ide => "Expose the entire disk through Gayle IDE. The guest driver reads its partition table.",
+                    AmigaHardfileMountMode.RigidDiskBlock when ide => "Require a valid RDB before attaching the disk. Kickstart reads the partitions through Gayle IDE.",
+                    _ when ide => "Choose Auto or RDB. An Amiga 600HD requires a whole disk on unit 0.",
                     AmigaHardfileMountMode.Auto when _settingsDraft.KickstartSource == CopperScreenKickstartSource.CopperStart =>
                         "CopperStart requires an explicit layout. Choose RDB to read the image’s partition table, or Partition to enter the geometry yourself.",
                     AmigaHardfileMountMode.Auto => "Auto reads the image’s partition table if it finds an RDB. Otherwise it mounts the image as one partition.",
@@ -213,7 +241,7 @@ internal sealed partial class MainWindow
                 };
                 AutomationProperties.SetHelpText(mode, layoutHint.Text);
                 var rdb = mode.SelectedIndex == (int)AmigaHardfileMountMode.RigidDiskBlock;
-                partitionForm.IsVisible = !rdb;
+                partitionForm.IsVisible = !ide && !rdb;
                 if (rdb) createSizeBytes = 0;
                 creationNote.IsVisible = createSizeBytes > 0;
             }
@@ -246,8 +274,12 @@ internal sealed partial class MainWindow
                 if (string.IsNullOrWhiteSpace(path.Text)) throw new InvalidOperationException($"Choose a backing file for hard disk unit {number}.");
                 var bytes = createSizeBytes;
                 if (bytes < 0 || bytes % 512 != 0) throw new InvalidOperationException("Hard disk creation size must be a nonnegative multiple of 512 bytes.");
+                if (ide && mode.SelectedIndex < 0)
+                    throw new InvalidOperationException("Choose Auto or RDB for a whole Amiga 600HD disk.");
                 if (mode.SelectedIndex == (int)AmigaHardfileMountMode.RigidDiskBlock)
                     return new(number, path.Text.Trim(), readOnly.IsChecked == true, 0, AmigaHardfileMountMode.RigidDiskBlock, SparseStorage: sparseEnabled);
+                if (ide) return new(number, path.Text.Trim(), readOnly.IsChecked == true, bytes, AmigaHardfileMountMode.Auto,
+                    SparseStorage: sparseEnabled ?? (bytes > 0 && !File.Exists(CopperScreenStartupOptions.ResolveOptionalPath(path.Text, AppContext.BaseDirectory))));
                 var metadata = new AmigaHardfilePartitionMetadata(); var any = false;
                 foreach (var property in properties)
                 {

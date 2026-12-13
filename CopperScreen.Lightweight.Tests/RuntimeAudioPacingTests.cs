@@ -42,6 +42,50 @@ public sealed class RuntimeAudioPacingTests
     }
 
     [Fact]
+    public void AdaptiveCpuClockRebasesTheShortRampOnTheReceivingCore()
+    {
+        var clock = new CopperScreenAdaptiveCpuClock();
+        Assert.Null(clock.ObserveField(0.55, false, false, true, new M68kJitStatistics(1, 900, 100, 0)));
+        using var buffer = new MemoryStream();
+        clock.Capture().Write(new BinaryWriter(buffer));
+        buffer.Position = 0;
+        var state = CopperScreenAdaptiveCpuClock.Checkpoint.Read(new BinaryReader(buffer), 8, hasProgress: true);
+        var restored = new CopperScreenAdaptiveCpuClock();
+        restored.Restore(state, new M68kJitStatistics(1, 3, 110, 0));
+        Assert.Equal(10, restored.ObserveField(0.55, false, false, true, new M68kJitStatistics(1, 93, 120, 0)));
+    }
+
+    [Fact]
+    public void AdaptiveCpuClockAcceptsOlderCheckpointsWithoutProgress()
+    {
+        using var buffer = new MemoryStream([10, 0, 0, 0, 42]);
+        var state = CopperScreenAdaptiveCpuClock.Checkpoint.Read(new BinaryReader(buffer), 10, hasProgress: false);
+        Assert.Equal(new CopperScreenAdaptiveCpuClock.Checkpoint(10, 0, 0, false), state);
+        Assert.Equal(42, buffer.ReadByte());
+    }
+
+    [Theory]
+    [InlineData(0, 1, 0, 0)]
+    [InlineData(1, 1, 0, 0)]
+    [InlineData(16385, 1, 0, 0)]
+    [InlineData(8, 4, 0, 0)]
+    [InlineData(8, 2, 2, 0)]
+    [InlineData(8, 0, 1, 0)]
+    [InlineData(8, 0, 0, 2)]
+    public void AdaptiveCpuClockRejectsInvalidCheckpoints(int multiplier, byte headroom, byte compiled, byte expired)
+    {
+        using var buffer = new MemoryStream();
+        using var writer = new BinaryWriter(buffer);
+        writer.Write(multiplier);
+        writer.Write(headroom);
+        writer.Write(compiled);
+        writer.Write(expired);
+        buffer.Position = 0;
+        Assert.Throws<InvalidDataException>(() =>
+            CopperScreenAdaptiveCpuClock.Checkpoint.Read(new BinaryReader(buffer), multiplier, hasProgress: true));
+    }
+
+    [Fact]
     public void AdaptiveCpuClockDropsCompiledHeadroomOnAnOverBudgetField()
     {
         var clock = new CopperScreenAdaptiveCpuClock();
@@ -325,6 +369,91 @@ public sealed class RuntimeAudioPacingTests
         runtime.Stop();
         Assert.Null(runtime.CurrentState.FaultMessage);
     }
+    [Fact]
+    public async Task PausedStartRecordsEveryGuestFieldAcrossAnAudioRefillAndPresentationDrops()
+    {
+        var directory = Directory.CreateTempSubdirectory("record-refill-");
+        try
+        {
+            using var sink = new ControlledSink();
+            var session = new ControlledSession(50);
+            using var runtime = CopperScreenRuntime.CreateForTests(session, sink);
+            runtime.Start(paused: true);
+            var timeout = TimeSpan.FromSeconds(10);
+            var path = Path.Combine(directory.FullName, "full.mkv");
+            Assert.False((await runtime.StartRecordingAsync(path + ".avi").WaitAsync(timeout)).Success);
+            Assert.False(runtime.Recording);
+            Assert.True((await runtime.StartRecordingAsync(path).WaitAsync(timeout)).Success);
+            Assert.True((await runtime.TogglePausedAsync().WaitAsync(timeout)).Success);
+            Assert.True(sink.Full.Wait(timeout));
+            Assert.True((await runtime.TogglePausedAsync().WaitAsync(timeout)).State.IsPaused);
+            Assert.Equal(Reserve, session.Fields);
+            Assert.True(runtime.Recording);
+            var result = await runtime.StopRecordingAsync().WaitAsync(timeout);
+            Assert.True(result.Success, result.Message);
+            Assert.False(runtime.Recording);
+            Assert.True(runtime.CurrentState.PresentationQueueDepth < Reserve);
+            CheckAllPictures(await File.ReadAllBytesAsync(path));
+            Assert.True((await runtime.SaveScreenshotAsync(Path.ChangeExtension(path, ".png")).WaitAsync(timeout)).Success);
+            Assert.Null(runtime.CurrentState.FaultMessage);
+        }
+        finally { directory.Delete(recursive: true); }
+
+        static void CheckAllPictures(ReadOnlySpan<byte> movie)
+        {
+            // Presentation retains only two fields. Match all ten complete PNGs in order.
+            using var picture = new MemoryStream();
+            for (var field = 1; field <= Reserve; field++)
+            {
+                CopperScreenPng.Encode(picture, [field], 1, 1);
+                var png = picture.GetBuffer().AsSpan(0, (int)picture.Length);
+                var index = movie.IndexOf(png);
+                Assert.True(index >= 0, $"Lost guest field {field}");
+                movie = movie[(index + png.Length)..];
+            }
+            Assert.Equal(-1, movie.IndexOf("IHDR"u8));
+        }
+    }
+
+    [Fact]
+    public async Task EncoderFailureReportsOnceAndLeavesSessionUsable()
+    {
+        var directory = Directory.CreateTempSubdirectory("record-failure-");
+        try
+        {
+            using var sink = new ControlledSink();
+            // The muxer discovers an unsupported clock when encoding its first picture.
+            using var runtime = CopperScreenRuntime.CreateForTests(new ControlledSession(0), sink);
+            var timeout = TimeSpan.FromSeconds(10);
+            var reported = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var count = 0;
+            runtime.RecordingFailed += (source, message) =>
+            {
+                if (source != runtime) return;
+                Interlocked.Increment(ref count);
+                reported.TrySetResult(message);
+            };
+            runtime.Start(paused: true);
+            var path = Path.Combine(directory.FullName, "failed.mkv");
+            Assert.True((await runtime.StartRecordingAsync(path).WaitAsync(timeout)).Success);
+            Assert.True((await runtime.TogglePausedAsync().WaitAsync(timeout)).Success);
+            Assert.True(sink.Full.Wait(timeout));
+            Assert.True((await runtime.TogglePausedAsync().WaitAsync(timeout)).State.IsPaused);
+            var reason = await reported.Task.WaitAsync(timeout);
+            Assert.Contains("Video capture failed", reason);
+            Assert.False(runtime.Recording);
+            var stopped = await runtime.StopRecordingAsync().WaitAsync(timeout);
+            Assert.False(stopped.Success);
+            Assert.Equal(reason, stopped.Message);
+            Assert.Equal("No recording is active.", (await runtime.StopRecordingAsync().WaitAsync(timeout)).Message);
+            Assert.False(File.Exists(path));
+            Assert.True((await runtime.SaveScreenshotAsync(Path.ChangeExtension(path, ".png")).WaitAsync(timeout)).Success);
+            Assert.Null(runtime.CurrentState.FaultMessage);
+            Assert.Equal(1, count);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
     private sealed class ControlledSink : ICopperScreenAudioOutput
     {
         private readonly MiniaudioSampleQueue _queue = new(4, Reserve);

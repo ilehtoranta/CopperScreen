@@ -25,6 +25,11 @@ internal static class CopperScreenLhaArchive
         var files = new List<string>();
         var filePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var directories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // Examine sees these dates on GAME0:. Re-extracting the same archive
+        // into a new temporary directory must not change its guest identity.
+        var directoryDates = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        var epoch = new DateTime(1978, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var latest = epoch;
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var buffer = new byte[65536];
         long total = 0;
@@ -74,7 +79,13 @@ internal static class CopperScreenLhaArchive
                     }
                 }
             }
-            if (directory) continue;
+            var modified = entry.Date.Year < 1978 ? epoch : entry.Date.ToUniversalTime();
+            if (modified > latest) latest = modified;
+            if (directory)
+            {
+                directoryDates[target] = modified;
+                continue;
+            }
             if (directories.ContainsKey(target) || !filePaths.Add(target))
                 throw new InvalidDataException("The LhA archive has conflicting paths.");
             var size = entry.UnpackedSize;
@@ -82,19 +93,27 @@ internal static class CopperScreenLhaArchive
                 throw new InvalidDataException("The unpacked LhA archive exceeds 1 GiB or has an invalid file size.");
             total += size;
             using var input = new LhaEntryStream(source, entry, options);
-            using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            long written = 0;
-            int read;
-            while ((read = input.Read(buffer, 0, buffer.Length)) != 0)
+            using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                cancellation.ThrowIfCancellationRequested();
-                if (read > size - written) throw new InvalidDataException("An LhA entry exceeds its declared size.");
-                output.Write(buffer, 0, read);
-                written += read;
+                long written = 0;
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) != 0)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    if (read > size - written) throw new InvalidDataException("An LhA entry exceeds its declared size.");
+                    output.Write(buffer, 0, read);
+                    written += read;
+                }
+                if (written != size) throw new InvalidDataException("An LhA entry is truncated.");
             }
-            if (written != size) throw new InvalidDataException("An LhA entry is truncated.");
+            File.SetLastWriteTimeUtc(target, modified);
             files.Add(target);
         }
+        // Implicit parent drawers have no header date. Set them last, after
+        // all their children have been created.
+        foreach (var directory in directories.Values)
+            Directory.SetLastWriteTimeUtc(directory, directoryDates.GetValueOrDefault(directory, latest));
+        Directory.SetLastWriteTimeUtc(destination, latest);
         return files;
     }
 
