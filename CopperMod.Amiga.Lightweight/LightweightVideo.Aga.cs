@@ -7,6 +7,7 @@ internal sealed partial class LightweightVideo
 {
     private const int AgaReloadPhase = 3;
     private readonly bool _aga;
+    private readonly int _agaOutputSampleShift;
     private readonly int[] _agaPalette = new int[256];
     private readonly ushort[] _agaHigh = new ushort[256], _agaLow = new ushort[256];
     private readonly ulong[] _agaData = new ulong[8], _agaIntermediate = new ulong[8], _agaShift = new ulong[8];
@@ -145,11 +146,16 @@ internal sealed partial class LightweightVideo
         var dual = (_effectiveBplcon0 & 0x400) != 0;
         var ham = (_effectiveBplcon0 & 0x800) != 0 && _effectivePlaneCount is >= 1 and <= 4 or 6 or 8;
         var start = (line * _ecsLineClocks * 2 + x) * _outputScale;
-        var divisor = 4 / _outputScale;
+        var sampleShift = _agaOutputSampleShift;
+        var sampleMask = (1 << sampleShift) - 1;
         var spriteEnabled = IsSpriteOutputEnabled(line);
         // BRDSPRT bypasses both the display window and the first BPL1DAT gate.
         var borderSprites = enabled && (_ecsBplcon3 & 0x22) == 2;
-        if (x == 0 && (borderSprites || spriteEnabled && InEcsWindow(line, 0)))
+        var lowX = x;
+        var inside = InEcsWindow(line, lowX);
+        var externalBlank = enabled && (_ecsBplcon3 & 1) != 0 && _externalBlank;
+        var rasterBlank = externalBlank || machine.IsRasterBlanked<AgaExecutionPath>(line, lowX);
+        if (x == 0 && (borderSprites || spriteEnabled && inside))
             machine.BeginAgaSpriteRasterLine(line);
         var borderBlank = enabled && (_ecsBplcon3 & 0x20) != 0;
         // Lisa's border blank signal leads the display-window comparators by one 35 ns sample.
@@ -166,8 +172,14 @@ internal sealed partial class LightweightVideo
         var placement = 4;
         for (var sample = 0; sample < 8; sample++)
         {
-            var lowX = x + sample / 4;
-            var inside = InEcsWindow(line, lowX);
+            // Window and blanking compare low-resolution coordinates. The
+            // shifters and sprite comparators still run at each 35 ns sample.
+            if (sample == 4)
+            {
+                lowX++;
+                inside = InEcsWindow(line, lowX);
+                rasterBlank = externalBlank || machine.IsRasterBlanked<AgaExecutionPath>(line, lowX);
+            }
             var sampleX = x * 4 + sample;
             // The preceding fetch can still match its scroll comparator in
             // the first three samples. BPL1DAT replaces the data and its
@@ -203,9 +215,9 @@ internal sealed partial class LightweightVideo
                 if (zdClock) color |= unchecked((int)0xFF000000);
                 else if (inside && (code & planeKey) != 0) color &= 0xFFFFFF;
             }
-            if (machine.IsRasterBlanked<AgaExecutionPath>(line, lowX) || enabled && (_ecsBplcon3 & 1) != 0 && _externalBlank)
+            if (rasterBlank)
                 color = unchecked((int)0xFF000000);
-            if (sample % divisor == 0) _rendering[start + sample / divisor] = color;
+            if ((sample & sampleMask) == 0) _rendering[start + (sample >> sampleShift)] = color;
         }
     }
 

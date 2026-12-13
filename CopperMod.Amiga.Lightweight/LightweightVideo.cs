@@ -92,6 +92,7 @@ internal sealed partial class LightweightVideo
                 nameof(configuration));
         }
         _outputScale = configuration.FramebufferWidth / PalRasterWidth;
+        _agaOutputSampleShift = _outputScale switch { 4 => 0, 2 => 1, _ => 2 };
         var initialPixels = _initialEcsLineClocks * 2 * _outputScale * _initialEcsHeight;
         _bufferA = new int[initialPixels];
         _bufferB = new int[initialPixels];
