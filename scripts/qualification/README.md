@@ -5,6 +5,24 @@ guide](../../PLAYING.md). The [native replay log](REPLAYS.md) records
 the exact editions, checksums, controls, hardware probes, fixes and
 remaining questions for the four regression titles and Cannon Fodder.
 
+## Copper68k 1.5.36 release check
+
+Current builds restore [Copper68k 1.5.36](https://www.nuget.org/packages/Copper68k/1.5.36)
+from NuGet. Only the filesystem service needs local staging. A fresh restore
+verified the NuGet repository signature and [tagged source](https://github.com/ilehtoranta/Copper68k/commit/dff4edabf8bea0584734381b2cfdb1cd10975c24).
+All ten package entries matched the [validated artifact](https://github.com/ilehtoranta/Copper68k/actions/runs/49154186572)
+before signing. The 17 lock files changed only for Copper68k.
+
+On Windows x64, the Release build passed without warnings and all nine
+affected probe projects built. The default suites passed 522 desktop,
+474 host, 186 disk and 2,165 engine tests. The corresponding skips were
+42, 60, 0 and 9. There were no failures. The separate Copper68k run
+passed 7,508 tests and skipped 109.
+
+The public package also passed all 11 CPU and JIT checkpoint comparisons
+and the [five startup picture checks](REPLAYS.md#check-startup).
+The broader media results below describe the earlier development candidate.
+
 ## Reference and packages
 
 The reference was [fc7e5c1](https://github.com/ilehtoranta/CopperScreen/tree/fc7e5c161b9bb52a64df1fe93717c346b093f0a2)
@@ -50,7 +68,7 @@ and the checked-in NuGet locks.
 
 Use a working copy under `D:\Codex` on this Windows host. Set TEMP and
 TMP before running the build. Keep engine diagnostics in their own output
-tree. Run from the checkout after staging the two packages.
+tree. Run from the checkout after staging the filesystem service.
 
 ```powershell
 $work = Join-Path 'D:\Codex' ('CopperScreen-' + [guid]::NewGuid().ToString('N'))

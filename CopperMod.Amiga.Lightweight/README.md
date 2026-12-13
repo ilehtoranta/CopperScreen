@@ -4,8 +4,7 @@ Source and development now belong to the CopperScreen repository. The desktop
 app and headless runner build this project directly; Copper68k remains a shared
 external package. The original package ID and namespace are retained for compatibility.
 
-The current CPU pin is the standalone Copper68k development package
-`1.5.36-dev.6`. [Stage it locally](../README.md#build-and-run) before restoring.
+The current CPU pin is [Copper68k 1.5.36](https://www.nuget.org/packages/Copper68k/1.5.36).
 See [CPU support and validation](../scripts/qualification/README.md#states-and-storage). Existing published
 versions are unchanged. A1200 integration evidence is retained in
 [AGA implementation and package verification](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/AGA_INITIAL_2026-10-01.md).
@@ -76,9 +75,8 @@ motherboard clocks per iteration, matching WinUAE 6.1.0. Some loops with NOPs
 between reads still differ. An odd CIA-B word write of `$DEF0` stores `$F0`
 here and `$FF` in WinUAE. Physical readback is unverified.
 
-The [Copper68k development package](../README.md#build-and-run) adds
-CPU checkpoints and a side-effect-free disassembler to the published
-[1.5.35 core](https://www.nuget.org/packages/Copper68k/1.5.35). The core
+Copper68k 1.5.36 adds CPU checkpoints and a side-effect-free disassembler.
+The core
 counts the blocking operand read within cached EC020 indirect and
 postincrement CMP.W and MOVE.W timings. The CD32 bridge uses 32-bit port
 timing in the empty expansion window and the gap below Kickstart.

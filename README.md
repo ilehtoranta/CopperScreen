@@ -47,21 +47,15 @@ See the [qualification record](scripts/qualification/README.md) for the machines
 
 ## Build and run
 
-Use the .NET 10 SDK and PowerShell 7.3 or later. This development checkout uses
-the [standalone Copper68k](https://github.com/ilehtoranta/Copper68k) candidate
-`1.5.36-dev.6` for instruction inspection and save states. The package is
-unpublished. On a fresh machine, obtain the matching candidate or run
-`./scripts/pack-development.ps1 -OutputDirectory <new-directory>` in the
-Copper68k source checkout with the checkpoint and debugger changes using SDK
-11.0.100. Keep the CPU source and builds separate from CopperScreen.
-Clean CI workers also need that exact package staged before restore.
+Use the .NET 10 SDK and PowerShell 7.3 or later. NuGet restores the pinned
+[Copper68k 1.5.36](https://www.nuget.org/packages/Copper68k/1.5.36) package
+for CPU emulation, instruction inspection and save states.
 
-Stage both development packages once. The scripts verify the hashes before
-adding packages to the local feeds under `artifacts/`. For an offline copy of
-the filesystem package, pass its path to `stage-filesystem-service.ps1 -PackagePath`.
+Stage the filesystem service once. The script verifies its hash before
+adding it to the local feed. For an offline copy, pass the package path
+with `-PackagePath`.
 
 ```powershell
-./scripts/prepare-cpu-service.ps1 -PackagePath "path/to/Copper68k.1.5.36-dev.6.nupkg"
 ./scripts/stage-filesystem-service.ps1
 ```
 
@@ -123,7 +117,7 @@ Store packages have their own [MSIX build](scripts/package-msix.ps1) and
 - [Lightweight Amiga engine](CopperMod.Amiga.Lightweight/README.md)
 - [CopperDisk image library](CopperDisk/README.md)
 - [Headless runner](CopperMod.Amiga.Lightweight.Runner/) and [validation workloads](scripts/qualification/README.md)
-- [Copper68k standalone CPU emulation library](https://github.com/ilehtoranta/Copper68k) uses the pinned development package `1.5.36-dev.6`.
+- [Copper68k standalone CPU emulation library](https://github.com/ilehtoranta/Copper68k) uses the pinned package `1.5.36`.
 
 ## License
 
