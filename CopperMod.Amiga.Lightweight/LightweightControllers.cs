@@ -2,7 +2,7 @@ namespace CopperMod.Amiga.Lightweight;
 
 // Host deltas are accepted counter transitions at SubmitInput's current cycle.
 // Analog pots and sub-CCK quadrature transitions are not modeled here.
-internal struct LightweightControllers
+internal partial struct LightweightControllers
 {
     private byte _mouseX, _mouseY;
     private ushort _joy1Upper;

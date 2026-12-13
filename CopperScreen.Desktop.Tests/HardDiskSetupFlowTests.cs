@@ -5,8 +5,186 @@ using CopperScreen;
 
 namespace CopperScreen.Tests;
 
+public sealed class A600GuestDiskFactAttribute : FactAttribute
+{
+    public A600GuestDiskFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("COPPERSCREEN_KICKSTART205_ROM")) ||
+            string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("COPPERSCREEN_A600_IDE_PROOF")))
+            Skip = "Supply COPPERSCREEN_KICKSTART205_ROM and COPPERSCREEN_A600_IDE_PROOF for the A600HD desktop boot.";
+    }
+}
+
 public sealed partial class LaunchWorkflowTests
 {
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(6)]
+    public void Amiga600DoesNotInheritAnIncompatibleGuestRomOrItsWorkspace(int choice)
+    {
+        var source = CopperScreenLaunchWorkflow.SelectStartChoice(new(), choice);
+        source.KickstartRomPath = "firmware.rom";
+        source.DriveDiskPaths[0] = "workspace.adf";
+        source.DriveWriteProtected[0] = false;
+        source.HardDrives.Add(new(0, "workspace.hdf", false, 0, AmigaHardfileMountMode.RigidDiskBlock));
+        var selected = CopperScreenLaunchWorkflow.SelectStartChoice(source, 9);
+        Assert.True(selected.Chipset.A600);
+        Assert.Equal(CopperScreenKickstartSource.KickstartRom, selected.KickstartSource);
+        Assert.Equal(KickstartVersion.Kickstart20, selected.RomVersion);
+        Assert.Null(selected.KickstartRomPath);
+        Assert.Empty(selected.HardDrives);
+        Assert.All(selected.DriveDiskPaths, Assert.Null);
+        Assert.All(selected.DriveWriteProtected, value => Assert.True(value));
+        Assert.Single(source.HardDrives);
+        Assert.Equal("workspace.adf", source.DriveDiskPaths[0]);
+    }
+
+    [A600GuestDiskFact]
+    public Task A600HdDesktopRestartsTheSavedIdeMasterAndVerifiesGuestWrites() => UiAsync(async () =>
+    {
+        var path = Path.Combine(_root, "guest.hdf");
+        File.Copy(Path.Combine(Environment.GetEnvironmentVariable("COPPERSCREEN_A600_IDE_PROOF")!, "boot.hdf"), path);
+        var rom = Environment.GetEnvironmentVariable("COPPERSCREEN_KICKSTART205_ROM");
+        foreach (var restart in new[] { false, true })
+        {
+            var recent = new CopperScreenRecentSession(_root);
+            var window = new MainWindow([], recent);
+            window.Show();
+            try
+            {
+                if (!restart)
+                {
+                    LaunchSelection.Select(window, 9);
+                    var draft = MenuDraft(window);
+                    draft.KickstartRomPath = rom;
+                    draft.HardDrives.Add(new(0, path, false, 0, AmigaHardfileMountMode.RigidDiskBlock));
+                    SetMenuDraft(window, draft);
+                }
+                var launch = MenuDraft(window);
+                Assert.True(launch.Chipset.A600);
+                Assert.Equal(rom, launch.KickstartRomPath);
+                Assert.All(launch.DriveDiskPaths, Assert.Null);
+                var master = Assert.Single(launch.HardDrives);
+                Assert.Equal(0, master.Unit);
+                Assert.Equal(path, master.Path);
+                Assert.False(master.ReadOnly);
+                Assert.Equal(AmigaHardfileMountMode.RigidDiskBlock, master.Mode);
+                var start = Button(window, "Start Amiga");
+                Assert.True(start.IsEnabled);
+                Assert.Equal("IDE 0 · Writable · guest.hdf", Named<TextBlock>(window, "A600 IDE master").Text);
+                if (restart) Capture(window, "a600hd-restart");
+                Click(start);
+                CopperScreenRuntime? Runtime() =>
+                    (CopperScreenRuntime?)typeof(MainWindow).GetField("_runtime", GameInstance)!.GetValue(window);
+                await Until(() => Runtime()?.CurrentState.FrameNumber > 1);
+                var runtime = Runtime()!;
+                if (!restart)
+                {
+                    var save = await runtime.SaveSlotAsync(runtime.StateDirectory(recent.DataDirectory)!, 0);
+                    Assert.True(save.Success, save.Message);
+                }
+                await Until(() => runtime.CurrentState.FrameNumber >= (restart ? 750 : 600));
+                Click(Named<Button>(window, "Stop"));
+                await Until(() => Runtime() == null && Button(window, "Start Amiga").IsEnabled);
+            }
+            finally { window.Close(); }
+            Assert.True(File.Exists(path + ".copper-delta"));
+            using var disk = CopperDisk.FileSystem.DiskImageSession.Open(path);
+            var volume = Assert.Single(disk.Volumes);
+            volume.Mount();
+            var entries = volume.ReadDirectory(volume.Root);
+            Assert.Contains(entries, e => e.Name == "proof.bin");
+            if (!restart) Assert.DoesNotContain(entries, e => e.Name == "verified.txt");
+            else
+            {
+                using var buffer = new MemoryStream();
+                volume.CopyFileTo(Assert.Single(entries, e => e.Name == "verified.txt"), buffer);
+                Assert.Equal("Second boot compared 1200 bytes through dos.library.\n"u8.ToArray(), buffer.ToArray());
+            }
+        }
+    });
+
+    [CopperStartFact]
+    public Task SwitchingThroughCopperOsRestoresA600IdeAndRomWithoutConnectingTheSystemDisk() => Ui(() =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            LaunchSelection.Select(window, 3);
+            var prior = MenuDraft(window);
+            var system = Assert.Single(prior.HardDrives);
+            Assert.Equal(CopperScreenKickstartSource.CopperStart, prior.KickstartSource);
+            var models = Named<ComboBox>(window, "Amiga model");
+            models.SelectedIndex = 4;
+            var selected = MenuDraft(window);
+            Assert.Equal(CopperScreenKickstartSource.KickstartRom, selected.KickstartSource);
+            Assert.True(selected.Chipset.A600);
+            Assert.Empty(selected.HardDrives);
+            Assert.Null(selected.KickstartRomPath);
+            var rom = DefaultRomFixture(1, "a600-ide");
+            var bytes = File.ReadAllBytes(rom);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(14), 350);
+            "scsi.device"u8.CopyTo(bytes.AsSpan(128));
+            File.WriteAllBytes(rom, bytes);
+            var disk = Path.Combine(_root, "a600-ide.hdf");
+            File.WriteAllBytes(disk, new byte[1024 * 1024]);
+            selected.KickstartRomPath = rom;
+            selected.HardDrives.Add(new(0, disk, true, 0));
+            SetMenuDraft(window, selected);
+            LaunchSelection.Select(window, 3);
+            Assert.Equal(system.Path, Assert.Single(MenuDraft(window).HardDrives).Path);
+            models.SelectedIndex = 4;
+            var returned = MenuDraft(window);
+            Assert.Equal(rom, returned.KickstartRomPath);
+            Assert.Equal(disk, Assert.Single(returned.HardDrives).Path);
+            Assert.Equal("IDE 0 · Read-only · a600-ide.hdf", Named<TextBlock>(window, "A600 IDE master").Text);
+            Assert.True(Button(window, "Start Amiga").IsEnabled);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task A600StorageOffersOneWholeIdeMasterAndKeepsTheReplacementProtected() => Ui(() =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            LaunchSelection.Select(window, 9);
+            var draft = MenuDraft(window);
+            Assert.Contains("No IDE disk", Named<TextBlock>(window, "A600 IDE master").Text);
+            var path = Path.Combine(_root, "disk.hdf");
+            File.WriteAllBytes(path, new byte[1024 * 1024]);
+            draft.HardDrives.Add(new(0, path, false, 0));
+            SetMenuDraft(window, draft);
+            Assert.Equal("IDE 0 · Writable · disk.hdf", Named<TextBlock>(window, "A600 IDE master").Text);
+            Click(Button(window, "IDE disk…"));
+            var owner = SettingsField<Window>(window, "_settingsWindow");
+            Assert.Equal(1, SettingsNamed<TabControl>(owner, "Storage tabs").SelectedIndex);
+            owner.UpdateLayout();
+            Button Find(string caption) => owner.GetLogicalDescendants().OfType<Button>().Distinct().Single(b => Equals(b.Content, caption));
+            var layout = SettingsNamed<ComboBox>(owner, "Image layout");
+            Assert.Equal(new[] { "Auto", "RDB" }, layout.Items.Cast<string>());
+            Assert.Equal("0", SettingsNamed<TextBox>(owner, "Unit").Text);
+            Assert.True(SettingsNamed<TextBox>(owner, "Unit").IsReadOnly);
+            Assert.False(Find("Add existing disk…").IsEnabled);
+            Assert.False(Find("Create disk image…").IsEnabled);
+            Assert.Contains(owner.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Gayle IDE") == true);
+            Capture(owner, "a600-ide");
+            SettingsNamed<TextBox>(owner, "Image path").Text = path + ".replacement";
+            var replacement = Assert.Single(MenuDraft(window).HardDrives);
+            Assert.Equal(path + ".replacement", replacement.Path);
+            Assert.True(replacement.ReadOnly);
+            Assert.False(SettingsNamed<TextBlock>(owner, "Hard disk 0 write warning").IsVisible);
+            Click(Find("Remove hard disk"));
+            Assert.True(Find("Add existing disk…").IsEnabled);
+            Assert.True(Find("Create disk image…").IsEnabled);
+        }
+        finally { window.Close(); }
+    });
+
     [Theory]
     [InlineData(false, false)] [InlineData(true, false)]
     [InlineData(false, true)] [InlineData(true, true)]

@@ -115,14 +115,14 @@ internal sealed class CopperScreenFrameLease : IDisposable
 	}
 }
 
-internal sealed class CopperScreenRuntime : IDisposable
+internal sealed partial class CopperScreenRuntime : IDisposable
 {
 	private readonly int _audioSampleRate;
 	private const int AudioChannels = 2;
 	// A retained WASAPI catch-up burst exhausted eight blocks by 2,926 stereo
 	// values while guest work stayed short. Ten blocks cover that measured demand
 	// without dropping PCM; this adds about 40 ms at the qualified PAL field rate.
-	private const int AudioOutputBufferCount = 10;
+	internal const int AudioOutputBufferCount = 10;
 	private const int TargetQueuedAudioBuffers = AudioOutputBufferCount;
 	private const int CriticalQueuedAudioBuffers = 2;
 	private const int MaxFramesPerTick = 5;
@@ -246,8 +246,8 @@ internal sealed class CopperScreenRuntime : IDisposable
 		=> Create(CopperScreenSession.Create(startupOptions, previous?._emulator));
 
     internal static CopperScreenRuntime CreateCd32(CopperScreenCd32Launch launch, CopperScreenInputOptions input,
-        string baseDirectory, string nvramPath)
-        => Create(new CopperScreenLightweightSession(launch, input, baseDirectory, nvramPath));
+        string baseDirectory, string nvramPath, string? gameSource = null)
+        => Create(new CopperScreenLightweightSession(launch, input, baseDirectory, nvramPath, gameSource));
 
     internal bool IsCd32 => _emulator is CopperScreenLightweightSession { IsCd32: true };
 
@@ -528,6 +528,9 @@ internal sealed class CopperScreenRuntime : IDisposable
 	public void SetMouseButtons(bool primaryFirePressed, bool secondFirePressed)
 		=> Post(emulator => emulator.SetMouseButtons(primaryFirePressed, secondFirePressed));
 
+	internal void SetJoystickActions(int port, CopperScreenJoystickActions actions)
+		=> Post(emulator => emulator.SetJoystickActions(port, actions));
+
 	public void SetJoystickPort(bool up, bool down, bool left, bool right, bool primaryFirePressed, bool secondFirePressed)
 		=> Post(emulator => emulator.SetJoystickPort(up, down, left, right, primaryFirePressed, secondFirePressed));
 
@@ -690,7 +693,7 @@ internal sealed class CopperScreenRuntime : IDisposable
         { return new CopperScreenCommandResult(false, ex.Message, CaptureState(0, _audio?.QueuedBufferCount ?? 0)); }
     });
 
-	public Task<CopperScreenCommandResult> SaveAdfAsync(int driveIndex, string path, bool overwriteExisting = false)
+	public Task<CopperScreenCommandResult> SaveAdfAsync(int driveIndex, string path, bool overwriteExisting = false, string? stateDirectory = null)
 		=> EnqueueAsync(emulator =>
 		{
 			try
@@ -700,6 +703,8 @@ internal sealed class CopperScreenRuntime : IDisposable
                 {
                     if (driveIndex != 0 || emulator is not CopperScreenLightweightSession owner || !owner.OwnsWorkspacePath(destination))
                         throw new IOException("Export to a new ADF file rather than overwriting another CopperOS workspace.");
+                    if (owner.IsRestoredSlot)
+                        throw new IOException("An earlier slot is running. Export a copy or save to a slot to keep the live workspace intact.");
                     emulator.SavePersistentStorage();
                     return new CopperScreenCommandResult(true, "Saved CopperOS workspace", CaptureState(0, _audio?.QueuedBufferCount ?? 0));
                 }
@@ -716,7 +721,9 @@ internal sealed class CopperScreenRuntime : IDisposable
                 if (workspaceExport && emulator is CopperScreenLightweightSession ownerSession && ownerSession.IsInsideWorkspace(destination))
                     throw new IOException("Export outside the managed workspace folder so checkpoints and backups remain protected.");
 				var bytes = emulator.ExportFloppyImage(driveIndex);
-                CopperScreenAtomicFile.Write(destination, bytes, overwriteExisting);
+                if (emulator is CopperScreenLightweightSession saver)
+                    saver.ExportDisk(driveIndex, destination, bytes, overwriteExisting, stateDirectory);
+                else CopperScreenAtomicFile.Write(destination, bytes, overwriteExisting);
 				emulator.MarkAdfSaved(driveIndex);
 				emulator.SetStatusText($"Saved DF{driveIndex}: {destination}");
 				return new CopperScreenCommandResult(true, emulator.StatusText, CaptureState(0, _audio?.QueuedBufferCount ?? 0));
@@ -761,6 +768,8 @@ internal sealed class CopperScreenRuntime : IDisposable
 			_wake.Set();
 		}
 		_thread?.Join();
+		(_recording?.FinishAsync() ?? _closingRecording)?.GetAwaiter().GetResult();
+		_recording = null;
 		while (_commands.TryDequeue(out var command))
 			command.Completion?.TrySetResult(StoppedCommandResult());
 		try { _emulator.Dispose(); }
@@ -997,6 +1006,15 @@ internal sealed class CopperScreenRuntime : IDisposable
 			try
 			{
 				_emulator.RenderNextFrame(presentationFramebuffer);
+                if (_emulator.IsPaused)
+                {
+                    if (_recording != null && _emulator is CopperScreenLightweightSession stopped)
+                        RecordDebuggerField(stopped);
+                    _audio?.SetPaused(true);
+                    PublishCurrentFrame(0, _audio?.QueuedBufferCount ?? 0, replaceQueuedFrames: true);
+                    _pausedStatePublished = true;
+                    return;
+                }
 #if COPPERSCREEN_INSTALLED_TESTS
                 guestDone = Stopwatch.GetTimestamp();
 #endif
@@ -1011,6 +1029,9 @@ internal sealed class CopperScreenRuntime : IDisposable
 					HostClipboardImageChanged?.Invoke(clipboardImage);
 				var audioStartTimestamp = Stopwatch.GetTimestamp();
 				audioFrames = _emulator.RenderAudio(_audioBuffer, _audioSampleRate, AudioChannels);
+				if (_recording != null)
+					_recording.Submit(reservedBufferIndex >= 0 ? _frameBuffers[reservedBufferIndex] : _emulator.Framebuffer,
+						_emulator.Width, _emulator.Height, _audioBuffer.AsSpan(0, audioFrames * AudioChannels));
 #if COPPERSCREEN_INSTALLED_TESTS
                 Interlocked.Add(ref _diagnosticGuestSampleValues, audioFrames * AudioChannels);
                 Interlocked.Increment(ref _diagnosticGuestFields);

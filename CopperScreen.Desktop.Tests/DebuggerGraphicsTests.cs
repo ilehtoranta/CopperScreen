@@ -1,0 +1,251 @@
+using System.Buffers.Binary;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.LogicalTree;
+using CopperScreen;
+using Plot = CopperScreen.CopperScreenDebugPlot;
+
+namespace CopperScreen.Tests;
+
+public sealed partial class LaunchWorkflowTests
+{
+    // A standalone 68000 program. Each WAIT changes COLOR00, the audio channels
+    // loop over a common test wave at four different periods and amplitudes.
+    private string InspectorRom()
+    {
+        var path = DefaultRomFixture(0, "scope");
+        var rom = File.ReadAllBytes(path);
+        BinaryPrimitives.WriteUInt32BigEndian(rom, 0x70000);
+        BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), 0xFC0100);
+        var pc = 0x100;
+        void Words(params ushort[] code)
+        {
+            foreach (var w in code)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(rom.AsSpan(pc), w);
+                pc += 2;
+            }
+        }
+        void Store(int address, int value) => Words(0x33fc, (ushort)value, (ushort)(address >> 16), (ushort)address);
+        Words(0x13fc, 3, 0xbf, 0xe201, 0x13fc, 2, 0xbf, 0xe001); // DDRA, PRA, clear OVL
+        var next = 0x2000;
+        void Copper(int a, int b)
+        {
+            Store(next, a);
+            Store(next + 2, b);
+            next += 4;
+        }
+        for (var n = 0; n < 32; n++)
+        {
+            var color = ((n % 16) << 8) | ((15 - n % 16) << 4) | (n * 7 & 15);
+            Store(0xdff180 + n * 2, color);
+            Copper(((48 + 6 * n) << 8) | (n % 4 * 24 + 65), 0xfffe);
+            Copper(0x0180, color);
+        }
+        Copper(0xffff, 0xfffe);
+        for (var n = 0; n < 16; n++)
+        {
+            var wave = 15 * n - 120;
+            Store(0x3000 + 2 * n, (wave & 255) * 257);
+        }
+        for (var n = 0; n < 4; n++)
+        {
+            var aud = 0xdff0a0 + 16 * n;
+            Store(aud, 0);
+            Store(aud + 2, 0x3000);
+            Store(aud + 4, 16);
+            Store(aud + 6, 250 + 91 * n);
+            Store(aud + 8, 64 - n * 10);
+        }
+        Store(0xdff080, 0);
+        Store(0xdff082, 0x2000);
+        Store(0xdff096, 0x828f);
+        Store(0xdff088, 0);
+        Words(0x60fe);
+        File.WriteAllBytes(path, rom);
+        return path;
+    }
+
+    [Fact]
+    public Task DebuggerShortcutsAndCommandBoxStepOnTheOwnerAndReleaseFocus() => UiAsync(async () =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            var disk = Path.Combine(_root, "keyboard.adf");
+            File.WriteAllBytes(disk, new byte[901120]);
+            window.SelectOriginalRom(InspectorRom());
+            var launching = OpenGame(window, disk);
+            Click(DialogAction(await GameDialog(window, "Launch floppy game"), "Start game"));
+            await launching;
+            var runtime = (CopperScreenRuntime)typeof(MainWindow).GetField("_runtime", GameInstance)!.GetValue(window)!;
+            await Until(() => runtime.CurrentState.FrameNumber >= 3);
+            var active = typeof(MainWindow).GetField("_visibleDebugSnapshot", GameInstance)!;
+            CopperScreenDebugSnapshot? Snapshot() => (CopperScreenDebugSnapshot?)active.GetValue(window);
+            void Shortcut(Key key, RawInputModifiers mods = RawInputModifiers.None)
+            {
+                window.KeyPress(key, mods, PhysicalKey.None, null);
+                window.KeyRelease(key, mods, PhysicalKey.None, null);
+            }
+
+            Shortcut(Key.D, RawInputModifiers.Control | RawInputModifiers.Shift);
+            await Until(() => Snapshot() != null);
+            var command = Named<TextBox>(window, "Debugger command");
+            Assert.True(command.Focus());
+            command.Text = "set d6 12345678";
+            Shortcut(Key.Enter);
+            await Until(() => Snapshot()?.Cpu.DataRegisters[6] == 0x12345678);
+            var cycles = Snapshot()!.Cpu.Cycles;
+            Shortcut(Key.F11);
+            await Until(() => Snapshot()!.Cpu.Cycles > cycles);
+            Assert.Equal("Step", Snapshot()!.ReasonCode);
+            window.UpdateLayout();
+            var registers = (TextBlock)typeof(MainWindow).GetField("_debuggerRegisters", GameInstance)!.GetValue(window)!;
+            Assert.Contains("A7=$", registers.Text);
+            Assert.Contains("D6=$12345678", registers.Text);
+            var view = registers.GetLogicalAncestors().OfType<ScrollViewer>().First();
+            Assert.True(view.Extent.Width <= view.Viewport.Width + 1);
+            Capture(window, "debug-registers");
+
+            // Select a real four-word instruction with the mouse. Neither
+            // instruction indexes nor addresses are parsed from display text.
+            var pc = Snapshot()!.Cpu.ProgramCounter;
+            command.Text = "d fc0100";
+            Shortcut(Key.Enter);
+            await Until(() => Snapshot()!.Disassembly[0].Contains("00FC0100"));
+            window.UpdateLayout();
+            var instructions = Named<ListBox>(window, "Disassembly");
+            var item = Assert.IsType<ListBoxItem>(instructions.ContainerFromIndex(1));
+            var position = item.TranslatePoint(new Point(120, item.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(position);
+            window.MouseDown(position, MouseButton.Left);
+            window.MouseUp(position, MouseButton.Left);
+            Assert.Equal(1, instructions.SelectedIndex);
+            Shortcut(Key.F9);
+            await Until(() => Snapshot()?.Diagnostics.Length == 1);
+            Assert.Contains("00FC0108", Snapshot()!.Diagnostics[0]);
+            Assert.Contains("● 00FC0108", Snapshot()!.Disassembly[1]);
+            Assert.Equal(1, instructions.SelectedIndex);
+            Capture(window, "debug-disassembly");
+            Shortcut(Key.Down);
+            Assert.Equal(2, instructions.SelectedIndex);
+            Shortcut(Key.Up);
+            Assert.Equal(1, instructions.SelectedIndex);
+            Click(Named<Button>(window, "Toggle instruction breakpoint"));
+            await Until(() => Snapshot()?.Diagnostics.Length == 0);
+            Click(Named<Button>(window, "Follow program counter"));
+            await Until(() => Snapshot()!.Disassembly[0].Contains(pc.ToString("X8")));
+            Assert.Equal(0, instructions.SelectedIndex);
+            instructions.SelectedIndex = 5;
+            var prior = Snapshot();
+            Click(Named<Button>(window, "Follow program counter"));
+            await Until(() => Snapshot() != prior);
+            Assert.Equal(0, instructions.SelectedIndex);
+            Shortcut(Key.F10, RawInputModifiers.Control);
+            await Until(() => Snapshot()?.ReasonCode == "Breakpoint");
+            Assert.Equal(pc, Snapshot()!.Cpu.ProgramCounter);
+            Assert.Empty(Snapshot()!.Diagnostics);
+            var field = Snapshot()!.FrameNumber;
+            Shortcut(Key.F8);
+            await Until(() => Snapshot()!.FrameNumber > field);
+            Assert.Equal(field + 1, Snapshot()!.FrameNumber);
+            var picker = Named<ComboBox>(window, "Debugger view");
+            picker.SelectedItem = "Chipset";
+            Assert.Contains("DSKBYTR", Snapshot()!.Inspector["Chipset"]);
+            Capture(window, "debug-chipset");
+            Shortcut(Key.Escape);
+            await Until(() => Snapshot() == null && !runtime.CurrentState.IsPaused);
+            await Until(() => runtime.CurrentState.FrameNumber >= field + 3);
+        }
+        finally
+        {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task DesktopDebuggerPlotsTheCompletedCopperFieldAndFourLiveChannels() => UiAsync(async () =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            var disk = Path.Combine(_root, "scope.adf");
+            File.WriteAllBytes(disk, new byte[901120]);
+            window.SelectOriginalRom(InspectorRom());
+            var launching = OpenGame(window, disk);
+            Click(DialogAction(await GameDialog(window, "Launch floppy game"), "Start game"));
+            await launching;
+            var runtime = (CopperScreenRuntime)typeof(MainWindow).GetField("_runtime", GameInstance)!.GetValue(window)!;
+            await Until(() => runtime.CurrentState.FrameNumber >= 3);
+            Task Execute(string command) => (Task)typeof(MainWindow).GetMethod("RunDebuggerCommandAsync", GameInstance)!
+                .Invoke(window, [command])!;
+            await Execute("");
+            var picker = Named<ComboBox>(window, "Debugger view");
+            Assert.DoesNotContain("CD32", picker.Items.Cast<string>());
+            picker.SelectedItem = Plot.Overlay;
+            var plot = Named<Plot>(window, Plot.Overlay);
+            Assert.Contains("Choose Trace", plot.Detail());
+            await Execute("trace");
+            await Execute("frame");
+            await Execute("frame");
+            Assert.Equal(Plot.Overlay, picker.SelectedItem);
+            window.UpdateLayout();
+            var graphics = runtime.CurrentState.DebugSnapshot!.Graphics!;
+            var field = graphics.Field!;
+            Assert.True(plot.Bounds.Width > 200 && plot.Bounds.Height > 100, plot.Bounds.ToString());
+            Assert.Equal(field.Copper.Length, plot.Count);
+            var write = field.Copper.First(e => e.WroteRegister && e.Beam.Line == 144);
+            var width = Math.Min(plot.Bounds.Width, plot.Bounds.Height * 454 / field.Height);
+            var height = width * field.Height / 454;
+            var px = (plot.Bounds.Width - width) / 2 + width * (write.Beam.ColorClock + .5) / 227;
+            var py = (plot.Bounds.Height - height) / 2 + height * (write.Beam.Line + .5) / field.Height;
+            plot.SelectAt(new Point(px, py));
+            Assert.Contains("V144", plot.Detail());
+            Assert.Contains(write.Instruction.ToString(), plot.Detail());
+            var row = write.Beam.Line * field.Width;
+            var edge = Array.FindIndex(field.Pixels, row, field.Width, c => (c & 0xFFFFFF) == 0x00ff00) - row;
+            Assert.Equal(67, write.Beam.ColorClock);
+            Assert.Equal(66 * field.PixelsPerClock, edge);
+            Assert.Contains($"x{edge}", plot.Detail());
+            Capture(window, "debug-copper");
+
+            picker.SelectedItem = Plot.Bus;
+            Assert.True(plot.Count > field.Copper.Length);
+            plot.SelectAt(new Point(px, py));
+            Assert.Contains("Copper", plot.Detail());
+            Capture(window, "debug-dma");
+            picker.SelectedItem = Plot.Scope;
+            Assert.Equal(4096, plot.Count);
+            for (var ch = 0; ch < 4; ch++)
+            {
+                Assert.Contains(graphics.Levels, p => p[ch] > 0);
+                Assert.Contains(graphics.Levels, p => p[ch] < 0);
+            }
+            plot.SelectAt(new Point(plot.Bounds.Width / 2, plot.Bounds.Height / 2));
+            Assert.Contains("AUD3", plot.Detail());
+            Capture(window, "debug-paula");
+
+            picker.SelectedItem = Plot.Colors;
+            Assert.Equal(32, plot.Count);
+            plot.MoveBy(1);
+            Assert.Contains("#11EE77", plot.Detail());
+            Capture(window, "debug-colors");
+
+            picker.SelectedItem = "Copper RAM";
+            Assert.False(plot.IsEffectivelyVisible);
+            Assert.Equal(0, plot.Count);
+            await Execute("close");
+            Assert.False(runtime.CurrentState.IsPaused);
+        }
+        finally
+        {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            window.Close();
+        }
+    });
+}

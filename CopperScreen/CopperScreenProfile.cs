@@ -78,7 +78,7 @@ internal sealed class CopperScreenProfile
 		RealFastRamBase = realFastRamBase;
 		RtgVramSize = rtgVramSize;
 		RtcEnabled = rtcEnabled;
-		StartupDiagnostics = (startupDiagnostics ?? CopperScreenStartupDiagnostics.Default).Validate();
+		StartupDiagnostics = (startupDiagnostics ?? CopperScreenStartupDiagnostics.Default).Validate(chipset.DmaChip);
 		FloppyDriveCount = floppyDriveCount;
         if (floppyDriveTypes is { Count: > 4 } || floppyDriveTypes?.Any(type => !Enum.IsDefined(type)) == true)
             throw new InvalidOperationException("machine.floppyDriveTypes must contain up to four DD or HD drive types.");
@@ -270,6 +270,8 @@ internal sealed class CopperScreenProfile
 		var kickstart = config.Kickstart ?? throw new InvalidOperationException("The profile is missing kickstart settings.");
 		if (!string.Equals(machine.Model, "A500PAL", StringComparison.OrdinalIgnoreCase) &&
 			!string.Equals(machine.Model, "A500Plus", StringComparison.OrdinalIgnoreCase) &&
+			!string.Equals(machine.Model, "A600", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(machine.Model, "A600HD", StringComparison.OrdinalIgnoreCase) &&
 			!string.Equals(machine.Model, "A1200", StringComparison.OrdinalIgnoreCase))
 		{
 			throw new InvalidOperationException($"Unsupported machine model '{machine.Model}'.");
@@ -278,7 +280,11 @@ internal sealed class CopperScreenProfile
 		var chipset = new AmigaChipset(
 			ParseDmaChipModel(machine.Agnus),
 			ParseDisplayChipModel(machine.Denise),
-			ParseVideoStandard(machine.VideoStandard));
+			ParseVideoStandard(machine.VideoStandard))
+        {
+            A600 = string.Equals(machine.Model, "A600", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(machine.Model, "A600HD", StringComparison.OrdinalIgnoreCase)
+        };
 
 		var chipRamSize = CheckedKilobytes(machine.ChipRamKb, "machine.chipRamKb");
 		var expansionRamSize = CheckedKilobytes(machine.PseudoFastRamKb, "machine.pseudoFastRamKb");
@@ -866,7 +872,11 @@ internal sealed class CopperScreenProfile
 				id,
 				string.IsNullOrWhiteSpace(profile.DisplayName) ? id : profile.DisplayName.Trim(),
 				ParseControllerKind(profile.Kind),
-				ParseJoystickKeyMap(profile.JoystickKeys)));
+				ParseJoystickKeyMap(profile.JoystickKeys, id))
+			{
+				Gamepad = profile.GamepadBindings is { } bindings
+					? new CopperScreenGamepadMap(bindings) : CopperScreenGamepadMap.Standard
+			});
 		}
 
 		return parsed;
@@ -882,14 +892,20 @@ internal sealed class CopperScreenProfile
 		return CopperScreenControllerKind.None;
 	}
 
-	private static CopperScreenJoystickKeyMap ParseJoystickKeyMap(JoystickKeysFile? keys)
-		=> CopperScreenJoystickKeyMap.Create(
-			keys?.Up,
-			keys?.Down,
-			keys?.Left,
-			keys?.Right,
-			keys?.Fire,
-			keys?.SecondFire);
+	private static CopperScreenJoystickKeyMap ParseJoystickKeyMap(JoystickKeysFile? keys, string? id = null)
+	{
+		var defaults = id == CopperScreenControllerProfile.WasdJoystick.Id
+			? CopperScreenJoystickKeyMap.Wasd : CopperScreenJoystickKeyMap.Numpad;
+		if (keys == null) return defaults;
+		return CopperScreenJoystickKeyMap.Create(keys.Up, keys.Down, keys.Left, keys.Right, keys.Fire, keys.SecondFire) with
+		{
+			Green = CopperScreenJoystickKeyMap.Normalize(keys.Green, defaults.Green),
+			Yellow = CopperScreenJoystickKeyMap.Normalize(keys.Yellow, defaults.Yellow),
+			Play = CopperScreenJoystickKeyMap.Normalize(keys.Play, defaults.Play),
+			Reverse = CopperScreenJoystickKeyMap.Normalize(keys.Reverse, defaults.Reverse),
+			Forward = CopperScreenJoystickKeyMap.Normalize(keys.Forward, defaults.Forward)
+		};
+	}
 
 	private static FloppyDriveAudioMode ParseFloppyDriveAudioMode(string? value)
 	{
@@ -1139,6 +1155,8 @@ internal sealed class CopperScreenProfile
 
 		public string? Kind { get; set; }
 
+		public string[]? GamepadBindings { get; set; }
+
 		public JoystickKeysFile? JoystickKeys { get; set; }
 	}
 
@@ -1155,5 +1173,10 @@ internal sealed class CopperScreenProfile
 		public string[]? Fire { get; set; }
 
 		public string[]? SecondFire { get; set; }
+		public string[]? Green { get; set; }
+		public string[]? Yellow { get; set; }
+		public string[]? Play { get; set; }
+		public string[]? Reverse { get; set; }
+		public string[]? Forward { get; set; }
 	}
 }

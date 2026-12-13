@@ -177,7 +177,7 @@ internal sealed class LightweightHostDirectory
             ? InternalPrefix + Convert.ToHexString(Encoding.Latin1.GetBytes(name)) : name;
     }
 
-    private static bool WindowsDeviceName(string name)
+    internal static bool WindowsDeviceName(string name)
     {
         var stem = name.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
         return stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||

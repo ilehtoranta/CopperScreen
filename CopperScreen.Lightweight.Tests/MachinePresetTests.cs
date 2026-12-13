@@ -13,6 +13,43 @@ public sealed class MachinePresetTests
         Assert.Equal(M68kBackendKind.AccurateM68000, draft.CpuBackend);
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("--hdf-rdb", true)]
+    [InlineData("--hdf-rdb-writable", false)]
+    public void A600CommandLinePresetKeepsTheNativeBoardAndExplicitIdeAccess(string? diskOption, bool readOnly)
+    {
+        var rom = Path.Combine(AppContext.BaseDirectory, "amiga-os-205.rom");
+        var image = Path.Combine(AppContext.BaseDirectory, "master.hdf");
+        string[] command = ["--profile", "a600-ecs-pal", "--kickstart", rom];
+        if (diskOption != null) command = [.. command, diskOption, image];
+        var options = CopperScreenStartupOptions.Parse(command, AppContext.BaseDirectory);
+        Assert.Null(options.Error);
+        var draft = CopperScreenSettingsDraft.FromStartupOptions(options);
+        Assert.Equal(CopperScreenMachineModel.Amiga600, CopperScreenMachinePresets.Identify(draft));
+        var preset = CopperScreenMachinePresets.Apply(new(), CopperScreenMachineModel.Amiga600);
+        Assert.Equal(preset.Chipset, draft.Chipset);
+        Assert.Equal(KickstartVersion.Kickstart20, draft.RomVersion);
+        Assert.Equal(CopperScreenKickstartSource.KickstartRom, draft.KickstartSource);
+        Assert.Equal(rom, draft.KickstartRomPath);
+        Assert.Equal(M68kBackendKind.AccurateM68000, draft.CpuBackend);
+        Assert.Equal(1024, draft.ChipRamKb);
+        Assert.Equal(0, draft.PseudoFastRamKb);
+        Assert.False(draft.RtcEnabled);
+        if (diskOption == null)
+        {
+            Assert.Empty(draft.HardDrives);
+            return;
+        }
+
+        var master = Assert.Single(draft.HardDrives);
+        Assert.Equal(0, master.Unit);
+        Assert.Equal(image, master.Path);
+        Assert.Equal(readOnly, master.ReadOnly);
+        Assert.Equal(0, master.CreateSizeBytes);
+        Assert.Equal(AmigaHardfileMountMode.RigidDiskBlock, master.Mode);
+    }
+
     [Fact]
     public void NewA1200SetupsRecommendKickstart31AndRetainASelectedNativeRom()
     {
@@ -36,6 +73,7 @@ public sealed class MachinePresetTests
     [InlineData(0, 512)]
     [InlineData(1, 1024)]
     [InlineData(2, 2048)]
+    [InlineData(3, 1024)]
     public void EveryPresetSurvivesProfileRoundTripAndPassesSessionValidation(int value, int chipRam)
     {
         var model = (CopperScreenMachineModel)value;

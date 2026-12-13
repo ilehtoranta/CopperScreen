@@ -1,6 +1,6 @@
 namespace CopperScreen;
 
-internal enum CopperScreenMachineModel { Amiga500, Amiga500Ecs, Amiga1200 }
+internal enum CopperScreenMachineModel { Amiga500, Amiga500Ecs, Amiga1200, Amiga600 }
 
 // Desktop presets only; the session validator remains the hardware authority.
 internal static class CopperScreenMachinePresets
@@ -11,7 +11,7 @@ internal static class CopperScreenMachinePresets
     public static KickstartVersion RecommendedKickstartVersion(CopperScreenMachineModel model) => model switch
     {
         CopperScreenMachineModel.Amiga500 => KickstartVersion.Kickstart13,
-        CopperScreenMachineModel.Amiga500Ecs => KickstartVersion.Kickstart20,
+        CopperScreenMachineModel.Amiga500Ecs or CopperScreenMachineModel.Amiga600 => KickstartVersion.Kickstart20,
         CopperScreenMachineModel.Amiga1200 => KickstartVersion.Kickstart31,
         _ => throw new ArgumentOutOfRangeException(nameof(model))
     };
@@ -20,14 +20,16 @@ internal static class CopperScreenMachinePresets
     {
         CopperScreenMachineModel.Amiga500 => "Amiga 500",
         CopperScreenMachineModel.Amiga500Ecs => "Amiga 500+",
+        CopperScreenMachineModel.Amiga600 => "Amiga 600 / 600HD",
         CopperScreenMachineModel.Amiga1200 => "Amiga 1200",
         _ => throw new ArgumentOutOfRangeException(nameof(model))
     };
 
     public static CopperScreenMachineModel Identify(CopperScreenSettingsDraft draft)
-        => draft.Chipset.DisplayChip == DisplayChipModel.AgaLisa || draft.Chipset.DmaChip == DmaChipModel.AgaAlice
+        => draft.Chipset.A600 ? CopperScreenMachineModel.Amiga600
+            : draft.Chipset.DisplayChip == DisplayChipModel.AgaLisa || draft.Chipset.DmaChip == DmaChipModel.AgaAlice
             ? CopperScreenMachineModel.Amiga1200
-            : draft.Chipset.DisplayChip == DisplayChipModel.EcsDenise || draft.Chipset.DmaChip != DmaChipModel.OcsAgnus
+            : draft.Chipset.DisplayChip == DisplayChipModel.EcsDenise || draft.Chipset.DmaChip == DmaChipModel.Agnus8375Pal2M
                 ? CopperScreenMachineModel.Amiga500Ecs : CopperScreenMachineModel.Amiga500;
 
     public static CopperScreenSettingsDraft Apply(CopperScreenSettingsDraft current, CopperScreenMachineModel model)
@@ -39,10 +41,11 @@ internal static class CopperScreenMachinePresets
         {
             CopperScreenMachineModel.Amiga500 => AmigaChipset.OcsPal,
             CopperScreenMachineModel.Amiga500Ecs => new(DmaChipModel.Agnus8375Pal2M, DisplayChipModel.EcsDenise, VideoStandard.Pal),
+            CopperScreenMachineModel.Amiga600 => new(DmaChipModel.Agnus8375Pal2M, DisplayChipModel.EcsDenise, VideoStandard.Pal) { A600 = true },
             CopperScreenMachineModel.Amiga1200 => new(DmaChipModel.AgaAlice, DisplayChipModel.AgaLisa, VideoStandard.Pal),
             _ => throw new ArgumentOutOfRangeException(nameof(model))
         };
-        draft.ChipRamKb = model == CopperScreenMachineModel.Amiga500 ? 512 : model == CopperScreenMachineModel.Amiga500Ecs ? 1024 : 2048;
+        draft.ChipRamKb = model == CopperScreenMachineModel.Amiga500 ? 512 : model is CopperScreenMachineModel.Amiga500Ecs or CopperScreenMachineModel.Amiga600 ? 1024 : 2048;
         draft.PseudoFastRamKb = model == CopperScreenMachineModel.Amiga500 ? 512 : 0;
         draft.PseudoFastBase = "$C00000";
         draft.RealFastRamKb = 0;
@@ -58,6 +61,15 @@ internal static class CopperScreenMachinePresets
             : current.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot && draft.HardDrives.Count == 0 && draft.HostDirectories.Count == 0
                 ? CopperScreenKickstartSource.MinimalDiskBoot
                 : CopperScreenKickstartSource.KickstartRom;
+        if (draft.Chipset.A600 && current.KickstartSource != CopperScreenKickstartSource.CopperStart)
+        {
+            draft.KickstartSource = CopperScreenKickstartSource.KickstartRom;
+            if (!hasSelectedNativeRom || current.RomVersion == KickstartVersion.Kickstart13)
+            {
+                draft.RomVersion = KickstartVersion.Kickstart20;
+                draft.KickstartRomPath = null;
+            }
+        }
         draft.MarkRequiresRestart();
         return draft;
     }
@@ -81,6 +93,7 @@ internal static class CopperScreenMachinePresets
 
     public static string[] CpuChoices(CopperScreenSettingsDraft draft)
     {
+        if (draft.Chipset.A600) return [nameof(M68kBackendKind.AccurateM68000)];
         if (draft.WhdLoadFull) return [nameof(M68kBackendKind.AccurateM68040)];
         var a1200 = Identify(draft) == CopperScreenMachineModel.Amiga1200;
         if (draft.KickstartSource is CopperScreenKickstartSource.CopperStart or CopperScreenKickstartSource.MinimalDiskBoot)
@@ -124,6 +137,7 @@ internal static class CopperScreenMachinePresets
 
     public static bool CanUseMinimalBoot(CopperScreenSettingsDraft draft)
     {
+        if (draft.Chipset.A600) return false;
         var candidate = draft.Clone();
         candidate.KickstartSource = CopperScreenKickstartSource.MinimalDiskBoot;
         return CopperScreenAvailability.GetUnavailableReason(candidate, AppContext.BaseDirectory) == null;

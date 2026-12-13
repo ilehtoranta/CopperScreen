@@ -46,6 +46,28 @@ internal static class CopperScreenAtomicFile
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
 
+    internal static void WriteSnapshot(string destination, Action<Stream> write, Action? beforePublish = null)
+    {
+        destination = Path.GetFullPath(destination);
+        ValidateDestination(destination);
+        var parent = Path.GetDirectoryName(destination)!;
+        Directory.CreateDirectory(parent);
+        var pending = Path.Combine(parent, ".slot-" + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            using (var stream = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                write(stream);
+                stream.Flush(flushToDisk: true);
+            }
+            beforePublish?.Invoke();
+            ValidateDestination(destination);
+            if (File.Exists(destination)) File.Replace(pending, destination, null);
+            else File.Move(pending, destination);
+        }
+        finally { if (File.Exists(pending)) File.Delete(pending); }
+    }
+
     public static void ValidateDestination(string path)
     {
         path = Path.GetFullPath(path);

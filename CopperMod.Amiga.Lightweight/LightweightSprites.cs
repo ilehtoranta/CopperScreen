@@ -998,7 +998,7 @@ internal sealed partial class LightweightSprites
         return _superHires ? start * 2 + (sprite < 4 ? (state.Ctl >> 4) & 1 : 0) : start;
     }
 
-    private struct SpriteChannel
+    private partial struct SpriteChannel
     {
         internal ushort Pos;
         internal ushort Ctl;

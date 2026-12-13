@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 
 namespace CopperScreen;
 
@@ -9,46 +10,89 @@ internal sealed partial class MainWindow
     private sealed record WhdLoadRequest(string Game, string Data, CopperScreenWhdLoadSetup Setup);
     private CopperScreenWhdLoadLaunch? _whdLoadLaunch;
     private CopperScreenSettingsDraft? _whdLoadReturnDraft;
+    private CancellationTokenSource? _whdLoadPreparation;
+    private bool _closeAfterWhdLoadCancel;
 
-    private async Task OpenWhdLoadAsync(string? gamePath = null, bool launchRemembered = false)
+    private void CancelWhdLoadPreparation(bool close = false)
+    {
+        if (_whdLoadPreparation == null) return;
+        _closeAfterWhdLoadCancel |= close;
+        _cancelWhdLoad.IsEnabled = false;
+        _welcomeMessage.Text = "Cancelling WHDLoad launch…";
+        _whdLoadPreparation.Cancel();
+    }
+
+    private async Task OpenWhdLoadAsync(string? gamePath = null, bool launchRemembered = false, CopperScreenWhdLoadSetup? recalled = null, CopperScreenInputOptions? input = null)
     {
         if (_runtime != null || _settingsVisible || _applyingSettings) return;
         CopperScreenWhdLoadLaunch? prepared = null;
         try
         {
             var previous = ReadSettingsDraft();
-            var saved = CopperScreenWhdLoadSetup.Load(_recentSession.DataDirectory);
+            var saved = recalled ?? CopperScreenWhdLoadSetup.Load(_recentSession.DataDirectory);
             var request = launchRemembered && saved?.Game is { } rememberedGame
                 ? new WhdLoadRequest(rememberedGame, saved.Data ?? "", saved)
                 : await PromptWhdLoadAsync(gamePath, previous, saved);
             if (request == null || _runtime != null || _applyingSettings) return;
             var setup = request.Setup with { Game = request.Game, Data = request.Data };
+            using var preparation = new CancellationTokenSource();
+            var token = preparation.Token;
+            _whdLoadPreparation = preparation;
+            _welcomeStart.IsVisible = false;
+            _cancelWhdLoad.IsVisible = _cancelWhdLoad.IsEnabled = true;
             _applyingSettings = true;
             UpdateSettingsStatus(); UpdateToolbarStatus();
             _welcomeMessage.Text = "Preparing the WHDLoad session…";
             CopperScreenSettingsDraft draft;
             try
             {
-                prepared = await Task.Run(() => CopperScreenWhdLoadLaunch.OpenAsync(request.Game));
+                prepared = await Task.Run(() => CopperScreenWhdLoadLaunch.OpenAsync(request.Game, token), token);
+                token.ThrowIfCancellationRequested();
                 var preferredSlave = saved?.Game is { } lastGame && IsSameWhdLoadGame(lastGame, request.Game)
                     ? saved.Slave : null;
                 var slave = prepared.Slaves.Count == 1 ? prepared.Slaves[0]
                     : launchRemembered && preferredSlave != null && prepared.Slaves.Contains(preferredSlave, StringComparer.Ordinal) ? preferredSlave
-                    : await ChooseWhdLoadSlaveAsync(prepared.Slaves, preferredSlave);
+                    : await ChooseWhdLoadSlaveAsync(prepared.Slaves, preferredSlave, token);
+                token.ThrowIfCancellationRequested();
                 if (slave == null) return;
                 var session = prepared;
                 setup = setup with { Slave = slave };
-                draft = await Task.Run(() => session.PrepareAsync(previous, setup, slave, request.Data, _recentSession.DataDirectory));
+                draft = await Task.Run(() => session.PrepareAsync(previous, setup, slave, request.Data,
+                    _recentSession.DataDirectory, token), token);
+                token.ThrowIfCancellationRequested();
             }
-            finally { _applyingSettings = false; UpdateSettingsStatus(); UpdateToolbarStatus(); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+            finally
+            {
+                _whdLoadPreparation = null;
+                _cancelWhdLoad.IsVisible = false;
+                _welcomeStart.IsVisible = true;
+                _applyingSettings = false;
+                UpdateSettingsStatus();
+                UpdateToolbarStatus();
+                if (token.IsCancellationRequested) _welcomeMessage.Text = "WHDLoad launch cancelled.";
+                if (_closeAfterWhdLoadCancel)
+                {
+                    _closeAfterWhdLoadCancel = false;
+                    // Close after the outer finally releases the staging directory and save lease.
+                    Dispatcher.UIThread.Post(Close);
+                }
+            }
 
             _whdLoadReturnDraft = previous;
             _whdLoadLaunch = prepared;
             prepared = null;
             try
             {
+                if (input != null) draft.Input = input;
                 SetWelcomeDraft(draft);
-                if (await StartRuntimeFromSettingsAsync()) setup.Save(_recentSession.DataDirectory);
+                if (await StartRuntimeFromSettingsAsync())
+                {
+                    var entry = new CopperScreenGameEntry(request.Game,
+                        new(CopperScreenLaunchKind.WhdLoad, [request.Game]), WhdLoad: setup);
+                    RememberGame(entry);
+                    setup.Save(_recentSession.DataDirectory);
+                }
             }
             finally
             {
@@ -81,6 +125,36 @@ internal sealed partial class MainWindow
         _welcomeLaunchLastWhdLoad.Content = gameExists
             ? $"Launch {Path.GetFileNameWithoutExtension(game)}"
             : "Launch last WHDLoad game";
+    }
+
+    private async Task<CopperScreenSettingsDraft?> FinishWhdLoadAsync()
+    {
+        if (_whdLoadLaunch is not { } launch) return null;
+        // The runtime has already closed the HDF. Finish the export before
+        // destroying the owner window so the user can copy a recovery path.
+        _whdLoadLaunch = null;
+        var previous = _whdLoadReturnDraft;
+        _whdLoadReturnDraft = null;
+        await Task.Run(launch.Dispose);
+        if (launch.Recovery is { } recovery)
+        {
+            var dialog = new Window
+            {
+                Title = "WHDLoad save recovery", Width = 560, SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false
+            };
+            var form = new StackPanel { Margin = new Thickness(22), Spacing = 14 };
+            form.Children.Add(SettingsNote(recovery.Message));
+            form.Children.Add(new TextBox
+            {
+                Text = recovery.Path, IsReadOnly = true, TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                MaxHeight = 160, [Avalonia.Automation.AutomationProperties.NameProperty] = "Recovery path"
+            });
+            form.Children.Add(CreatePanelButton("Close", () => dialog.Close()));
+            dialog.Content = form;
+            await dialog.ShowDialog(this);
+        }
+        return previous;
     }
 
     private CopperScreenSettingsDraft? EndWhdLoadLaunch()
@@ -181,6 +255,8 @@ internal sealed partial class MainWindow
                     RequiredPath(workbench.Text, "Choose the Workbench system ADF."),
                     RequiredPath(loader.Text, "Choose WHDLoad or its user package."),
                     OptionalPath(kickstarts.Text) ?? "", UseOriginalKickstart: overrideRom);
+                var missing = CopperScreenWhdLoadLaunch.MissingFiles(setup);
+                if (missing.Length > 0) { status.Text = "WHDLoad needs " + string.Join(", ", missing) + "."; return; }
                 dialog.Close(new WhdLoadRequest(source, data.Text?.Trim() ?? "", setup));
             }
             catch (ArgumentException ex) { status.Text = ex.Message; }
@@ -207,7 +283,7 @@ internal sealed partial class MainWindow
         static string RequiredPath(string? value, string error) => OptionalPath(value) ?? throw new ArgumentException(error);
     }
 
-    private Task<string?> ChooseWhdLoadSlaveAsync(IReadOnlyList<string> slaves, string? preferredSlave)
+    private async Task<string?> ChooseWhdLoadSlaveAsync(IReadOnlyList<string> slaves, string? preferredSlave, CancellationToken token)
     {
         var dialog = new Window
         {
@@ -222,6 +298,7 @@ internal sealed partial class MainWindow
         form.Children.Add(CommandGroup(CreatePanelButton("Cancel", () => dialog.Close()),
             CreatePanelButton("Continue", () => dialog.Close(choice.SelectedItem as string))));
         dialog.Content = form;
-        return dialog.ShowDialog<string?>(this);
+        using var onCancel = token.Register(dialog.Close);
+        return await dialog.ShowDialog<string?>(this);
     }
 }

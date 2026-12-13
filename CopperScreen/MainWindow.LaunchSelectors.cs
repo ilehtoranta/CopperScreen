@@ -9,7 +9,7 @@ internal sealed partial class MainWindow
     private void CreateWelcomeModelSelector()
     {
         var cd32 = CopperScreenBundledCopperzoid.Disc != null ? "Amiga CD32…" : "Amiga CD32 (Experimental)…";
-        _welcomeModel = new ComboBox { ItemsSource = new[] { "Amiga 500", "Amiga 500+", "Amiga 1200", cd32 }, HorizontalAlignment = HorizontalAlignment.Stretch };
+        _welcomeModel = new ComboBox { ItemsSource = new[] { "Amiga 500", "Amiga 500+", "Amiga 1200", cd32, "Amiga 600 / 600HD" }, HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(_welcomeModel, "Amiga model");
         _welcomeModel.SelectionChanged += (_, _) =>
         {
@@ -20,7 +20,7 @@ internal sealed partial class MainWindow
                 _ = OpenCd32LauncherAsync();
                 return;
             }
-            var model = (CopperScreenMachineModel)_welcomeModel.SelectedIndex;
+            var model = _welcomeModel.SelectedIndex == 4 ? CopperScreenMachineModel.Amiga600 : (CopperScreenMachineModel)_welcomeModel.SelectedIndex;
             ApplyRomSelection(draft => SelectModelSetup(draft, model));
         };
     }
@@ -49,7 +49,7 @@ internal sealed partial class MainWindow
         var draft = _recentSession.RestoreConfiguration(fallback, AppContext.BaseDirectory);
         draft = _recentSession.RestoreKickstart(draft);
         draft = _recentSession.RestoreDisks(draft);
-        if (current.CpuBackend == M68kBackendKind.AccurateM68060 &&
+        if (!draft.Chipset.A600 && current.CpuBackend == M68kBackendKind.AccurateM68060 &&
             (!CopperScreenMachinePresets.CanUse68060(current.Chipset, current.KickstartSource, current.RomVersion) ||
              CopperScreenBootMethods.Method(current) == CopperScreenBootMethod.KickstartRom && string.IsNullOrWhiteSpace(current.KickstartRomPath)))
         {
@@ -96,7 +96,10 @@ internal sealed partial class MainWindow
 
         try
         {
-            SetWelcomeDraft(select(ReadSettingsDraft()));
+            // On the welcome screen the draft owns the current settings. The
+            // hidden editor may have no selection for an incompatible saved
+            // Chip RAM size. Switching models must still be able to repair it.
+            SetWelcomeDraft(select(_settingsDraft.Clone()));
             RememberCurrentSession();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or FormatException or OverflowException)
@@ -109,7 +112,7 @@ internal sealed partial class MainWindow
     private void RefreshWelcomeModel()
     {
         _updatingWelcomeModel = true;
-        try { _welcomeModel.SelectedIndex = (int)CopperScreenMachinePresets.Identify(_settingsDraft); }
+        try { _welcomeModel.SelectedIndex = _settingsDraft.Chipset.A600 ? 4 : (int)CopperScreenMachinePresets.Identify(_settingsDraft); }
         finally { _updatingWelcomeModel = false; }
     }
 }

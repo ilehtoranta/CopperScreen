@@ -66,6 +66,12 @@ public sealed class CopperOsLayerBridgeUpgradeTests
         try
         {
             File.WriteAllBytes(path, previous);
+            // A saved disk depends on its original base and all live writes
+            // in the adjacent journal. Even a damaged journal protects the base.
+            File.WriteAllBytes(path + ".copper-delta", [1, 2]);
+            Assert.False(CopperScreenCopperOsSystemUpdate.TryUpgrade(path, home, command, gui));
+            Assert.Equal(previous, File.ReadAllBytes(path));
+            File.Delete(path + ".copper-delta");
             using (var active = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
             {
                 Assert.False(CopperScreenCopperOsSystemUpdate.TryUpgrade(path, home, command, gui));

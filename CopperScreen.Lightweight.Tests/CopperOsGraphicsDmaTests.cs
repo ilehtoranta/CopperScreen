@@ -139,6 +139,12 @@ public sealed partial class CopperOsGraphicsDmaTests
             advance=machine.GetType().GetMethod("AdvanceHardwareTo",flags)!.CreateDelegate<Action<long>>(machine);
             busy=machine.GetType().GetProperty("BlitterBusy",flags)!.GetMethod!.CreateDelegate<Func<bool>>(machine);
             Long(4,Exec); Long(Exec+62,(uint)machine.ChipRam.Length); Long(Gfx+0x1A4,Exec);
+            // The guest text vector checks ThisTask.tc_SPLower before reserving
+            // its Chip RAM template. Model a real task and the stack used below.
+            const uint task = 0x42000;
+            Long(Exec+276,task);
+            Long(task+58,Stack-0x10000);
+            Long(task+62,Stack+4);
             Word(Gfx+0x10,1200); // synthetic Exec allocation; positive size comes from AUTOINIT
             Long(Exec+322,Exec+326); Long(Exec+326,0); Long(Exec+330,Exec+322); // empty MemList
             // Isolated Exec boundaries for AUTOINIT's one 48-byte Chip allocation

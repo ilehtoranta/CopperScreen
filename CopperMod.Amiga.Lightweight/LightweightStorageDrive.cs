@@ -3,7 +3,7 @@ using CopperDisk;
 namespace CopperMod.Amiga.Lightweight;
 
 /// <summary>One owner, one scheduled sector, and bounded read-ahead. All timestamps use machine cycles.</summary>
-internal sealed class LightweightStorageDrive
+internal sealed partial class LightweightStorageDrive
 {
     internal const long ClockHz = 7_093_790;
     private readonly AmigaHardfile _media;
@@ -75,6 +75,24 @@ internal sealed class LightweightStorageDrive
         _scheduled = sector; _foreground = true;
         NextCycle = MediaReadyCycle(sector, cycle);
         if (NextCycle == cycle) Step(cycle);
+    }
+
+    // A PIO output block owns the drive until its sector reaches the head.
+    // Cancel speculation but keep seek/rotation state and unaffected cache lines.
+    internal long ScheduleWrite(ulong sector, long cycle)
+    {
+        _foreground = Ready = Failed = false;
+        _prefetchNext = _streamFirst = ulong.MaxValue;
+        NextCycle = long.MaxValue;
+        return MediaReadyCycle(sector, cycle);
+    }
+
+    internal void CommitWrite(ulong sector, ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length != 512 || sector >= (ulong)SectorCount) throw new ArgumentOutOfRangeException();
+        for (var i = 0; i < _keys.Length; i++)
+            if (_keys[i] == sector) _keys[i] = ulong.MaxValue;
+        _media.Write(checked((long)sector * 512), bytes);
     }
 
     internal void CopySector(Span<byte> destination)

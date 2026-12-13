@@ -91,6 +91,7 @@ internal sealed class CopperScreenStartupOptions
 
 	public bool?[] DriveWriteProtected { get; }
 
+    internal CopperScreenGameEntry? FloppyGame { get; set; }
     public IReadOnlyList<CopperScreenHardfileSettings> HardDrives { get; }
     public IReadOnlyList<CopperMod.Amiga.Lightweight.LightweightHostDirectoryConfiguration> HostDirectories { get; }
 
@@ -1016,6 +1017,9 @@ internal sealed class CopperScreenStartupOptions
 		{
 			return null;
 		}
+
+		if (CopperScreenDiskImageArchive.TrySplitEntryPathRaw(path, out var archive, out var entry))
+			return CopperScreenDiskImageArchive.CreateEntryPath(ResolvePlainOptionalPath(archive, baseDirectory)!, entry);
 
 		if (Path.IsPathFullyQualified(path))
 		{

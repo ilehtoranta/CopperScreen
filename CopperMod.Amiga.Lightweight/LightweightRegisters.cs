@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace CopperMod.Amiga.Lightweight;
 
-internal sealed class LightweightRegisters
+internal sealed partial class LightweightRegisters
 {
     internal const ushort Dmaconr = 0x002;
     internal const ushort Vposr = 0x004;

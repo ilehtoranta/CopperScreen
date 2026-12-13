@@ -42,6 +42,11 @@ internal interface ICopperScreenSession : IDisposable
     void SetMousePortPosition(int x, int y);
     void SetMousePresentationPosition(int x, int y);
     void SetMouseButtons(bool primary, bool secondary);
+    void SetJoystickActions(int port, CopperScreenJoystickActions actions)
+        => SetJoystickPort(port, (actions & CopperScreenJoystickActions.Up) != 0,
+            (actions & CopperScreenJoystickActions.Down) != 0, (actions & CopperScreenJoystickActions.Left) != 0,
+            (actions & CopperScreenJoystickActions.Right) != 0, (actions & CopperScreenJoystickActions.Fire) != 0,
+            (actions & CopperScreenJoystickActions.SecondFire) != 0);
     void SetJoystickPort(bool up, bool down, bool left, bool right, bool primary, bool secondary);
     void SetJoystickPort(int port, bool up, bool down, bool left, bool right, bool primary, bool secondary);
     void SetInputOptions(CopperScreenInputOptions options);

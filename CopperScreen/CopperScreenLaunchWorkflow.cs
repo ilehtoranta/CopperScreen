@@ -3,7 +3,7 @@ namespace CopperScreen;
 // Desktop setup only. ROM execution and workspace writes remain on Lightweight.
 internal static class CopperScreenLaunchWorkflow
 {
-    public static readonly string[] StartChoices = ["Amiga 500", "Amiga 500+", "Amiga 1200", "Amiga 1200 with CopperOS HDF", "Amiga 500 with CopperStart", "Amiga 500+ with CopperStart", "Amiga 500 with CopperStart Mini", "Amiga 500+ with CopperStart Mini", "Amiga 1200 with CopperStart Mini"];
+    public static readonly string[] StartChoices = ["Amiga 500", "Amiga 500+", "Amiga 1200", "Amiga 1200 with CopperOS HDF", "Amiga 500 with CopperStart", "Amiga 500+ with CopperStart", "Amiga 500 with CopperStart Mini", "Amiga 500+ with CopperStart Mini", "Amiga 1200 with CopperStart Mini", "Amiga 600 / 600HD"];
 
     public static void UseDefaultRom(CopperScreenSettingsDraft draft)
     {
@@ -18,6 +18,7 @@ internal static class CopperScreenLaunchWorkflow
     public static int StartChoice(CopperScreenSettingsDraft draft)
     {
         var model = CopperScreenMachinePresets.Identify(draft);
+        if (model == CopperScreenMachineModel.Amiga600) return 9;
         if (draft.KickstartSource == CopperScreenKickstartSource.CopperStart)
             return model == CopperScreenMachineModel.Amiga1200 ? 3 : (int)model + 4;
         if (draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot) return 6 + (int)model;
@@ -28,6 +29,31 @@ internal static class CopperScreenLaunchWorkflow
     public static CopperScreenSettingsDraft SelectStartChoice(CopperScreenSettingsDraft current, int choice)
     {
         if (choice < 0 || choice >= StartChoices.Length) throw new ArgumentOutOfRangeException(nameof(choice));
+        if (choice == 9)
+        {
+            var a600 = CopperScreenMachinePresets.Apply(current, CopperScreenMachineModel.Amiga600);
+            a600.Id = "my-a600";
+            a600.SourcePath = null;
+            a600.DisplayName = StartChoices[choice];
+            // The launcher has no CopperStart or Mini variant for this model.
+            // Request a native ROM without transferring the prior system disk.
+            var native = CopperScreenBootMethods.Method(current) == CopperScreenBootMethod.KickstartRom;
+            a600.KickstartSource = CopperScreenKickstartSource.KickstartRom;
+            a600.WhdLoadFull = false;
+            if (!native)
+            {
+                a600.RomVersion = KickstartVersion.Kickstart20;
+                a600.KickstartRomPath = null;
+                Array.Clear(a600.DriveDiskPaths);
+                Array.Fill(a600.DriveWriteProtected, true);
+            }
+            if (!native || !current.Chipset.A600)
+            {
+                a600.HardDrives.Clear();
+                a600.HostDirectories.Clear();
+            }
+            return a600;
+        }
         var model = choice >= 6 ? choice - 6 : choice >= 4 ? choice - 4 : Math.Min(choice, 2);
         var draft = CopperScreenMachinePresets.Apply(current, (CopperScreenMachineModel)model);
         var hasSelectedNativeRom = current.KickstartSource is (CopperScreenKickstartSource.KickstartRom or CopperScreenKickstartSource.Kickstart13Rom or CopperScreenKickstartSource.Kickstart31Rom) &&
@@ -66,6 +92,7 @@ internal static class CopperScreenLaunchWorkflow
         : CopperScreenMachinePresets.Identify(draft) switch
         {
             CopperScreenMachineModel.Amiga500 => "Recommended for Amiga 500: Kickstart 1.3. Other supported versions are accepted; compatibility varies.",
+            CopperScreenMachineModel.Amiga600 => "Choose Kickstart 2.05 revision 37.350 for native IDE. Attach a whole hard disk on unit 0 in Storage to start an Amiga 600HD.",
             CopperScreenMachineModel.Amiga500Ecs => "Recommended for Amiga 500+: Kickstart 2.04. Other supported versions are accepted; compatibility varies.",
             _ => "Recommended for Amiga 1200: Kickstart 3.1. Other supported versions are accepted; compatibility varies."
         };

@@ -1,12 +1,13 @@
 # CopperStart standalone ROM in CopperScreen
 
 The **ROM** row shows the active ROM for the selected Amiga model. CopperStart
-Mini is the default for new setups in bundled builds. **Choose ROM…** selects
-an original Kickstart. **Use built-in ROM** switches back to Mini. For original
-Kickstart, version 1.3 is
-recommended for A500, 2.04 for A500+, and 3.1 for A1200. Other supported native ROM versions
-can be selected on any model; compatibility varies by ROM and software. Floppy disks are optional;
-with no boot media, native Kickstart shows its insert-disk screen.
+Mini is the default for new A500, A500+ and A1200 setups in bundled builds.
+**Choose ROM…** selects an original Kickstart. **Use built-in ROM** switches
+back to Mini on these models. Recommended Kickstarts are 1.3 for A500,
+2.04 for A500+ and 3.1 for A1200. For the [A600 and A600HD](../PLAYING.md#a600-and-a600hd)
+select a native ROM. The verified IDE boot used 2.05 revision 37.350.
+For a [CD32](../PLAYING.md#cd32-and-the-fmv-cartridge) supply console
+firmware and, if fitting the FMV module, its own ROM.
 
 The launcher and Configure Amiga share these controls and restore saved setups
 for each model and ROM.
@@ -57,7 +58,35 @@ Builds without the bundle use **Choose ROM…** for an original Kickstart.
 Use `-p:CopperScreenIncludeMiniRom=false` to omit the bundle with staging
 present. The `--minimal-disk-boot` flag and existing minimal disk boot profiles
 select CopperStart Mini in bundled builds. The original [minimal floppy
-firmware](engine/MINIMAL_DISK_BOOT.md) is retired.
+firmware](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/MINIMAL_DISK_BOOT.md) is retired.
+
+### Development build with trackdisk unit discovery
+
+Some direct boot blocks look up DF0–DF3 in the unit pointer table beginning
+36 bytes into `trackdisk.device`. The released Mini used the same space for
+private DMA buffers. The development firmware moves the buffers and installs
+the table. The fixed Spooky Town disk now finds DF0 on all three Mini models.
+Original Kickstart also works with that disk.
+
+The normal Mini pin and CI inputs remain unchanged. The separate
+[development pin](../CopperScreen/Firmware/CopperStartMini.Trackdisk.sha256)
+is for the standalone firmware built from CopperStart `e6d7296` with the
+`NativeTrackDiskDevice` unit-table fix on `codex/copperscreen-trackdisk-units`.
+Use the matching CopperSharp68k `c9b5c0994`, CopperFS `5664744` and CopperOS
+`3ba5a0e` sources for that firmware build. Run `build/Build-DiskBootRom.ps1 -Mini`
+in the CopperStart checkout, then stage the resulting 512 KiB file and the
+CopperStart binary license from the CopperScreen checkout.
+
+```powershell
+./scripts/prepare-copperstart-mini-bundle.ps1 -UseTrackdiskMini -Rom 'path/to/CopperStart-Mini.rom' -License 'path/to/LICENSE.txt'
+dotnet build CopperScreen.slnx -c Release -p:CopperScreenUseTrackdiskMini=true
+```
+
+This stages in `artifacts/copperstart-mini-trackdisk`. Each build embeds
+one digest, verifies it during the build and verifies it again at launch.
+Switching firmware changes the machine identity of a saved state. Keep the
+matching executable and ROM for existing slots.
+
 
 ## CopperStart ROM and CopperOS
 
@@ -209,7 +238,7 @@ both RDB images and saved settings across a signed in-place update, then verifie
 both boot selections, new writes/flushes and fresh protected readbacks.
 
 The [original read-only boot proof](COPPEROS_BOOT_PROOF_2026-10-16.md) and prior
-`dev.1` [producer provenance/Desert Dream record](engine/COPPERSTART_DESERT_DREAM_2026-10-16.json)
+`dev.1` [producer provenance/Desert Dream record](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/COPPERSTART_DESERT_DREAM_2026-10-16.json)
 remain historical evidence. The selected ROM supports custom boot blocks and
 bounded DOS0/DOS1 startup, native console and boot CLI. General operating-system
 compatibility requires separate evidence.
@@ -354,7 +383,8 @@ storage has its own [contract and qualification](COPPEROS_STORAGE.md). Existing 
 own exact configurations and scope; it is not relabeled as standard-app evidence.
 
 Installed MSIX boot and update qualification must use the signed installed
-pipeline from [MSIX packaging](MSIX_PACKAGING.md). Source-session qualification
+pipeline. See [MSIX packaging](../scripts/package-msix.ps1) and the
+[installed application tests](../scripts/test-msix-installed.ps1). Source-session qualification
 does not establish a Store installation result. The
 [2026-10-17 signed diagnostic continuation](COPPEROS_MSIX_VALIDATION_2026-10-17.md)
 passes installed boot, process restart and package-update readback for the exact

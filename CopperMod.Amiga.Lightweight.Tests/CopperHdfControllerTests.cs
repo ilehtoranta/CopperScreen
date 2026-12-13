@@ -835,7 +835,7 @@ public sealed partial class CopperHdfControllerTests
 		return (copyBase, execBase, expansionBase, configDev);
 	}
 
-	private static byte[] CreateRdb(uint partitionListBlock, uint fileSystemListBlock = NullBlock, int blockBytes = AmigaHardfile.SectorSize)
+	internal static byte[] CreateRdb(uint partitionListBlock, uint fileSystemListBlock = NullBlock, int blockBytes = AmigaHardfile.SectorSize)
 	{
 		var block = CreateCheckedBlock(0x5244_534B, blockBytes);
 		WriteUInt32(block, 0x10, (uint)blockBytes);

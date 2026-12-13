@@ -11,6 +11,11 @@ internal sealed partial class MainWindow
         ReleaseInteractiveInput();
         var wasPaused = runtime.CurrentState.IsPaused;
         if (!wasPaused) await runtime.TogglePausedAsync();
+        if (runtime.Recording)
+        {
+            var capture = await runtime.StopRecordingAsync();
+            ShowDiskFeedback(capture.Message, capture.Success);
+        }
         var saved = await runtime.SavePersistentStorageAsync();
         _latestState = saved.State;
         if (!saved.Success || saved.State.Drives.Any(d => d.HasUnsavedChanges))
@@ -37,19 +42,22 @@ internal sealed partial class MainWindow
             var runtime = _runtime;
             if (!await PrepareLaunchTransitionAsync(runtime)) return;
             RememberCurrentSession();
+            _playingGame = null;
+            _gameBootDisks = null;
             runtime.FramePublished -= QueueFramePresentation;
             runtime.HostClipboardTextChanged -= PublishGuestClipboardText;
             runtime.HostClipboardImageChanged -= PublishGuestClipboardImage;
+            runtime.RecordingFailed -= ShowRecordingFailure;
             runtime.Dispose();
             _runtime = null;
             DisableCrtPhosphorPresentation();
             if (WindowState == WindowState.FullScreen) WindowState = WindowState.Normal;
-            _settingsDraft = EndWhdLoadLaunch() ?? _committedSettings.Clone();
+            _settingsDraft = await FinishWhdLoadAsync() ?? _committedSettings.Clone();
             _committedSettings = _settingsDraft.Clone();
             _latestState = CreateIdleState(_settingsDraft);
             _welcomeCopperOs = CopperOsWorkspace.IsWorkspace(_settingsDraft.DriveDiskPaths[0]);
             ClearSettingsStartupError();
-            RefreshSettingsUi(); RefreshWelcomeWorkspaces(); RefreshWelcomeProfiles();
+            RefreshSettingsUi(); RefreshWelcomeWorkspaces(); RefreshWelcomeProfiles(); RefreshRecentGames();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         { SetSettingsError(ex.Message + " Keep this session open and export your disk before retrying."); }

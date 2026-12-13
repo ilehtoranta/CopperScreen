@@ -235,7 +235,11 @@ public sealed partial class DiskImageSession
         }
         public void Read(long offset, Span<byte> destination) { Position(offset, destination.Length); disk.ReadExactly(destination); }
         public void Write(long offset, ReadOnlySpan<byte> source) { Position(offset, source.Length); disk.Write(source); }
-        public void Flush() => disk.Flush(true);
+        // This stream is the private import copy. Each filesystem barrier
+        // drains managed writes so later reads and sparse operations see them.
+        // The entire copy is flushed to disk after verification and again
+        // after compaction, before it can replace the original image.
+        public void Flush() => disk.Flush(flushToDisk: false);
         public void Discard(long offset, int length)
         {
             if (!sparse) throw new NotSupportedException("Sparse discard is unavailable.");

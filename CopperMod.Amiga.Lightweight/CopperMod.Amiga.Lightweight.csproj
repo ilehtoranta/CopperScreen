@@ -10,7 +10,7 @@
     <PackageId>CopperMod.Amiga.Lightweight</PackageId>
     <PackageVersion>0.1.0-preview.2</PackageVersion>
     <Authors>Ilkka Lehtoranta</Authors>
-    <Description>Independent single-clock PAL OCS A500 engine with reusable framebuffer and 48 kHz stereo audio output.</Description>
+    <Description>Single-clock Amiga engine for A500, A500+, A600, A1200 and CD32 with reusable framebuffer and 48 kHz stereo audio output.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/ilehtoranta/CopperScreen</RepositoryUrl>
@@ -29,6 +29,11 @@
   <ItemGroup>
     <PackageReference Include="Copper68k" Version="[$(Copper68kBoundaryVersion)]" />
     <PackageReference Include="NLayer" Version="[3.0.1]" />
+    <PackageReference Include="SharpCompress" Version="[0.50.12]" />
+    <None Update="ThirdParty/PLMpegSharp/LICENSE" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" Pack="true" PackagePath="\" />
+    <None Update="ThirdParty/PLMpegSharp/README.md" Pack="true" PackagePath="\" />
+    <None Update="CD32.md" Pack="true" PackagePath="\" />
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
   <Target Name="ValidatePackageBoundary" BeforeTargets="GenerateNuspec">

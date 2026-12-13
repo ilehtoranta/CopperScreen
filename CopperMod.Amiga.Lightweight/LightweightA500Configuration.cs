@@ -15,8 +15,26 @@ public readonly record struct LightweightFloppyTiming(
 /// <summary>Configuration for a Lightweight motherboard.</summary>
 public sealed record LightweightA500Configuration
 {
+    /// <summary>Fit the A600 ECS motherboard, including empty PCMCIA and Gayle IDE.</summary>
+    public bool A600 { get; init; }
+
+    public static LightweightA500Configuration CreateA600(int chipRamBytes = 1048576,
+        LightweightIdeDriveConfiguration? ideMaster = null) => new()
+    {
+        A600 = true,
+        FramebufferWidth = 1816,
+        AgnusModel = LightweightAgnusModel.Mos8375Pal2M,
+        DeniseModel = LightweightDeniseModel.Mos8373,
+        ChipRamBytes = chipRamBytes,
+        SlowRamBytes = 0,
+        IdeMaster = ideMaster
+    };
+
     /// <summary>Fitted stock CD32 board and oscillator. Null selects the existing floppy motherboard.</summary>
     public LightweightCd32Region? Cd32Region { get; init; }
+    /// <summary>Decrypted 256 KiB Commodore Full Motion Video expansion ROM. Empty for a stock console.</summary>
+    public ReadOnlyMemory<byte> Cd32FmvRom { get; init; }
+    public Action<LightweightCd32FmvAccess>? Cd32FmvObserver { get; init; }
 
     public static LightweightA500Configuration CreateCd32(LightweightCd32Region region = LightweightCd32Region.Pal) => new()
     {
@@ -59,7 +77,7 @@ public sealed record LightweightA500Configuration
     /// <summary>Optional synthetic timing per CopperHDF unit. Omitted units remain synchronous.</summary>
     public IReadOnlyDictionary<int, LightweightDriveTimingProfile> HardfileTimings { get; init; } =
         new Dictionary<int, LightweightDriveTimingProfile>();
-    /// <summary>Optional read-only ATA master. Requires an A1200 profile.</summary>
+    /// <summary>Optional ATA master on an A600 or A1200. Write access follows the media configuration.</summary>
     public LightweightIdeDriveConfiguration? IdeMaster { get; init; }
     /// <summary>Optional storage observations; absent from ordinary device execution.</summary>
     public ILightweightStorageObserver? StorageObserver { get; init; }
@@ -67,6 +85,9 @@ public sealed record LightweightA500Configuration
     public IReadOnlyList<LightweightHostDirectoryConfiguration> HostDirectories { get; init; } = [];
     public LightweightAgnusModel AgnusModel { get; init; } = LightweightAgnusModel.Mos8371;
     public LightweightDeniseModel DeniseModel { get; init; } = LightweightDeniseModel.Mos8362;
+    /// <summary>Start with zero-filled Chip RAM even on AGA. Has no effect on a warm reset.</summary>
+    public bool ClearChipRamOnPowerUp { get; init; }
+
     /// <summary>Fitted Chip RAM, bounded by Agnus and the selected motherboard layout.</summary>
     public int ChipRamBytes { get; init; } = 512 * 1024;
     public int SlowRamBytes { get; init; } = 512 * 1024;

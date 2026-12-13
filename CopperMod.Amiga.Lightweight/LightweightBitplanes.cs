@@ -6,7 +6,7 @@ namespace CopperMod.Amiga.Lightweight;
 /// Direct DDF and bitplane DMA path. The accepted address and modulo
 /// are retained until the following CCK samples Chip RAM.
 /// </summary>
-internal sealed class LightweightBitplanes
+internal sealed partial class LightweightBitplanes
 {
     private const ushort DmaconMaster = 0x0200;
     private const ushort DmaconBitplane = 0x0100;
@@ -717,6 +717,7 @@ internal sealed class LightweightBitplanes
         where TPath : struct, ILightweightExecutionPath
     {
         var wide = TPath.Aga ? machine.ReadAgaBitplane(address, mode) : machine.ReadChipWordBus(address);
+        if (TPath.Trace) machine.TraceDma(LightweightDmaOwner.Bitplane, address, wide, bits, plane);
         var value = (ushort)(wide >> (bits - 16));
         _dataLatches[plane] = value;
         if (TPath.Aga) machine.OnBitplaneWideOutput(plane, wide, bits, cycle);
@@ -768,9 +769,9 @@ internal sealed class LightweightBitplanes
         if (TPath.Aga) { count |= (bplcon0 & 16) >> 1; return count <= _maxFetchPlanes ? count : 0; }
         if ((TPath.EnhancedDisplay && _ecs) && (bplcon0 & 0x8040) == 0x40) return Math.Min(count, 2);
         if ((bplcon0 & 0x8000) != 0) return count <= 4 ? count : 0;
-        // OCS Agnus aliases BPU=7 to four lores DMA channels. Denise still
+        // OCS and ECS Agnus alias BPU=7 to four lores DMA channels. Denise still
         // decodes the six physical data latches, including retained BPL5/6DAT.
-        return count == 7 ? ((TPath.EnhancedDisplay && _ecs) ? 6 : 4) : count;
+        return count == 7 ? 4 : count;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -81,6 +81,12 @@ internal sealed class NativeInputScript
         => Array.Exists(_entries, e => e.Frame >= firstFrame && e.Frame < endFrame &&
             (e.EjectAdf || e.AdfPath is not null || e.DiskPath is not null || e.EjectCd || e.CdPath is not null));
 
+    internal void Seek(int frame)
+    {
+        _next = 0;
+        while (_next < _entries.Length && _entries[_next].Frame < frame) _next++;
+    }
+
     internal void Apply(LightweightA500Machine m, int frame)
     {
         while (_next < _entries.Length && _entries[_next].Frame == frame)

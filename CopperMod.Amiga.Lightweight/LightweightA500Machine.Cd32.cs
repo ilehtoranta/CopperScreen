@@ -13,6 +13,9 @@ public sealed partial class LightweightA500Machine
 
     private readonly LightweightAkiko? _akiko;
     private readonly LightweightCd32Pads? _cd32Pads;
+    private readonly LightweightCd32Fmv? _fmv;
+    internal bool FmvInstalled => _fmv is not null;
+    public uint? Cd32FmvBase => _fmv is { IsConfigured: true } board ? board.ConfiguredBase : null;
     private int _cd32TodLines;
 
     public LightweightCd32Region? Cd32Region => _configuration.Cd32Region;
@@ -21,14 +24,36 @@ public sealed partial class LightweightA500Machine
     // WinUAE's CD32 maps the two high ROM banks as FAST16. The boot
     // overlay and A8/B0 mirrors use FAST32. Let the normal split path
     // decode each side of a bank boundary, including the 24-bit wrap.
-    internal bool TryTransferCd32FastPort(uint address, int size, ref long cycle, bool write, out uint value)
+    internal bool TryTransferCd32FastPort(uint address, int size, ref long cycle, bool write, out uint value, uint data = 0)
     {
         value = 0;
+        if (_fmv is { IsConfigured: true } board && address - board.ConfiguredBase < 0x100000u &&
+            address - board.ConfiguredBase + size <= 0x100000)
+        {
+            // The cartridge presents a 16-bit bus. Split each access at the actual
+            // lane boundaries so a long FIFO write strobes the device twice.
+            var origin = Math.Max(cycle, Cycle);
+            int clocks = 0;
+            while (size != 0)
+            {
+                int lanes = size >= 2 && (address & 1) == 0 ? 2 : 1;
+                clocks += 3;
+                cycle = origin + (clocks + 1) / 2;
+                AdvanceHardwareTo(cycle);
+                size -= lanes;
+                uint boardOffset = address - board.ConfiguredBase;
+                if (write) board.Write(boardOffset, lanes, (ushort)(data >> (size * 8)), cycle);
+                else value = (value << (lanes * 8)) | board.Read(boardOffset, lanes, cycle);
+                if (boardOffset is >= 0x40000 and < 0x80000) RefreshStorageSchedule(cycle);
+                address += (uint)lanes;
+            }
+            return true;
+        }
         // Empty CD32 expansion space and the gap below Kickstart use the
         // default 32-bit port. Keep the existing undriven data value and let
         // the normal decoder handle fitted expansion RAM and boundary splits.
         if ((address is >= 0xF00000 and < RomBase && address + size <= RomBase) ||
-            (address is >= 0x200000 and < 0xA00000 && address + size <= 0xA00000 && _fastRam is null))
+            (address is >= 0x200000 and < 0xA00000 && address + size <= 0xA00000 && _fastRam is null && _fmv is null))
         {
             long startCycle = Math.Max(cycle, Cycle);
             cycle = startCycle + 2;
@@ -67,13 +92,15 @@ public sealed partial class LightweightA500Machine
 
     private static void ValidateCd32Configuration(LightweightA500Configuration configuration)
     {
+        if (!configuration.Cd32FmvRom.IsEmpty && (configuration.Cd32Region is null || configuration.FastRamBytes > 4194304))
+            throw new ArgumentException("The FMV board requires a CD32 with at most 4 MiB of Zorro II Fast RAM.", nameof(configuration));
         if (configuration.Cd32Region is not { } region) return;
         if (!Enum.IsDefined(region) || configuration.AgnusModel != LightweightAgnusModel.Mos8374Alice ||
             configuration.DeniseModel != LightweightDeniseModel.Lisa4203 || configuration.CpuModel != M68kCpuModel.M68EC020 ||
             configuration.ChipRamBytes != 2 * 1024 * 1024 || configuration.SlowRamBytes != 0 ||
             configuration.FloppyDriveCount != 0 || configuration.RtcEnabled || configuration.IdeMaster is not null ||
             configuration.Hardfiles.Count != 0 || configuration.HostDirectories.Count != 0)
-            throw new ArgumentException("CD32 requires Alice/Lisa, 68EC020 and 2 MiB Chip RAM. Only optional Zorro II Fast RAM is supported.", nameof(configuration));
+            throw new ArgumentException("CD32 requires Alice/Lisa, 68EC020 and 2 MiB Chip RAM. Supported expansions are Zorro II Fast RAM and the FMV cartridge.", nameof(configuration));
     }
 
     /// <summary>Load a stock CD32 ROM pair, a physical console dump, or a CD32-capable CopperStart Full ROM pair.</summary>
@@ -172,12 +199,19 @@ public sealed partial class LightweightA500Machine
         RequireAkiko().Eeprom.Load(data);
         RefreshStorageSchedule(Cycle);
     }
+    /// <summary>
+    /// Read the persistent image including a write already started by STOP.
+    /// The guest still sees the old bytes until the busy cycle ends.
+    /// Consume the returned view before resuming the machine.
+    /// </summary>
+    public ReadOnlyMemory<byte> GetCd32NvramForSave(out bool changed) => RequireAkiko().Eeprom.ForSave(out changed);
+
     public void MarkCd32NvramSaved() => RequireAkiko().Eeprom.MarkSaved();
 
     /// <summary>List selectable CD32 disc entries in a ZIP without opening their contents.</summary>
     public static IReadOnlyList<string> ListCd32ArchiveDiscs(string path) => LightweightCd32DiscImage.ListZipDiscNames(path);
 
-    /// <summary>Mount a read-only Mode 1 or CUE disc, either standalone or in a ZIP. A failed open preserves the current disc.</summary>
+    /// <summary>Mount a read-only Mode 1, Mode 2 XA or CUE disc, either standalone or in a ZIP. A failed open preserves the current disc.</summary>
     public void MountCd32Image(string path)
     {
         var drive = RequireAkiko().Cd;
@@ -226,7 +260,7 @@ public sealed partial class LightweightA500Machine
     private ushort ReadControllerPotPins(ushort potgo)
     {
         var pins = _controllers.ReadPotgor(potgo, _cd32Pads?.IsConnected(0) == true);
-        return _cd32Pads?.PotPins(pins) ?? pins;
+        return _cd32Pads?.PotPins(pins, potgo) ?? pins;
     }
 
     private void WriteAkiko(uint address, int size, uint value, long cycle)
@@ -285,6 +319,10 @@ public sealed partial class LightweightA500Machine
     private void CompleteAudioFrame(long cycle)
     {
         _paula.CompleteFrame(cycle);
-        _akiko?.Cd.MixAudio(_paula.CompletedAudioSpan, cycle);
+        if (_akiko is not null)
+        {
+            _akiko.Cd.MixAudio(_paula.CompletedAudioSpan, cycle);
+            _fmv?.MixAudio(_paula.CompletedAudioSpan, cycle);
+        }
     }
 }

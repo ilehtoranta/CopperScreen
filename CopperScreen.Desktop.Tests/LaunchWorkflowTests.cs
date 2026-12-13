@@ -30,7 +30,7 @@ public sealed partial class LaunchWorkflowTests
         bitmap?.Save(Path.Combine(directory, name + ".png"));
     }
 
-    private static T Named<T>(MainWindow window, string name) where T : Control => window.GetLogicalDescendants()
+    private static T Named<T>(Window window, string name) where T : Control => window.GetLogicalDescendants()
         .OfType<T>().Single(c => AutomationProperties.GetName(c) == name);
     private static Button Button(MainWindow window, string label) => window.GetLogicalDescendants()
         .OfType<Button>().Single(c => c.Content is string value && value == label);
@@ -42,7 +42,9 @@ public sealed partial class LaunchWorkflowTests
         window.Show();
         try
         {
-            var menu = Assert.IsType<StackPanel>(Assert.IsType<Flyout>(Named<Button>(window, "More").Flyout).Content);
+            var scroll = Assert.IsType<ScrollViewer>(Assert.IsType<Flyout>(Named<Button>(window, "More").Flyout).Content);
+            var menu = Assert.IsType<StackPanel>(scroll.Content);
+            Assert.Contains(menu.Children.OfType<Button>(), button => button.Content is "Debugger and chipset inspector…");
             var hasItchProject = typeof(MainWindow).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
                 .Any(attribute => attribute.Key == "CopperScreen.ItchProjectUrl");
             Assert.Equal(hasItchProject, menu.Children.OfType<Button>().Any(button => button.Content is "Check for updates…"));
@@ -69,8 +71,14 @@ public sealed partial class LaunchWorkflowTests
                 Assert.Contains("Recommended for Amiga 500: Kickstart 1.3", Named<TextBlock>(window, "ROM requirements").Text);
                 Assert.Contains("Other supported versions are accepted", Named<TextBlock>(window, "ROM requirements").Text);
             }
-            Assert.Equal(new[] { "Amiga 500", "Amiga 500+", "Amiga 1200", "Amiga CD32 (Experimental)…" }, Named<ComboBox>(window, "Amiga model").Items.Cast<object>().Select(m => m.ToString()));
+            Assert.Equal(new[] { "Amiga 500", "Amiga 500+", "Amiga 1200", "Amiga CD32 (Experimental)…", "Amiga 600 / 600HD" }, Named<ComboBox>(window, "Amiga model").Items.Cast<object>().Select(m => m.ToString()));
             Assert.Equal(CopperScreenBundledMiniRom.Included, Button(window, "Start Amiga").IsEnabled);
+            if (CopperScreenBundledMiniRom.Included)
+                Assert.Contains("original Kickstart ROM", Named<TextBlock>(window, "ROM requirements").Text);
+            Assert.False(Named<ComboBox>(window, "Recently played games").IsEffectivelyVisible);
+            Assert.False(Button(window, "Review game…").IsEffectivelyVisible);
+            Assert.False(Button(window, "Play again").IsEffectivelyVisible);
+            Assert.True(Button(window, "Open game or setup…").IsEffectivelyVisible);
             Capture(window, "first-run");
         }
         finally { window.Close(); }
@@ -109,12 +117,23 @@ public sealed partial class LaunchWorkflowTests
             Assert.Contains("Stock CD32 or CopperStart Full ROM", fields);
             Assert.Contains("CD32 extended ROM (for split ROMs)", fields);
             Assert.Contains("CD32 disc (optional)", fields);
-            Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Stock console · PAL by default · Alice/Lisa AGA · 68EC020 · 2 MiB Chip RAM · Akiko CD-ROM · no floppy or Fast RAM");
-            Assert.Equal(0, dialog.GetLogicalDescendants().OfType<ComboBox>().Single(c => AutomationProperties.GetName(c) == "Video standard").SelectedIndex);
-            Assert.Equal(0, dialog.GetLogicalDescendants().OfType<ComboBox>().Single(c => AutomationProperties.GetName(c) == "Fast RAM").SelectedIndex);
+            var cartridge = Named<TextBox>(dialog, "FMV cartridge ROM (optional)");
+            Assert.True(string.IsNullOrEmpty(cartridge.Text));
+            Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("2 MiB Chip RAM · Akiko CD-ROM") == true);
+            Assert.Equal(0, Named<ComboBox>(dialog, "Video standard").SelectedIndex);
+            var fast = Named<ComboBox>(dialog, "Fast RAM");
+            Assert.Equal(0, fast.SelectedIndex);
             var buttons = dialog.GetLogicalDescendants().OfType<Button>().ToArray();
             Click(buttons.Single(b => Equals(b.Content, "Start CD32")));
             Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Choose a CD32 ROM.");
+            Named<TextBox>(dialog, "Stock CD32 or CopperStart Full ROM").Text = "kick.rom";
+            cartridge.Text = "fmv.rom";
+            fast.SelectedItem = "8 MiB";
+            Click(buttons.Single(b => Equals(b.Content, "Start CD32")));
+            Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("at most 4 MiB") == true);
+            Click(buttons.Single(b => Equals(b.Content, "Remove cartridge")));
+            Assert.True(string.IsNullOrEmpty(cartridge.Text));
+            Assert.DoesNotContain(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("at most 4 MiB") == true);
             Click(buttons.Single(b => Equals(b.Content, "Cancel")));
             await Until(() => !dialog.IsVisible);
             Assert.Equal(originalModel, model.SelectedIndex);
@@ -124,6 +143,24 @@ public sealed partial class LaunchWorkflowTests
             foreach (var dialog in window.OwnedWindows.Where(w => w.Title == "Launch CD32 (Experimental)").ToArray()) dialog.Close();
             window.Close();
         }
+    });
+
+    [Fact]
+    public Task InvalidSavedChipRamDoesNotBlockModelSelection() => Ui(() =>
+    {
+        var original = CopperScreenLaunchWorkflow.SelectStartChoice(new(), 0);
+        original.ChipRamKb = 2048; // OCS supports only 512 KiB
+        new CopperScreenRecentSession(_root).Save(original, 37, true, AppContext.BaseDirectory);
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            LaunchSelection.Select(window, 9);
+            Assert.True(MenuDraft(window).Chipset.A600);
+            Assert.Equal(1024, MenuDraft(window).ChipRamKb);
+            Assert.Equal(2048, original.ChipRamKb);
+        }
+        finally { window.Close(); }
     });
 
     [CopperStartFact]

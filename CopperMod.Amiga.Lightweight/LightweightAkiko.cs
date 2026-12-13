@@ -1,6 +1,6 @@
 namespace CopperMod.Amiga.Lightweight;
 
-internal sealed class LightweightAkiko(int clockFrequency) : IDisposable
+internal sealed partial class LightweightAkiko(int clockFrequency) : IDisposable
 {
     internal const uint Base = 0x00B8_0000;
     private readonly LightweightCd32Eeprom _eeprom = new(clockFrequency);
@@ -36,7 +36,15 @@ internal sealed class LightweightAkiko(int clockFrequency) : IDisposable
         {
             if (_needsConversion)
             {
-                ConvertChunkyPixels();
+                // A debugger or other non-strobing read must not commit
+                // the conversion, even if the guest is partway through it.
+                if (!strobe)
+                {
+                    var first = ConvertPlane(0);
+                    var shift = (4 - (offset & 3) - size) * 8;
+                    return (shift >= 0 ? first >> shift : first << -shift) & (uint.MaxValue >> (32 - size * 8));
+                }
+                for (var plane = 0; plane < _planes.Length; plane++) _planes[plane] = ConvertPlane(plane);
                 _needsConversion = false;
                 _readIndex = 0;
             }
@@ -101,18 +109,13 @@ internal sealed class LightweightAkiko(int clockFrequency) : IDisposable
         _ => 0
     };
 
-    private void ConvertChunkyPixels()
+    private uint ConvertPlane(int plane)
     {
-        for (var plane = 0; plane < _planes.Length; plane++)
-        {
-            uint output = 0;
-            foreach (var fourPixels in _chunky)
-            {
-                for (var shift = 24 + plane; shift >= plane; shift -= 8)
-                    output = (output << 1) | ((fourPixels >> shift) & 1);
-            }
-            _planes[plane] = output;
-        }
+        uint output = 0;
+        foreach (var fourPixels in _chunky)
+            for (var shift = 24 + plane; shift >= plane; shift -= 8)
+                output = (output << 1) | ((fourPixels >> shift) & 1);
+        return output;
     }
 
     internal void Step(long cycle, LightweightA500Machine machine)

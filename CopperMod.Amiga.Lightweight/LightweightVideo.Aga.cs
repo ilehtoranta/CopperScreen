@@ -137,7 +137,8 @@ internal sealed partial class LightweightVideo
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void RenderAgaCck(int line, int x, LightweightA500Machine machine)
+    private void RenderAgaCck<TOutput>(int line, int x, LightweightA500Machine machine)
+        where TOutput : struct, ILightweightExecutionPath
     {
         var pixelMask = (_effectiveBplcon0 & 0x8000) != 0 ? 1 : (_effectiveBplcon0 & 0x40) != 0 ? 0 : 3;
         var enabled = (_effectiveBplcon0 & 1) != 0;
@@ -154,6 +155,11 @@ internal sealed partial class LightweightVideo
         // Lisa's border blank signal leads the display-window comparators by one 35 ns sample.
         var blankStart = borderBlank ? (_horizontalWindowStop * 4 - 1) & 2047 : -1;
         var blankEnd = borderBlank ? (_horizontalWindowStart * 4 - 1) & 2047 : -1;
+        // The cartridge consumes Lisa's ZD output. Select its bitplane before
+        // H/V priority, palette XOR and sprite replacement. A ZD clock disables
+        // the key functions. The ordinary AGA specialization omits this work.
+        var zdClock = TOutput.Fmv && enabled && (_ecsBplcon3 & 4) != 0;
+        var planeKey = TOutput.Fmv && (_ecsBplcon2 & 0x800) != 0 ? 1 << (_ecsBplcon2 >> 12 & 7) : 0;
         var previousCode = -1;
         var previousInside = false;
         var playfieldColor = 0;
@@ -177,7 +183,7 @@ internal sealed partial class LightweightVideo
             var code = AdvanceAgaSample(sampleX, pixelMask);
             if (code != previousCode || inside != previousInside)
             {
-                playfieldColor = AgaPlayfieldColor(code, inside, enabled, dual, ham);
+                playfieldColor = AgaPlayfieldColor<TOutput>(code, inside, enabled, dual, ham);
                 placement = !inside ? 4 : dual ? _agaDualPixels[code] >> 8 : code == 0 ? 4 : _effectiveSpritePlayfieldPlacement;
                 previousCode = code;
                 previousInside = inside;
@@ -190,7 +196,12 @@ internal sealed partial class LightweightVideo
             if (borderSprites || inside && spriteEnabled)
             {
                 var sprite = machine.ComposeAgaSpritePixel(line, sampleX, placement, code);
-                if (sprite >= 0) color = _agaPalette[sprite];
+                if (sprite >= 0) color = AgaColor<TOutput>(sprite);
+            }
+            if (TOutput.Fmv)
+            {
+                if (zdClock) color |= unchecked((int)0xFF000000);
+                else if (inside && (code & planeKey) != 0) color &= 0xFFFFFF;
             }
             if (machine.IsRasterBlanked<AgaExecutionPath>(line, lowX) || enabled && (_ecsBplcon3 & 1) != 0 && _externalBlank)
                 color = unchecked((int)0xFF000000);
@@ -198,7 +209,16 @@ internal sealed partial class LightweightVideo
         }
     }
 
-    private int AgaPlayfieldColor(int code, bool inside, bool enabled, bool dual, bool ham)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private int AgaColor<TOutput>(int index) where TOutput : struct, ILightweightExecutionPath
+    {
+        int rgb = _agaPalette[index];
+        return TOutput.Fmv && (_ecsBplcon2 & 0x400) != 0 && (_agaHigh[index] & 0x8000) != 0
+            ? rgb & 0xFFFFFF : rgb;
+    }
+
+    private int AgaPlayfieldColor<TOutput>(int code, bool inside, bool enabled, bool dual, bool ham)
+        where TOutput : struct, ILightweightExecutionPath
     {
         if (!inside)
         {
@@ -206,11 +226,14 @@ internal sealed partial class LightweightVideo
             var border = enabled && (_ecsBplcon3 & 0x20) != 0 ? unchecked((int)0xFF000000) : _agaPalette[0];
             return enabled && (_ecsBplcon3 & 0x10) == 0 ? border & 0xFFFFFF : border;
         }
-        if (ham) return DecodeAgaHam(code);
+        if (ham) return DecodeAgaHam<TOutput>(code);
         var index = (dual ? _agaDualPixels[code] & 255 : code) ^ (_agaBplcon4 >> 8);
         if (_effectivePlaneCount == 6 && !dual && (_ecsBplcon2 & 0x200) == 0 && (index & 32) != 0)
-            return unchecked((int)0xFF000000) | ((_agaPalette[index & 31] & 0xFEFEFE) >> 1);
-        return _agaPalette[index];
+        {
+            int color = AgaColor<TOutput>(index & 31);
+            return (color & unchecked((int)0xFF000000)) | ((color & 0xFEFEFE) >> 1);
+        }
+        return AgaColor<TOutput>(index);
     }
 
     internal ushort ReadAgaColor(int register)
@@ -220,7 +243,7 @@ internal sealed partial class LightweightVideo
         return (_ecsBplcon3 & 0x200) != 0 ? _agaLow[index] : (ushort)(_agaHigh[index] & 0x8FFF);
     }
 
-    private int DecodeAgaHam(int code)
+    private int DecodeAgaHam<TOutput>(int code) where TOutput : struct, ILightweightExecutionPath
     {
         var addressed = code ^ (_agaBplcon4 >> 8);
         if (_effectivePlaneCount == 8)
@@ -229,7 +252,7 @@ internal sealed partial class LightweightVideo
             // modification replaces only the high six bits of a component.
             _hamColor = (addressed & 3) switch
             {
-                0 => _agaPalette[addressed >> 2],
+                0 => AgaColor<TOutput>(addressed >> 2),
                 1 => (_hamColor & ~0xFC) | (code & 0xFC),
                 2 => (_hamColor & ~0xFC0000) | ((code & 0xFC) << 16),
                 _ => (_hamColor & ~0xFC00) | ((code & 0xFC) << 8)
@@ -242,7 +265,7 @@ internal sealed partial class LightweightVideo
             var component = (code & 15) * 17;
             _hamColor = (addressed & 0x30) switch
             {
-                0 => _agaPalette[addressed & 15],
+                0 => AgaColor<TOutput>(addressed & 15),
                 0x10 => (_hamColor & ~255) | component,
                 0x20 => (_hamColor & ~0xFF0000) | (component << 16),
                 _ => (_hamColor & ~0xFF00) | (component << 8)

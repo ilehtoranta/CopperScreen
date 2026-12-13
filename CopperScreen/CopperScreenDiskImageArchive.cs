@@ -176,6 +176,7 @@ internal static class CopperScreenDiskImageArchive
 		archivePath = string.Empty;
 		entryName = string.Empty;
 		var separatorIndex = path.IndexOf(ZipEntrySeparator, StringComparison.Ordinal);
+		if (separatorIndex < 0 && OperatingSystem.IsWindows()) separatorIndex = path.IndexOf(@"#\", StringComparison.Ordinal);
 		if (separatorIndex <= 0)
 		{
 			return false;
@@ -370,7 +371,7 @@ internal static class CopperScreenDiskImageArchive
 		return sum == uint.MaxValue;
 	}
 
-	private static bool TryParseDiskNumber(string name, out int number, out int? total)
+	internal static bool TryParseDiskNumber(string name, out int number, out int? total)
 	{
 		number = 0;
 		total = null;

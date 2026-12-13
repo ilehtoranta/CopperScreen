@@ -4,22 +4,32 @@ Source and development now belong to the CopperScreen repository. The desktop
 app and headless runner build this project directly; Copper68k remains a shared
 external package. The original package ID and namespace are retained for compatibility.
 
-The current CPU pin is Copper68k `1.5.34` from NuGet.org.
-No private qualification feed is required. See the
-[release and consumer record](../docs/engine/COPPER68K_1_5_4_RELEASE_2026-10-22.md).
-See [CPU support and validation](../docs/engine/CPU_SUPPORT.md). Existing published
+The current CPU pin is the standalone Copper68k development package
+`1.5.36-dev.6`. [Stage it locally](../README.md#build-and-run) before restoring.
+See [CPU support and validation](../scripts/qualification/README.md#states-and-storage). Existing published
 versions are unchanged. A1200 integration evidence is retained in
-[AGA implementation and package verification](../docs/engine/AGA_INITIAL_2026-10-01.md).
+[AGA implementation and package verification](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/AGA_INITIAL_2026-10-01.md).
 
 Independent PAL A500 engine with OCS 8362 or ECS 8373 Denise: Copper68k accurate 68000,
 configurable Agnus and Chip RAM, native 256 KiB Kickstart 1.3 (v34) or 512 KiB A500 Kickstart 3.1
 (v40.63), one to four floppy drives with standard writable
 880 KiB DD / 1760 KiB HD ADF, modern extended ADF and read-only ADZ/DMS/IPF/SCP (including selected ZIP entries through the host/runner),
 and optional file-backed CopperHDF units.
-Optional [timed CopperHDF and native A1200 Gayle IDE](../docs/engine/TIMED_STORAGE.md)
-share a bounded synthetic drive model. They are read-only opt-in devices; the
-unconfigured empty IDE bus and synchronous CopperHDF remain the defaults.
+The [timed storage model](LightweightStorageConfiguration.cs) supports
+CopperHDF and native Gayle IDE. Synchronous CopperHDF and an empty IDE bus
+remain the defaults. Writable IDE requires an explicitly writable disk.
+
+Use `LightweightA500Configuration.CreateA600()` for a PAL A600 with a 68000,
+ECS and 1 MiB or 2 MiB of Chip RAM. Attach a master to the same motherboard
+for the A600HD. The native write and reboot check used Kickstart 2.05
+revision 37.350. PCMCIA reports an empty slot. See [host setup](../PLAYING.md#a600-and-a600hd)
+and the [machine and storage checks](../scripts/qualification/README.md).
+
 ROMs and game media are not distributed with this package.
+Both the desktop and runner read licensed Amiga Forever images using
+`rom.key` beside the image or archive. Use the runner's
+`--rom-sha256 <path>` to identify the decoded image without booting it.
+Select a ZIP entry with `archive.zip#/folder/image.rom`.
 
 ### Headless startup diagnostics
 
@@ -49,9 +59,10 @@ prints the protocol and settings with `STARTUP_DIAGNOSTIC`. Use a separate
 These are diagnostic runs for finding startup dependencies. Hardware timing
 and throughput qualification use their own validation protocols.
 
-The [experimental CD32 runner](../docs/engine/CD32.md) fits a stock PAL or NTSC
-console with Akiko, CD32 pads, EEPROM and selected disc image formats. Native
-parity qualification is open.
+The [CD32 desktop and runner](CD32.md) support stock PAL and NTSC consoles,
+Akiko, CD32 pads, EEPROM and an optional FMV cartridge with its own ROM.
+The [playback checks](../scripts/qualification/README.md) cover Video CDs
+and an MPEG game. Individual hardware timing limits remain open.
 
 On the stock CD32 and A1200, 68EC020 CIA data transfers synchronize to phase
 4 of the ten-clock E period. The register strobe follows six motherboard clocks
@@ -65,7 +76,9 @@ motherboard clocks per iteration, matching WinUAE 6.1.0. Some loops with NOPs
 between reads still differ. An odd CIA-B word write of `$DEF0` stores `$F0`
 here and `$FF` in WinUAE. Physical readback is unverified.
 
-[Copper68k 1.5.35](https://www.nuget.org/packages/Copper68k/1.5.35)
+The [Copper68k development package](../README.md#build-and-run) adds
+CPU checkpoints and a side-effect-free disassembler to the published
+[1.5.35 core](https://www.nuget.org/packages/Copper68k/1.5.35). The core
 counts the blocking operand read within cached EC020 indirect and
 postincrement CMP.W and MOVE.W timings. The CD32 bridge uses 32-bit port
 timing in the empty expansion window and the gap below Kickstart.
@@ -81,7 +94,7 @@ CopperScreen also accepts a separately supplied, hash-qualified
 A500 configuration. It uses this engine's existing ROM/reset/floppy interfaces;
 there is no Legacy engine dependency or host replacement OS service path.
 
-CopperScreen can also supply its original [Minimal disk boot firmware](../docs/engine/MINIMAL_DISK_BOOT.md)
+CopperScreen can also supply its original [Minimal disk boot firmware](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/MINIMAL_DISK_BOOT.md)
 through the existing ROM/reset API. This host option adds no OS callbacks or new
 execution path to the engine.
 
@@ -89,18 +102,18 @@ The desktop validates both ROM shapes and provides the `lightweight-a500-kicksta
 profile. The existing ROM window maps 3.1 at `$F80000` and exposes reset vectors
 through the low-memory overlay. Native ROM code executes Exec and DOS services.
 Workbench 3.1 floppy boot is verified on the default 68000 with 0 and 2 MiB Fast RAM;
-see [boot evidence and limits](../docs/engine/KICKSTART_31_2026-09-30.md).
+see [boot evidence and limits](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/KICKSTART_31_2026-09-30.md).
 
 `LightweightA500Configuration.FastRamBytes` adds optional CPU-only Zorro II/III RAM:
 0 (default), 512 KiB, or power-of-two sizes from 1 MiB through 1 GiB. The 24-bit
 68000/68010/68EC020 limit is 8 MiB. Full 68020/030/040/060 support the larger
 Zorro III banks with native Kickstart 3.x. Native Kickstart Autoconfig assigns
 small banks within `$200000–$9FFFFF`, or large banks in 32-bit space, ahead of
-CopperHDF in the expansion chain. See [CPU/memory upgrades and native verification](../docs/engine/CPU_MEMORY_UPGRADES.md).
+CopperHDF in the expansion chain. See [CPU/memory upgrades and native verification](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/CPU_MEMORY_UPGRADES.md).
 `FastRam` exposes read-only bytes and `FastRamBase` is null until configured.
 CPU accesses bypass Agnus contention; chipset DMA remains in Chip RAM. Both
 reset paths remove the mapping while preserving RAM contents. Size changes
-require a new machine. See [implementation, package and native evidence](../docs/engine/FAST_RAM_2026-09-27.md).
+require a new machine. See [implementation, package and native evidence](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/FAST_RAM_2026-09-27.md).
 
 `LightweightA500Configuration.CpuModel` also accepts experimental `M68010`, `M68EC020`,
 `M68020`, `M68030` and `M68040`. The 020/030 use two native clocks per motherboard
@@ -112,7 +125,7 @@ spacing, VBR/system instructions and format-8 frames. CPU changes require a new 
 The 040's uncached fetches now use aligned longwords and a half-line holding
 register, including the integer fallback path. This corrects the original Lotus
 III prompt replay; speculative prefetch, pipeline overlap and full 040 timing
-remain approximate. See [the fetch correction and validation](../docs/engine/LOTUS_III_040_FETCH_2026-09-27.md).
+remain approximate. See [the fetch correction and validation](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/LOTUS_III_040_FETCH_2026-09-27.md).
 
 `M68060` is accepted by engine/runner callers using an eight-clock policy.
 It cannot boot the supported Kickstart 1.3 profile: native task frames lack the
@@ -123,10 +136,10 @@ available on desktop A1200 configurations with native Kickstart 3.1 and the FPU 
 `CpuExecutionMode = M68kExecutionMode.Jit` selects optional 040 JIT execution;
 MMU/transparent-translation contexts use interpreter fallback. The runner accepts
 `--cpu 68040 --jit` and reports actual compiled-instruction counts. See
-[current support and limits](../docs/engine/CPU_SUPPORT.md), [030/040/060
-implementation and evidence](../docs/engine/CPU_OPTIONS_030_040_060_2026-09-27.md),
-the [initial bridge](../docs/engine/CPU_OPTIONS_IMPLEMENTATION_2026-09-26.md), and
-[020 decoder/cache validation](../docs/engine/LOTUS_III_020_CACHE_2026-09-26.md).
+[earlier support and limits](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/CPU_SUPPORT.md), [030/040/060
+implementation and evidence](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/CPU_OPTIONS_030_040_060_2026-09-27.md),
+the [initial bridge](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/CPU_OPTIONS_IMPLEMENTATION_2026-09-26.md), and
+[020 decoder/cache validation](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/LOTUS_III_020_CACHE_2026-09-26.md).
 
 `--cpu 68040 --jit --cpu-clock-multiplier 64` selects the experimental
 accelerated clock. Engine callers set `CpuClockMultiplier` to a positive
@@ -193,17 +206,17 @@ counter geometry without changing the oscillator. Native stock PAL SuperHires
 (progressive/interlaced), guest-programmed NTSC SuperHires and a programmed
 640x480 raster have coverage. Stock NTSC/VGA monitor launchers are absent from
 the supplied media; see
-[ECS implementation and verification boundaries](../docs/engine/ECS_DISPLAY_2026-10-01.md).
-The [Final Fight: Enhanced native replay](../docs/engine/ECS_REQUIRED_MEDIA_2026-10-01.md)
+[ECS implementation and verification boundaries](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/ECS_DISPLAY_2026-10-01.md).
+The [Final Fight: Enhanced native replay](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/ECS_REQUIRED_MEDIA_2026-10-01.md)
 adds bounded opening-level coverage for 2 MiB Chip RAM and ECS border blanking,
 with OCS Denise and 1 MiB controls; it does not exercise SuperHires or programmable timing.
 The 8375 model names a specific 2 MiB part because other 8375 variants differ.
-See [implementation, native memory discovery and verification limits](../docs/engine/AGNUS_CHIP_RAM_2026-10-01.md).
+See [implementation, native memory discovery and verification limits](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/AGNUS_CHIP_RAM_2026-10-01.md).
 
 The initial PAL A1200 profile pairs `Mos8374Alice` with `Lisa4203`, 68EC020,
 2 MiB Chip RAM and no expansion Fast RAM by default. Optional Fast RAM and
 68020/030/040 upgrades, including 040 JIT, are described in the
-[current model/CPU/memory choices](../docs/engine/CPU_MEMORY_UPGRADES.md). It uses a bounded 32-bit Chip/ROM
+[current model/CPU/memory choices](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/CPU_MEMORY_UPGRADES.md). It uses a bounded 32-bit Chip/ROM
 bridge and eight-plane 16/32/64-bit DMA, a banked 256-entry RGB24 palette,
 single-playfield output, EHB and palette XOR. HAM6/HAM8 and two four-plane
 playfields now compose in lores, hires and SuperHires. Native A1200 Kickstart 3.0
@@ -211,26 +224,29 @@ playfields now compose in lores, hires and SuperHires. Native A1200 Kickstart 3.
 screen probe draws all 256 colours and persists its proof through desktop
 cold reopen. `--agnus alice --denise lisa --cpu 68ec020 --chip-ram-kib 2048
 --slow-ram-kib 0` selects it in the runner. The desktop profile is `a1200-aga-pal`.
-Empty Gayle IDE/PCMCIA identification is implemented; disk boot uses CopperHDF,
-not a physical ATA controller. Sprite DMA supports 16/32/64-bit widths,
+Gayle reports an empty PCMCIA slot. CopperHDF remains the default disk
+controller. An optional IDE master uses the Gayle ATA registers. See
+[the A600HD write and reboot check](../scripts/qualification/README.md#states-and-storage)
+for native IDE coverage.
+Sprite DMA supports 16/32/64-bit widths,
 independent 140/70/35 ns resolutions, fine positions and even/odd palette banks.
 Attached pairs use the odd bank, and CLXCON2 extends collisions through planes
-7/8. See [focused and native sprite evidence](../docs/engine/AGA_SPRITES_2026-10-01.md).
+7/8. See [focused and native sprite evidence](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/AGA_SPRITES_2026-10-01.md).
 BPLCON2 RDRAM reads banked high/low palette halves and inhibits colour writes.
 FMODE BSCAN2 selects a shared modulo by DIWSTRT/beam parity; SSCAN2 reuses sprite
 data on alternate rows for channels with SH10 set. See [focused and native
-readback/scan-doubling evidence](../docs/engine/AGA_READBACK_SCAN2_2026-10-02.md).
+readback/scan-doubling evidence](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/AGA_READBACK_SCAN2_2026-10-02.md).
 Combined HAM/dual playfield and nonstandard
 HAM plane counts/dual priorities are explicitly unverified. Fine positioning,
 manual page-mode data bus residue, active resolution/fetch transitions, genlock
 and physical A1200 timing remain unverified.
-See [initial AGA evidence and limits](../docs/engine/AGA_INITIAL_2026-10-01.md).
-The [HAM and dual-playfield follow-up](../docs/engine/AGA_HAM_DUAL_2026-10-01.md)
+See [initial AGA evidence and limits](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/AGA_INITIAL_2026-10-01.md).
+The [HAM and dual-playfield follow-up](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/AGA_HAM_DUAL_2026-10-01.md)
 records native HAM6/HAM8 screens, a separately programmed dual-playfield probe,
 independent pixel/FFS checks and unchanged OCS/ECS/initial AGA controls.
-The [supplied AGA-game investigation](../docs/engine/AGA_GAMES_2026-10-02.md)
+The [supplied AGA-game investigation](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/AGA_GAMES_2026-10-02.md)
 retains the original native UFO and Alien Breed 3D II startup failures. Its
-[gameplay follow-up](../docs/engine/AGA_GAMEPLAY_2026-10-02.md) verifies UFO's new
+[gameplay follow-up](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/AGA_GAMEPLAY_2026-10-02.md) verifies UFO's new
 game, first base, advancing strategy clock and interception menu, with matching
 normal/scalar captures. Alien Breed renders the opening level and responds to
 movement, turning and firing; some completed rasters omit the viewport or HUD,
@@ -243,49 +259,58 @@ loads disk 2 and responds to joystick input by opening Practice options; both
 15,000-field replays match all 367 captures. Nine reached CPU operand families
 are corrected in the unpublished candidate. Some Kick Off 3 captures are blank,
 so continuous visual stability and football gameplay remain unverified.
-Copper68k 1.5.3 retains these fixes. See [the correction and limits](../docs/engine/AGA_ADDITIONAL_MEDIA_FIXES_2026-10-03.md),
-the retained [eight startup failures](../docs/engine/AGA_ADDITIONAL_MEDIA_2026-10-03.json)
-and LWA-CPU-006 / LWA-AGA-002 in [the issue register](../docs/engine/ISSUES.md).
+Copper68k 1.5.3 retains these fixes. See [the correction and limits](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/AGA_ADDITIONAL_MEDIA_FIXES_2026-10-03.md),
+the retained [eight startup failures](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/AGA_ADDITIONAL_MEDIA_2026-10-03.json)
+and LWA-CPU-006 / LWA-AGA-002 in [the issue register](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/ISSUES.md).
 
-The [October 8 Kick Off 3 investigation](../docs/engine/KICK_OFF_3_BLANK_FIELDS_2026-10-08.md)
+The [October 8 Kick Off 3 investigation](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/KICK_OFF_3_BLANK_FIELDS_2026-10-08.md)
 reconstructs Practice selection on current source with Copper68k 1.5.3. The guest
 clears its palette for 11 transition fields, then Practice remains visible through
 field 15,000; all 907 capture files match the production scalar runner. The old
 input/captures are unavailable, so the historical blank idle capture's cause
 remains open. This does not establish football gameplay.
 
-The [Detroit AGA correction](../docs/engine/DETROIT_AGA_FIX_2026-10-08.md) fixes
+The [Detroit AGA correction](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/DETROIT_AGA_FIX_2026-10-08.md) fixes
 the intro's postincrement EORI blocker in the shared CPU. The unpublished local
 development package reaches interactive management and completes the first
 month on a stock PAL A1200. Both 34,000-field production modes match all 1,027
 capture files and final fingerprints. Saves and full-game completion remain
-unverified; the [original failure](../docs/engine/DETROIT_AGA_2026-10-08.md) is retained.
+unverified; the [original failure](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/DETROIT_AGA_2026-10-08.md) is retained.
 
-The [Brian the Lion hard-disk rip investigation](../docs/engine/BRIAN_THE_LION_2026-10-03.md)
+The [Brian the Lion hard-disk rip investigation](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/BRIAN_THE_LION_2026-10-03.md)
 records native installation, title/menu progression and first jungle-level entry,
 further CPU operand forms, the short/long absolute MOVE decode correction and
-Paula software request bit 14. Visible player movement and audio remain unverified.
-This media does not establish optical CD32 or Akiko support.
+Paula software request bit 14. Movement and sound remain unverified for
+that hard-disk rip. The [CD32 disc replay](../scripts/qualification/REPLAYS.md#brian-the-lion)
+covers both and describes the save menu on a fresh EEPROM.
 
 The default 512 KiB layout remains CPU-mirrored through the low 2 MiB address window,
-with the same Agnus bus contention. See the [memory-map correction](../docs/engine/SUPER_CARS_II_INVESTIGATION.md)
+with the same Agnus bus contention. See the [memory-map correction](https://github.com/ilehtoranta/CopperScreen/blob/283d3076a170f342088d43d27b0a43c973c097fa/docs/engine/SUPER_CARS_II_INVESTIGATION.md)
 for the default A500 wiring and the changed native boot identity. Unfitted upper
 banks in the 1 MiB 8375 layout read `$FFFF` and ignore writes; exact electrical
 open-bus behavior is unverified.
 
 Original Denise has no chip-ID register. Its `$DFF07C` read uses the bounded
 preceding-DMA/idle bus model documented in the
-[Tower Assault investigation](../docs/engine/TOWER_ASSAULT_INVESTIGATION.md).
+[Tower Assault investigation](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/TOWER_ASSAULT_INVESTIGATION.md).
 On AGA, CPU reads of Copper, sprite and bitplane pointer registers clear the addressed
 half and sample the chipset bus latch. Electrical edge cases and other write-only
 registers remain unverified.
 
-Lightweight is the application's active/default engine. Legacy and CopperStart
-are unavailable in the standard build. Supported input is mouse, keyboard
-startup/recovery and physical keys, and digital-controller input; output is a full
-raster and 48 kHz stereo PCM. Full AGA compatibility, A2024 external scan conversion, additional CPU/ROM profiles, RTG, physical
-IDE/SCSI controllers, preserved-track writes and save-state
-compatibility are outside current product scope. Unsupported settings fail visibly.
+Lightweight is the application's active engine. Legacy is unavailable.
+CopperStart needs the corresponding qualified guest firmware. Supported
+input includes mouse, keyboard and digital controllers, including all
+seven CD32 buttons. Output includes a full raster and 48 kHz stereo PCM.
+Open limits include full AGA compatibility, A2024 external scan conversion,
+RTG, active PCMCIA cards, physical SCSI controllers and preserved-track writes.
+Unsupported settings fail visibly.
+
+At an execution-owner boundary use `SaveState` and `CreateStateCandidate`
+to write a checkpoint and validate a replacement before switching machines.
+The [storage and CPU checks](../scripts/qualification/README.md#states-and-storage)
+cover matching media and firmware. Save formats are local to the development
+build. See [desktop controls](../PLAYING.md) for slots, launch profiles,
+capture and the opt-in CPU and chipset debugger.
 
 Optional `LightweightA500Configuration.RtcEnabled` ports the Legacy A501 clock
 register model on the odd lanes of `$DC0000–$DCFFFF`, mirrored every 64 bytes. The default remains disabled. Settings >
@@ -293,7 +318,7 @@ Memory > RTC clock and runner `--rtc` enable it. Host local time supplies the
 clock; guest writes adjust a session-local offset. Resets and enabled-to-enabled
 restart candidates retain that offset; independent machines start from host time.
 No battery-state file is written. `RtcNowProvider` permits reproducible callers
-without adding device ticks. See [RTC behavior and limits](../docs/engine/RTC.md).
+without adding device ticks. See [RTC behavior and limits](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/RTC.md).
 
 `LightweightA500Configuration.HostDirectories` defaults to empty. Existing
 directories can be mounted read-only or writable as native DOS volumes, with an
@@ -301,7 +326,7 @@ optional −127..127 boot priority. An original 68000 handler on a separate virt
 Autoconfig board uses request-driven owner-thread filesystem callbacks and native
 Exec/DOS processes. Metadata and Windows filename mappings live in versioned
 sidecars. Reset closes handles and registers fresh structures. See
-[shared-folder API, usage and limits](../docs/engine/HOST_DIRECTORIES.md).
+[shared-folder API, usage and limits](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/HOST_DIRECTORIES.md).
 
 Native Lemmings and bounded Hired Guns sessions have recorded acceptance; this is
 not complete game compatibility or exhaustive hardware conformance. Residual
@@ -321,7 +346,7 @@ continues. `BeamSyncRunning` exposes that state. During lost sync, output delive
 is bounded and retains the last complete image without generating a hardware
 VSYNC. PCM consumers need capacity for 1,024 stereo samples and must use the
 actual returned length. External genlock and beam-counter writes beyond LOF
-remain open; see the [beam/synchronization record](../docs/engine/BEAM_SYNC.md).
+remain open; see the [beam/synchronization record](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/BEAM_SYNC.md).
 Request `FramebufferWidth = 908` to retain OCS hires output. The library default
 is 454, which is lowres-only; it is not the complete native display contract.
 
@@ -339,10 +364,10 @@ Dual-playfield HAM and priority codes 5–7 are modeled, including selected-fiel
 colour blanking without changing raw opacity. Low-plane HAM uses palette codes;
 BPU=7 fetches four lores planes while retaining the six physical display latches.
 Hires BPU above four disables bitplanes. Line mode supports widths above two
-when all four channels are disabled. See the [evidence and limits](../docs/engine/NONSTANDARD_OCS.md).
+when all four channels are disabled. See the [evidence and limits](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/NONSTANDARD_OCS.md).
 CLXCON/CLXDAT implement playfield and sprite collisions, including CPU read-clear
 strobes.
-See the [display contract](../docs/engine/ARCHITECTURE.md#dual-playfield-output).
+See the [display contract](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/ARCHITECTURE.md#dual-playfield-output).
 
 Paula UART exposes owner-thread `SetSerialReceivePin` and `SerialTransmitHigh`,
 with buffering, SERPER timing, TBE/RBF interrupts, overrun and break control.
@@ -360,7 +385,7 @@ lost acknowledgments recover with F9 and retransmission. CIA serial output,
 CNT timer modes and PB6/PB7 timer outputs are implemented. Owner-thread
 `SetCiaBSerialPins`, `SetParallelDataPins` and `SetParallelAcknowledgePin` supply
 external digital levels. Physical MCU/reset and CIA pipeline accuracy remain
-bounded; see [keyboard/CIA contracts and evidence](../docs/engine/KEYBOARD_CIA.md).
+bounded; see [keyboard/CIA contracts and evidence](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/KEYBOARD_CIA.md).
 
 Set `FloppyDriveCount = 1..4` at construction (default 1). Connected drives
 are DD unless their entry in `FloppyDriveTypes` is `LightweightFloppyDriveType.HighDensity`.
@@ -373,7 +398,7 @@ attachment before replacing their current media. HD media has 22 sectors per
 track and a nominal 150 RPM spindle; DD media runs at 300 RPM in either drive.
 Paula retains its normal cell clock. Serial drive IDs report `$AAAAAAAA` with
 HD media and the DD ID with DD media or no disk. Original internal DD drives
-retain their absent ID circuit. See [HD support and qualification](../docs/engine/HD_FLOPPY_2026-10-18.md).
+retain their absent ID circuit. See [HD support and qualification](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/HD_FLOPPY_2026-10-18.md).
 Use
 `MountAdf(drive, bytes)`, `EjectAdf(drive)`, `IsDriveMounted(drive)` and
 `GetDriveState(drive)` with zero-based indices. Existing unindexed APIs refer to
@@ -381,7 +406,7 @@ DF0. Disconnected or out-of-range indices are rejected. Each drive has separate
 media, head position, motor/ready/change state and spindle phase; all share one
 Paula receiver and DMA controller. Selected running drives share a digital read
 line. Pulses arriving on the same CCK are passed to the receiver as one assertion.
-See the [disk contract and verification boundaries](../docs/engine/ARCHITECTURE.md#floppy-drives).
+See the [disk contract and verification boundaries](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/ARCHITECTURE.md#floppy-drives).
 
 The drive model allows head travel through cylinder 83, including with an empty
 drive. A standard ADF supplies tracks through cylinder 79. Positions past that
@@ -406,14 +431,14 @@ restarts resume from the parked spindle phase.
 
 DSKBYTR DMA status follows the active transfer, including sync wait and write
 serialization. Zero-length WORDSYNC reads complete at the qualifying match without
-RAM transfer. See [disk control edges and limits](../docs/engine/DISK_CONTROL_EDGES.md).
+RAM transfer. See [disk control edges and limits](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/DISK_CONTROL_EDGES.md).
 Running reads preserve partial and buffered words across WORDSYNC enable changes;
 changes during the initial sync wait retain the latched gate and input word phase.
 Only received matches with live WORDSYNC enabled realign the word boundary. See
-[initial-wait semantics and limits](../docs/engine/DISK_INITIAL_WORDSYNC.md) and
-the earlier [running-read correction](../docs/engine/DISK_LIVE_WORDSYNC.md).
+[initial-wait semantics and limits](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/DISK_INITIAL_WORDSYNC.md) and
+the earlier [running-read correction](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/DISK_LIVE_WORDSYNC.md).
 Received WORDSYNC aligns DSKBYTR byte reads even without DMA. The
-[CPU byte alignment correction](../docs/engine/DISK_BYTE_WORDSYNC_2026-09-24.md)
+[CPU byte alignment correction](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/DISK_BYTE_WORDSYNC_2026-09-24.md)
 passes Alien Breed SE '92's black boot and reaches its disk-two menu; exact
 physical coincident-edge timing remains unverified.
 
@@ -433,7 +458,7 @@ floppy formats before attachment; `MountDisk(drive, prepared)` attaches them.
 sector path; modern UAE-1ADF and compressed extended ADF retain raw track lengths
 and bytes. SCP retains CopperDisk's decoded first DD revolution and uses the
 preserved receiver; original flux intervals and multiple revolutions are not replayed.
-See [format contract and validation](../docs/engine/DISK_FORMATS.md).
+See [format contract and validation](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/DISK_FORMATS.md).
 
 `MountIpf(drive, bytes)` decodes preserved tracks at mount time;
 `LightweightIpfImage.Prepare` and `MountIpf(drive, prepared)` separate preparation
@@ -443,23 +468,40 @@ exported as ADF. `GetDriveFormat` and `CanWriteDrive` expose media capabilities.
 Protection compatibility is **incomplete**. The trace-exception defect is repaired
 in the pinned CPU package; Operation Thunderbolt reaches gameplay,
 but its second-disk handling remains unverified. See the
-[storage record](../docs/engine/STORAGE.md) and [CPU pin](../docs/engine/CPU_TRACE.md).
+[storage record](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/STORAGE.md) and [CPU pin](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/CPU_TRACE.md).
 
 Set `Hardfiles` in `LightweightA500Configuration` before constructing the machine.
 `CopperDisk.AmigaHardfileConfiguration` exposes unit/path/protection/creation size,
 Auto/RDB/Partition mode and partition metadata. Configuration changes require
 restart. CopperHDF preserves `copperhdf.device` and Legacy's virtual Zorro II board
 identity; native Kickstart 1.3 OFS partition/RDB cold boots and
-[Kickstart 3.1 FFS RDB boot/write/reopen](../docs/engine/KICKSTART_31_HD_2026-09-30.md)
+[Kickstart 3.1 FFS RDB boot/write/reopen](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/KICKSTART_31_HD_2026-09-30.md)
 without DF0 have been exercised on the default 68000.
-Writable HDFs update their backing files, unlike explicit-save ADFs.
+Writable HDFs update their backing files directly until a saved state
+depends on the base. Subsequent live writes go into the adjacent
+`.copper-delta` journal. A restored branch keeps its own sectors in memory.
+Keep the journal with the base. Use `AmigaHardfileImage` for the current
+view. For floppy persistence see [saving and exporting](../PLAYING.md#what-happens-to-disk-changes).
 Between frames, `EjectHardfileMedia(unit)` and `InsertHardfileMedia(configuration)`
 swap a synchronous unit's medium: `TD_CHANGENUM` advances once per eject and
 insert, `TD_CHANGESTATE` reports no disk while ejected, and media I/O then fails
 with `TDERR_DiskChanged` (29). `TD_ADDCHANGEINT` interrupts are not caused, so
-handlers must poll `TD_CHANGENUM`; timed units keep fixed media.
+handlers must poll `TD_CHANGENUM`. Timed units keep fixed media.
 
-The [OCS completion record](../docs/engine/OCS_COMPLETION.md) tracks current
+A checkpoint identifies the medium currently attached to each unit, including
+an ejected medium awaiting reinsertion. A load reuses the active handles.
+It does not reopen a removed startup disk. A stopped restore can recover
+the earlier partition table while the guest is editing the live RDB. An
+ordinary RDB mount still requires a valid partition table.
+
+In a restored session, changing write protection or inserting another image
+keeps writes private. A slot also preserves the changed sectors on disks
+previously swapped out of that branch. When reinserting one of those disks,
+use its original path and base. The engine verifies the base before applying
+the saved sectors. Failed insertion leaves the active disk and its change
+counter in place. A slot contains path digests and cannot select files to open.
+
+The [OCS completion record](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/OCS_COMPLETION.md) tracks current
 validation, the 1% performance requirement and remaining register/physical-timing
 boundaries. The measured build has performance acceptance with two explicit
 exceptions; those exceptions apply only to that earlier build. The storage
@@ -477,10 +519,15 @@ validation. Only Release builds without diagnostics may be packed.
 
 ## Development documentation
 
-- [Product completion roadmap: ECS/AGA, CPUs, drives and storage](../docs/engine/ROADMAP.md)
-- [Architecture and reference inventory](../docs/engine/ARCHITECTURE.md)
-- [Current issues and regression index](../docs/engine/ISSUES.md)
-- [Performance measurement guide](../docs/engine/PERFORMANCE.md)
+See [builds and validation](../scripts/qualification/README.md) for this
+development build and [native replays](../scripts/qualification/REPLAYS.md#check-startup)
+for the current startup checks. The older engine records below and in
+the hardware notes above link to the revisions that contain them.
+
+- [Product completion roadmap: ECS/AGA, CPUs, drives and storage](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/ROADMAP.md)
+- [Architecture and reference inventory](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/ARCHITECTURE.md)
+- [Earlier issues and regression index](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/ISSUES.md)
+- [Performance measurement guide](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/PERFORMANCE.md)
 - [Build and isolated diagnostic tests](../README.md#tests-and-headless-execution)
-- [Portable native replay](../docs/NATIVE_VALIDATION.md)
+- [Earlier portable native replay](https://github.com/ilehtoranta/CopperScreen/blob/283d3076a170f342088d43d27b0a43c973c097fa/docs/NATIVE_VALIDATION.md)
 - [Historical implementation and acceptance records](https://github.com/ilehtoranta/CopperScreen/blob/f83c9092efa9e75d930cb602415a2b8da1637db5/docs/history/amiga/README.md)

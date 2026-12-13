@@ -4,7 +4,7 @@ using Copper68k;
 namespace CopperMod.Amiga.Lightweight;
 
 // Virtual filesystem expansion. No sector emulation and no independent clock.
-internal sealed class LightweightHostFsController : AutoconfigBoard, IDisposable
+internal sealed partial class LightweightHostFsController : AutoconfigBoard, IDisposable
 {
     internal const int DiagOffset = 0x4000, DiagSize = 0x1000;
     private const uint PacketGatewayOffset = 0x380;
@@ -510,7 +510,11 @@ internal sealed class LightweightHostFsController : AutoconfigBoard, IDisposable
     {
         foreach (var file in _files.Values) if (file.Stream.CanWrite) file.Stream.Flush(flushToDisk: true);
     }
-    public void Dispose() => CloseFiles();
+    public void Dispose()
+    {
+        try { CloseFiles(); }
+        finally { ReleaseSnapshotDirectories(); }
+    }
 
     private void Trap(int offset, uint token) { Word(offset, 0xFF00); Long(offset + 2, token); }
     private void Word(int offset, ushort value) { _rom[DiagOffset + offset] = (byte)(value >> 8); _rom[DiagOffset + offset + 1] = (byte)value; }

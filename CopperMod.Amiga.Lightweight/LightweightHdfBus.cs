@@ -4,7 +4,7 @@ using CopperDisk;
 namespace CopperMod.Amiga.Lightweight;
 
 // Mount-time controller and bounded host gateway services. No clock of its own.
-internal sealed class LightweightHdfBus : IDisposable
+internal sealed partial class LightweightHdfBus : IDisposable
 {
     private readonly LightweightA500Machine _machine;
     private readonly Dictionary<uint, Action<M68kCpuState>> _callbacks = new();
@@ -123,7 +123,7 @@ public sealed partial class LightweightA500Machine
     public LightweightA500Machine CreateRestartCandidate(LightweightA500Configuration configuration)
     {
         ThrowIfDisposed();
-        return new(configuration, _enableConservativeCpuLoopBatch, _hdf, _rtc);
+        return new(configuration, _enableConservativeCpuLoopBatch, _hdf, _rtc, _a1200Io?.IdeMedia);
     }
     public bool HasHostGateway(uint address) => IsCopperStartBootstrapGateway(address) ||
         _hdf is { } hdf && hdf.HasHostGateway(address);

@@ -2,17 +2,24 @@
 param(
     [Parameter(Mandatory)][string]$Rom,
     [Parameter(Mandatory)][string]$License,
+    [switch]$UseTrackdiskMini,
     [string]$OutputDirectory
 )
 
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path $PSScriptRoot -Parent
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repository 'artifacts/copperstart-mini-bundle' }
-$expected = (Get-Content -Raw -LiteralPath (Join-Path $repository 'CopperScreen/Firmware/CopperStartMini.sha256')).Trim()
+$pin = 'CopperScreen/Firmware/CopperStartMini.sha256'
+$bundle = 'artifacts/copperstart-mini-bundle'
+if ($UseTrackdiskMini) {
+    $pin = 'CopperScreen/Firmware/CopperStartMini.Trackdisk.sha256'
+    $bundle = 'artifacts/copperstart-mini-trackdisk'
+}
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repository $bundle }
+$expected = (Get-Content -Raw -LiteralPath (Join-Path $repository $pin)).Trim()
 $romSource = (Get-Item -LiteralPath $Rom).FullName
 $licenseSource = (Get-Item -LiteralPath $License).FullName
 if ((Get-FileHash -LiteralPath $romSource -Algorithm SHA256).Hash -ine $expected) {
-    throw 'The Mini ROM does not match the hash in CopperScreen/Firmware/CopperStartMini.sha256.'
+    throw "The Mini ROM does not match the hash in $pin."
 }
 if ([string]::IsNullOrWhiteSpace((Get-Content -Raw -LiteralPath $licenseSource))) {
     throw 'Provide the CopperStart Mini binary license.'

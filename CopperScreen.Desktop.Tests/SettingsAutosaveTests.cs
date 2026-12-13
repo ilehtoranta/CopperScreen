@@ -18,12 +18,16 @@ public sealed partial class LaunchWorkflowTests
         var window = new MainWindow([], recent); window.Show();
         try
         {
+            // The JIT is a native Kickstart option. A bundled build starts
+            // on Mini, whose qualified CPU list deliberately omits it.
+            window.SelectOriginalRom(DefaultRomFixture(0, "clock"));
             Click(Button(window, "Configure Amiga…"));
             var settings = SettingsField<Window>(window, "_settingsWindow");
             var clock = SettingsNamed<CheckBox>(settings, "Fastest possible CPU speed");
             var cpu = SettingsNamed<ComboBox>(settings, "Amiga CPU");
             Assert.False(clock.IsEffectivelyVisible);
 
+            Assert.Contains(nameof(M68kBackendKind.JitM68040), cpu.Items.Cast<string>());
             cpu.SelectedItem = M68kBackendKind.JitM68040.ToString();
             Assert.True(clock.IsEffectivelyVisible);
             Assert.True(clock.IsEnabled);

@@ -3,10 +3,10 @@ using System.Numerics;
 
 namespace CopperMod.Amiga.Lightweight;
 
-// A bounded Chinon command/data path for Mode 1 and CD audio tracks.
+// A bounded Chinon command/data path for Mode 1, Mode 2 XA and CD audio tracks.
 // Transfers share the machine's CCKs. The provisional timing and arbitration
 // model requires native and hardware qualification.
-internal sealed class LightweightAkikoCd(int clockFrequency) : IDisposable
+internal sealed partial class LightweightAkikoCd(int clockFrequency) : IDisposable
 {
     private const uint Subcode = 0x8000_0000;
     private const uint DriveTx = 0x4000_0000;
@@ -261,7 +261,13 @@ internal sealed class LightweightAkikoCd(int clockFrequency) : IDisposable
     private void ReceiveCommandByte(byte value, long completionCycle)
     {
         _command[_received++] = value;
-        var length = (_command[0] & 15) switch { 4 => 13, 5 => 3, <= 7 => 2, _ => 1 };
+        // The Chinon command lengths in CD32 cd.device 40.60 ($E593E4)
+        // exclude the final checksum. Drain a recognized but unsupported
+        // packet completely so its tail cannot become another command.
+        var length = (_command[0] & 15) switch
+        {
+            4 => 13, 8 => 5, 1 or 5 or 10 => 3, <= 9 => 2, _ => 1
+        };
         if (_received == length) _commandCycle = completionCycle;
         else _requests |= DriveTx;
     }
@@ -319,7 +325,10 @@ internal sealed class LightweightAkikoCd(int clockFrequency) : IDisposable
                 break;
             case 7:
                 _response[0] = tag;
-                _response[1] = 1;
+                // Match the door bit in the unsolicited media-change packet.
+                // An empty boot starts with the tray open. cd.device only
+                // scans a newly inserted disc on the open-to-closed edge.
+                _response[1] = IsMounted ? (byte)1 : (byte)0;
                 "CHINON  O-658-2 24"u8.CopyTo(_response.AsSpan(2));
                 FinishResponse(20);
                 break;
@@ -337,11 +346,11 @@ internal sealed class LightweightAkikoCd(int clockFrequency) : IDisposable
             StopRead();
             if (!_image.IsData(lba)) { ReturnStatus(tag, 0xA1); return; }
             var distance = Math.Abs(lba - _lastLba);
-            var seekSteps = distance < 100 ? 1 : Math.Min(100, 10 + distance / 1000);
             _lba = lba;
             _sectorRate = (_command[8] & 0x40) == 0 ? 75 : 150;
             _sectorNumber = 0;
             // Consume seek opportunities on the running spindle clock.
+            int seekSteps = DataSeekSteps(distance, _sectorRate);
             var firstSector = cycle * _sectorRate / clockFrequency + seekSteps + 1;
             var firstSectorTicks = firstSector * clockFrequency;
             _sectorCycle = TurboReads ? cycle + LineCycles : firstSectorTicks / _sectorRate;
@@ -368,6 +377,25 @@ internal sealed class LightweightAkikoCd(int clockFrequency) : IDisposable
             ReturnStatus(tag, 0x42);
         }
         else ReturnStatus(tag, 0xA9);
+    }
+
+    // Approximate Chinon sled travel in real time. See the PAL read
+    // measurements and the native guest probe in scripts/qualification.
+    // The points exclude command setup and the final data sector. The
+    // previous one-step policy remains for unmeasured very short seeks.
+    private static int DataSeekSteps(int distance, int rate)
+    {
+        if (distance < 100) return 1;
+        int ms = distance switch
+        {
+            < 500 => 67 + (distance - 100) * 173 / 400,
+            < 1000 => 240 + (distance - 500) * 114 / 500,
+            < 10000 => 354 + (distance - 1000) * 212 / 9000,
+            < 100000 => 566 + (distance - 10000) * 444 / 90000,
+            < 200000 => 1010 + (distance - 100000) * 342 / 100000,
+            _ => 1352
+        };
+        return (ms * rate + 500) / 1000;
     }
 
     private int ParseCommandLba(int offset)
@@ -445,7 +473,11 @@ internal sealed class LightweightAkikoCd(int clockFrequency) : IDisposable
         if (_blocks == 0 || _dataSlot >= 0 || (_control & (BlockDma | SectorRead)) != (BlockDma | SectorRead)) return;
         if (!_image.IsData(_lba) || !_image.Request(_lba) || !_image.CopyRequestedSector(_sector))
         {
-            _requests |= DataError;
+            // Finish this PBX request without consuming its slot or doing DMA.
+            // Both native drivers enable bit 26, then sample bit 25 inside
+            // that handler (40.60 at $E5996A and FMV ROM at offset $2298).
+            // An error latch by itself can never wake the waiting read task.
+            _requests |= BlockDone | DataError;
             _sectorCycle = Never;
             return;
         }

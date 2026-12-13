@@ -6,6 +6,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <DefineConstants>$(DefineConstants);COPPERSCREEN_INSTALLED_MEDIA_TESTS</DefineConstants>
+    <DefineConstants Condition="'$(CopperScreenUseTrackdiskMini)' == 'true'">$(DefineConstants);COPPERSCREEN_TRACKDISK_MINI</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <None Update="Workloads/corpus-lotus2.json" CopyToOutputDirectory="PreserveNewest" />
@@ -14,13 +15,16 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <Using Include="Xunit" />
     <Compile Include="../CopperScreen.Desktop.Tests/CopperStartTestAttributes.cs" Link="CopperStartTestAttributes.cs" />
-    <Compile Include="../CopperScreen/Diagnostics/CopperOsNativeStorageProof.cs" Link="Diagnostics/CopperOsNativeStorageProof.cs" />
-    <Compile Include="../CopperScreen/Diagnostics/CopperScreenInstalledMediaProof.cs" Link="Diagnostics/CopperScreenInstalledMediaProof.cs" />
-    <Compile Include="../CopperScreen/Diagnostics/CopperScreenRdbImageProof.cs" Link="Diagnostics/CopperScreenRdbImageProof.cs" />
     <ProjectReference Include="..\CopperScreen\CopperScreen.csproj" />
     <ProjectReference Include="../CopperScreen.Storage.Probe/CopperScreen.Storage.Probe.csproj" ReferenceOutputAssembly="false" />
     <Compile Include="../CopperMod.Amiga.Lightweight.Tests/IpfFixture.cs" Link="Fixtures/IpfFixture.cs" />
     <Compile Include="../CopperMod.Amiga.Lightweight.Tests/DiskFormatFixture.cs" Link="Fixtures/DiskFormatFixture.cs" />
+  </ItemGroup>
+  <!-- An installed diagnostic build already exposes these types through InternalsVisibleTo. -->
+  <ItemGroup Condition="'$(CopperScreenInstalledTests)' != 'true'">
+    <Compile Include="../CopperScreen/Diagnostics/CopperOsNativeStorageProof.cs" Link="Diagnostics/CopperOsNativeStorageProof.cs" />
+    <Compile Include="../CopperScreen/Diagnostics/CopperScreenInstalledMediaProof.cs" Link="Diagnostics/CopperScreenInstalledMediaProof.cs" />
+    <Compile Include="../CopperScreen/Diagnostics/CopperScreenRdbImageProof.cs" Link="Diagnostics/CopperScreenRdbImageProof.cs" />
   </ItemGroup>
   <Target Name="CopyStorageInterruptionProbe" AfterTargets="Build">
     <MSBuild Projects="../CopperScreen.Storage.Probe/CopperScreen.Storage.Probe.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">

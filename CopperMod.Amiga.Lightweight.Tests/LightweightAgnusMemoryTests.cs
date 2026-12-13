@@ -62,6 +62,26 @@ public sealed class LightweightAgnusMemoryTests
         Assert.Equal(0xFFFF, machine.ReadChipWordDma(0x00080A));
     }
 
+    [Fact]
+    public void ExplicitZeroFilledPowerUpIsLimitedToColdStart()
+    {
+        using var machine = new LightweightA500Machine(new()
+        {
+            AgnusModel = LightweightAgnusModel.Mos8374Alice,
+            DeniseModel = LightweightDeniseModel.Lisa4203,
+            CpuModel = M68kCpuModel.M68040,
+            ChipRamBytes = 2 * 1024 * 1024,
+            SlowRamBytes = 0,
+            ClearChipRamOnPowerUp = true
+        });
+        // The no-ROM constructor writes the vectors and a four-byte loop at $1000.
+        Assert.False(machine.ChipRam.Span[8..0x1000].ContainsAnyExcept((byte)0));
+        Assert.False(machine.ChipRam.Span[0x1004..].ContainsAnyExcept((byte)0));
+        machine.WriteChipWordDma(0x78000, 0xA55A);
+        machine.Reset();
+        Assert.Equal(0xA55A, machine.ReadChipWordDma(0x78000));
+    }
+
     // Commodore HRM appendix C: VPOSR identification is $00 for PAL OCS,
     // $20 for PAL ECS. LOF and the beam-position bits are separate fields.
     [Theory]

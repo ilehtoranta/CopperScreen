@@ -16,6 +16,9 @@ public enum LightweightAgnusModel
 /// <summary>Construction-time memory rules for the implemented motherboard layouts.</summary>
 public static class LightweightAgnus
 {
+    internal static bool PalRomStartsWithShortField(LightweightAgnusModel model)
+        => model is LightweightAgnusModel.Mos8371 or LightweightAgnusModel.Mos8372A;
+
     public static void ValidateMemory(LightweightAgnusModel model, int chipRamBytes, int slowRamBytes)
     {
         var valid = model switch

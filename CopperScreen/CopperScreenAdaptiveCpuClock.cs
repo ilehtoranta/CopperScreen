@@ -18,13 +18,46 @@ internal sealed class CopperScreenAdaptiveCpuClock
     private M68kJitStatistics _previousJit;
     private bool _fallbackBudgetExpired;
 
-    internal void Reset()
+    internal readonly record struct Checkpoint(int Multiplier, byte Headroom, byte CompiledHeadroom, bool BudgetExpired)
     {
-        _multiplier = InitialMultiplier;
-        _previousJit = default;
-        _fallbackBudgetExpired = false;
-        ResetHeadroom();
+        internal void Write(BinaryWriter writer)
+        {
+            writer.Write(Multiplier);
+            writer.Write(Headroom);
+            writer.Write(CompiledHeadroom);
+            writer.Write(BudgetExpired);
+        }
+
+        internal static Checkpoint Read(BinaryReader reader, int activeMultiplier, bool hasProgress)
+        {
+            var multiplier = reader.ReadInt32();
+            byte headroom = hasProgress ? reader.ReadByte() : (byte)0;
+            byte compiled = hasProgress ? reader.ReadByte() : (byte)0;
+            byte expired = hasProgress ? reader.ReadByte() : (byte)0;
+            if (multiplier is < MinimumMultiplier or > MaximumMultiplier || multiplier != activeMultiplier ||
+                headroom >= HeadroomFieldsBeforeIncrease || compiled >= CompiledHeadroomFieldsBeforeIncrease ||
+                compiled > headroom || expired > 1)
+                throw new InvalidDataException("Invalid adaptive CPU clock in save slot.");
+            return new(multiplier, headroom, compiled, expired != 0);
+        }
     }
+
+    internal Checkpoint Capture()
+        => new(_multiplier, (byte)_headroomFields, (byte)_compiledHeadroomFields, _fallbackBudgetExpired);
+
+    internal void Restore(Checkpoint state, M68kJitStatistics jit)
+    {
+        _multiplier = state.Multiplier;
+        _headroomFields = state.Headroom;
+        _compiledHeadroomFields = state.CompiledHeadroom;
+        _fallbackBudgetExpired = state.BudgetExpired;
+        // JIT counts belong to the receiving core. Only subsequent retirements
+        // should influence whether the next field qualifies for the short ramp.
+        _previousJit = jit;
+    }
+
+    internal void Reset(M68kJitStatistics jit = default)
+        => Restore(new(InitialMultiplier, 0, 0, false), jit);
 
     internal void ExecuteFrame(LightweightA500Machine machine)
     {

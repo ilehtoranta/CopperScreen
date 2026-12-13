@@ -31,7 +31,9 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
     private const int MaximumDownloadedPackageBytes = 16 * 1024 * 1024;
     private readonly DirectoryInfo _staging = Directory.CreateTempSubdirectory("CopperScreen-WHDLoad-");
     private FileStream? _saveLease;
-    private (string Image, string Folder)? _fullSaves;
+    private (string Image, string Folder, byte[] Initial)? _fullSaves;
+    internal sealed record SaveRecovery(string Message, string Path);
+    internal SaveRecovery? Recovery { get; private set; }
     private bool _disposed;
     private string _gameRoot = null!;
     private string _inputPath = null!;
@@ -96,9 +98,57 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
         catch { launch.Dispose(); throw; }
     }
 
+    internal static string[] MissingFiles(CopperScreenWhdLoadSetup setup, ReadOnlySpan<byte> slave = default)
+    {
+        var missing = new List<string>();
+        if (setup.UseOriginalKickstart && !File.Exists(
+            CopperScreenDiskImageArchive.TrySplitEntryPath(setup.Rom, out var archive, out _) ? archive : setup.Rom))
+            missing.Add("A1200 Kickstart 3.0 or 3.1");
+        if (!File.Exists(setup.Workbench) && !Directory.Exists(setup.Workbench)) missing.Add("Workbench system ADF");
+        if (!File.Exists(setup.Loader)) missing.Add("WHDLoad executable or user package");
+        if (!string.IsNullOrWhiteSpace(setup.Kickstarts) && !Directory.Exists(setup.Kickstarts))
+            missing.Add("Devs/Kickstarts directory");
+
+        // WHDLoad v16 adds a slave-relative pointer to the KickEmu name.
+        // v17+ also supports a list of alternatives. Leave the choice to WHDLoad.
+        var start = slave.IndexOf("WHDLOADS"u8) - 4;
+        if (start >= 0 && slave.Length - start >= 50)
+        {
+            var header = slave[start..];
+            var version = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(header[12..]);
+            var offset = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(header[42..]);
+            if (version >= 16 && offset is >= 50 and < 0xffff && offset < header.Length)
+            {
+                var value = header[offset..];
+                var end = value.IndexOf((byte)0);
+                if (end is > 0 and <= 107)
+                {
+                    var kick = Encoding.Latin1.GetString(value[..end]);
+                    if (!kick.Any(c => c < 32 || c is '/' or '\\' or ':'))
+                    {
+                        if (FindChild(setup.Kickstarts, kick) == null) missing.Add("Devs/Kickstarts/" + kick);
+                        if (FindChild(setup.Kickstarts, kick + ".RTB") == null) missing.Add("Devs/Kickstarts/" + kick + ".RTB");
+                    }
+                }
+            }
+        }
+        return [.. missing];
+    }
+
+    private static void Preflight(CopperScreenWhdLoadSetup setup, string slave)
+    {
+        using var input = File.OpenRead(slave);
+        var header = new byte[Math.Min(input.Length, 66048)];
+        input.ReadExactly(header);
+        var missing = MissingFiles(setup, header);
+        if (missing.Length > 0)
+            throw new InvalidDataException("WHDLoad needs " + string.Join(", ", missing) + ". Check System files.");
+    }
+
     internal async Task<CopperScreenSettingsDraft> PrepareAsync(CopperScreenSettingsDraft current, CopperScreenWhdLoadSetup setup,
         string selectedSlave, string? dataDrawer, string userData, CancellationToken cancellation = default)
     {
+        cancellation.ThrowIfCancellationRequested();
         if (!Slaves.Contains(selectedSlave, StringComparer.Ordinal)) throw new ArgumentException("Choose a slave from the selected game.");
         var slave = Path.Combine(_gameRoot, selectedSlave);
         var game = Path.GetDirectoryName(slave)!;
@@ -106,6 +156,7 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
         CopperScreenLhaArchive.ValidateGuestName(name);
         var slaveArg = ShellArgument(name);
         RequireHunk(slave, isSlave: true);
+        Preflight(setup, slave);
         var dataArg = ResolveDataDrawer(game, dataDrawer);
         var full = !setup.UseOriginalKickstart;
         var version = KickstartVersion.Kickstart31;
@@ -124,6 +175,7 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
         if (!string.IsNullOrWhiteSpace(setup.Kickstarts)) StageKickstarts(setup.Kickstarts, system, cancellation);
         if (full) CopperScreenWhdLoadFirmware.StageGuestModules(AppContext.BaseDirectory, FindChild(system, "L") ?? Path.Combine(system, "L"));
 
+        cancellation.ThrowIfCancellationRequested();
         var saves = Path.Combine(userData, "WHDLoad", "Saves");
         CopperScreenAtomicFile.ValidateDestination(saves);
         Directory.CreateDirectory(saves);
@@ -136,6 +188,7 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
         _saveLease = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         Directory.CreateDirectory(saveFolder);
 
+        var initial = full ? SaveContents(saveFolder, cancellation) : null;
         var dataOption = dataArg == null ? "" : " Data=" + dataArg;
         var setupPatches = !full && FindChild(FindChild(system, "C")!, "SetPatch") != null ? "C:SetPatch QUIET\n" : "";
         var gameDrawer = full ? "SYS:Game" : "GAME0:";
@@ -197,15 +250,24 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
         Array.Clear(draft.DriveDiskPaths);
         Array.Fill(draft.DriveWriteProtected, true);
         draft.HardDrives.Clear();
-        draft.HardDrives.Add(new(0, hardfile, false, 0, AmigaHardfileMountMode.RigidDiskBlock));
+        draft.HardDrives.Add(new(0, hardfile, false, 0, AmigaHardfileMountMode.RigidDiskBlock)
+        {
+            StateBaseDirectory = Path.Combine(userData, "WHDLoad", "StateBases", key)
+        });
         draft.HostDirectories.Clear();
         if (!full)
         {
             draft.HostDirectories.Add(new("GAME0", "WHDGame", game, ReadOnly: true));
-            draft.HostDirectories.Add(new("SAVE0", "WHDSaves", saveFolder, ReadOnly: false));
+            draft.HostDirectories.Add(new("SAVE0", "WHDSaves", saveFolder, ReadOnly: false) { SnapshotOnRestore = true });
         }
+        cancellation.ThrowIfCancellationRequested();
         CopperScreenLightweightSession.Validate(draft.ToStartupOptions(AppContext.BaseDirectory));
-        if (full) _fullSaves = (hardfile, saveFolder);
+        if (initial != null)
+        {
+            if (!initial.AsSpan().SequenceEqual(SaveContents(saveFolder, cancellation)))
+                throw new IOException("WHDLoad saves changed during startup. Retry to include the latest files.");
+            _fullSaves = (hardfile, saveFolder, initial);
+        }
         return draft;
     }
 
@@ -220,24 +282,87 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
         image.Import(volume, drawer, files, cancellation, names: names);
     }
 
-    private static void SaveDrawer(string hardfile, string saveFolder)
+    // Compare names and bytes, not timestamps. A round trip through FFS
+    // changes timestamp precision and external edits can keep the same date.
+    private static byte[] SaveContents(string folder, CancellationToken cancellation = default)
+    {
+        CopperScreenAtomicFile.ValidateDestination(folder);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        Visit(new DirectoryInfo(folder));
+        return hash.GetHashAndReset();
+
+        void Visit(DirectoryInfo directory)
+        {
+            foreach (var item in directory.EnumerateFileSystemInfos().OrderBy(i => i.Name, StringComparer.Ordinal))
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if ((item.Attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException($"WHDLoad saves cannot contain links. Check {item.FullName}.");
+                hash.AppendData(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetRelativePath(folder, item.FullName))));
+                if (item is DirectoryInfo subdirectory)
+                {
+                    hash.AppendData([0]);
+                    Visit(subdirectory);
+                }
+                else
+                {
+                    hash.AppendData([1]);
+                    using var file = File.OpenRead(item.FullName);
+                    hash.AppendData(SHA256.HashData(file));
+                }
+            }
+        }
+    }
+
+    private static SaveRecovery? SaveDrawer(string hardfile, string saveFolder, byte[] initial)
     {
         using var image = DiskImageSession.Open(hardfile);
         var volume = image.Volumes.Single();
         volume.Mount();
         var drawer = volume.ReadDirectory(volume.Root).Single(entry => entry.Name == "Saves");
         var entries = volume.ReadDirectory(drawer);
+        CopperScreenAtomicFile.ValidateDestination(saveFolder);
         var pending = saveFolder + ".new-" + Guid.NewGuid().ToString("N");
         var backup = pending + ".old";
         Directory.CreateDirectory(pending);
         try
         {
             if (entries.Count > 0) DiskTransfer.Extract(volume, entries, pending);
+            // A private restore never publishes its own writes. The live
+            // HDF may still contain progress made before that restore.
+            var changed = SaveContents(pending);
+            if (initial.AsSpan().SequenceEqual(changed)) return null;
             CopperScreenAtomicFile.ValidateDestination(saveFolder);
+            if (!Directory.Exists(saveFolder)) return Recover();
+            var current = SaveContents(saveFolder);
+            if (current.AsSpan().SequenceEqual(changed)) return null;
+            if (!initial.AsSpan().SequenceEqual(current)) return Recover();
+
             Directory.Move(saveFolder, backup);
-            try { Directory.Move(pending, saveFolder); }
-            catch { Directory.Move(backup, saveFolder); throw; }
+            try
+            {
+                // Check the actual directory taken out of circulation as well.
+                if (!initial.AsSpan().SequenceEqual(SaveContents(backup)))
+                {
+                    Directory.Move(backup, saveFolder);
+                    return Recover();
+                }
+                Directory.Move(pending, saveFolder);
+            }
+            catch
+            {
+                if (Directory.Exists(backup) && !Path.Exists(saveFolder)) Directory.Move(backup, saveFolder);
+                throw;
+            }
             Directory.Delete(backup, recursive: true);
+            return null;
+
+            SaveRecovery Recover()
+            {
+                var other = saveFolder + ".recovered-" + Guid.NewGuid().ToString("N");
+                Directory.Move(pending, other);
+                return new("The host save folder changed while the game was running. CopperScreen left it untouched and saved the guest files separately.", other);
+            }
         }
         finally { if (Directory.Exists(pending)) Directory.Delete(pending, recursive: true); }
     }
@@ -361,11 +486,13 @@ internal sealed class CopperScreenWhdLoadLaunch : IDisposable
         _disposed = true;
         try
         {
-            if (_fullSaves is { } saves) SaveDrawer(saves.Image, saves.Folder);
+            if (_fullSaves is { } saves) Recovery = SaveDrawer(saves.Image, saves.Folder, saves.Initial);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
         {
-            System.Diagnostics.Trace.WriteLine($"Could not export WHDLoad saves. The HDF was retained at {_fullSaves?.Image}: {ex.Message}");
+            Recovery = new("Could not export WHDLoad saves. Keep the system disk and any adjacent journal together. " + ex.Message,
+                _fullSaves!.Value.Image);
+            System.Diagnostics.Trace.WriteLine($"{Recovery.Message} {Recovery.Path}");
             return;
         }
         finally { _saveLease?.Dispose(); _fullSaves = null; }

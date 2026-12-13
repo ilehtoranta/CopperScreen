@@ -17,7 +17,9 @@ public sealed class AmigaSectorImage : IDisposable
     /// <summary>Whether decoded sectors must be encoded as DMS before publication.</summary>
     public bool IsDms => _dmsArchive != null;
     /// <summary>Container-level write restriction, independent of host file permissions.</summary>
-    public string? WriteUnavailableReason => _stream is AmigaHardfileImage.VhdStream
+    public string? WriteUnavailableReason => _stream is AmigaHardfileImage.SnapshotStream
+        ? "This disk has save-state snapshots. Export a copy to edit it separately."
+        : _stream is AmigaHardfileImage.VhdStream
         ? "VHD images are read-only in Disk Image Manager."
         : _decoded != null ? "IPF images are read-only." : _dmsArchive?.WriteUnavailableReason;
 

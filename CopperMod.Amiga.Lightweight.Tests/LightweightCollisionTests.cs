@@ -150,6 +150,14 @@ public sealed class LightweightCollisionTests
         m.ExecuteFrame();
         Assert.Equal(before, Peek(m));
         var cycle = m.Cycle;
+        using var debugger = m.OpenDebugger();
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.True(debugger.TryPeekWord(0xDFF00E, out var value));
+            Assert.Equal(before, value);
+            Assert.Equal(before, debugger.InspectChipset().Read(0x00E));
+            Assert.Equal(cycle, m.Cycle);
+        }
         Assert.Equal(before, m.ReadWord(0xDFF00E, ref cycle, M68kBusAccessKind.CpuDataRead));
         Assert.Equal(0x8000, Peek(m));
         m.ExecuteFrame();

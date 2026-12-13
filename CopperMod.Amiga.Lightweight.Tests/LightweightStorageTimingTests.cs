@@ -36,6 +36,134 @@ public sealed class LightweightStorageTimingTests
         foreach (var sector in new ulong[] { 13, 14 })
         { drive.Request(sector, next); Assert.True(drive.Ready); drive.CopySector(bytes); Assert.Equal((byte)sector, bytes[0]); }
     }
+    [Theory]
+    [InlineData(1048576)]
+    [InlineData(2097152)]
+    public void A600GayleProbeDoesNotWriteCustomInterruptEnable(int chipBytes)
+    {
+        using var machine = new LightweightA500Machine(LightweightA500Configuration.CreateA600(chipBytes));
+        long cycle = 0;
+        const M68kBusAccessKind write = M68kBusAccessKind.CpuDataWrite, read = M68kBusAccessKind.CpuDataRead;
+        // The native 37.350 scsi.device probes the Gary mirror before reading Gayle ID.
+        machine.WriteWord(0xde109a, 0xbfff, ref cycle, write);
+        Assert.Equal(0, machine.ReadWord(0xdff01c, ref cycle, read));
+        machine.WriteByte(0xde1000, 0, ref cycle, write);
+        var id = 0;
+        for (var i = 0; i < 8; i++) id = (id << 1) | (machine.ReadByte(0xde1000, ref cycle, read) >> 7);
+        Assert.Equal(0xd1, id);
+        Assert.Equal(0xffff, machine.ReadWord(0x600000, ref cycle, read));
+        Assert.Equal(0xff, machine.ReadByte(0xda201c, ref cycle, read));
+        Assert.Equal(0, machine.ReadByte(0xda8000, ref cycle, read));
+        Assert.True(machine.IsA600);
+        Assert.Throws<ArgumentException>(() => new LightweightA500Machine(
+            LightweightA500Configuration.CreateA600() with { CpuModel = M68kCpuModel.M68020 }));
+        using var plus = new LightweightA500Machine(LightweightA500Configuration.CreateA600(chipBytes) with { A600 = false });
+        cycle = 0;
+        plus.WriteWord(0xde109a, 0xbfff, ref cycle, write);
+        Assert.Equal(0x3fff, plus.ReadWord(0xdff01c, ref cycle, read));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void NativeIdeRoundTripsLastTwoSectorsAndRaisesCompletionIrq(bool a1200, bool cf)
+    {
+        using var media = new Media();
+        var ide = new LightweightIdeDriveConfiguration(new(0, media.Path, readOnly: false) { ExposeBootNode = false })
+            { Timing = cf ? LightweightDriveTimingProfile.Cf : LightweightDriveTimingProfile.Hdd };
+        var config = a1200 ? new LightweightA500Configuration
+        {
+            AgnusModel = LightweightAgnusModel.Mos8374Alice, DeniseModel = LightweightDeniseModel.Lisa4203,
+            CpuModel = M68kCpuModel.M68EC020, ChipRamBytes = 2097152, SlowRamBytes = 0, IdeMaster = ide
+        } : LightweightA500Configuration.CreateA600(ideMaster: ide);
+        long cycle = 0;
+        using (var machine = new LightweightA500Machine(config))
+        {
+            const M68kBusAccessKind read = M68kBusAccessKind.CpuDataRead, write = M68kBusAccessKind.CpuDataWrite;
+            byte R(uint address) => machine.ReadByte(address, ref cycle, read);
+            void W(uint address, byte value) => machine.WriteByte(address, value, ref cycle, write);
+            void Wait()
+            {
+                for (var i = 0; i < 16 && (R(0xda3018) & 0x80) != 0; i++)
+                {
+                    Assert.NotEqual(long.MaxValue, machine.NextStorageCycle);
+                    machine.AdvanceHardwareTo(machine.NextStorageCycle);
+                }
+            }
+            W(0xdaa000, 0x80);
+            W(0xda2018, 0xe0); W(0xda2008, 2); W(0xda200c, 0xfe); W(0xda2010, 7); W(0xda2014, 0);
+            W(0xda201c, 0x30);
+            Wait();
+            Assert.Equal(0x58, R(0xda3018));
+            Assert.Equal(0, R(0xda9000));
+            for (var sector = 0; sector < 2; sector++)
+            {
+                for (var word = 0; word < 256; word++)
+                    machine.WriteWord(0xda2000, (ushort)(0x4100 + sector * 256 + word), ref cycle, write);
+                Wait();
+                Assert.Equal(0x80, R(0xda9000));
+                Assert.Equal(sector == 0 ? 0x58 : 0x50, R(0xda201c));
+                Assert.Equal(1 - sector, R(0xda2008));
+                W(0xda9000, 0x7c);
+                Assert.Equal(0, R(0xda9000));
+            }
+            W(0xda201c, 0xe7); Wait(); Assert.Equal(0x50, R(0xda201c));
+            W(0xda2008, 2); W(0xda200c, 0xff); W(0xda201c, 0x30); Wait();
+            Assert.Equal(0x51, R(0xda201c)); Assert.Equal(0x10, R(0xda2004));
+        }
+        var image = File.ReadAllBytes(media.Path);
+        for (var i = 0; i < 512; i++)
+            Assert.Equal(0x4100 + i, System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(image.AsSpan(image.Length - 1024 + i * 2)));
+    }
+
+    [Fact]
+    public void WriteMultipleInvalidatesReadAheadAndResetDiscardsPartialPio()
+    {
+        using var media = new Media();
+        var original = File.ReadAllBytes(media.Path);
+        using var ata = new LightweightAtaDrive(new(new(0, media.Path, false) { ExposeBootNode = false })
+            { Timing = LightweightDriveTimingProfile.Hdd with { ReadAheadBytes = 2048 } }, null);
+        long cycle = 0;
+        void Issue(byte command, byte count)
+        {
+            ata.WriteRegister(6, 0xe0, cycle);
+            ata.WriteRegister(2, count, cycle);
+            ata.WriteRegister(3, 10, cycle);
+            ata.WriteRegister(7, command, cycle);
+            Settle();
+        }
+        void Settle()
+        {
+            for (var i = 0; i < 20 && ata.NextCycle != long.MaxValue; i++)
+            {
+                cycle = ata.NextCycle;
+                ata.Step(cycle);
+            }
+        }
+        Issue(0x20, 1);
+        for (var i = 0; i < 256; i++) _ = ata.ReadData(++cycle, true);
+        Issue(0xc6, 2);
+        Issue(0xc5, 2);
+        for (var i = 0; i < 400; i++) ata.WriteData((ushort)i, ++cycle);
+        ata.WriteControl(4, ++cycle); ata.WriteControl(0, ++cycle); Settle();
+        ata.Flush();
+        using (var stream = new FileStream(media.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            var current = new byte[original.Length];
+            stream.ReadExactly(current);
+            Assert.Equal(original, current);
+        }
+        Issue(0xc5, 2);
+        Assert.Equal(0x58, ata.ReadRegister(7, true, false));
+        for (var i = 0; i < 512; i++) ata.WriteData((ushort)(0x8000 + i), ++cycle);
+        Settle();
+        Assert.Equal(0x50, ata.ReadRegister(7, false, true));
+        Issue(0xc4, 2);
+        for (var i = 0; i < 512; i++) Assert.Equal(0x8000 + i, ata.ReadData(++cycle, true));
+    }
+
     private sealed class Media : IDisposable
     {
         internal readonly string Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "copper-storage-" + Guid.NewGuid().ToString("N") + ".hdf");
@@ -287,5 +415,26 @@ public sealed class LightweightStorageTimingTests
         }
         Assert.Equal(0x50,ata.ReadRegister(7,true,false)); Assert.Equal(0,ata.ReadRegister(2,false,false));
         Assert.Equal(1,ata.ReadRegister(3,false,false)); Assert.Equal(1,ata.ReadRegister(4,false,false));
+    }
+
+    [Fact]
+    public void DebuggerDoesNotAcknowledgeIdeDriveOrConsumeAnIdentifyWord()
+    {
+        using var media = new Media();
+        var ide = new LightweightIdeDriveConfiguration(new(0, media.Path, readOnly: true) { ExposeBootNode = false });
+        using var m = new LightweightA500Machine(LightweightA500Configuration.CreateA600(ideMaster: ide));
+        var cycle = m.Cycle;
+        m.WriteByte(0xda201c, 0xec, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        m.AdvanceHardwareTo(m.NextStorageCycle);
+        cycle = m.Cpu.Cycles = m.Cycle;
+        LightweightDebuggerTests.AssertInspectorReads(m, (0xda8000, 0x8000), (0xda201c, 0x58ff), (0xda2000, 0x4000));
+        using var debug = m.OpenDebugger();
+        var board = debug.InspectChipset().Gayle!.Value;
+        Assert.Equal(0x80, board.CardStatus);
+        Assert.True(board.Drive is { ReadOnly: true, Interrupt: true, Command: 0xec, Status: 0x58, PioOffset: 0, PioLength: 512 });
+        Assert.Equal(0x80, m.ReadByte(0xda8000, ref cycle, M68kBusAccessKind.CpuDataRead));
+        Assert.Equal(0x58, m.ReadByte(0xda201c, ref cycle, M68kBusAccessKind.CpuDataRead));
+        Assert.Equal(0x4000, m.ReadWord(0xda2000, ref cycle, M68kBusAccessKind.CpuDataRead));
+        Assert.True(debug.InspectChipset().Gayle?.Drive is { Interrupt: false, PioOffset: 2 });
     }
 }

@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace CopperMod.Amiga.Lightweight;
 
 // Bounded digital keyboard protocol; no MCU instruction or matrix-scan loop.
-internal struct LightweightKeyboard
+internal partial struct LightweightKeyboard
 {
     private const int PhaseCycles = 142; // ~20 us at PAL CPU clock.
     internal const int TimeoutCycles = 1_014_412; // ceil(143 ms), aligned to CCK.

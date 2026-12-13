@@ -8,7 +8,7 @@ namespace CopperMod.Amiga.Lightweight;
 /// output phases are kept separate; only enabled channels own the Chip-RAM
 /// bus.
 /// </summary>
-internal sealed class LightweightBlitter
+internal sealed partial class LightweightBlitter
 {
     private enum AreaChannel : byte
     {

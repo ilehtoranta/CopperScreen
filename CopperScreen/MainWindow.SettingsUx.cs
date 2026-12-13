@@ -21,8 +21,9 @@ internal sealed partial class MainWindow
     private Slider _masterVolumeSlider = null!;
     private CheckBox _masterMuteBox = null!;
     private Button _settingsRevertButton = null!;
-    private readonly TextBlock[] _bindingLabels = new TextBlock[6];
-    private readonly Button[] _bindingButtons = new Button[6];
+    private readonly TextBlock[] _bindingLabels = new TextBlock[CopperScreenJoystickKeyMap.Actions.Length];
+    private readonly Button[] _bindingButtons = new Button[CopperScreenJoystickKeyMap.Actions.Length];
+    private Action<CopperPad.CopperControllerSnapshot>? _padCapture;
     private bool _applyingSettings;
     private string? _validatedRomPath, _romError;
     private DateTime _validatedRomWriteTime;
@@ -402,20 +403,45 @@ internal sealed partial class MainWindow
         return CreateSettingsRow(action, WithAction(_bindingLabels[index], _bindingButtons[index]));
     }
 
-    private void RefreshKeyBindingLabels(bool enabled)
+    private void RefreshKeyBindingLabels(CopperScreenControllerProfile profile)
     {
-        for (var i = 0; i < 6; i++)
+        var pad = profile.Kind == CopperScreenControllerKind.Gamepad;
+        for (var i = 0; i < _bindingLabels.Length; i++)
         {
-            _bindingLabels[i].Text = (_joystickKeyBoxes[i].Text ?? "").Replace("NumPad", "Numpad ").Replace("LeftCtrl", "Left Ctrl");
-            _bindingButtons[i].IsEnabled = enabled;
+            _bindingLabels[i].Foreground = CopperScreenAppearance.Text;
+            _bindingLabels[i].Text = pad ? profile.Gamepad.Bindings[i].Replace(",", " / ")
+                : profile.Kind == CopperScreenControllerKind.KeyboardJoystick
+                    ? FormatControlKeys(profile.JoystickKeys.Binding(i)) : "—";
+            _bindingButtons[i].IsEnabled = pad ? IsGamepadProfileConnected(profile) :
+                profile.Kind == CopperScreenControllerKind.KeyboardJoystick;
         }
+    }
+
+    private void UpdateControllerBindings(CopperScreenControllerProfile updated)
+    {
+        _settingsDraft.Input = _settingsDraft.Input.WithControllerProfiles(_settingsDraft.Input.ControllerProfiles
+            .Select(profile => profile.Id == updated.Id ? updated : profile));
+        RefreshControllerSelectors();
+        UpdateSettingsStatus();
+    }
+
+    private void ResetControllerBindings()
+    {
+        if (_controllerProfileChooser.SelectedItem is not CopperScreenControllerProfile current) return;
+        if (current.Kind == CopperScreenControllerKind.Gamepad)
+            UpdateControllerBindings(current with { Gamepad = CopperScreenGamepadMap.Standard });
+        else if (current.Kind == CopperScreenControllerKind.KeyboardJoystick)
+            UpdateControllerBindings(current with { JoystickKeys = current.Id == "wasd-joystick" ?
+                CopperScreenJoystickKeyMap.Wasd : CopperScreenJoystickKeyMap.Numpad });
     }
 
     private async Task CaptureBindingAsync(int index, string action)
     {
         if (_controllerProfileChooser.SelectedItem is not CopperScreenControllerProfile selected) return;
-        var prompt = SettingsNote($"Press the key for {action.ToLowerInvariant()}.\nThis replaces the existing keys for this action. Escape cancels.");
-        var dialog = new Window { Title = "Set joystick key", Width = 430, Height = 190, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Surface };
+        var pad = selected.Kind == CopperScreenControllerKind.Gamepad;
+        var prompt = pad ? SettingsNote($"Release the controls, then press a button or move a stick for {action.ToLowerInvariant()}. Escape cancels.")
+            : SettingsNote($"Press the key for {action.ToLowerInvariant()}.\nThis replaces the existing keys for this action. Escape cancels.");
+        var dialog = new Window { Title = pad ? "Set gamepad control" : "Set joystick key", Width = 430, Height = 190, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Surface };
         var panel = new StackPanel { Spacing = 16, Margin = new Thickness(20) };
         panel.Children.Add(prompt);
         panel.Children.Add(CreatePanelButton("Cancel", () => dialog.Close((string?)null)));
@@ -424,32 +450,38 @@ internal sealed partial class MainWindow
         {
             args.Handled = true;
             if (args.Key == Key.Escape) { dialog.Close((string?)null); return; }
+            if (pad) return;
             var key = args.PhysicalKey == PhysicalKey.None ? args.Key.ToString() : args.PhysicalKey.ToString();
             if (args.Key == Key.F1 || CopperScreenJoystickKeyMap.IsReservedHostKeyName(key))
             { prompt.Text = "That key is reserved for CopperScreen controls. Choose another key, or Escape to cancel."; return; }
             dialog.Close(key);
         }, RoutingStrategies.Tunnel);
-        var result = await dialog.ShowDialog<string?>(_settingsWindow);
-        if (result == null) return;
+        if (pad)
+        {
+            if (!CopperScreenGamepadInput.TryFindControllerIdForProfile(selected.Id, _gamepadProfileIdsByControllerId, out var id)
+                || !_gamepadControllersById.TryGetValue(id, out var controller)) return;
+            var neutral = CopperScreenGamepadMap.PressedInput(controller.GetSnapshot()) == null;
+            _padCapture = snapshot =>
+            {
+                if (snapshot.ControllerId != id || !dialog.IsVisible) return;
+                var pressed = CopperScreenGamepadMap.PressedInput(snapshot);
+                if (pressed == null) neutral = true;
+                else if (neutral) dialog.Close(pressed);
+            };
+        }
         try
         {
+            var result = await dialog.ShowDialog<string?>(_settingsWindow);
+            if (result == null) return;
             var current = _settingsDraft.Input.ControllerProfiles.First(profile => profile.Id == selected.Id);
-            var keys = current.JoystickKeys;
-            keys = index switch
-            {
-                0 => keys with { Up = [result] }, 1 => keys with { Down = [result] },
-                2 => keys with { Left = [result] }, 3 => keys with { Right = [result] },
-                4 => keys with { Fire = [result] }, _ => keys with { SecondFire = [result] }
-            };
-            _settingsDraft.Input = _settingsDraft.Input.WithControllerProfiles(_settingsDraft.Input.ControllerProfiles
-                .Select(profile => profile.Id == current.Id ? current with { JoystickKeys = keys } : profile));
-            RefreshControllerSelectors();
-            UpdateSettingsStatus();
+            UpdateControllerBindings(pad ? current with { Gamepad = current.Gamepad.Bind(index, result) }
+                : current with { JoystickKeys = current.JoystickKeys.Bind(index, result) });
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
-            SetSettingsError("Could not change the key: " + ex.Message);
+            SetSettingsError("Could not change the control: " + ex.Message);
         }
+        finally { _padCapture = null; }
     }
 
     private async Task PickRomAsync(bool copperStart = false)
@@ -546,8 +578,9 @@ internal sealed partial class MainWindow
         }
         var path = draft.ToStartupOptions(AppContext.BaseDirectory).KickstartRomPath;
         if (string.IsNullOrWhiteSpace(path)) return draft.KickstartSource == CopperScreenKickstartSource.CopperStart ? CopperScreenCopperStartRom.RecoveryFor(draft.Chipset.DisplayChip == DisplayChipModel.AgaLisa) : "Choose a supported native Kickstart ROM to continue.";
-        if (!File.Exists(path)) return draft.KickstartSource == CopperScreenKickstartSource.CopperStart ? "ROM file not found. " + CopperScreenCopperStartRom.RecoveryFor(draft.Chipset.DisplayChip == DisplayChipModel.AgaLisa) : "ROM file not found. Choose an existing native Kickstart ROM.";
-        var info = new FileInfo(path);
+        var romFile = CopperScreenDiskImageArchive.TrySplitEntryPath(path, out var archive, out _) ? archive : path;
+        if (!File.Exists(romFile)) return draft.KickstartSource == CopperScreenKickstartSource.CopperStart ? "ROM file not found. " + CopperScreenCopperStartRom.RecoveryFor(draft.Chipset.DisplayChip == DisplayChipModel.AgaLisa) : "ROM file not found. Choose an existing native Kickstart ROM.";
+        var info = new FileInfo(romFile);
         if (_validatedRomPath == path && _validatedRomWriteTime == info.LastWriteTimeUtc && _validatedRomLength == info.Length &&
             _validatedRomSource == draft.KickstartSource && _validatedRomVersion == draft.RomVersion && _validatedRomA1200 == (draft.Chipset.DisplayChip == DisplayChipModel.AgaLisa)) return _romError;
         _validatedRomPath = path;

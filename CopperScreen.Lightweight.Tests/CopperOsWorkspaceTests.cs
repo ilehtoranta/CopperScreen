@@ -13,7 +13,7 @@ public sealed class CopperOsWorkspaceTests : IDisposable
         var data=Image(marker);var path=Path.Combine(root,name+".adf");File.WriteAllBytes(path,data);
         return(path,new(name,Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant()));
     }
-    private static byte[] Image(byte marker)
+    internal static byte[] Image(byte marker)
     {
         var b=new byte[901120];"DOS\x01"u8.CopyTo(b);b[100*512]=marker;
         void U(int at,uint value)=>BinaryPrimitives.WriteUInt32BigEndian(b.AsSpan(880*512+at),value);
@@ -21,6 +21,49 @@ public sealed class CopperOsWorkspaceTests : IDisposable
         uint sum=0;for(var at=0;at<512;at+=4)sum=unchecked(sum+BinaryPrimitives.ReadUInt32BigEndian(b.AsSpan(880*512+at)));
         U(20,unchecked(0u-sum));return b;
     }
+    [Fact]
+    public void SystemAdfKeepsOnePrivateBaseAcrossLivePublishesAndRejectsAnExternalEdit()
+    {
+        var (seed, definition) = Seed("source", 1);
+        var path = CopperOsWorkspace.Prepare(Path.Combine(root, "user"), "owned", seed, definition);
+        var levelTwo = Image(2);
+        var levelThree = Image(3);
+        using (var workspace = CopperOsWorkspace.Open(path))
+        {
+            workspace.Save(levelTwo);
+            Assert.Equal(levelTwo, workspace.SnapshotBase(create: true));
+            workspace.Save(levelThree);
+            Assert.Equal(levelTwo, workspace.SnapshotBase(create: true));
+        }
+        using (var reopened = CopperOsWorkspace.Open(path))
+        {
+            Assert.Equal(levelTwo, reopened.SnapshotBase(create: false));
+            Assert.Equal(levelThree, File.ReadAllBytes(path));
+        }
+
+        File.WriteAllBytes(path, Image(4));
+        using var edited = CopperOsWorkspace.Open(path);
+        Assert.Throws<InvalidDataException>(() => edited.SnapshotBase(create: false));
+        Assert.Throws<InvalidDataException>(() => edited.Save(levelThree));
+        Assert.Equal(Image(4), File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void ChangedOrMissingStateBaseCannotReplaceTheLiveWorkspace()
+    {
+        var (seed, definition) = Seed("source", 1);
+        var path = CopperOsWorkspace.Prepare(Path.Combine(root, "user"), "owned", seed, definition);
+        using var workspace = CopperOsWorkspace.Open(path);
+        workspace.SnapshotBase(create: true);
+        var snapshot = Path.Combine(workspace.DirectoryPath, "StateBase.adf");
+        workspace.Save(Image(3));
+        File.WriteAllBytes(snapshot, Image(5));
+        Assert.Throws<InvalidDataException>(() => workspace.SnapshotBase(create: false));
+        File.Delete(snapshot);
+        Assert.ThrowsAny<IOException>(() => workspace.SnapshotBase(create: false));
+        Assert.Equal(Image(3), File.ReadAllBytes(path));
+    }
+
     [Fact]
     public void WorkspaceAndSettingsSurviveRestartAndNewPackageSeedWithoutReplacement()
     {

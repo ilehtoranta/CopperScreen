@@ -4,6 +4,10 @@ namespace CopperMod.Amiga.Lightweight;
 public sealed record LightweightHostDirectoryConfiguration(
     string DeviceName, string VolumeName, string Path, bool ReadOnly = true, int? BootPriority = null)
 {
+    /// <summary>Include this title's save drawer and restore it into a private
+    /// working copy. Other shared directories are fingerprinted and checked.</summary>
+    public bool SnapshotOnRestore { get; init; }
+
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(DeviceName) || DeviceName.Length > 30 ||

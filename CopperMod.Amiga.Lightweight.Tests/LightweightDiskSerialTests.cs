@@ -215,6 +215,24 @@ public sealed class LightweightDiskSerialTests
     }
 
     [Fact]
+    public void DebuggerCanInspectTheFreshDiskByteWithoutClearingItsReadyFlag()
+    {
+        using var machine = RunningMachine();
+        machine.AdvanceHardwareTo(machine.DiskSerialNextCycle + 7 * 14);
+        var now = machine.Cycle;
+        using var debugger = machine.OpenDebugger();
+        var status = debugger.InspectChipset().Read(0x01a);
+        Assert.True(debugger.TryPeekWord(0xdff01a, out var first));
+        Assert.True(debugger.TryPeekWord(0xdff01a, out var second));
+        Assert.Equal(now, machine.Cycle);
+        Assert.Equal(0x80aa, status);
+        Assert.Equal(first, second);
+        Assert.Equal(first, status);
+        Assert.Equal(status, ReadStatus(machine));
+        Assert.Equal(0x00aa, ReadStatus(machine));
+    }
+
+    [Fact]
     public void CpuHighByteReadAlsoClearsByteReady()
     {
         using var machine = RunningMachine();

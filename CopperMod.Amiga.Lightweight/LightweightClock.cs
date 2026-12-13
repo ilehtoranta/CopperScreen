@@ -1,22 +1,50 @@
+using System.Runtime.CompilerServices;
+
 namespace CopperMod.Amiga.Lightweight;
 
-internal sealed class LightweightClock
+internal sealed partial class LightweightClock
 {
     private readonly byte _executionPath;
-    internal LightweightClock(bool enhancedDisplay = false, bool aga = false)
-        => _executionPath = (byte)(aga ? 2 : enhancedDisplay ? 1 : 0);
+    private byte _dispatchPath;
 
+    internal void TraceOutputs(bool enabled) => _dispatchPath = enabled ? (byte)4 : _executionPath;
+    internal LightweightClock(bool enhancedDisplay = false, bool aga = false, bool fmv = false)
+        => _dispatchPath = _executionPath = (byte)(fmv ? 3 : aga ? 2 : enhancedDisplay ? 1 : 0);
+
+    // Keep the normal A500 grant as the first fitted branch in the caller.
+    // The alternate trace specializations are only reached when explicitly armed.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal long AdvanceToCpuGrant(long candidate, LightweightA500Machine machine)
-        => _executionPath == 0 ? AdvanceToCpuGrant<OcsExecutionPath>(candidate, machine) :
-           _executionPath == 1 ? AdvanceToCpuGrant<EcsExecutionPath>(candidate, machine) :
-           AdvanceToCpuGrant<AgaExecutionPath>(candidate, machine);
+        => _dispatchPath == 0 ? AdvanceToCpuGrant<OcsExecutionPath>(candidate, machine) :
+           _dispatchPath == 1 ? AdvanceToCpuGrant<EcsExecutionPath>(candidate, machine) :
+           _dispatchPath == 2 ? AdvanceToCpuGrant<AgaExecutionPath>(candidate, machine) :
+           AdvanceOptionalGrant(candidate, machine);
 
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private long AdvanceOptionalGrant(long candidate, LightweightA500Machine machine)
+        => _dispatchPath == 3 ? AdvanceToCpuGrant<FmvExecutionPath>(candidate, machine) :
+           _executionPath == 0 ? AdvanceToCpuGrant<InspectorExecutionPath<OcsExecutionPath>>(candidate, machine) :
+           _executionPath == 1 ? AdvanceToCpuGrant<InspectorExecutionPath<EcsExecutionPath>>(candidate, machine) :
+           _executionPath == 2 ? AdvanceToCpuGrant<InspectorExecutionPath<AgaExecutionPath>>(candidate, machine) :
+           AdvanceToCpuGrant<InspectorExecutionPath<FmvExecutionPath>>(candidate, machine);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void AdvanceTo(long target, LightweightA500Machine machine)
     {
-        if (_executionPath == 0) AdvanceTo<OcsExecutionPath>(target, machine);
-        else if (_executionPath == 1) AdvanceTo<EcsExecutionPath>(target, machine);
-        else AdvanceTo<AgaExecutionPath>(target, machine);
+        if (_dispatchPath == 0) AdvanceTo<OcsExecutionPath>(target, machine);
+        else if (_dispatchPath == 1) AdvanceTo<EcsExecutionPath>(target, machine);
+        else if (_dispatchPath == 2) AdvanceTo<AgaExecutionPath>(target, machine);
+        else AdvanceOptional(target, machine);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void AdvanceOptional(long target, LightweightA500Machine machine)
+    {
+        if (_dispatchPath == 3) AdvanceTo<FmvExecutionPath>(target, machine);
+        else if (_executionPath == 0) AdvanceTo<InspectorExecutionPath<OcsExecutionPath>>(target, machine);
+        else if (_executionPath == 1) AdvanceTo<InspectorExecutionPath<EcsExecutionPath>>(target, machine);
+        else if (_executionPath == 2) AdvanceTo<InspectorExecutionPath<AgaExecutionPath>>(target, machine);
+        else AdvanceTo<InspectorExecutionPath<FmvExecutionPath>>(target, machine);
     }
 
     internal const int CpuCyclesPerColorClock = 2;
@@ -218,7 +246,7 @@ internal sealed class LightweightClock
         }
     }
 
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void AdvanceClockTo<TPath>(long targetCycle, LightweightA500Machine machine)
         where TPath : struct, ILightweightExecutionPath
     {
@@ -307,5 +335,8 @@ internal sealed class LightweightClock
         {
             machine.TickDevices<TPath>(Cycle);
         }
+        // Only the inspector specialization observes DAC pins. Read after
+        // device output, including during CPU waits and manual playback.
+        if (TPath.Trace && (Cycle & 62) == 0) machine.TracePaula(Cycle);
     }
 }

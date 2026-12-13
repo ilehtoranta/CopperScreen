@@ -16,6 +16,7 @@ internal sealed record CopperScreenControllerProfile(
 	CopperScreenControllerKind Kind,
 	CopperScreenJoystickKeyMap JoystickKeys)
 {
+	public CopperScreenGamepadMap Gamepad { get; init; } = CopperScreenGamepadMap.Standard;
 	public static CopperScreenControllerProfile None { get; } = new("none", "None", CopperScreenControllerKind.None, CopperScreenJoystickKeyMap.Empty);
 
 	public static CopperScreenControllerProfile Mouse { get; } = new("mouse", "Mouse", CopperScreenControllerKind.Mouse, CopperScreenJoystickKeyMap.Empty);
@@ -25,7 +26,7 @@ internal sealed record CopperScreenControllerProfile(
 	public static CopperScreenControllerProfile WasdJoystick { get; } = new("wasd-joystick", "WASD Joystick", CopperScreenControllerKind.KeyboardJoystick, CopperScreenJoystickKeyMap.Wasd);
 
 	public override string ToString()
-		=> DisplayName;
+		=> Kind == CopperScreenControllerKind.Gamepad ? CopperScreenGamepadInput.ChoiceLabel(Id, DisplayName) : DisplayName;
 }
 
 internal sealed record CopperScreenInputOptions(
@@ -187,6 +188,32 @@ internal sealed record CopperScreenJoystickKeyMap(
 	string[] Fire,
 	string[] SecondFire)
 {
+	internal static readonly string[] Actions = ["Up", "Down", "Left", "Right", "Fire", "Second fire", "Green", "Yellow", "Play", "Reverse", "Forward"];
+
+	public string[] Green { get; init; } = ["NumPad0"];
+	public string[] Yellow { get; init; } = ["NumPadMultiply"];
+	public string[] Play { get; init; } = ["NumPadDivide"];
+	public string[] Reverse { get; init; } = ["NumPadSubtract"];
+	public string[] Forward { get; init; } = ["NumPadAdd"];
+
+	public string[] Binding(int index) => index switch
+	{
+		0 => Up, 1 => Down, 2 => Left, 3 => Right, 4 => Fire, 5 => SecondFire,
+		6 => Green, 7 => Yellow, 8 => Play, 9 => Reverse, 10 => Forward,
+		_ => throw new ArgumentOutOfRangeException(nameof(index))
+	};
+
+	public CopperScreenJoystickKeyMap Bind(int index, string key) => index switch
+	{
+		0 => this with { Up = [key] }, 1 => this with { Down = [key] },
+		2 => this with { Left = [key] }, 3 => this with { Right = [key] },
+		4 => this with { Fire = [key] }, 5 => this with { SecondFire = [key] },
+		6 => this with { Green = [key] }, 7 => this with { Yellow = [key] },
+		8 => this with { Play = [key] }, 9 => this with { Reverse = [key] },
+		10 => this with { Forward = [key] },
+		_ => throw new ArgumentOutOfRangeException(nameof(index))
+	};
+
 	public static CopperScreenJoystickKeyMap Empty { get; } = new([], [], [], [], [], []);
 
 	public static CopperScreenJoystickKeyMap Numpad { get; } = new(
@@ -203,7 +230,10 @@ internal sealed record CopperScreenJoystickKeyMap(
 		["A"],
 		["D"],
 		["Space"],
-		["LeftCtrl"]);
+		["LeftCtrl"])
+	{
+		Green = ["Z"], Yellow = ["X"], Play = ["P"], Reverse = ["Q"], Forward = ["E"]
+	};
 
 	public static CopperScreenJoystickKeyMap Default => Numpad;
 
@@ -224,39 +254,11 @@ internal sealed record CopperScreenJoystickKeyMap(
 			Normalize(secondFire, Numpad.SecondFire));
 	}
 
-	public CopperScreenJoystickActions GetActions(Key key, PhysicalKey physicalKey)
+	public CopperScreenJoystickActions GetActions(Key key, PhysicalKey physicalKey, bool cd32 = false)
 	{
 		var actions = CopperScreenJoystickActions.None;
-		if (Matches(Up, key, physicalKey))
-		{
-			actions |= CopperScreenJoystickActions.Up;
-		}
-
-		if (Matches(Down, key, physicalKey))
-		{
-			actions |= CopperScreenJoystickActions.Down;
-		}
-
-		if (Matches(Left, key, physicalKey))
-		{
-			actions |= CopperScreenJoystickActions.Left;
-		}
-
-		if (Matches(Right, key, physicalKey))
-		{
-			actions |= CopperScreenJoystickActions.Right;
-		}
-
-		if (Matches(Fire, key, physicalKey))
-		{
-			actions |= CopperScreenJoystickActions.Fire;
-		}
-
-		if (Matches(SecondFire, key, physicalKey))
-		{
-			actions |= CopperScreenJoystickActions.SecondFire;
-		}
-
+		for (var i = 0; i < (cd32 ? Actions.Length : 6); i++)
+			if (Matches(Binding(i), key, physicalKey)) actions |= (CopperScreenJoystickActions)(1 << i);
 		return actions;
 	}
 
@@ -294,7 +296,7 @@ internal sealed record CopperScreenJoystickKeyMap(
 		return false;
 	}
 
-	private static string[] Normalize(IEnumerable<string>? values, string[] fallback)
+	internal static string[] Normalize(IEnumerable<string>? values, string[] fallback)
 	{
 		if (values == null)
 		{
@@ -320,6 +322,35 @@ internal sealed record CopperScreenJoystickKeyMap(
 	}
 }
 
+// Retain the distinct keys that contribute to each direction. Releasing Up
+// while still holding Up+Left must leave both directions asserted.
+internal sealed class CopperScreenKeyboardJoystick
+{
+	private readonly Dictionary<(Key, PhysicalKey), CopperScreenJoystickActions> _held = [];
+	public CopperScreenJoystickActions Actions { get; private set; }
+
+	public bool Set(CopperScreenJoystickKeyMap map, Key key, PhysicalKey physicalKey, bool cd32, bool pressed)
+	{
+		var id = (physicalKey == PhysicalKey.None ? key : Key.None, physicalKey);
+		if (pressed)
+		{
+			var value = map.GetActions(key, physicalKey, cd32);
+			if (value == CopperScreenJoystickActions.None) return false;
+			_held[id] = value;
+		}
+		else if (!_held.Remove(id)) return false;
+		Actions = CopperScreenJoystickActions.None;
+		foreach (var active in _held.Values) Actions |= active;
+		return true;
+	}
+
+	public void Clear()
+	{
+		_held.Clear();
+		Actions = CopperScreenJoystickActions.None;
+	}
+}
+
 [Flags]
 internal enum CopperScreenJoystickActions
 {
@@ -329,5 +360,10 @@ internal enum CopperScreenJoystickActions
 	Left = 1 << 2,
 	Right = 1 << 3,
 	Fire = 1 << 4,
-	SecondFire = 1 << 5
+	SecondFire = 1 << 5,
+	Green = 1 << 6,
+	Yellow = 1 << 7,
+	Play = 1 << 8,
+	Reverse = 1 << 9,
+	Forward = 1 << 10
 }

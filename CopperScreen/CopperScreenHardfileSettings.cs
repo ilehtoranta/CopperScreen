@@ -10,6 +10,9 @@ internal sealed record CopperScreenHardfileSettings(
 	AmigaHardfilePartitionMetadata? Partition = null,
     bool? SparseStorage = null)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal string? StateBaseDirectory { get; init; }
+
     internal static CopperScreenHardfileSettings Ffs(int unit, string path, bool readOnly, string geometry)
     {
         var p = CopperDisk.AmigaFfsPartition.ParseGeometry(geometry);

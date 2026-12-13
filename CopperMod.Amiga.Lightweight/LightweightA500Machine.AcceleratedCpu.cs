@@ -6,11 +6,14 @@ namespace CopperMod.Amiga.Lightweight;
 
 public sealed partial class LightweightA500Machine
 {
-    private readonly Action? _timedCpuBatchBoundary;
+    private Action? _timedCpuBatchBoundary;
     private int _adaptiveCpuClockMultiplier;
     private long _adaptiveCpuCycleOffset;
 
     internal bool UsesAcceleratedCpuClock => _cpuClockShift != 0;
+
+    internal int ActiveCpuClockMultiplier
+        => _adaptiveCpuClockMultiplier == 0 ? 1 << _cpuClockShift : _adaptiveCpuClockMultiplier;
 
     internal static void ValidateCpuClockMultiplier(int multiplier, M68kCpuModel model, M68kExecutionMode mode)
     {
@@ -68,7 +71,7 @@ public sealed partial class LightweightA500Machine
         if (!UsesAcceleratedCpuClock || multiplier < 2)
             throw new ArgumentOutOfRangeException(nameof(multiplier), "Changing the ratio requires an accelerated 68040 JIT clock.");
 
-        var oldMultiplier = _adaptiveCpuClockMultiplier == 0 ? 1 << _cpuClockShift : _adaptiveCpuClockMultiplier;
+        var oldMultiplier = ActiveCpuClockMultiplier;
         if (multiplier == oldMultiplier)
             return;
 

@@ -105,7 +105,8 @@ public sealed partial class LaunchWorkflowTests
         File.WriteAllBytes(draft.KickstartRomPath, [0]);
         var updated = CopperScreenBundledCopperOs.PrepareForLaunch(draft, _root);
         Assert.NotEqual(draft.KickstartRomPath, updated.KickstartRomPath);
-        Assert.Equal(524288, CopperScreenCopperStartRom.Read(updated.KickstartRomPath, a1200: true).Length);
+        Assert.True(CopperScreenCopperStartRom.IsQualifiedFull(
+            CopperScreenCopperStartRom.Read(updated.KickstartRomPath, a1200: true)));
         Assert.Equal(disk, updated.HardDrives.Single());
         Assert.Equal(bytes, File.ReadAllBytes(image));
         Assert.Equal(new byte[] { 0 }, File.ReadAllBytes(draft.KickstartRomPath));
@@ -155,7 +156,8 @@ public sealed partial class LaunchWorkflowTests
         using (var stream = File.OpenWrite(image)) { stream.Position = stream.Length - 1; stream.WriteByte(0x5A); }
         File.WriteAllBytes(draft.KickstartRomPath!, [0]);
         var repaired = CopperScreenBundledCopperOs.Prepare(draft, _root);
-        Assert.Equal(524288, CopperScreenCopperStartRom.Read(repaired.KickstartRomPath, a1200: true).Length);
+        Assert.True(CopperScreenCopperStartRom.IsQualifiedFull(
+            CopperScreenCopperStartRom.Read(repaired.KickstartRomPath, a1200: true)));
         Assert.Equal(0x5A, File.ReadAllBytes(image)[^1]);
     }
 
@@ -166,7 +168,7 @@ public sealed partial class LaunchWorkflowTests
             CopperScreenBundledCopperOs.Prepare(CopperScreenLaunchWorkflow.SelectStartChoice(new(), 3), _root))));
         Assert.Single(drafts.Select(d => d.HardDrives.Single().Path).Distinct());
         using var stream = File.OpenRead(drafts[0].HardDrives[0].Path);
-        Assert.Equal("DC597FA79C5479D43E98ABDEDFCB885056F9C22AFFA161126FF1B27C39C3CFA7",
+        Assert.Equal("AA6F7C315018A4841C0739A7D1F9ECE310F3442D4C61BC123EE017F444107F61",
             Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)));
         Assert.Empty(Directory.GetDirectories(Path.Combine(_root, "CopperOS"), ".a1200-*"));
     }
