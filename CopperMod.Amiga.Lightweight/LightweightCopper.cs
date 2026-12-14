@@ -306,7 +306,7 @@ internal sealed partial class LightweightCopper
                 // WAIT's wake-up memory cycle yields to higher-priority DMA
                 // even though it does not fetch an instruction word (HRM ch. 2).
                 // Testing after the comparator avoids bus checks while asleep.
-                if (ComparisonSatisfied(machine, _waitFirst, _waitSecond) &&
+                if (ComparisonSatisfied(machine, _waitFirst, _waitSecond, waitForBlitterCompletion: true) &&
                     machine.CanCopperOwnOutputSlot(cycle + LightweightClock.CpuCyclesPerColorClock,
                         normalInputPhase: true))
                 {
@@ -462,9 +462,14 @@ internal sealed partial class LightweightCopper
     private static bool ComparisonSatisfied(
         LightweightA500Machine machine,
         ushort firstWord,
-        ushort secondWord)
+        ushort secondWord,
+        bool waitForBlitterCompletion = false)
     {
-        if ((secondWord & 0x8000) == 0 && machine.BlitterBusy)
+        // OCS WAIT wakes from main completion; already queued destination
+        // writes keep their bus phases, without holding the WAIT comparator.
+        if ((secondWord & 0x8000) == 0 &&
+            (waitForBlitterCompletion && !machine.IsEcsAgnus
+                ? machine.BlitterStatusBusy : machine.BlitterBusy))
         {
             return false;
         }

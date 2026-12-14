@@ -1512,6 +1512,8 @@ public sealed class LightweightBlitterTests
     public void CopperBfdWaitObservesFinalPhysicalBlitterDrain()
     {
         using var machine = new LightweightA500Machine();
+        using var debugger = machine.OpenDebugger();
+        debugger.RecordTrace(256);
         const uint list = 0x2000;
         WriteWord(machine, list + 0, 0x0001);
         WriteWord(machine, list + 2, 0x7FFE);
@@ -1543,7 +1545,17 @@ public sealed class LightweightBlitterTests
         machine.AdvanceHardwareTo(machine.BlitterLastCompletionCycle + 40);
         Assert.False(machine.BlitterActive);
         Assert.Equal((ushort)0x0F00, machine.GetCustomRegister(0x180));
-        Assert.True(machine.CopperLastMoveCycle > machine.BlitterLastTerminationCycle);
+        var firstMoveWord = Assert.Single(debugger.RecentTransfers(256),
+            x => x.Owner == LightweightDmaOwner.Copper && x.Address == list + 4);
+        // The WAIT comparison gets out of the way before the final D slot.
+        // The first actual Copper transfer then uses the next eligible slot.
+        Assert.Equal(machine.BlitterLastTerminationCycle + LightweightClock.CpuCyclesPerColorClock,
+            firstMoveWord.Beam.Cycle);
+        Assert.True(machine.CopperLastMoveCycle > firstMoveWord.Beam.Cycle);
+        for (var word = 0; word < 4; word++)
+        {
+            Assert.Equal((ushort)0, machine.ReadChipWordBus(DestinationD + (uint)(word * 2)));
+        }
     }
 
     [Fact]
