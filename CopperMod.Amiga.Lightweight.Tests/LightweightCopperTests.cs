@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Copper68k;
 using Xunit;
 
@@ -6,6 +7,55 @@ namespace CopperMod.Amiga.Lightweight.Tests;
 public sealed class LightweightCopperTests
 {
     private const uint ListAddress = 0x2000;
+
+    [Fact]
+    public void ClassicCopconReadSamplesOnlyTheImmediatelyPrecedingDmaWord()
+    {
+        using var machine = new LightweightA500Machine();
+        var cycle = StartCopper(machine, (0x0180, 0xA53C), (0xFFFF, 0xFFFE));
+        var deadline = cycle + 64;
+        while (machine.CopperLastMoveCycle < cycle && machine.Cycle < deadline)
+            machine.AdvanceHardwareTo(machine.Cycle + 2);
+        Assert.InRange(machine.CopperLastMoveCycle, cycle, deadline);
+
+        const uint address = LightweightA500Machine.CustomBase + LightweightRegisters.Copcon;
+        cycle = machine.CopperLastOutputCycle + LightweightBusArbiter.SlotCycles;
+        Assert.Equal(0xA53C, machine.ReadWord(address, ref cycle, M68kBusAccessKind.CpuDataRead));
+
+        machine.AdvanceHardwareTo(cycle + 64);
+        cycle = machine.Cycle;
+        Assert.Equal(0xFFFF, machine.ReadWord(address, ref cycle, M68kBusAccessKind.CpuDataRead));
+    }
+
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371, LightweightDeniseModel.Mos8362)]
+    [InlineData(LightweightAgnusModel.Mos8372A, LightweightDeniseModel.Mos8373)]
+    public void CpuBsetOnIdleCopconEnablesCopperBlitterMoves(
+        LightweightAgnusModel agnus, LightweightDeniseModel denise)
+    {
+        using var machine = new LightweightA500Machine(new()
+        {
+            AgnusModel = agnus, DeniseModel = denise
+        });
+        var rom = new byte[256 * 1024];
+        BinaryPrimitives.WriteUInt32BigEndian(rom, 0x0007FFF0);
+        BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), 0x00FC0100);
+        // BSET #0,$DFF02E; STOP #$2700. The idle read yields $FF, and
+        // the duplicated byte write therefore also sets CDANG (bit 1).
+        Convert.FromHexString("08F9000000DFF02E4E722700").CopyTo(rom, 0x100);
+        machine.LoadKickstart(rom);
+        machine.ExecuteFrame();
+
+        machine.WriteChipWordDma(ListAddress, LightweightRegisters.Bltcon0);
+        machine.WriteChipWordDma(ListAddress + 2, 0x01F0);
+        machine.WriteChipWordDma(ListAddress + 4, 0xFFFF);
+        machine.WriteChipWordDma(ListAddress + 6, 0xFFFE);
+        WriteControl(machine, LightweightRegisters.Cop1lcl, (ushort)ListAddress);
+        WriteControl(machine, LightweightRegisters.DmaconWrite, 0x8280);
+        WriteControl(machine, LightweightRegisters.Copjmp1, 0);
+        machine.AdvanceHardwareTo(machine.Cycle + 100);
+        Assert.Equal(0x01F0, machine.GetCustomRegister(LightweightRegisters.Bltcon0));
+    }
 
     [Theory]
     [InlineData(0x0273, 0xFFFE, 2)]

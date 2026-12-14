@@ -2185,6 +2185,9 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                 // BLTDDAT does not drive the classic CPU bus. This also applies
                 // to Gary mirrors such as $C00000 when slow RAM is absent.
                 0x000 when !IsAga => ReadUndrivenCustomBus(),
+                // Classic COPCON is write-only. A read-modify-write uses
+                // the bus word, not the stored Copper danger-enable bit.
+                LightweightRegisters.Copcon when !IsAga => ReadUndrivenCustomBus(),
                 LightweightRegisters.Dmaconr =>
                     (ushort)(_registers.Dmacon | _blitter.ReadStatusBits(Cycle)),
                 LightweightRegisters.Dskbytr => ReadDiskByteStatus(Cycle),
