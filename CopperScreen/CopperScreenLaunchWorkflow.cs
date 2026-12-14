@@ -5,6 +5,29 @@ internal static class CopperScreenLaunchWorkflow
 {
     public static readonly string[] StartChoices = ["Amiga 500", "Amiga 500+", "Amiga 1200", "Amiga 1200 with CopperOS HDF", "Amiga 500 with CopperStart", "Amiga 500+ with CopperStart", "Amiga 500 with CopperStart Mini", "Amiga 500+ with CopperStart Mini", "Amiga 1200 with CopperStart Mini", "Amiga 600 / 600HD"];
 
+    // A user-selected image stays file-backed, independent of bundled Mini and CopperOS.
+    internal static CopperScreenSettingsDraft SelectCopperStart(CopperScreenSettingsDraft current, CopperScreenRomEntry image)
+    {
+        if (!image.IsCopperStart) throw new ArgumentException("Expected a CopperStart image.", nameof(image));
+        var model = image.PreferredModel(CopperScreenMachinePresets.Identify(current));
+        var draft = CopperScreenMachinePresets.Apply(current, model);
+        draft.SourcePath = null;
+        draft.WhdLoadFull = false;
+        draft.KickstartSource = CopperScreenKickstartSource.KickstartRom;
+        draft.KickstartRomPath = image.Path;
+        draft.RomVersion = image.Version;
+        draft.RtcEnabled = false;
+        draft.HostDirectories.Clear();
+        if (image.Kind == CopperScreenRomKind.CopperStartFull)
+        {
+            draft.FloppyDriveCount = 1;
+            Array.Clear(draft.DriveDiskPaths, 1, draft.DriveDiskPaths.Length - 1);
+            if (draft.HardDrives.Count > 1 || current.Chipset.A600) draft.HardDrives.Clear();
+        }
+        else draft.HardDrives.Clear();
+        return draft;
+    }
+
     public static void UseDefaultRom(CopperScreenSettingsDraft draft)
     {
         if (CopperScreenBootMethods.Method(draft) != CopperScreenBootMethod.KickstartRom ||
@@ -37,7 +60,7 @@ internal static class CopperScreenLaunchWorkflow
             a600.DisplayName = StartChoices[choice];
             // The launcher has no CopperStart or Mini variant for this model.
             // Request a native ROM without transferring the prior system disk.
-            var native = CopperScreenBootMethods.Method(current) == CopperScreenBootMethod.KickstartRom;
+            var native = CopperScreenBootMethods.Method(current) == CopperScreenBootMethod.KickstartRom && !current.ExternalFull && !current.ExternalMini;
             a600.KickstartSource = CopperScreenKickstartSource.KickstartRom;
             a600.WhdLoadFull = false;
             if (!native)
@@ -56,7 +79,7 @@ internal static class CopperScreenLaunchWorkflow
         }
         var model = choice >= 6 ? choice - 6 : choice >= 4 ? choice - 4 : Math.Min(choice, 2);
         var draft = CopperScreenMachinePresets.Apply(current, (CopperScreenMachineModel)model);
-        var hasSelectedNativeRom = current.KickstartSource is (CopperScreenKickstartSource.KickstartRom or CopperScreenKickstartSource.Kickstart13Rom or CopperScreenKickstartSource.Kickstart31Rom) &&
+        var hasSelectedNativeRom = (!current.ExternalFull || model == (int)CopperScreenMachineModel.Amiga1200) && current.KickstartSource is (CopperScreenKickstartSource.KickstartRom or CopperScreenKickstartSource.Kickstart13Rom or CopperScreenKickstartSource.Kickstart31Rom) &&
             !string.IsNullOrWhiteSpace(current.KickstartRomPath);
         draft.Id = choice >= 6 ? "my-" + new[] { "a500", "a500-plus", "a1200" }[model] + "-minimal" : choice >= 3 ? "my-" + new[] { "a500", "a500-plus", "a1200" }[model] + "-copperos" : "my-" + new[] { "a500", "a500-plus", "a1200" }[choice];
         draft.DisplayName = StartChoices[choice];
@@ -87,6 +110,8 @@ internal static class CopperScreenLaunchWorkflow
         : draft.Chipset.DisplayChip == DisplayChipModel.AgaLisa
             ? "Licensed CopperStart ROM and CopperOS system disk included with this edition."
             : "Licensed CopperStart ROM included with this edition. A500/A500+ compatibility is experimental."
+        : draft.ExternalFull ? "CopperStart Full uses a PAL A1200 with 2 MiB Chip RAM and one floppy drive."
+        : draft.ExternalMini ? "CopperStart Mini boots floppy disks on a PAL A500, A500+ or A1200."
         : draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot
             ? CopperScreenBundledMiniRom.Included ? "" : CopperScreenBundledMiniRom.UnavailableMessage
         : CopperScreenMachinePresets.Identify(draft) switch

@@ -163,6 +163,9 @@ internal sealed class CopperScreenProfile
 
 	public string? ConfigPath { get; }
 
+	public bool ExternalCopperStart => KickstartSource == CopperScreenKickstartSource.KickstartRom &&
+		KickstartVersion is KickstartVersion.CopperStartMini or KickstartVersion.CopperStartFull;
+
 	public bool UsesKickstartRom => KickstartSource != CopperScreenKickstartSource.MinimalDiskBoot;
 
 	public bool BootsWithoutDisk => KickstartSource == CopperScreenKickstartSource.DiagRom;
@@ -530,6 +533,8 @@ internal sealed class CopperScreenProfile
 		}
 
 		var version = value.Trim();
+		if (version.Equals("CopperStart Full", StringComparison.OrdinalIgnoreCase))
+			return KickstartVersion.CopperStartFull;
 		if (version.Equals("CopperStart Mini", StringComparison.OrdinalIgnoreCase))
 			return KickstartVersion.CopperStartMini;
 		return version.StartsWith("3.0", StringComparison.Ordinal)

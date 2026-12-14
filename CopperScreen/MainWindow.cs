@@ -2651,16 +2651,19 @@ internal sealed partial class MainWindow : Window
 			var draft = ReadSettingsDraft();
 			var unavailable = CopperScreenAvailability.GetUnavailableReason(draft, AppContext.BaseDirectory);
 			var romError = ValidateSelectedRom(draft);
-			_romValidation.Text = romError ?? (draft.KickstartSource == CopperScreenKickstartSource.CopperStart ? "CopperStart ROM ready · experimental" : draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot ? "CopperStart Mini (built in)" : draft.RomVersion switch
+			var identity = draft.WhdLoadFull || draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot
+                ? null : _validatedRomIdentity;
+            _romValidation.Text = romError ?? identity ?? (draft.KickstartSource == CopperScreenKickstartSource.CopperStart ? "CopperStart ROM ready · experimental" : draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot ? "CopperStart Mini (built in)" : draft.RomVersion switch
             {
                 KickstartVersion.Kickstart20 => "Kickstart 2.x detected · compatibility may vary",
                 KickstartVersion.Kickstart30 => "Kickstart 3.0 detected · compatibility may vary",
                 KickstartVersion.Kickstart31 => "Kickstart 3.1 detected · compatibility may vary",
                 KickstartVersion.CopperStartMini => "CopperStart Mini detected",
+                KickstartVersion.CopperStartFull => "CopperStart Full detected",
                 _ => "Kickstart 1.3 detected · compatibility may vary"
             });
 			_romValidation.Foreground = romError == null ? MutedText : new SolidColorBrush(Color.Parse("#FFBCAC"));
-			if (unavailable == null && romError == null && draft.KickstartSource == CopperScreenKickstartSource.CopperStart && draft.HardDrives.Count == 1)
+			if (unavailable == null && romError == null && (draft.ExternalFull || draft.KickstartSource == CopperScreenKickstartSource.CopperStart) && draft.HardDrives.Count == 1)
             {
                 var startup = draft.ToStartupOptions(AppContext.BaseDirectory);
                 startup.HardDrives[0].ValidateCopperStart(checkImage: true,

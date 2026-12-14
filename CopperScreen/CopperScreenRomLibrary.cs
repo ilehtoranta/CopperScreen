@@ -4,19 +4,36 @@ using System.Text.Json;
 
 namespace CopperScreen;
 
-internal enum CopperScreenRomKind { Kickstart, Cd32, Cd32Extended, Cd32Combined, Fmv }
+internal enum CopperScreenRomKind { Kickstart, Cd32, Cd32Extended, Cd32Combined, Fmv, CopperStartMini, CopperStartFull }
+
+internal enum KickstartTarget { Unspecified, A1200, A4000, A500Family }
 
 internal sealed record CopperScreenRomEntry(string Path, CopperScreenRomKind Kind, KickstartVersion Version,
-    int Major, int Revision)
+    int Major, int Revision, string? Identity = null, bool KnownDump = false,
+    KickstartTarget Target = KickstartTarget.Unspecified)
 {
-    public override string ToString() => $"{Kind} {Major}.{Revision}   {CopperScreenDiskImageArchive.GetDisplayName(Path)}";
+    public override string ToString() => $"{Identity ?? $"{Kind} {Major}.{Revision}"}   {CopperScreenDiskImageArchive.GetDisplayName(Path)}";
 
-    internal bool Fits(CopperScreenMachineModel machine) => Kind == CopperScreenRomKind.Kickstart && machine switch
+    internal bool IsCopperStart => Kind is CopperScreenRomKind.CopperStartMini or CopperScreenRomKind.CopperStartFull;
+
+    internal CopperScreenMachineModel PreferredModel(CopperScreenMachineModel current) =>
+        Kind == CopperScreenRomKind.CopperStartFull ? CopperScreenMachineModel.Amiga1200 :
+        Kind == CopperScreenRomKind.CopperStartMini && current == CopperScreenMachineModel.Amiga600
+            ? CopperScreenMachineModel.Amiga500 : current;
+
+    internal bool Fits(CopperScreenMachineModel machine)
     {
-        CopperScreenMachineModel.Amiga600 => (Major == 37 && Revision >= 299) || Major is 39 or 40,
-        CopperScreenMachineModel.Amiga1200 => Version is KickstartVersion.Kickstart30 or KickstartVersion.Kickstart31,
-        _ => Version is KickstartVersion.Kickstart13 or KickstartVersion.Kickstart20 or KickstartVersion.Kickstart31
-    };
+        if (IsCopperStart) return machine == PreferredModel(machine);
+        if (Kind != CopperScreenRomKind.Kickstart || Target == KickstartTarget.A4000) return false;
+        if (Target == KickstartTarget.A1200) return machine == CopperScreenMachineModel.Amiga1200;
+        if (Target == KickstartTarget.A500Family) return machine != CopperScreenMachineModel.Amiga1200;
+        return machine switch
+        {
+            CopperScreenMachineModel.Amiga600 => (Major == 37 && Revision >= 299) || Major is 39 or 40,
+            CopperScreenMachineModel.Amiga1200 => Version is KickstartVersion.Kickstart30 or KickstartVersion.Kickstart31,
+            _ => Version is KickstartVersion.Kickstart13 or KickstartVersion.Kickstart20 or KickstartVersion.Kickstart31
+        };
+    }
 }
 
 internal sealed record CopperScreenRomLibrary(string Root, CopperScreenRomEntry[] Images, string[] Warnings)
@@ -91,6 +108,7 @@ internal sealed record CopperScreenRomLibrary(string Root, CopperScreenRomEntry[
 
     internal static CopperScreenRomEntry Identify(string path, ReadOnlySpan<byte> rom)
     {
+        if (CopperScreenRomIdentity.IdentifyFirmware(path, rom) is { } identified) return identified;
         if (rom.Length == 262144 && rom[..8].SequenceEqual(new byte[] { 0xd0, 0, 0x50, 0, 0x90, 0, 0x50, 0 }))
         {
             static int Header(ReadOnlySpan<byte> image, int pos) =>
@@ -108,8 +126,8 @@ internal sealed record CopperScreenRomLibrary(string Root, CopperScreenRomEntry[
             rom[12..16].SequenceEqual(rom[(524288 + 12)..(524288 + 16)]) &&
             BinaryPrimitives.ReadUInt32BigEndian(rom[12..]) == 0x0028003C)
             return new(path, CopperScreenRomKind.Cd32Combined, KickstartVersion.Kickstart31, 40, 60);
-        var version = CopperScreenKickstartRomArchive.IdentifyNativeVersion(rom);
-        if (version != KickstartVersion.CopperStartMini && !Checksum(rom))
+        var version = CopperScreenRomIdentity.IdentifyHeaderVersion(rom);
+        if (!Checksum(rom))
             throw new InvalidDataException("Kickstart checksum mismatch. Check the image or its rom.key.");
         var major = BinaryPrimitives.ReadUInt16BigEndian(rom[12..]);
         var revision = BinaryPrimitives.ReadUInt16BigEndian(rom[14..]);

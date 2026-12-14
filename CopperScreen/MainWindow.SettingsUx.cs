@@ -489,7 +489,7 @@ internal sealed partial class MainWindow
         var owner = _settingsVisible ? (TopLevel)_settingsWindow : this;
         var path = await PickReadableMediaPathAsync(owner, new FilePickerOpenOptions
         {
-            Title = copperStart ? "Choose a CopperStart ROM" : "Choose an original Kickstart ROM", AllowMultiple = false,
+            Title = copperStart ? "Choose a CopperStart ROM" : "Choose a Kickstart or CopperStart ROM", AllowMultiple = false,
             FileTypeFilter = [new FilePickerFileType("Boot ROM") { Patterns = ["*.rom", "*.bin", "*.kick", "*.zip"] }, FilePickerFileTypes.All]
         });
         if (path == null) return;
@@ -497,6 +497,9 @@ internal sealed partial class MainWindow
         {
             ApplyRomSelection(draft =>
             {
+                var bytes = CopperScreenCopperStartRom.Read(path);
+                if (CopperScreenRomIdentity.IdentifyFirmware(path, bytes) is { IsCopperStart: true } image)
+                    return CopperScreenLaunchWorkflow.SelectCopperStart(draft, image);
                 _ = CopperScreenCopperStartRom.Read(path, draft.Chipset.DisplayChip == DisplayChipModel.AgaLisa);
                 draft.KickstartRomPath = path;
                 return draft;
@@ -541,6 +544,8 @@ internal sealed partial class MainWindow
         {
             var hint = CopperScreenMachinePresets.RecommendedKickstartVersion(CopperScreenMachinePresets.Identify(draft));
             var rom = CopperScreenKickstartRomArchive.ReadRomImage(path, CopperScreenKickstartSource.KickstartRom, hint);
+            if (CopperScreenRomIdentity.IdentifyFirmware(path, rom) is { IsCopperStart: true } image)
+                return CopperScreenLaunchWorkflow.SelectCopperStart(draft, image);
             var version = CopperScreenKickstartRomArchive.IdentifyNativeVersion(rom);
             if (CopperScreenBootMethods.Method(draft) != CopperScreenBootMethod.KickstartRom)
             {
@@ -563,6 +568,8 @@ internal sealed partial class MainWindow
         _settingsUseCopperOs.IsVisible = CopperScreenBootMethods.CopperStartEnabled && !copperStart;
         _settingsChooseCopperStartRom.IsVisible = CopperScreenBootMethods.CopperStartEnabled && copperStart && !_settingsDraft.WhdLoadFull;
     }
+
+    private string? _validatedRomIdentity;
 
     private string? ValidateSelectedRom(CopperScreenSettingsDraft draft)
     {
@@ -591,8 +598,20 @@ internal sealed partial class MainWindow
         _validatedRomA1200 = draft.Chipset.DisplayChip == DisplayChipModel.AgaLisa;
         try
         {
-            _ = draft.KickstartSource == CopperScreenKickstartSource.CopperStart ? CopperScreenCopperStartRom.Read(path, draft.Chipset.DisplayChip == DisplayChipModel.AgaLisa)
-                : CopperScreenKickstartRomArchive.ReadNativeRom(path, draft.RomVersion);
+            CopperScreenRomEntry? entry;
+            if (draft.KickstartSource == CopperScreenKickstartSource.CopperStart)
+            {
+                var bytes = CopperScreenCopperStartRom.Read(path, _validatedRomA1200);
+                entry = CopperScreenRomIdentity.IdentifyFirmware(path, bytes);
+            }
+            else if (draft.ExternalMini || draft.ExternalFull)
+                CopperScreenKickstartRomArchive.ReadSelectedCopperStart(path, draft.RomVersion, out entry);
+            else
+            {
+                var bytes = CopperScreenKickstartRomArchive.ReadRomImage(path, CopperScreenKickstartSource.KickstartRom, draft.RomVersion);
+                CopperScreenKickstartRomArchive.IdentifyNativeVersion(bytes, out entry);
+            }
+            _validatedRomIdentity = entry?.Identity;
             _romError = null;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException or ArgumentException)

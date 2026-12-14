@@ -2,7 +2,7 @@
 
 The **ROM** row shows the active ROM for the selected Amiga model. CopperStart
 Mini is the default for new A500, A500+ and A1200 setups in bundled builds.
-**Choose ROM…** selects an original Kickstart. **Use built-in ROM** switches
+**Choose ROM…** selects an original Kickstart or a local CopperStart image. **Use built-in ROM** switches
 back to Mini on these models. Recommended Kickstarts are 1.3 for A500,
 2.04 for A500+ and 3.1 for A1200. For the [A600 and A600HD](../PLAYING.md#a600-and-a600hd)
 select a native ROM. The verified IDE boot used 2.05 revision 37.350.
@@ -11,6 +11,41 @@ firmware and, if fitting the FMV module, its own ROM.
 
 The launcher and Configure Amiga share these controls and restore saved setups
 for each model and ROM.
+
+## ROM identification
+
+Rescan the ROM library after replacing an image. The library and settings
+read the product version and UTC build date from CopperStart format 1
+at reset-bank offset 8. Mini has a 512 KiB image with `CSMI`. Full has
+a 1 MiB image with `CSFL` in the second bank. See the CopperStart README
+for the byte layout. Older Mini images appear as legacy. Older Full images
+remain usable through the existing CopperStart setup without a version.
+Choosing a local ROM in the picker or ROM library, or using `--rom` or
+`--kickstart` without an explicit profile, selects the machine from the image.
+
+- Mini uses the current PAL A500, A500+ or A1200 preset. From an A600 it
+  switches to the A500. Hard disks and shared folders are disconnected.
+- Full selects PAL A1200, 68EC020, 2 MiB Chip RAM, one floppy drive, no
+  Fast RAM or RTC, and zeroed Chip RAM on power-up. It maps the first
+  512 KiB as the extension and the second as the reset ROM. Shared folders,
+  A600 IDE and multiple hard disks are disconnected. One compatible HDF
+  can stay attached.
+
+The selected file is reopened at launch. Daily builds of the same product
+can replace it in place. Choose the file again when switching products.
+The identity does not qualify a release or replace bundled image and
+CopperOS workspace integrity checks.
+
+The library matches SHA-256 after archive extraction and ROM key decoding.
+The catalog covers 34.5, 37.175, 37.350, 39.106, 40.63, 40.68 and both
+CD32 40.60 banks. Six hashes come from the [qualification inventory](../scripts/qualification/README.md).
+Additional decoded local dumps cover a second 34.5, two 39.106 variants,
+A500 40.63 and A4000 40.68. The A4000 image is identifiable but has no
+machine preset. Unlisted Kickstarts retain header and carry-checksum
+detection during indexing. Direct opening retains its header fallback.
+Multi-image ZIPs with up to 128 ROM candidates prefer recognized matches
+for the requested version, then apply the existing naming rules. Selecting
+a specific archive entry bypasses ranking.
 
 ## CopperStart Mini bundle
 

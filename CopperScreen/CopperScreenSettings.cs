@@ -31,6 +31,9 @@ internal sealed class CopperScreenSettingsDraft
 	public AmigaChipset Chipset { get; set; } = AmigaChipset.OcsPal;
 	public KickstartVersion RomVersion { get; set; } = KickstartVersion.Kickstart13;
 
+	internal bool ExternalMini => KickstartSource == CopperScreenKickstartSource.KickstartRom && RomVersion == KickstartVersion.CopperStartMini;
+	internal bool ExternalFull => KickstartSource == CopperScreenKickstartSource.KickstartRom && RomVersion == KickstartVersion.CopperStartFull;
+
 	public int ChipRamKb { get; set; } = CopperScreenDefaults.A500BootChipRamSize / Kilobyte;
 
 	public int PseudoFastRamKb { get; set; } = CopperScreenDefaults.A500BootPseudoFastRamSize / Kilobyte;
@@ -355,6 +358,7 @@ internal static partial class CopperScreenProfileStore
 						KickstartVersion.Kickstart30 => "3.0",
 						KickstartVersion.Kickstart31 => "3.1",
 						KickstartVersion.CopperStartMini => "CopperStart Mini",
+						KickstartVersion.CopperStartFull => "CopperStart Full",
 						_ => "1.3"
 					},
 					Path = string.IsNullOrWhiteSpace(draft.KickstartRomPath) ? null : draft.KickstartRomPath.Trim()

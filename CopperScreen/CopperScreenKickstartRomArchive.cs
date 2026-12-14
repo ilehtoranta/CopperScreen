@@ -4,13 +4,22 @@
  */
 
 using System.IO.Compression;
-using System.Buffers.Binary;
 
 namespace CopperScreen;
 
 internal static class CopperScreenKickstartRomArchive
 {
 	private static readonly string[] RomExtensions = [".rom", ".bin", ".kick"];
+
+	internal static byte[] ReadSelectedCopperStart(string path, KickstartVersion version, out CopperScreenRomEntry entry)
+	{
+		var bytes = ReadRomImage(path, CopperScreenKickstartSource.KickstartRom, version);
+		var found = CopperScreenRomIdentity.IdentifyFirmware(path, bytes);
+		if (found?.IsCopperStart != true || found.Version != version)
+			throw new NotSupportedException("The selected CopperStart image has changed product. Choose the ROM again to update the machine.");
+		entry = found;
+		return bytes;
+	}
 
 	internal static byte[] ReadNativeRom(string path, KickstartVersion versionHint)
 	{
@@ -24,18 +33,15 @@ internal static class CopperScreenKickstartRomArchive
 
 	internal static KickstartVersion IdentifyNativeVersion(ReadOnlySpan<byte> rom)
 	{
-		if (rom.Length == 524288 && rom.Slice(8, 8).SequenceEqual("CSMI\0\u0001\0\0"u8))
-			return KickstartVersion.CopperStartMini;
-		if (rom.Length == 262144 && BinaryPrimitives.ReadUInt16BigEndian(rom[12..]) == 34)
-			return KickstartVersion.Kickstart13;
-		var major = rom.Length >= 16 ? BinaryPrimitives.ReadUInt16BigEndian(rom[12..]) : 0;
-		if (rom.Length == 524288 && major == 37)
-			return KickstartVersion.Kickstart20;
-		if (rom.Length == 524288 && major == 39)
-			return KickstartVersion.Kickstart30;
-		if (rom.Length == 524288 && major == 40)
-			return KickstartVersion.Kickstart31;
-		throw new NotSupportedException("Choose a supported Kickstart ROM: 1.3, 2.x, 3.0, 3.1 or CopperStart Mini.");
+		return IdentifyNativeVersion(rom, out _);
+	}
+
+	internal static KickstartVersion IdentifyNativeVersion(ReadOnlySpan<byte> rom, out CopperScreenRomEntry? entry)
+	{
+		entry = CopperScreenRomIdentity.IdentifyFirmware("", rom);
+		if (entry?.Kind == CopperScreenRomKind.CopperStartFull)
+			throw new NotSupportedException("Select CopperStart Full through the CopperStart ROM setup.");
+		return entry?.Version ?? CopperScreenRomIdentity.IdentifyHeaderVersion(rom);
 	}
 
 	public static byte[] ReadRomImage(
@@ -60,7 +66,7 @@ internal static class CopperScreenKickstartRomArchive
 		var selected = specified
 			? candidates.SingleOrDefault(e => e.FullName.Replace('\\', '/').Equals(entryName.Replace('\\', '/'), StringComparison.Ordinal))
 				?? throw new InvalidDataException($"The ROM entry {entryName} was not found in {path}.")
-			: SelectEntry(candidates, source, version);
+			: SelectEntry(path, candidates, source, version);
 		if (selected == null)
 		{
 			throw new InvalidOperationException(
@@ -71,10 +77,33 @@ internal static class CopperScreenKickstartRomArchive
 	}
 
 	private static ZipArchiveEntry? SelectEntry(
+		string path,
 		IReadOnlyList<ZipArchiveEntry> entries,
 		CopperScreenKickstartSource source,
 		KickstartVersion version)
 	{
+		// Prefer a verified match over archive naming, without probing unrelated
+		// formats, explicitly selected entries or unbounded collections.
+		if (source == CopperScreenKickstartSource.KickstartRom && entries.Count is > 1 and <= 128)
+		{
+			var matches = new List<ZipArchiveEntry>();
+			foreach (var entry in entries)
+			{
+				if (entry.Length is not (262144 or 524288 or 262155 or 524299 or 1048576 or 1048587)) continue;
+				try
+				{
+					var image = CopperScreenRomIdentity.IdentifyFirmware("", NativeRomImage.Read(path, entry));
+					if (image?.Version == version && image.Target != KickstartTarget.A4000 &&
+						image.Kind is CopperScreenRomKind.Kickstart or CopperScreenRomKind.CopperStartMini or CopperScreenRomKind.CopperStartFull)
+						matches.Add(entry);
+				}
+				catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException)
+				{
+					// Another entry may be readable even if this one needs a missing key.
+				}
+			}
+			if (matches.Count > 0) entries = matches;
+		}
 		var ranked = entries
 			.Select(entry => (Entry: entry, Score: GetScore(entry, source, version)))
 			.OrderByDescending(item => item.Score)
@@ -120,9 +149,10 @@ internal static class CopperScreenKickstartRomArchive
 			KickstartVersion.Kickstart30 => new[] { "30", "300", "3.0" },
 			KickstartVersion.Kickstart31 => new[] { "31", "310", "3.1" },
 			KickstartVersion.CopperStartMini => new[] { "copperstartmini" },
+			KickstartVersion.CopperStartFull => new[] { "copperstartfull" },
 			_ => Array.Empty<string>()
 		};
-		var versionName = version == KickstartVersion.CopperStartMini ? normalized : fileName;
+		var versionName = version is KickstartVersion.CopperStartMini or KickstartVersion.CopperStartFull ? normalized : fileName;
 		if (versionToken.Any(token => versionName.Contains(token, StringComparison.OrdinalIgnoreCase)))
 		{
 			score += 50;

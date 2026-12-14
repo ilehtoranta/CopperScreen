@@ -14,6 +14,10 @@ internal static class CopperScreenCopperStartRom
     public static string ProducerCommit => Qualified.ProducerCommit;
     public static string Sha256 => Qualified.Sha256;
     public static string Sha256For(bool a1200) => Select(a1200).Sha256;
+    internal static bool RequiresClearedChipRam(ReadOnlySpan<byte> rom) =>
+        rom.Length == 1048576 && (CopperScreenRomIdentity.IdentifyFirmware("", rom)?.Kind == CopperScreenRomKind.CopperStartFull ||
+            IsQualifiedFull(rom));
+
     public static bool IsQualifiedFull(ReadOnlySpan<byte> rom) =>
         QualifiedA1200.FileSystemProfile == "Full" && rom.Length == QualifiedA1200.Bytes &&
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(rom))

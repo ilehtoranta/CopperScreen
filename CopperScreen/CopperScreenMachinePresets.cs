@@ -86,7 +86,8 @@ internal static class CopperScreenMachinePresets
 
     public static bool CanUseFastRam(CopperScreenSettingsDraft draft) => draft.KickstartSource switch
     {
-        CopperScreenKickstartSource.MinimalDiskBoot => draft.Chipset == new AmigaChipset(DmaChipModel.AgaAlice, DisplayChipModel.AgaLisa, VideoStandard.Pal),
+        _ when draft.ExternalFull => false,
+        _ when draft.ExternalMini || draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot => draft.Chipset == new AmigaChipset(DmaChipModel.AgaAlice, DisplayChipModel.AgaLisa, VideoStandard.Pal),
         CopperScreenKickstartSource.CopperStart => false,
         _ => true
     };
@@ -94,6 +95,10 @@ internal static class CopperScreenMachinePresets
     public static string[] CpuChoices(CopperScreenSettingsDraft draft)
     {
         if (draft.Chipset.A600) return [nameof(M68kBackendKind.AccurateM68000)];
+        if (draft.ExternalFull) return [nameof(M68kBackendKind.AccurateM68EC020)];
+        if (draft.ExternalMini) return Identify(draft) == CopperScreenMachineModel.Amiga1200
+            ? [nameof(M68kBackendKind.AccurateM68EC020), nameof(M68kBackendKind.AccurateM68060)]
+            : [nameof(M68kBackendKind.AccurateM68000)];
         if (draft.WhdLoadFull) return [nameof(M68kBackendKind.AccurateM68040)];
         var a1200 = Identify(draft) == CopperScreenMachineModel.Amiga1200;
         if (draft.KickstartSource is CopperScreenKickstartSource.CopperStart or CopperScreenKickstartSource.MinimalDiskBoot)
@@ -107,7 +112,7 @@ internal static class CopperScreenMachinePresets
         => chipset == new AmigaChipset(DmaChipModel.AgaAlice, DisplayChipModel.AgaLisa, VideoStandard.Pal) &&
             (source == CopperScreenKickstartSource.MinimalDiskBoot ||
                 source is (CopperScreenKickstartSource.KickstartRom or CopperScreenKickstartSource.Kickstart31Rom) &&
-                version == KickstartVersion.Kickstart31);
+                version is (KickstartVersion.Kickstart31 or KickstartVersion.CopperStartMini));
 
     public static int MaximumFastRamKb(M68kBackendKind cpu)
         => CopperMod.Amiga.Lightweight.LightweightA500Configuration.MaximumFastRamBytes(CopperScreenLightweightSession.GetCpuModel(cpu)) / 1024;
@@ -115,7 +120,7 @@ internal static class CopperScreenMachinePresets
     public static int[] FastRamChoices(CopperScreenSettingsDraft draft)
         => draft.WhdLoadFull ? [CopperScreenWhdLoadFirmware.FastRamKiB]
             : !CanUseFastRam(draft) ? [0]
-            : draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot ? [0, MiniFastRamKiB]
+            : draft.ExternalMini || draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot ? [0, MiniFastRamKiB]
             : new[] { 0, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576 }
                 .Where(size => size <= MaximumFastRamKb(draft.CpuBackend)).ToArray();
 

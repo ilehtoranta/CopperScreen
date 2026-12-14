@@ -724,6 +724,19 @@ internal sealed class CopperScreenStartupOptions
 		}
 
         var managedCopperOs = copperOsSeed != null || copperOsWorkspace != null;
+        if (!managedCopperOs && !profileExplicit && kickstartRomPath != null &&
+            CopperScreenDiskImageArchive.DiskPathExists(kickstartRomPath))
+        {
+            try
+            {
+                var bytes = CopperScreenKickstartRomArchive.ReadRomImage(kickstartRomPath,
+                    CopperScreenKickstartSource.KickstartRom, profile.KickstartVersion);
+                if (CopperScreenRomIdentity.IdentifyFirmware(kickstartRomPath, bytes) is { IsCopperStart: true } image)
+                    profile = CopperScreenLaunchWorkflow.SelectCopperStart(CopperScreenSettingsDraft.FromProfile(profile), image).ToProfile();
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+            { error ??= ex.Message; }
+        }
         if (managedCopperOs)
         {
             try

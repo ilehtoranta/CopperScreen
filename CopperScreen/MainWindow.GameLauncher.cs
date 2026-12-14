@@ -146,13 +146,15 @@ internal sealed partial class MainWindow
             var details = SettingsNote("");
             var choose = CreatePanelButton("Use ROM", () =>
             {
-                if (list.SelectedItem is CopperScreenRomEntry image && image.Fits(machine)) dialog.Close(image);
+                if (list.SelectedItem is CopperScreenRomEntry image && (image.IsCopperStart || image.Fits(machine))) dialog.Close(image);
             });
             void Describe()
             {
                 var image = list.SelectedItem as CopperScreenRomEntry;
-                choose.IsEnabled = image?.Fits(machine) == true;
-                details.Text = image == null ? "" : image.Path + (image.Fits(machine) ? "" : "\nThis image is for a different configuration.");
+                choose.IsEnabled = image?.IsCopperStart == true || image?.Fits(machine) == true;
+                details.Text = image == null ? "" : image.Path + (image.IsCopperStart
+                    ? "\nUses " + CopperScreenMachinePresets.Label(image.PreferredModel(machine)) + " PAL."
+                    : image.Fits(machine) ? "" : "\nThis image is for a different configuration.");
             }
             list.SelectionChanged += (_, _) => Describe();
             Describe();
@@ -165,9 +167,13 @@ internal sealed partial class MainWindow
             var selected = await dialog.ShowDialog<CopperScreenRomEntry?>(this);
             if (selected != null)
             {
-                var draft = _settingsDraft.Clone();
-                SelectNativeRom(draft, selected);
-                SetWelcomeDraft(draft);
+                if (selected.IsCopperStart) SelectOriginalRom(selected.Path);
+                else
+                {
+                    var draft = _settingsDraft.Clone();
+                    SelectNativeRom(draft, selected);
+                    SetWelcomeDraft(draft);
+                }
             }
             _welcomeMessage.Text = $"Indexed {index.Images.Length} ROMs from {folder}.";
         }
@@ -473,13 +479,15 @@ internal sealed partial class MainWindow
             {
                 var path = await PickReadableMediaPathAsync(dialog, new FilePickerOpenOptions
                 {
-                    Title = "Choose an original Kickstart ROM", AllowMultiple = false,
+                    Title = "Choose a Kickstart or CopperStart ROM", AllowMultiple = false,
                     FileTypeFilter = [new FilePickerFileType("Boot ROM") { Patterns = ["*.rom", "*.bin", "*.kick", "*.zip"] }, FilePickerFileTypes.All]
                 });
                 if (path == null) return;
                 var entry = CopperScreenRomLibrary.Identify(path, CopperScreenKickstartRomArchive.ReadRomImage(
                     path, CopperScreenKickstartSource.KickstartRom, CopperScreenMachinePresets.RecommendedKickstartVersion(machine)));
-                if (!entry.Fits(machine))
+                if (entry.IsCopperStart && !entry.Fits(machine))
+                    model.SelectedIndex = Array.IndexOf(models, entry.PreferredModel(machine));
+                else if (!entry.Fits(machine))
                 {
                     note.Text = $"The selected ROM does not support {CopperScreenMachinePresets.Label(machine)}.";
                     return;
@@ -493,6 +501,14 @@ internal sealed partial class MainWindow
         var firmwareRow = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8, Children = { rom, choose } };
         Grid.SetColumn(choose, 1);
         model.SelectionChanged += (_, _) => { if (model.SelectedIndex >= 0) LoadRoms(); };
+        rom.SelectionChanged += (_, _) =>
+        {
+            var full = rom.SelectedItem is CopperScreenRomEntry { Kind: CopperScreenRomKind.CopperStartFull } ||
+                rom.SelectedItem is string and not "CopperStart Mini" && initial.ExternalFull;
+            drives.IsEnabled = !full;
+            if (full) drives.SelectedIndex = 0;
+            RefreshOrder(disks.SelectedIndex);
+        };
         RefreshOrder(Math.Max(0, order.FindIndex(unavailable.Contains)));
         LoadRoms();
         drives.IsVisible = layouts.Count > 1;
@@ -514,6 +530,8 @@ internal sealed partial class MainWindow
         if (!await dialog.ShowDialog<bool>(this) || rom.SelectedIndex < 0) return null;
         var selected = models[model.SelectedIndex];
         var draft = selected == current ? initial.Clone() : CopperScreenMachinePresets.Apply(initial, selected);
+        if (rom.SelectedItem is CopperScreenRomEntry { IsCopperStart: true } firmware)
+            draft = CopperScreenLaunchWorkflow.SelectCopperStart(draft, firmware);
         draft.SourcePath = null;
         draft.HardDrives.Clear();
         draft.HostDirectories.Clear();
