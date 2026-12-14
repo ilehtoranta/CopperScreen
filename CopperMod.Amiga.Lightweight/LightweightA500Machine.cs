@@ -180,7 +180,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         _copper = new(_registers.DmaAddressMask);
         _bitplanes = new(_registers.DmaAddressMask, IsEcsAgnus, IsAga);
         _blitter = new(_registers.DmaAddressMask, IsAga);
-        _spriteDma = new(_registers.DmaAddressMask);
+        _spriteDma = new(_registers.DmaAddressMask, IsEcsAgnus);
         _sprites = new(IsAga, _configuration.DeniseModel == LightweightDeniseModel.Mos8373);
         // ECS pointer storage is separate from the physical DRAM decoder.
         // With 512 KiB Chip, JP2 still selects CPU A23 for

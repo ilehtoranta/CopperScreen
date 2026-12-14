@@ -39,6 +39,50 @@ public sealed class LightweightSpriteDmaTests
         Assert.Equal(dataAddress + 4, machine.GetLiveSpritePointer(channel));
     }
 
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371, 0x40)]
+    [InlineData(LightweightAgnusModel.Mos8371, 0x20)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 0x40)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 0x20)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 0x60)]
+    [InlineData(LightweightAgnusModel.Mos8375Pal2M, 0x60)]
+    [InlineData(LightweightAgnusModel.Mos8374Alice, 0x40)]
+    [InlineData(LightweightAgnusModel.Mos8374Alice, 0x20)]
+    public void VerticalExtensionBitsAffectTheStartAndStopDmaComparisons(
+        LightweightAgnusModel agnus, int extensions)
+    {
+        using var machine = CreateStoppedMachine(agnus);
+        const uint address = 0x2800;
+        var enhanced = agnus != LightweightAgnusModel.Mos8371;
+        SeedWord(machine, address, 0x00C0);
+        SeedWord(machine, address + 2, (ushort)(0x0206 | extensions));
+        SeedWord(machine, address + 4, 0x8000);
+        SeedWord(machine, address + 6, 0x4000);
+        SeedWord(machine, address + 8, 0x8001);
+        SeedWord(machine, address + 10, 0x4001);
+        // If line 258 matches VSTOP, this pair becomes a new POS/CTL.
+        // If EV9 moves VSTOP to line 770, it is still sprite data.
+        SeedWord(machine, address + 12, 0xFE00);
+        SeedWord(machine, address + 14, 0xFF00);
+        SetPointer(machine, 0, address, 0);
+        WriteRegister(machine, LightweightRegisters.DmaconWrite, DmaSetMasterAndSprites, 0);
+
+        machine.AdvanceHardwareTo(At(256, 0x19));
+        var startsOnVisibleLine = !enhanced || (extensions & 0x40) == 0;
+        Assert.Equal(address + (startsOnVisibleLine ? 8u : 4u), machine.GetLiveSpritePointer(0));
+        Assert.Equal(startsOnVisibleLine ? (ushort)0x8000 : (ushort)0, machine.GetSpriteDmaDataA(0));
+
+        if (!startsOnVisibleLine)
+        {
+            return;
+        }
+
+        machine.AdvanceHardwareTo(At(258, 0x19));
+        var stopsOnVisibleLine = !enhanced || (extensions & 0x20) == 0;
+        Assert.Equal(stopsOnVisibleLine ? (ushort)0xFE00 : (ushort)0x00C0, machine.GetSpriteDmaPos(0));
+        Assert.Equal(stopsOnVisibleLine ? (ushort)0x8001 : (ushort)0xFE00, machine.GetSpriteDmaDataA(0));
+    }
+
     [Fact]
     public void PositionWriteBetweenControlWordsPreservesTheCtlFetch()
     {
@@ -654,9 +698,18 @@ public sealed class LightweightSpriteDmaTests
         Assert.Equal(address + 2, machine.SpriteDmaLastAddress);
     }
 
-    private static LightweightA500Machine CreateStoppedMachine()
+    private static LightweightA500Machine CreateStoppedMachine(
+        LightweightAgnusModel agnus = LightweightAgnusModel.Mos8371)
     {
-        var machine = new LightweightA500Machine();
+        var alice = agnus == LightweightAgnusModel.Mos8374Alice;
+        var machine = new LightweightA500Machine(new()
+        {
+            AgnusModel = agnus,
+            DeniseModel = alice ? LightweightDeniseModel.Lisa4203 : LightweightDeniseModel.Mos8362,
+            CpuModel = alice ? M68kCpuModel.M68EC020 : M68kCpuModel.M68000,
+            ChipRamBytes = alice ? 2 * 1024 * 1024 : agnus == LightweightAgnusModel.Mos8375Pal2M ? 1024 * 1024 : 512 * 1024,
+            SlowRamBytes = agnus is LightweightAgnusModel.Mos8371 or LightweightAgnusModel.Mos8372A ? 512 * 1024 : 0,
+        });
         machine.WriteChipWordDma(0x1000, 0x4E72);
         machine.WriteChipWordDma(0x1002, 0x2700);
         machine.Reset();

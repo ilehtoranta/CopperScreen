@@ -32,8 +32,18 @@ internal sealed partial class LightweightSpriteDma
         PalControlReloadLine * LightweightClock.CpuCyclesPerLine +
         FirstInputHorizontal * LightweightClock.CpuCyclesPerColorClock;
     private readonly uint _addressMask;
+    private readonly int _verticalStartExtensionBit;
+    private readonly int _verticalStopExtensionBit;
+    private readonly int _verticalControlMask;
 
-    internal LightweightSpriteDma(uint addressMask = 0x0007_FFFEu) => _addressMask = addressMask;
+    internal LightweightSpriteDma(uint addressMask, bool extendedVerticalPosition)
+    {
+        _addressMask = addressMask;
+        // ECS Agnus and Alice decode SV9/EV9 in SPRxCTL; OCS ignores them.
+        _verticalStartExtensionBit = extendedVerticalPosition ? 0x0040 : 0;
+        _verticalStopExtensionBit = extendedVerticalPosition ? 0x0020 : 0;
+        _verticalControlMask = 0xFF06 | _verticalStartExtensionBit | _verticalStopExtensionBit;
+    }
 
     private readonly uint[] _pointers = new uint[ChannelCount];
     private readonly ChannelState[] _channels = new ChannelState[ChannelCount];
@@ -347,7 +357,7 @@ internal sealed partial class LightweightSpriteDma
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool SampleSlotComparators(ref ChannelState state, int line, bool fieldReload)
+    private bool SampleSlotComparators(ref ChannelState state, int line, bool fieldReload)
     {
         // Stop and field reload select both control slots even when the
         // first word is denied. Other lines start data only on VSTART.
@@ -359,7 +369,7 @@ internal sealed partial class LightweightSpriteDma
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void WriteControlWord(ref ChannelState state, bool pos, ushort value, LightweightA500Machine machine)
+    private void WriteControlWord(ref ChannelState state, bool pos, ushort value, LightweightA500Machine machine)
     {
         var line = machine.BeamLine;
         var comparisonsEnabled = line > machine.SpriteControlReloadLine;
@@ -370,7 +380,7 @@ internal sealed partial class LightweightSpriteDma
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void ApplyVerticalComparators(ref ChannelState state, int line)
+    private void ApplyVerticalComparators(ref ChannelState state, int line)
     {
         if (line == GetVerticalStop(in state)) state.Active = false;
         else if (line == GetVerticalStart(in state)) state.Active = true;
@@ -390,7 +400,7 @@ internal sealed partial class LightweightSpriteDma
     {
         foreach (ref readonly var state in _channels.AsSpan())
         {
-            if ((state.Pos & 0xFF00) != 0 || (state.Ctl & 0xFF06) != 0) return true;
+            if ((state.Pos & 0xFF00) != 0 || (state.Ctl & _verticalControlMask) != 0) return true;
         }
         return false;
     }
@@ -467,14 +477,14 @@ internal sealed partial class LightweightSpriteDma
             _hasPendingOutput ? _pendingOutputCycle : long.MaxValue));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int GetVerticalStart(in ChannelState state)
-        => ((state.Pos >> 8) & 0xFF) |
-            ((state.Ctl & 0x0004) != 0 ? 0x100 : 0);
+    private int GetVerticalStart(in ChannelState state)
+        => (state.Pos >> 8) | ((state.Ctl & 0x0004) << 6) |
+            ((state.Ctl & _verticalStartExtensionBit) << 3);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int GetVerticalStop(in ChannelState state)
-        => ((state.Ctl >> 8) & 0xFF) |
-            ((state.Ctl & 0x0002) != 0 ? 0x100 : 0);
+    private int GetVerticalStop(in ChannelState state)
+        => (state.Ctl >> 8) | ((state.Ctl & 0x0002) << 7) |
+            ((state.Ctl & _verticalStopExtensionBit) << 4);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsDmaEnabled(ushort dmacon)
