@@ -3,23 +3,25 @@
 CopperScreen is an Amiga emulator with an Avalonia desktop interface,
 a lightweight emulation engine, a disk-image library and a headless runner.
 
-For the **development build**, see [Games, saves and inspection](PLAYING.md)
-and [Build and run](#build-and-run). The downloads below are the earlier release.
+For release features and controls, see the [1.3.0 playing guide](https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/PLAYING.md).
+To build from the current source, see [Build and run](#build-and-run).
 
-## Download CopperScreen 1.2.2
+## Download CopperScreen 1.3.0
 
-Download the package for your platform. Each includes CopperStart Mini.
-[Release notes](https://github.com/ilehtoranta/CopperScreen/releases/tag/v1.2.2) · [SHA-256 checksums](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/SHA256SUMS.txt)
+The GitHub packages include CopperStart Mini for booting compatible floppy images.
+[Release notes](https://github.com/ilehtoranta/CopperScreen/releases/tag/v1.3.0) · [SHA-256 checksums](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/SHA256SUMS.txt)
 
 | Platform | Download |
 | --- | --- |
-| Windows x64 | [ZIP](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/CopperScreen-1.2.2-win-x64.zip) |
-| macOS Apple Silicon | [Arm64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/CopperScreen-1.2.2-osx-arm64.tar.gz) |
-| macOS Intel | [x64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/CopperScreen-1.2.2-osx-x64.tar.gz) |
-| Linux x64 | [x64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/CopperScreen-1.2.2-linux-x64.tar.gz) |
-| Linux Arm64 | [Arm64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/CopperScreen-1.2.2-linux-arm64.tar.gz) |
+| Windows x64 | [ZIP](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/CopperScreen-1.3.0-win-x64.zip) |
+| macOS Apple Silicon | [Arm64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/CopperScreen-1.3.0-osx-arm64.tar.gz) |
+| macOS Intel | [x64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/CopperScreen-1.3.0-osx-x64.tar.gz) |
+| Linux x64 | [x64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/CopperScreen-1.3.0-linux-x64.tar.gz) |
+| Linux Arm64 | [Arm64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/CopperScreen-1.3.0-linux-arm64.tar.gz) |
 
-## Getting started with 1.2.2
+CopperStart Full is included in the separate [paid Windows edition on itch.io](https://copperworx.itch.io/copperscreen).
+
+## Getting started with 1.3.0
 
 1. Extract the download for your platform and open CopperScreen.
 2. Choose **Amiga 500**, **Amiga 500+**, or **Amiga 1200**.
@@ -27,7 +29,7 @@ Download the package for your platform. Each includes CopperStart Mini.
 
 To run Workbench or attach an HDF, use **Choose ROM…** to select an original Kickstart ROM. Use **Use built-in ROM** to switch back to CopperStart Mini.
 
-CopperScreen saves settings per model and ROM. Input, display, volume, and floppy changes apply live. Select **Restart Amiga** to apply pending hardware changes. See the [onboarding guide](docs/ONBOARDING.md) and [ROM and HDF setup](docs/COPPERSTART_APP.md).
+CopperScreen saves settings per model and ROM. Input, display, volume, and floppy changes apply live. Select **Restart Amiga** to apply pending hardware changes. See the [onboarding guide](https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/docs/ONBOARDING.md) and [ROM and HDF setup](https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/docs/COPPERSTART_APP.md).
 
 ## Development build
 
