@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="CopperScreen is an open-source Amiga emulator for Windows, macOS and Linux. Download CopperScreen and boot compatible Amiga floppies with CopperStart Mini.">
+  <meta name="description" content="CopperScreen is an open-source Amiga emulator for Windows, macOS and Linux. Download CopperScreen 1.3.0 with a game library, save states, a 68k debugger and CopperStart Mini.">
   <title>CopperScreen — Amiga emulator for Windows, macOS and Linux</title>
   <link rel="canonical" href="https://ilehtoranta.github.io/CopperScreen/">
   <link rel="icon" href="assets/favicon.ico">
@@ -18,7 +18,7 @@
   </div></header>
   <main id="main" class="wrap">
     <section class="hero" aria-labelledby="title">
-      <div><h1 id="title">CopperScreen</h1>
+      <div><p class="eyebrow">Version 1.3.0</p><h1 id="title">CopperScreen</h1>
         <p class="intro">An open-source Amiga emulator for Windows, macOS and Linux. Boot compatible floppies with the included CopperStart Mini ROM.</p>
         <div class="actions"><a class="button primary" href="#downloads">Download CopperScreen</a><a class="button" href="gallery.html">View screenshots</a></div>
       </div>
@@ -26,23 +26,37 @@
     </section>
     <section class="section split" id="downloads" aria-labelledby="downloads-title">
       <div>
-        <h2 id="downloads-title">Download CopperScreen 1.2.2</h2>
-        <p class="section-lede">The archives include the .NET runtime. Extract the package before launching CopperScreen.</p>
+        <h2 id="downloads-title">Download CopperScreen 1.3.0</h2>
+        <p class="section-lede">These GitHub downloads include the .NET runtime and the 512 KiB CopperStart Mini ROM. Extract the archive before launching CopperScreen.</p>
         <div class="link-list">
-          <a href="https://github.com/ilehtoranta/CopperScreen/releases/tag/v1.2.2">Release notes</a>
-          <a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/SHA256SUMS.txt">SHA-256 checksums</a>
+          <a href="https://github.com/ilehtoranta/CopperScreen/releases/tag/v1.3.0">Release notes</a>
+          <a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/SHA256SUMS.txt">SHA-256 checksums</a>
+          <a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/CopperScreen-1.3.0-build-dependency.zip">Source build dependency</a>
         </div>
       </div>
       <div>
         <ul>
-          <li><a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/CopperScreen-1.2.2-win-x64.zip">Windows x64</a></li>
-          <li><a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/CopperScreen-1.2.2-osx-arm64.tar.gz">macOS Apple Silicon (Arm64)</a></li>
-          <li><a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/CopperScreen-1.2.2-osx-x64.tar.gz">macOS Intel (x64)</a></li>
-          <li><a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/CopperScreen-1.2.2-linux-x64.tar.gz">Linux x64</a></li>
-          <li><a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.2.2/CopperScreen-1.2.2-linux-arm64.tar.gz">Linux Arm64</a></li>
+          <li><a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/CopperScreen-1.3.0-win-x64.zip">Windows x64</a></li>
+          <li><a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/CopperScreen-1.3.0-osx-arm64.tar.gz">macOS Apple Silicon (Arm64)</a></li>
+          <li><a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/CopperScreen-1.3.0-osx-x64.tar.gz">macOS Intel (x64)</a></li>
+          <li><a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/CopperScreen-1.3.0-linux-x64.tar.gz">Linux x64</a></li>
+          <li><a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.0/CopperScreen-1.3.0-linux-arm64.tar.gz">Linux Arm64</a></li>
         </ul>
         <p class="note">macOS bundles come without Developer ID signing or notarization.</p>
+        <p class="note">CopperStart Full and the Copperzoid editions are included in the separate Windows-only <a href="https://copperworx.itch.io/copperscreen">paid itch.io edition</a>.</p>
       </div>
+    </section>
+    <section class="section" id="features" aria-labelledby="features-title">
+      <h2 id="features-title">New in 1.3.0</h2>
+      <dl class="hardware">
+        <div><dt>Game library</dt><dd>Save a game's machine and disk setup, reopen it with Play again, or import a compatible UAE configuration.</dd></div>
+        <div><dt>Save states and controls</dt><dd>Quick-save or use numbered slots, and remap keyboard and gamepad controls.</dd></div>
+        <div><dt>Capture</dt><dd>Take PNG screenshots or record lossless MKV video with stereo audio.</dd></div>
+        <div><dt>68k debugger</dt><dd>Set breakpoints, step through instructions, and inspect registers, DMA, Copper activity and Paula audio.</dd></div>
+        <div><dt>A600 and A600HD</dt><dd>Use native firmware to boot floppies or attach an IDE hard disk.</dd></div>
+        <div><dt>CD32 FMV</dt><dd>Try experimental FMV emulation with your own compatible cartridge ROM.</dd></div>
+      </dl>
+      <div class="link-list"><a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/PLAYING.md">Games, controls and tools guide</a></div>
     </section>
     <section class="section" aria-labelledby="screenshots-title">
       <div class="section-heading"><h2 id="screenshots-title">Screenshots</h2><a href="gallery.html">View the gallery</a></div>
@@ -57,25 +71,25 @@
     <section class="section" id="supported" aria-labelledby="hardware-title">
       <h2 id="hardware-title">Supported hardware</h2>
       <dl class="hardware">
-        <div><dt>Amiga models</dt><dd>PAL Amiga 500, 500+ and 1200</dd></div>
+        <div><dt>Amiga models</dt><dd>PAL Amiga 500, 500+, 600/600HD and 1200; PAL and NTSC CD32</dd></div>
         <div><dt>CPU upgrades</dt><dd>Optional 68040 JIT on x64 and Arm64 hosts, including Apple Silicon</dd></div>
         <div><dt>Floppy drives</dt><dd>Up to four DD or HD drives</dd></div>
-        <div><dt>Hard disks</dt><dd>Raw HDF with native Kickstart. Builds from current source also mount fixed and dynamic WinUAE VHDs.</dd></div>
+        <div><dt>Hard disks</dt><dd>Raw HDF and fixed or dynamic WinUAE VHD with compatible original Kickstart.</dd></div>
       </dl>
-      <div class="link-list"><a href="https://github.com/ilehtoranta/CopperScreen#supported-machine">Machine configurations</a><a href="https://github.com/ilehtoranta/CopperScreen/blob/main/docs/engine/CPU_SUPPORT.md">CPU support</a><a href="https://github.com/ilehtoranta/CopperScreen/blob/main/docs/engine/STORAGE.md#copperhdf-interface">Hard disk image support</a></div>
+      <div class="link-list"><a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/PLAYING.md#a600-and-a600hd">A600 setup</a><a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/PLAYING.md#cd32-and-the-fmv-cartridge">CD32 setup</a><a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/docs/HARDDISK_SETUP.md">Hard disk image support</a></div>
     </section>
     <section class="section split" id="start" aria-labelledby="start-title">
-      <div><h2 id="start-title">Get started</h2><div class="link-list"><a href="https://github.com/ilehtoranta/CopperScreen/blob/main/docs/ONBOARDING.md">Onboarding guide</a><a href="https://github.com/ilehtoranta/CopperScreen#build-and-run">Build from source</a></div></div>
+      <div><h2 id="start-title">Get started</h2><div class="link-list"><a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/docs/ONBOARDING.md">Onboarding guide</a><a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/README.md#build-and-run">Build from source</a></div></div>
       <div>
         <ol class="steps">
-          <li>Open CopperScreen and select your Amiga model.</li>
-          <li>Select <strong>Start Amiga</strong> and insert a compatible boot floppy when prompted.</li>
+          <li>Open CopperScreen and drop in a game image, or choose <b>Open game or setup</b>.</li>
+          <li>For a compatible boot floppy, choose Amiga 500, 500+ or 1200 and use the included CopperStart Mini ROM.</li>
         </ol>
-        <p class="note">For Workbench or a hard disk image, select an original Kickstart ROM using <b>Choose ROM…</b>.</p>
+        <p class="note">Use compatible original Kickstart for Workbench, hard disks, or games that need AmigaOS services. CD32 needs your own CD32 Kickstart and extended ROMs. For multitrack CDs, open the CUE file and keep its tracks beside it.</p>
       </div>
     </section>
     <section class="section split" aria-labelledby="disk-title"><div><h2 id="disk-title">CopperDisk</h2></div><div><p>CopperDisk is a .NET 10 Amiga disk-image library with managed SPS/CAPS IPF decoding. It exposes encoded track streams and a best-effort AmigaDOS sector view for emulator hosts and disk tools. A native CAPS library is not required.</p><div class="link-list"><a href="copperdisk.html">CopperDisk API and IPF support</a></div></div></section>
-    <section class="section split" aria-labelledby="development-title"><div><h2 id="development-title">Development</h2></div><div><p>CopperScreen is written in C# and uses an Avalonia desktop interface and the Copper68k CPU interpreter. The emulator, disk library, tests and headless runner are open source.</p><p class="muted">Timing accuracy and compatibility are ongoing work. Some interlaced output remains unstable. A screenshot demonstrates a captured scene, not complete compatibility with that title.</p><div class="link-list"><a href="https://github.com/ilehtoranta/CopperScreen/blob/main/docs/engine/ISSUES.md">Known limitations</a><a href="https://github.com/ilehtoranta/CopperScreen/issues">Report an issue</a><a href="https://github.com/ilehtoranta/CopperScreen">Source code</a></div></div></section>
+    <section class="section split" aria-labelledby="development-title"><div><h2 id="development-title">Development</h2></div><div><p>CopperScreen is written in C# and uses an Avalonia desktop interface and the Copper68k CPU interpreter. The emulator, disk library, tests and headless runner are open source.</p><p class="muted">Timing accuracy and compatibility are ongoing work. Gallery images show specific scenes from emulator tests. They do not establish full-game compatibility or imply that the games come with the download.</p><div class="link-list"><a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/CopperMod.Amiga.Lightweight/README.md">Engine scope</a><a href="https://github.com/ilehtoranta/CopperScreen/issues">Report an issue</a><a href="https://github.com/ilehtoranta/CopperScreen">Source code</a></div></div></section>
   </main>
   <footer class="site-footer"><div class="wrap footer-inner"><p>CopperScreen · MIT licensed. CopperStart Mini includes its own license. Game artwork belongs to its respective owners.</p><div class="footer-links"><a href="https://github.com/ilehtoranta/CopperScreen/blob/main/LICENSE">License</a><a href="https://ilehtoranta.github.io/CopperMod/">CopperMod music player</a></div></div></footer>
   <!-- VIEWER:START -->
