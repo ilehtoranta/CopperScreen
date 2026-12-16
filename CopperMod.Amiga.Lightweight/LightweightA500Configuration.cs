@@ -32,6 +32,9 @@ public sealed record LightweightA500Configuration
 
     /// <summary>Fitted stock CD32 board and oscillator. Null selects the existing floppy motherboard.</summary>
     public LightweightCd32Region? Cd32Region { get; init; }
+    /// <summary>Fit an NTSC oscillator and reset timing on a floppy 8372A or Alice board.</summary>
+    public bool NtscFloppy { get; init; }
+    internal bool IsNtsc => NtscFloppy || Cd32Region == LightweightCd32Region.Ntsc;
     /// <summary>Decrypted 256 KiB Commodore Full Motion Video expansion ROM. Empty for a stock console.</summary>
     public ReadOnlyMemory<byte> Cd32FmvRom { get; init; }
     public Action<LightweightCd32FmvAccess>? Cd32FmvObserver { get; init; }

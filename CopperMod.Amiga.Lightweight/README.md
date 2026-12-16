@@ -1,5 +1,11 @@
 # CopperMod.Amiga.Lightweight
 
+For NTSC floppy tests, set `NtscFloppy = true` and `FramebufferHeight = 263`
+on a `Mos8372A` or `Mos8374Alice` configuration. This selects the 7,159,090 Hz
+motherboard clock and NTSC reset geometry. Keep `Cd32Region` unset for
+floppy boards. Save states require the same board region on restore.
+The 8371 and PAL 8375 configurations retain PAL timing.
+
 Source and development now belong to the CopperScreen repository. The desktop
 app and headless runner build this project directly; Copper68k remains a shared
 external package. The original package ID and namespace are retained for compatibility.

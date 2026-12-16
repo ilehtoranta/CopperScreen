@@ -88,7 +88,8 @@ public sealed partial class LightweightA500Machine
         p.Match(_configuration.A600);
         p.Match(_configuration.ClearChipRamOnPowerUp);
         p.Match(_configuration.Cd32Region.HasValue);
-        p.Match(_configuration.Cd32Region.GetValueOrDefault());
+        // Keep the existing region field and its encoding for older states.
+        p.Match(_configuration.IsNtsc ? LightweightCd32Region.Ntsc : LightweightCd32Region.Pal);
         p.Match(_configuration.AgnusModel, "Agnus");
         p.Match(_configuration.DeniseModel, "Denise");
         p.Match(_configuration.RoboCop3DongleEnabled);

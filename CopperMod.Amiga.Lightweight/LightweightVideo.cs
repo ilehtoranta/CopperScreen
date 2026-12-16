@@ -80,7 +80,7 @@ internal sealed partial class LightweightVideo
         _ecsAgnus = configuration.AgnusModel != LightweightAgnusModel.Mos8371;
         _ecsDenise = configuration.DeniseModel != LightweightDeniseModel.Mos8362;
         _ecsDisplay = _ecsAgnus || _ecsDenise;
-        var ntsc = configuration.Cd32Region == LightweightCd32Region.Ntsc;
+        var ntsc = configuration.IsNtsc;
         _initialEcsLineClocks = ntsc ? 228 : 227;
         _initialEcsHeight = ntsc ? 263 : PalRasterHeight;
         if (configuration.FramebufferWidth != PalRasterWidth && configuration.FramebufferWidth != 2 * PalRasterWidth &&

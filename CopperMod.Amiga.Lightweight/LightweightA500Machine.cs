@@ -124,11 +124,14 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     {
         _configuration = configuration ?? new LightweightA500Configuration();
         ValidateCd32Configuration(_configuration);
+        if (_configuration.NtscFloppy && (_configuration.Cd32Region.HasValue ||
+            _configuration.AgnusModel is not (LightweightAgnusModel.Mos8372A or LightweightAgnusModel.Mos8374Alice)))
+            throw new ArgumentException("NTSC floppy timing requires a non-CD32 8372A or Alice board.", nameof(configuration));
         _ciaB = new(compareTodRollover: !IsAga);
         _beamChipIdentification = IsEcsAgnus
-            ? (ushort)((IsAga ? 0x2300 : 0x2000) | (Cd32Region == LightweightCd32Region.Ntsc ? 0x1000 : 0))
+            ? (ushort)((IsAga ? 0x2300 : 0x2000) | (_configuration.IsNtsc ? 0x1000 : 0))
             : (ushort)0;
-        MotherboardClockHz = Cd32Region == LightweightCd32Region.Ntsc
+        MotherboardClockHz = _configuration.IsNtsc
             ? LightweightPaulaAudio.NtscCpuFrequency : LightweightPaulaAudio.PalCpuFrequency;
         _paula = new(MotherboardClockHz);
         if (Cd32Region.HasValue)
@@ -461,11 +464,11 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         ThrowIfDisposed();
         _autoconfig?.ResetConfiguration();
         _hdf?.Reset();
-        // The 8371, 8372A and NTSC CD32 start ROM boots with LOF clear.
+        // The 8371, 8372A and NTSC boards start ROM boots with LOF clear.
         // The 262-line NTSC field keeps the 227/228 CCK alternation aligned
         // across the field boundary.
         var startsWithShortField = _romLoaded &&
-            (LightweightAgnus.PalRomStartsWithShortField(AgnusModel) || Cd32Region == LightweightCd32Region.Ntsc);
+            (LightweightAgnus.PalRomStartsWithShortField(AgnusModel) || _configuration.IsNtsc);
         _clock.Reset(longField: !startsWithShortField);
         _debugger?.OnColdReset();
         _adaptiveCpuClockMultiplier = 0;
@@ -1593,7 +1596,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         DiwHighValid = false;
         if (!IsEcsAgnus) return;
         if (IsAga) { _registers.Write(LightweightRegisters.Bplcon3, 0x0C00); _registers.Write(LightweightRegisters.Bplcon4, 0x0011); }
-        var pal = Cd32Region != LightweightCd32Region.Ntsc;
+        var pal = !_configuration.IsNtsc;
         _registers.Write(LightweightRegisters.Beamcon0, pal ? (ushort)0x20 : (ushort)0);
         _registers.Write(LightweightRegisters.Htotal, 226);
         _registers.Write(LightweightRegisters.Vtotal, pal ? (ushort)312 : (ushort)262);
