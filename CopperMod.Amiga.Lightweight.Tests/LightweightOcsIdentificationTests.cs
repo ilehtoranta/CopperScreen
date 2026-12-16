@@ -48,6 +48,19 @@ public sealed class LightweightOcsIdentificationTests
         Assert.Equal(expected, machine.ReadByte(DeniseId + lane, ref cycle, M68kBusAccessKind.CpuDataRead));
     }
 
+    [Theory]
+    [InlineData(0, 0x12)]
+    [InlineData(1, 0x68)]
+    public void BitplaneModuloSamplesPreviousDmaWordForOneSlot(uint lane, byte expected)
+    {
+        using var machine = AudioDma(0, 0x1268);
+        long cycle = 30;
+        Assert.Equal(expected, machine.ReadByte(0xDFF10A + lane, ref cycle, M68kBusAccessKind.CpuDataRead));
+        Assert.Equal(32, cycle);
+        Assert.Equal(0x1268, machine.GetBitplaneModulo(1));
+        Assert.Equal(0xFFFF, machine.ReadWord(0xDFF10A, ref cycle, M68kBusAccessKind.CpuDataRead));
+    }
+
     [Fact]
     public void DiagnosticMemoryAccessDoesNotOverwriteDrivenDmaWord()
     {

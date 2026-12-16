@@ -9,6 +9,47 @@ public sealed class LightweightBitplaneTests
     private const uint PlaneBase = 0x1000;
 
     [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371, 0x5555)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 0xAAAA)]
+    public void SlowRamProbeStopsAtTheFirstBitplaneModuloMirror(LightweightAgnusModel agnus, ushort pattern)
+    {
+        using var machine = new LightweightA500Machine(new()
+        {
+            AgnusModel = agnus, ChipRamBytes = 512 * 1024, SlowRamBytes = 512 * 1024
+        });
+        long cycle = 100;
+        // Two consecutive 1 KiB probe steps with the same register offset.
+        machine.WriteWord(0xC7FF08, pattern, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(pattern, machine.ReadWord(0xC7FF08, ref cycle, M68kBusAccessKind.CpuDataRead));
+        Assert.Equal(0, machine.GetBitplaneModulo(0));
+        machine.WriteWord(0xC80308, pattern, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(pattern, machine.GetCustomRegister(LightweightRegisters.Bpl1mod));
+        Assert.Equal(0xFFFF, machine.ReadWord(0xC80308, ref cycle, M68kBusAccessKind.CpuDataRead));
+        Assert.Equal(pattern, machine.ReadWord(0xC7FF08, ref cycle, M68kBusAccessKind.CpuDataRead));
+    }
+
+    [Theory]
+    [InlineData(0, -1)]
+    [InlineData(1, -1)]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    public void ClassicModuloReadStrobesTheWholeBusWordOnOnlyTheSelectedRegister(int plane, int lane)
+    {
+        using var machine = new LightweightA500Machine();
+        long cycle = 100;
+        uint address = 0xDFF108u + 2u * (uint)plane;
+        machine.WriteWord(address, 0x1234, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        machine.WriteWord(PlaneBase, 0x2468, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        Assert.Equal(0x1234, machine.GetBitplaneModulo(plane));
+        if (lane < 0)
+            Assert.Equal(0xFFFF, machine.ReadWord(address, ref cycle, M68kBusAccessKind.CpuDataRead));
+        else
+            Assert.Equal(0xFF, machine.ReadByte(address + (uint)lane, ref cycle, M68kBusAccessKind.CpuDataRead));
+        Assert.Equal(0x2468, machine.GetBitplaneModulo(plane));
+        Assert.Equal(0, machine.GetBitplaneModulo(plane ^ 1));
+    }
+
+    [Theory]
     [InlineData(0x3C, 0x13C)]
     [InlineData(0x2C, 0x12C)]
     [InlineData(0x80, 0x80)]
