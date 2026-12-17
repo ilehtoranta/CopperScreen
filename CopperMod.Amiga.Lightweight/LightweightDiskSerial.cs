@@ -24,6 +24,7 @@ internal partial struct LightweightDiskSerial
 #endif
 
     internal ushort Shift => _shift;
+    internal bool IsIdle => _idle;
 
     internal void Reset()
     {

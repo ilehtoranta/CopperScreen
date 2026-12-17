@@ -357,6 +357,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
     internal long GetDiskNextCycle(int drive) => GetDrive(drive).NextBitCycle;
     internal ushort DiskInputShift => _diskSerial.Shift;
     internal bool DiskDmaActive => _diskDma.Active;
+    internal bool DiskReadLineIdle => _diskSerial.IsIdle;
     internal bool DiskDmaWriting => _diskDma.Writing;
     internal int DiskDmaRemaining => _diskDma.Remaining;
     internal long DiskDmaNextCycle => _diskDma.NextCycle;

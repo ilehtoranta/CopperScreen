@@ -152,7 +152,12 @@ internal partial struct LightweightDiskDma
                 }
                 else if (_fifoCount == 3)
                 {
-                    machine.ReportUnsupportedFeature("disk FIFO overrun timing");
+                    // After DMA resumes, the idle receiver can finish another
+                    // zero word before the next request sample. A full FIFO
+                    // rejects it without consuming length or changing grants.
+                    // Overruns carrying media data still need hardware evidence.
+                    if (shift != 0 || !machine.DiskReadLineIdle)
+                        machine.ReportUnsupportedFeature("disk FIFO overrun timing");
                 }
                 else
                 {

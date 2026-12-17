@@ -370,11 +370,61 @@ public sealed class LightweightDiskDmaTests
     }
 
     [Fact]
-    public void FifoOverflowAndActiveReprogrammingAreNotSilentlyAccepted()
+    public void ResumingIdleReadWithTwoQueuedWordsPreservesThreeGrantsAndFinishes()
+    {
+        using var m = new LightweightA500Machine();
+        for (uint address = 0x1000; address <= 0x100A; address += 2)
+            m.WriteChipWordDma(address, 0xA55A);
+        Write(m, 0x09E, 0x8100); // FAST, no selected drive
+        Write(m, 0x022, 0x1000);
+        Write(m, 0x096, 0x8210);
+        Write(m, 0x024, 0x8005);
+        Write(m, 0x024, 0x8005);
+
+        // Pause with two complete words and miss the next H1 request sample.
+        m.AdvanceHardwareTo(NextLine);
+        Write(m, 0x096, 0x0010);
+        m.AdvanceHardwareTo(NextLine + LastOutput);
+        Write(m, 0x096, 0x8010);
+        m.AdvanceHardwareTo(2 * NextLine);
+        Assert.Null(m.UnsupportedActiveFeature);
+        Assert.Equal(0x1000u, m.GetDiskPointer());
+        Assert.Equal(5, m.DiskDmaRemaining);
+
+        for (var i = 0; i < 3; i++)
+        {
+            var address = (uint)(0x1000 + i * 2);
+            m.AdvanceHardwareTo(2 * NextLine + 14 + i * 4);
+            Assert.Equal(0xA55A, m.ReadChipWordDma(address));
+            m.AdvanceHardwareTo(2 * NextLine + 16 + i * 4);
+            Assert.Equal(0, m.ReadChipWordDma(address));
+        }
+        Assert.Equal(2, m.DiskDmaRemaining);
+        Assert.Equal(0, m.Intreq & 2);
+        m.AdvanceHardwareTo(3 * NextLine + LastOutput);
+        Assert.Equal(0, m.ReadChipWordDma(0x1006));
+        Assert.Equal(0, m.ReadChipWordDma(0x1008));
+        Assert.Equal(0xA55A, m.ReadChipWordDma(0x100A));
+        Assert.Equal(0x100Au, m.GetDiskPointer());
+        Assert.Equal(2, m.Intreq & 2);
+        Assert.False(m.DiskDmaActive);
+        Assert.Null(m.UnsupportedActiveFeature);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void NonIdleFifoOverflowIsNotSilentlyAccepted(ushort incoming)
     {
         using var m = Armed(8);
-        for (var i = 0; i < 4; i++) FeedWord(m, (ushort)i);
+        for (var i = 0; i < 3; i++) FeedWord(m, (ushort)i);
+        FeedWord(m, incoming);
         Assert.Contains("FIFO overrun", m.UnsupportedActiveFeature!);
+    }
+
+    [Fact]
+    public void ActiveReprogrammingIsNotSilentlyAccepted()
+    {
         using var reprogrammed = Armed(8);
         Write(reprogrammed, 0x024, 0x8002);
         Assert.Contains("active DSKLEN", reprogrammed.UnsupportedActiveFeature!);
