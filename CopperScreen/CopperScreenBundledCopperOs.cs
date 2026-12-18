@@ -17,6 +17,7 @@ internal static class CopperScreenBundledCopperOs
         if (!CopperScreenBootMethods.CopperStartEnabled || current.KickstartSource != CopperScreenKickstartSource.CopperStart) return current;
         var choice = CopperScreenLaunchWorkflow.StartChoice(current);
         if (choice < 3) return current;
+        current = RefreshOwnedFloppyRom(current, userData);
         if (choice is 4 or 5 && current.HardDrives.Count == 0 &&
             string.IsNullOrWhiteSpace(current.KickstartRomPath) &&
             CopperScreenBundledCopperzoid.Floppy is { } floppy)
@@ -58,6 +59,39 @@ internal static class CopperScreenBundledCopperOs
         return Prepare(current, userData);
     }
 
+    // Upgrade only the former paid package's content-addressed Full cache.
+    // External firmware and a custom replacement at that filename are deliberate
+    // selections. Never alter the previous cache or any of the user's save slots.
+    internal static CopperScreenSettingsDraft RefreshOwnedFloppyRom(CopperScreenSettingsDraft current, string userData)
+    {
+        if (!CopperScreenBootMethods.CopperStartEnabled) return current;
+        const string previousFullSha256 = "af5dc7944a5ac1f49bb77d1a8440d0087e4610fd529134d4b8f37ea6808804ce";
+        return RefreshOwnedFloppyRom(current, userData, previousFullSha256, () => PrepareRom(userData));
+    }
+
+    internal static CopperScreenSettingsDraft RefreshOwnedFloppyRom(
+        CopperScreenSettingsDraft current, string userData, string previousFullSha256, Func<string> prepareRom)
+    {
+        if (current.KickstartSource != CopperScreenKickstartSource.CopperStart ||
+            CopperScreenLaunchWorkflow.StartChoice(current) is not (4 or 5) || current.HardDrives.Count != 0)
+            return current;
+
+        var previousRom = Path.Combine(userData, "Firmware", "CopperStart-A1200", previousFullSha256, "CopperStart-A1200.rom");
+        if (!string.Equals(current.KickstartRomPath, previousRom, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            return current;
+
+        if (File.Exists(previousRom))
+        {
+            using var source = File.OpenRead(previousRom);
+            if (source.Length != 1048576 ||
+                !Convert.ToHexString(SHA256.HashData(source)).Equals(previousFullSha256, StringComparison.OrdinalIgnoreCase))
+                return current;
+        }
+
+        var updated = current.Clone();
+        updated.KickstartRomPath = prepareRom();
+        return updated;
+    }
     private static string DesktopFolder(CopperScreenSettingsDraft draft) => CopperScreenMachinePresets.Identify(draft) switch
     {
         CopperScreenMachineModel.Amiga500 => "A500-Desktop",

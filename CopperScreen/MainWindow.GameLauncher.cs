@@ -250,7 +250,7 @@ internal sealed partial class MainWindow
             if (recalled?.Media.Kind == CopperScreenLaunchKind.Floppy && saved != null)
             {
                 media = recalled.Media;
-                draft = saved.Value.Settings;
+                draft = CopperScreenBundledCopperOs.RefreshOwnedFloppyRom(saved.Value.Settings, _recentSession.DataDirectory);
                 if (input != null) draft.Input = input;
                 var firmwareMissing = draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot
                     ? !CopperScreenBundledMiniRom.Included

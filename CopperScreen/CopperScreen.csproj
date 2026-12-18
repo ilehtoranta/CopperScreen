@@ -110,7 +110,7 @@
     <Error Condition="!Exists('$(CopperOsBundleDirectory)/CopperStart-A1200.rom') Or !Exists('$(CopperOsBundleDirectory)/CopperOS.hdf')"
            Text="Stage the qualified CopperOS bundle using scripts/prepare-copperos-bundle.ps1 -CopperStartA1200Rom &lt;rom&gt; -CopperOsHdf &lt;hdf&gt;, or set CopperOsBundleDirectory to the staged directory." />
     <ItemGroup>
-      <_CopperOsBundleInput Include="$(CopperOsBundleDirectory)/CopperStart-A1200.rom" ExpectedHash="AF5DC7944A5AC1F49BB77D1A8440D0087E4610FD529134D4B8F37EA6808804CE" />
+      <_CopperOsBundleInput Include="$(CopperOsBundleDirectory)/CopperStart-A1200.rom" ExpectedHash="87CD41D99D40EAC2D16A093CA746CD39938873D44B1059E404E52FFB38D933F5" />
       <_CopperOsBundleInput Include="$(CopperOsBundleDirectory)/CopperOS.hdf" ExpectedHash="AA6F7C315018A4841C0739A7D1F9ECE310F3442D4C61BC123EE017F444107F61" />
     </ItemGroup>
     <GetFileHash Files="@(_CopperOsBundleInput)" Algorithm="SHA256">

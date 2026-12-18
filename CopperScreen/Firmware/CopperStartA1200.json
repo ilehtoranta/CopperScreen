@@ -1,10 +1,10 @@
 {
-  "qualificationId": "copperscreen-itch-1.2.2-2026-12-03",
+  "qualificationId": "copperstart-full-2026-12-13-floppy-compatibility",
   "producerCommit": "c3fe71def254dd9e019b852efc38530170bb5a7e",
   "bytes": 1048576,
-  "sha256": "af5dc7944a5ac1f49bb77d1a8440d0087e4610fd529134d4b8f37ea6808804ce",
-  "requirements": "Universal Full for PAL A500, A500+, A1200 and CD32. The 1.2.2 itch.io bundle uses a double-density FFS floppy, the CopperBench FFS HDF, and the Copperzoid CD32 ISO.",
+  "sha256": "87cd41d99d40eac2d16a093ca746cd39938873d44b1059e404e52ffb38d933f5",
+  "requirements": "Universal Full firmware for PAL A500, A500+, A1200 and CD32. Lemmings and Lotus 2 floppy compatibility tested in PAL emulation.",
   "evidence": "docs/ITCH_RELEASE.md",
-  "producerSourceSnapshot": "CopperStart c3fe71def254dd9e019b852efc38530170bb5a7e, CopperSharp68k 38e9d76aaae17eb365576e8dabeaeee1cd470f22, CopperFS 9a52c7562b7477abf4772a8ab7f731bf316603d9 and CopperOS 3ba5a0e7e93698040d32508d9aa938b959673154. Universal Full release build with the CSUN SFS2 write policy.",
+  "producerSourceSnapshot": "CopperStart release base c3fe71d with the Full floppy compatibility changes later integrated in 813f1bc. Built with CopperSharp68k 38e9d76, Universal CSUN SFS2.",
   "fileSystemProfile": "Full"
 }
