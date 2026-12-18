@@ -454,6 +454,31 @@ public sealed class LightweightBitplaneTests
         Assert.Equal((ushort)0x8000, machine.GetBitplaneDataLatch(0));
     }
 
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371, false)]
+    [InlineData(LightweightAgnusModel.Mos8372A, true)]
+    public void MissingDdfStopRestartsAtHardWindowOnlyOnEcsAfterDmaAndVerticalEnable(
+        LightweightAgnusModel agnus, bool restarts)
+    {
+        using var machine = new LightweightA500Machine(new LightweightA500Configuration
+        {
+            AgnusModel = agnus,
+            DeniseModel = LightweightDeniseModel.Mos8362,
+            SlowRamBytes = 0
+        });
+        ConfigureLowRes(machine, planeCount: 2, ddfStop: 0x00F0,
+            enableBitplaneDma: false, ddfStart: 0x002C);
+        var cycle = machine.Cycle;
+        Write(machine, LightweightA500Machine.CustomBase + LightweightRegisters.Bplcon0, 0xA200, ref cycle);
+        var lineStart = (long)DisplayLine * LightweightClock.CpuCyclesPerLine;
+        var enable = lineStart + 0x10 * LightweightClock.CpuCyclesPerColorClock;
+        machine.AdvanceHardwareTo(enable);
+        Assert.Equal(PlaneBase, machine.GetLiveBitplanePointer(0));
+        machine.WriteCustomRegisterFromCopper(LightweightRegisters.DmaconWrite, 0x8100, enable);
+        machine.AdvanceHardwareTo(lineStart + 0x28 * LightweightClock.CpuCyclesPerColorClock);
+        Assert.Equal(restarts, machine.GetLiveBitplanePointer(0) > PlaneBase);
+    }
+
     [Fact]
     public void EcsSuperHiresMissingDdfStopSharesRefreshUntilDmaIsCleared()
     {

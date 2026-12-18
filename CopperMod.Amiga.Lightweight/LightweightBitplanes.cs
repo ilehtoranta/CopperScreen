@@ -414,8 +414,9 @@ internal sealed partial class LightweightBitplanes
     {
         var horizontal = machine.BeamColorClock;
         var hardLimits = !TPath.EnhancedDisplay || HardLimitsEnabled;
-        var agaStopMatch = TPath.Aga && horizontal == (_ddfStop & _ddfMask);
-        var agaStartMatch = TPath.Aga && MatchesDdfStart(cycle, horizontal);
+        var enhancedAgnus = TPath.Aga || TPath.EnhancedDisplay && _ecs;
+        var agaStopMatch = enhancedAgnus && horizontal == (_ddfStop & _ddfMask);
+        var agaStartMatch = enhancedAgnus && MatchesDdfStart(cycle, horizontal);
         if (agaStopMatch) _ddfWindowOpen = false;
         else if (agaStartMatch) _ddfWindowOpen = true;
         var lateStart = TPath.Aga && cycle == _agaLateStartCycle;
@@ -466,6 +467,10 @@ internal sealed partial class LightweightBitplanes
                 return;
             start |= hardLimits && horizontal == DdfLimitReleaseHorizontal && _ddfWindowOpen;
         }
+
+        // A missed ECS DDFSTOP preserves the start latch across lines.
+        if (!TPath.Aga && enhancedAgnus && hardLimits && horizontal == DdfLimitReleaseHorizontal)
+            start |= _ddfWindowOpen;
 
         if (_startPermit && dmaEnabled && start &&
             (!(TPath.EnhancedDisplay && _ecs && hardLimits) || horizontal >= DdfLimitReleaseHorizontal) &&
@@ -780,7 +785,7 @@ internal sealed partial class LightweightBitplanes
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool NeedsDdfControl()
-        => EcsSuperHires || (_aga || _dmaEnabled) && (_effectivePlaneCount != 0 || !_ecs);
+        => EcsSuperHires || (_ecs || _aga || _dmaEnabled) && (_effectivePlaneCount != 0 || !_ecs);
 
     private bool EcsSuperHires => _ecs && !_aga && _fetchOrder == SuperHiresFetchOrder;
 
@@ -827,6 +832,16 @@ internal sealed partial class LightweightBitplanes
                 PublishNextHorizontalMatch(cycle, horizontal, lineClocks, _ddfStop & _ddfMask);
                 if (_dmaEnabled) PublishNextHorizontalMatch(cycle, horizontal, lineClocks, 0);
             }
+            return;
+        }
+
+        if (TPath.EnhancedDisplay && _ecs)
+        {
+            PublishNextHorizontalMatch(cycle, horizontal, lineClocks, start);
+            if (_ddfWindowOpen)
+                PublishNextHorizontalMatch(cycle, horizontal, lineClocks, _ddfStop & _ddfMask);
+            if (!_startPermit || hardLimits && _ddfWindowOpen && _dmaEnabled)
+                PublishNextHorizontalMatch(cycle, horizontal, lineClocks, release);
             return;
         }
 
