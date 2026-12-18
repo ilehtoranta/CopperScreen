@@ -373,6 +373,12 @@ CLXCON/CLXDAT implement playfield and sprite collisions, including CPU read-clea
 strobes.
 See the [display contract](https://github.com/ilehtoranta/CopperScreen/blob/265d6601888818e07800cfb25936f3773b1b940e/docs/engine/ARCHITECTURE.md#dual-playfield-output).
 
+On AGA, all four audio channels sample startup DMA requests at line start.
+An enable at CCK 1 or later defers the initial discarded fetch to the next
+line. Each channel still uses its own DMA slot. This model matches the
+[Copper startup probes](../scripts/probes/AgaAudioStartup.md) in cycle-exact
+WinUAE. Physical confirmation of the sampling edge is pending.
+
 Paula UART exposes owner-thread `SetSerialReceivePin` and `SerialTransmitHigh`,
 with buffering, SERPER timing, TBE/RBF interrupts, overrun and break control.
 Paula also retains software `INTREQ` bit 14 as a level-6 request. CPU and

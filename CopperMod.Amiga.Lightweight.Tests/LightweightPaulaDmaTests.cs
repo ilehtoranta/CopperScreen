@@ -5,6 +5,66 @@ namespace CopperMod.Amiga.Lightweight.Tests;
 public sealed class LightweightPaulaDmaTests
 {
     [Theory]
+    [InlineData(false, 454, 0, 454)]
+    [InlineData(false, 454, 2, 908)]
+    [InlineData(false, 454, 18, 908)] // Cubic Dream
+    [InlineData(true, 454, 0, 454)]
+    [InlineData(true, 454, 2, 910)]
+    [InlineData(true, 454, 18, 910)] // Alien 3
+    [InlineData(true, 910, 0, 910)]
+    [InlineData(true, 910, 2, 1364)]
+    public void AliceSamplesAllStartupRequestsAtLineStart(
+        bool ntsc, int lineStart, int enableOffset, int transferLineStart)
+    {
+        using var m = CreateAlice();
+        for (var channel = 0; channel < 4; channel++) Configure(m, channel);
+        if (ntsc) Write(m, 0x1DC, 0, 0);
+        Write(m, 0x096, 0x820F, lineStart + enableOffset);
+
+        m.AdvanceHardwareTo(transferLineStart + 24);
+        Assert.Equal(0, m.Intreq & 0x0780);
+        for (var channel = 0; channel < 4; channel++)
+        {
+            var output = transferLineStart + 28 + channel * 4;
+            m.AdvanceHardwareTo(output);
+            Assert.True(m.IsHigherPriorityOutputOwned(output));
+            Assert.Equal(0x1000u, m.GetPaulaChannelSnapshot(channel).CurrentAddress);
+            m.AdvanceHardwareTo(output + 2);
+            Assert.Equal(((1 << (channel + 1)) - 1) << 7, m.Intreq & 0x0780);
+        }
+    }
+
+    private static LightweightA500Machine CreateAlice() => new(new()
+    {
+        CpuModel = Copper68k.M68kCpuModel.M68EC020,
+        AgnusModel = LightweightAgnusModel.Mos8374Alice,
+        DeniseModel = LightweightDeniseModel.Lisa4203,
+        ChipRamBytes = 2097152, SlowRamBytes = 0
+    });
+
+    [Fact]
+    public void AliceRunningAudioStillUsesTheAvailableChannelSlot()
+    {
+        using var m = CreateAlice();
+        Configure(m, length: 4, period: 220);
+        m.WriteChipWordDma(0x1004, 0x1262);
+        Write(m, 0x096, 0x8201, 0);
+        // The third word is requested at CCK 1 of line 3.
+        m.AdvanceHardwareTo(3 * 454 + 28);
+        Assert.Equal((ushort)0x1262, m.GetPaulaChannelSnapshot(0).PendingData);
+    }
+
+    [Fact]
+    public void EcsStartupStillAcceptsAnEnableBeforeTheChannelSlot()
+    {
+        using var m = new LightweightA500Machine(new() { AgnusModel = LightweightAgnusModel.Mos8372A });
+        Configure(m);
+        Write(m, 0x096, 0x8201, 18);
+        m.AdvanceHardwareTo(30);
+        Assert.Equal(0x80, m.Intreq & 0x80);
+    }
+
+    [Theory]
     [InlineData(0, 2, 0)]
     [InlineData(1, 2, 0)]
     [InlineData(2, 2, 0)]

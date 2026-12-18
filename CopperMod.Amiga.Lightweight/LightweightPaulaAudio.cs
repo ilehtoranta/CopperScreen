@@ -363,6 +363,10 @@ internal sealed partial class LightweightPaulaAudio
             // strobe. The last-word restart request takes an extra CCK to
             // become visible. The initial pointer fetch has its own startup request.
             var lastRequestCycle = ecsAgnus ? input - 1 : lineStart + LightweightClock.CpuCyclesPerColorClock;
+            // Alice startup shares one cutoff across all four channels. The
+            // Copper NOP probe accepts line start and defers the next CCK.
+            if (ecsAgnus && _discardRequest && machine.IsAga)
+                lastRequestCycle = lineStart;
             var requestCycle = !ecsAgnus && !_discardRequest && _remainingWords == 1
                 ? cycle + LightweightClock.CpuCyclesPerColorClock
                 : cycle;
