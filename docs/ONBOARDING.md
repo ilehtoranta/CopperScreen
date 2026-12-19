@@ -278,3 +278,15 @@ The preview contains only that excerpt, up to 24 lines and 4,000
 characters. Nothing leaves CopperScreen until you choose **Analyze with
 AI**. The explanation separates what the excerpt shows from interpretation
 and missing context. It does not execute a debugger command.
+
+At a paused debugger stop, **Explain this stop** previews the captured reason,
+program counter, CPU registers and up to six instructions at the PC. A
+watchpoint includes the kind and address of its triggering access, not bus
+data. The excerpt is disassembly, not a record of what ran.
+
+Choose **Mark baseline**, then step or continue to another stop and choose
+**Compare two stops**. CopperScreen shows both stop locations and only the
+changed CPU fields. The comparison is computed locally even if you never use
+AI. **Clear baseline** forgets the in-memory baseline. No full diagnostic
+report, stack dump, file paths, or disk data are included. Only **Analyze with
+AI** sends the preview, and neither feature runs debugger commands for you.

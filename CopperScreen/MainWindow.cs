@@ -4187,6 +4187,7 @@ internal sealed partial class MainWindow : Window
 			var wasPaused = _runtime.CurrentState.IsPaused;
 			if (!await PrepareLaunchTransitionAsync(_runtime)) return;
 			var result = await _runtime.ResetAsync(paused: wasPaused).ConfigureAwait(true);
+            if (result.Success) ClearDebuggerStopBaseline();
 			if (result.State.IsPaused != wasPaused) result = await _runtime.TogglePausedAsync();
 			_latestState = result.State;
 			_bench.ResetPath();
@@ -4344,6 +4345,9 @@ internal sealed partial class MainWindow : Window
 
 	private void RefreshDebuggerUi(CopperScreenDebugSnapshot? snapshot)
 	{
+        if (!ReferenceEquals(_visibleDebugSnapshot, snapshot) ||
+            (_debugBaseline is { } baseline && baseline.Runtime != _runtime))
+            UpdateDebuggerStopActions(snapshot);
 		ApplyWindowPresentationMode();
 		if (ReferenceEquals(_visibleDebugSnapshot, snapshot))
 		{

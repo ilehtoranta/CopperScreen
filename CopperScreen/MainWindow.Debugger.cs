@@ -123,9 +123,11 @@ internal sealed partial class MainWindow
         var explain = CreatePanelButton("Explain selection", () => _ = ExplainDebuggerSelectionAsync());
         ToolTip.SetTip(explain, "Preview selected disassembly or Copper trace lines for optional AI explanation.");
         buttons.Children.Add(explain);
+        AddDebuggerStopActions(buttons);
         buttons.Children.Add(CreatePanelButton("Reset", async () => await ResetRuntimeAsync()));
         Button("Detach", "close", "Release probes and resume (Esc)");
         panel.Children.Add(buttons);
+        panel.Children.Add(_debugBaselineStatus!);
         var commandBar = new Grid { ColumnDefinitions = new("Auto,*,Auto"), ColumnSpacing = 6 };
         _debugView = new ComboBox { MinWidth = 188, VerticalAlignment = VerticalAlignment.Center };
         Avalonia.Automation.AutomationProperties.SetName(_debugView, "Debugger view");

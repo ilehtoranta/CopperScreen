@@ -13,6 +13,12 @@ internal sealed record CopperScreenDebugField(long Number, int Width, int Height
 internal sealed record CopperScreenDebugGraphics(int[] Palette, int Frequency, bool Recording,
     LightweightPaulaLevels[] Levels, CopperScreenDebugField? Field);
 
+internal sealed record CopperScreenDebugStopContext(
+    LightweightDebugStop? ExecutionStop, bool RegistersEdited, LightweightBeamPosition Beam,
+    CopperScreenDebugStopAccess? Access, IReadOnlyList<string> Instructions);
+
+internal sealed record CopperScreenDebugStopAccess(uint InstructionPc, uint Address, int Bytes, LightweightWatchKind Kind);
+
 internal sealed class CopperScreenDebugSnapshot
 {
 	public CopperScreenDebugSnapshot(
@@ -72,6 +78,7 @@ internal sealed class CopperScreenDebugSnapshot
 	public string[] StackWords { get; }
 
     public uint[] InstructionAddresses { get; init; } = [];
+    internal CopperScreenDebugStopContext? StopContext { get; init; }
     public CopperScreenDebugGraphics? Graphics { get; init; }
     public IReadOnlyDictionary<string, string> Inspector { get; init; } = new Dictionary<string, string>();
 

@@ -72,6 +72,8 @@ internal sealed partial class CopperScreenLightweightSession
         _audioAvailable = false;
         message = "Paused";
         var success = true;
+        LightweightDebugStop? executionStop = null;
+        var registersEdited = false;
         try
         {
             if (words.Length > 1 && op is "step" or "over" or "out" or "frame" or "trace" or "pause" or "clear")
@@ -92,6 +94,7 @@ internal sealed partial class CopperScreenLightweightSession
                         recordField?.Invoke(this);
                         _audioAvailable = false;
                     });
+                    executionStop = stop;
                     message = stop == LightweightDebugStop.Limit ? "Instruction limit reached" : stop.ToString();
                     break;
                 case "until" when words.Length == 2:
@@ -133,6 +136,7 @@ internal sealed partial class CopperScreenLightweightSession
                     words[1][0] is 'a' or 'd' && words[1][1] is >= '0' and <= '7':
                     var bank = words[1][0] == 'a' ? _machine.Cpu.A : _machine.Cpu.D;
                     bank[words[1][1] - '0'] = Hex(words[2]);
+                    registersEdited = true;
                     message = "Register updated";
                     break;
                 case "trace":
@@ -148,7 +152,7 @@ internal sealed partial class CopperScreenLightweightSession
             message = ex.Message;
             success = false;
         }
-        PauseForDebugger(message);
+        PauseForDebugger(message, executionStop, registersEdited);
         return success;
     }
 
@@ -162,7 +166,7 @@ internal sealed partial class CopperScreenLightweightSession
         DebugSnapshot = null;
     }
 
-    private void PauseForDebugger(string reason)
+    private void PauseForDebugger(string reason, LightweightDebugStop? executionStop = null, bool registersEdited = false)
     {
         CancelRunTo();
         IsPaused = true;
@@ -205,12 +209,31 @@ internal sealed partial class CopperScreenLightweightSession
         var stack = MemoryRows(debugger, state.A[7], 12, 4);
         var chip = debugger.InspectChipset();
         var panes = BuildInspector(debugger, chip, _memoryAddress ?? current & ~1u, _copperAddress);
+        // Changing a view or breakpoint must not replace the cause of the existing stop.
+        // Never reuse an earlier watch hit for a manual pause or an edited register.
+        var stopContext = executionStop == null && !registersEdited ? DebugSnapshot?.StopContext : null;
+        if (stopContext == null)
+        {
+            var nearby = new List<string>(6);
+            var cursor = current;
+            for (var i = 0; i < 6; i++)
+            {
+                var instruction = debugger.Disassemble(cursor);
+                nearby.Add($"${cursor:X8}  {instruction?.ToString() ?? "- unmapped -"}");
+                if (instruction == null) break;
+                cursor = _machine.NormalizeCpuAddress(unchecked(cursor + (uint)instruction.Value.Length));
+            }
+            var access = executionStop == LightweightDebugStop.Watchpoint && debugger.LastBusHit is { } bus
+                ? new CopperScreenDebugStopAccess(bus.Pc, bus.Address, bus.Bytes, bus.Kind) : null;
+            stopContext = new(executionStop, registersEdited, beam, access, nearby.AsReadOnly());
+        }
         if (chip.Cd32 is { } cd32) panes["CD32"] = FormatCd32(cd32);
         if (fpu) panes["FPU"] = string.Join(Environment.NewLine, a.FloatingRegisters.Select((value, i) => $"FP{i}  {value}"));
         DebugSnapshot = new(DateTimeOffset.Now, reason, title, ProfileName, _machine.CpuModel.ToString(), DiskName, DiskPath,
             _machine.CompletedFrames, cpu, drives, diagnostics, rows.ToArray(), stack)
         {
             Inspector = panes,
+            StopContext = stopContext,
             InstructionAddresses = addresses.ToArray(),
             Graphics = new(chip.Palette, _machine.MotherboardClockHz, debugger.Recording,
                 debugger.RecentPaula(), CaptureTraceField(debugger, beam.Field - 1))

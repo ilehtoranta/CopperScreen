@@ -460,7 +460,7 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
                 var completed = before != _machine.CompletedFrames;
                 if (completed) CompleteField(destination, field);
                 else Framebuffer.CopyTo(destination, 0);
-                PauseForDebugger(stop.ToString());
+                PauseForDebugger(stop.ToString(), stop);
                 _audioAvailable = completed;
                 return;
             }

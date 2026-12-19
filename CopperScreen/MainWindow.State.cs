@@ -26,6 +26,7 @@ internal sealed partial class MainWindow
             if (_runtime != runtime) return;
             if (load && result.Success)
             {
+                ClearDebuggerStopBaseline();
                 _latestState = result.State;
                 SyncDiskSettings(result.State);
             }

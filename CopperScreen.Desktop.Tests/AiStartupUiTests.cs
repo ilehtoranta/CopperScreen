@@ -355,6 +355,48 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
         }
     }, CancellationToken.None);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task DebuggerStopOnlySendsOnConfirmation(bool compare) => ui.Session.Dispatch(async () =>
+    {
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var input = new CopperScreenAiDebuggerStopRequest("exact reviewed stop text", compare);
+            var count = 0;
+            Task<CopperScreenAiDebugExplanation> Explain(CopperScreenAiDebuggerStopRequest actual, CancellationToken token)
+            {
+                Assert.Same(input, actual);
+                Assert.False(token.IsCancellationRequested);
+                count++;
+                return Task.FromResult(new CopperScreenAiDebugExplanation("Recorded reason.", "Inspect the previous register value."));
+            }
+            var first = MainWindow.OpenDebuggerStopPreviewAsync(owner, input, Explain);
+            var dialog = Assert.Single(owner.OwnedWindows);
+            Assert.Equal(input.Preview, Named<TextBox>(dialog, "Debugger stop excerpt to send to OpenAI").Text);
+            Assert.Equal(0, count);
+            Click(Command(dialog, "Close"));
+            await first;
+            Assert.Equal(0, count);
+
+            var second = MainWindow.OpenDebuggerStopPreviewAsync(owner, input, Explain);
+            dialog = Assert.Single(owner.OwnedWindows);
+            Click(Command(dialog, "Analyze with AI"));
+            Assert.Equal(1, count);
+            Assert.Contains("Possible explanation and next check:", Named<TextBox>(dialog, "Debugger stop result").Text);
+            Click(Command(dialog, "Close"));
+            await second;
+            return true;
+        }
+        finally
+        {
+            foreach (var dialog in owner.OwnedWindows.ToArray()) dialog.Close();
+            owner.Close();
+        }
+    }, CancellationToken.None);
+
     private static async Task<TextBox> WaitForPreview(Window window)
     {
         for (var attempt = 0; attempt < 30; attempt++)

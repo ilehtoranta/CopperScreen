@@ -261,6 +261,75 @@ public sealed partial class LaunchWorkflowTests
     });
 
     [Fact]
+    public Task DesktopDebuggerReviewsAndComparesTwoActualStopsWithoutSending() => UiAsync(async () =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            var disk = Path.Combine(_root, "stops.adf");
+            File.WriteAllBytes(disk, new byte[901120]);
+            window.SelectOriginalRom(InspectorRom());
+            var launch = OpenGame(window, disk);
+            Click(DialogAction(await GameDialog(window, "Launch floppy game"), "Start game"));
+            await launch;
+            Task Execute(string command) => (Task)typeof(MainWindow).GetMethod("RunDebuggerCommandAsync", GameInstance)!
+                .Invoke(window, [command])!;
+            var runtime = (CopperScreenRuntime)typeof(MainWindow).GetField("_runtime", GameInstance)!.GetValue(window)!;
+            await Until(() => runtime.CurrentState.FrameNumber >= 3);
+            await Execute("");
+            var first = runtime.CurrentState.DebugSnapshot!;
+            Assert.NotNull(first.StopContext);
+
+            Button Action(string caption) => window.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, caption));
+            using (var json = OpenPreview("Explain this stop", "Review debugger stop"))
+            {
+                var location = json.RootElement.GetProperty("stop");
+                Assert.Equal("Manual pause", location.GetProperty("reason").GetString());
+                Assert.Equal($"${first.Cpu.ProgramCounter:X8}", location.GetProperty("pc").GetString());
+                Assert.Same(first, runtime.CurrentState.DebugSnapshot);
+            }
+
+            Click(Action("Mark baseline"));
+            Assert.False(Action("Compare two stops").IsEnabled);
+            await Execute("d 00010000");
+            Assert.Same(first.StopContext, runtime.CurrentState.DebugSnapshot!.StopContext);
+            Assert.False(Action("Compare two stops").IsEnabled);
+            await Execute("step");
+            var second = runtime.CurrentState.DebugSnapshot!;
+            Assert.NotSame(first.StopContext, second.StopContext);
+            Assert.True(Action("Compare two stops").IsEnabled);
+            using (var json = OpenPreview("Compare two stops", "Review debugger stop comparison"))
+            {
+                var root = json.RootElement;
+                Assert.Equal("Manual pause", root.GetProperty("baseline").GetProperty("reason").GetString());
+                Assert.Equal("Step", root.GetProperty("current").GetProperty("reason").GetString());
+                Assert.Contains(root.GetProperty("changedCpuFields").EnumerateArray(), c => c.GetProperty("field").GetString() == "Cycles");
+                Assert.DoesNotContain("stops.adf", root.GetRawText());
+                Assert.Same(second, runtime.CurrentState.DebugSnapshot);
+            }
+            Click(Action("Clear baseline"));
+            Assert.False(Action("Compare two stops").IsEnabled);
+
+            JsonDocument OpenPreview(string button, string dialogTitle)
+            {
+                Click(Action(button));
+                var dialog = window.OwnedWindows.Single(w => w.Title == dialogTitle);
+                var preview = Named<TextBox>(dialog, "Debugger stop excerpt to send to OpenAI");
+                Assert.False(Named<TextBox>(dialog, "Debugger stop result").IsVisible);
+                var json = JsonDocument.Parse(preview.Text!);
+                dialog.Close();
+                return json;
+            }
+        }
+        finally
+        {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            window.Close();
+        }
+    });
+
+    [Fact]
     public Task DesktopDebuggerPlotsTheCompletedCopperFieldAndFourLiveChannels() => UiAsync(async () =>
     {
         var window = new MainWindow([], new CopperScreenRecentSession(_root));
