@@ -21,7 +21,7 @@ internal sealed partial class AmigaHardfile
     internal AmigaHardfileConfiguration ForResume() => new(Unit, Path, ReadOnly, mountMode: MountMode, partition: Partition)
     {
         ExposeBootNode = ExposeBootNode, SparseStorage = _sparseDiscard,
-        StateBaseDirectory = StateBaseDirectory, IoHook = _ioHook, ResumeMounted = true
+        StateBaseDirectory = StateBaseDirectory, IoHook = _ioHook, ResumeMounted = true, IsolatedBase = _isolatedBase
     };
 
     // The old handle can be released at insertion. Its changed sectors travel
@@ -86,6 +86,7 @@ internal sealed partial class AmigaHardfile
 
     internal void ProtectBase(byte[] digest)
     {
+        if (_isolatedBase) return; // Longplay already owns an immutable verified base.
         // The journal can outlive an external edit to a managed archive.
         // Every slot must refer to a verified, independently readable base.
         if (StateBaseDirectory is not null)

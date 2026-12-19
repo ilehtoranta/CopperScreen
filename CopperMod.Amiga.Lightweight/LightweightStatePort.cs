@@ -18,7 +18,7 @@ internal sealed class LightweightStatePort(Stream stream, bool loading)
     private readonly List<Action> _afterWrite = [];
     internal void AfterWrite(Action commit) => _afterWrite.Add(commit);
 
-    internal static void Write(Stream destination, Action<LightweightStatePort> encode)
+    internal static void Write(Stream destination, Action<LightweightStatePort> encode, bool commit = true)
     {
         CheckHost();
         using var hash = SHA256.Create();
@@ -35,7 +35,7 @@ internal sealed class LightweightStatePort(Stream stream, bool loading)
         hashed.FlushFinalBlock();
         destination.Write(hash.Hash!);
         destination.Flush();
-        foreach (var commit in port._afterWrite) commit();
+        if (commit) foreach (var action in port._afterWrite) action();
     }
 
     internal static void Read(Stream source, Action<LightweightStatePort> decode)

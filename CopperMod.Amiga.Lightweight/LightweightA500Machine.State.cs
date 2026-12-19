@@ -17,6 +17,14 @@ public sealed partial class LightweightA500Machine
         LightweightStatePort.Write(destination, port => TransferState(port, this, presentation ?? [], managedDf0Base));
     }
 
+    // Longplay stores its own immutable bases, never creates a live delta journal.
+    internal void SaveLongplayState(Stream destination)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(destination);
+        LightweightStatePort.Write(destination, port => TransferState(port, this, [], default), commit: false);
+    }
+
     /// <summary>Load against this stopped machine's configuration, ROMs and mounted media.
     /// The caller owns the returned machine. Dispose one machine before resuming the other.</summary>
     public LightweightA500Machine CreateStateCandidate(Stream source) => CreateStateCandidate(source, out _);
@@ -29,7 +37,7 @@ public sealed partial class LightweightA500Machine
     internal readonly record struct StateDisk(LightweightFloppyImage? Image);
 
     internal LightweightA500Machine CreateStateCandidate(Stream source, out byte[] presentation,
-        ReadOnlyMemory<byte> managedDf0Base, StateDisk?[]? originals)
+        ReadOnlyMemory<byte> managedDf0Base, StateDisk?[]? originals, LightweightA500Configuration? isolated = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(source);
@@ -42,12 +50,16 @@ public sealed partial class LightweightA500Machine
                 _hdf?.HostFs?.FlushPersistentStorage();
                 // Mounts may have changed since power-on. Reuse only the
                 // handles selected by the owner, never a path from the slot.
-                var resume = _configuration;
-                if (_hdf?.CopperHdf is { IsPresent: true } drives)
-                    resume = resume with { Hardfiles = drives.Hardfiles.Values.Select(d => d.ForResume()).ToArray() };
-                if (_a1200Io?.IdeMedia is { } ide)
-                    resume = resume with { IdeMaster = resume.IdeMaster! with { Media = ide.ForResume() } };
-                candidate = CreateRestartCandidate(resume);
+                if (isolated == null)
+                {
+                    var resume = _configuration;
+                    if (_hdf?.CopperHdf is { IsPresent: true } drives)
+                        resume = resume with { Hardfiles = drives.Hardfiles.Values.Select(d => d.ForResume()).ToArray() };
+                    if (_a1200Io?.IdeMedia is { } ide)
+                        resume = resume with { IdeMaster = resume.IdeMaster! with { Media = ide.ForResume() } };
+                    candidate = CreateRestartCandidate(resume);
+                }
+                else candidate = new(isolated, _enableConservativeCpuLoopBatch, null, _rtc);
                 extra = candidate.TransferState(port, this, [], managedDf0Base, originals);
             });
             presentation = extra;

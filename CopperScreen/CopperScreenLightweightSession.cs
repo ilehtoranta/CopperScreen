@@ -64,8 +64,14 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
     public CopperScreenLightweightSession(CopperScreenStartupOptions options, CopperScreenLightweightSession? previous = null)
     {
         Validate(options);
-        _hasLongplayUnsafeStorage = options.HardDrives.Count != 0 || options.HostDirectories.Count != 0 ||
-            CopperOsWorkspace.IsWorkspace(options.DriveDiskPaths.FirstOrDefault());
+        // Only app-owned WHDLoad GAME0/SAVE0 drawers can be isolated. Ordinary
+        // shared folders and CopperOS workspaces must not be copied by longplay.
+        _hasLongplayUnsafeStorage = CopperOsWorkspace.IsWorkspace(options.DriveDiskPaths.FirstOrDefault()) ||
+            options.HostDirectories.Count != 0 && !(options.HardDrives.Count == 1 &&
+                options.HardDrives[0].StateBaseDirectory != null &&
+                options.HostDirectories.Count == 2 &&
+                options.HostDirectories.Any(folder => folder is { DeviceName: "GAME0", ReadOnly: true, SnapshotOnRestore: false }) &&
+                options.HostDirectories.Any(folder => folder is { DeviceName: "SAVE0", ReadOnly: false, SnapshotOnRestore: true }));
         var boot = options.HardDrives.FirstOrDefault();
         if (options.FloppyGame is { } game)
         {

@@ -178,6 +178,7 @@ namespace CopperDisk
         // Set only by the mounted owner. Restoring borrows the active handle,
         // never opens a startup path or evaluates a partially written live RDB.
         internal bool ResumeMounted { get; init; }
+        internal bool IsolatedBase { get; init; }
     }
 
     internal sealed partial class AmigaHardfile : IDisposable
@@ -286,7 +287,7 @@ namespace CopperDisk
 
             // Keep the configured lease across stopped machine replacement.
             // Private media route guest writes through their in-memory sectors.
-            var access = configuration.ReadOnly ? FileAccess.Read : FileAccess.ReadWrite;
+            var access = configuration.ReadOnly || configuration.IsolatedBase ? FileAccess.Read : FileAccess.ReadWrite;
             var sharing = configuration.ReadOnly ? FileShare.ReadWrite : FileShare.Read;
             var stream = new FileStream(fullPath, FileMode.Open, access, sharing);
             VhdImage? vhd;
@@ -308,7 +309,9 @@ namespace CopperDisk
             try
             {
                 hardfile.StateBaseDirectory = configuration.StateBaseDirectory;
-                hardfile.OpenExistingJournal();
+                hardfile._isolatedBase = configuration.IsolatedBase;
+                if (configuration.IsolatedBase) hardfile.ForkSnapshot();
+                else hardfile.OpenExistingJournal();
                 if (privateMedia) hardfile.AttachPrivateMedium(previous);
                 hardfile._sparseDiscard = vhd is null && !configuration.ReadOnly && configuration.IoHook is null &&
                     (configuration.SparseStorage ?? creating) && (privateMedia || AmigaSparseFile.TryEnable(stream));
@@ -342,6 +345,7 @@ namespace CopperDisk
             try
             {
                 replacement.StateBaseDirectory = configuration.StateBaseDirectory;
+                replacement._isolatedBase = _isolatedBase;
                 if (retainPrivateState)
                 {
                     replacement._privateSectors = _privateSectors;

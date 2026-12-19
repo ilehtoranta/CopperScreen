@@ -52,7 +52,7 @@ internal sealed partial class CopperScreenRuntime
     }
 
     internal async Task<CopperScreenGameLongplay> StartGameLongplayAsync(string goal, CopperScreenAdfImage? disk,
-        LongplayLimits limits, CancellationToken token, GameLongplayCheckpoint? saved = null, string? cd = null)
+        LongplayLimits limits, CancellationToken token, GameLongplayCheckpoint? saved = null, string? cd = null, string? privateMedia = null)
     {
         CopperScreenGameLongplay? game = null;
         var result = await EnqueueAsync(session =>
@@ -60,7 +60,7 @@ internal sealed partial class CopperScreenRuntime
             token.ThrowIfCancellationRequested();
             if (session is not CopperScreenLightweightSession amiga)
                 return new(false, "Start an Amiga session first.", CurrentState);
-            game = amiga.CreateGameLongplay(goal, disk, limits, saved, cd);
+            game = amiga.CreateGameLongplay(goal, disk, limits, saved, cd, privateMedia, token);
             return new(true, "", CurrentState);
         }).ConfigureAwait(false);
         if (!result.Success || game == null) throw new InvalidDataException(result.Message);

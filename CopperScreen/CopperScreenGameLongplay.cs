@@ -102,7 +102,7 @@ internal sealed class CopperScreenGameLongplay : IDisposable
         Goal = goal;
         Budget = new(limits);
         using var buffer = new MemoryStream();
-        machine.SaveState(buffer);
+        machine.SaveLongplayState(buffer);
         if (buffer.Length > MaxOriginBytes) throw new InvalidDataException("The private machine copy exceeds the longplay limit.");
         _origin = buffer.ToArray();
         _originPicture = Digest(machine);

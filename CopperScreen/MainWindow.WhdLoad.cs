@@ -166,7 +166,7 @@ internal sealed partial class MainWindow
         return previous;
     }
 
-    private async Task<WhdLoadRequest?> PromptWhdLoadAsync(string? gamePath, CopperScreenSettingsDraft current, CopperScreenWhdLoadSetup? saved)
+    private async Task<WhdLoadRequest?> PromptWhdLoadAsync(string? gamePath, CopperScreenSettingsDraft current, CopperScreenWhdLoadSetup? saved, Window? owner = null)
     {
         var dialog = new Window
         {
@@ -262,7 +262,7 @@ internal sealed partial class MainWindow
             catch (ArgumentException ex) { status.Text = ex.Message; }
         })));
         dialog.Content = new ScrollViewer { Content = form };
-        return await dialog.ShowDialog<WhdLoadRequest?>(this);
+        return await dialog.ShowDialog<WhdLoadRequest?>(owner ?? this);
 
         TextBox AddFile(StackPanel group, string label, string? initial, FilePickerFileType filter)
         {
@@ -283,7 +283,7 @@ internal sealed partial class MainWindow
         static string RequiredPath(string? value, string error) => OptionalPath(value) ?? throw new ArgumentException(error);
     }
 
-    private async Task<string?> ChooseWhdLoadSlaveAsync(IReadOnlyList<string> slaves, string? preferredSlave, CancellationToken token)
+    private async Task<string?> ChooseWhdLoadSlaveAsync(IReadOnlyList<string> slaves, string? preferredSlave, CancellationToken token, Window? owner = null)
     {
         var dialog = new Window
         {
@@ -299,6 +299,6 @@ internal sealed partial class MainWindow
             CreatePanelButton("Continue", () => dialog.Close(choice.SelectedItem as string))));
         dialog.Content = form;
         using var onCancel = token.Register(dialog.Close);
-        return await dialog.ShowDialog<string?>(this);
+        return await dialog.ShowDialog<string?>(owner ?? this);
     }
 }

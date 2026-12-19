@@ -19,7 +19,7 @@ internal sealed partial class MainWindow
         var body = new StackPanel { Margin = new Thickness(18), Spacing = 9 };
         var setup = CreateSettingsGroupForm();
         var controls = CreateSettingsGroupForm();
-        var status = SettingsNote("Choose a starting point. The active machine and your disks will not be changed. Keep checkpoints and .origin files private.");
+        var status = SettingsNote("Choose a starting point. The active machine and your disks will not be changed. Keep checkpoints, .media folders and .origin files private.");
         var preview = new Image { IsVisible = false, MaxHeight = 285, Stretch = Stretch.Uniform };
         var assumedGoal = Box("Gameplay objective", "e.g. Play until the first race ends.", 700);
         var note = Box("Current gameplay note", "Optional: controls, current level, or a hint for the AI", 300);
@@ -45,7 +45,7 @@ internal sealed partial class MainWindow
         var close = Button("Close");
         var cap = _recentSession.AiLongplayLimits;
         CopperScreenAdfImage? disk = null;
-        string? directory = null, selectedCheckpoint = null, cd = null, floppyPath = null;
+        string? directory = null, selectedCheckpoint = null, cd = null, floppyPath = null, hardSource = null;
         FileStream? checkpointLock = null;
         Action? persist = null;
         CopperScreenGameLongplay? game = null;
@@ -59,7 +59,7 @@ internal sealed partial class MainWindow
         var swap = Button("Swap DF0 (.adf)");
         AutomationProperties.SetName(status, "Game longplay status");
 
-        setup.Children.Add(SettingsNote("Continue the current game or boot your chosen media in a copy of the running Amiga profile. Use floppy or CD32 media. No fixed games or ROM lists."));
+        setup.Children.Add(SettingsNote("Continue the current game or boot your chosen media in a copy of the running Amiga profile. Use floppy, CD32, HDF or installed WHDLoad media. No fixed games or ROM lists."));
         setup.Children.Add(assumedGoal);
         setup.Children.Add(fresh);
         setup.Children.Add(Row(pick, restore));
@@ -88,7 +88,7 @@ internal sealed partial class MainWindow
             assumedGoal.IsEnabled = selectedCheckpoint == null;
             videoNow.IsEnabled = guideNow.IsEnabled = selectedCheckpoint == null;
             pick.IsEnabled = fresh.IsChecked == true;
-            bool validSource = fresh.IsChecked == true ? disk != null || cd != null : _runtime != null;
+            bool validSource = fresh.IsChecked == true ? disk != null || cd != null || hardSource != null : _runtime != null;
             start.IsEnabled = directory != null && validSource &&
                 (selectedCheckpoint != null || CopperScreenGameLongplay.ValidText(assumedGoal.Text ?? "", 700));
             start.Content = selectedCheckpoint is null ? "Create private run" : "Restore private run";
@@ -157,14 +157,18 @@ internal sealed partial class MainWindow
         consent.IsCheckedChanged += (_, _) => Refresh();
         pick.Click += async (_, _) => await Work(async _ =>
         {
-            bool optical = _runtime?.IsCd32 == true;
-            if (await Pick(optical ? "CD32 disc image" : "Amiga floppy image",
-                optical ? ["*.iso", "*.cue", "*.zip"] : ["*.adf", "*.adz", "*.dms", "*.ipf", "*.scp", "*.gz"]) is not { } path)
+            if (await Pick("Amiga game media",
+                ["*.adf", "*.adz", "*.dms", "*.ipf", "*.scp", "*.gz", "*.hdf", "*.lha", "*.slave", "*.iso", "*.cue", "*.zip"]) is not { } path)
                 return;
-            if (!optical && CopperOsWorkspace.IsWorkspace(path))
+            bool optical = Path.GetExtension(path).ToLowerInvariant() is ".iso" or ".cue" or ".zip";
+            if (optical && _runtime?.IsCd32 != true)
+                throw new NotSupportedException("For an optical image, start a CD32 profile first. Choose a loose image for floppy games.");
+            bool hard = !optical && (CopperScreenWhdLoadLaunch.IsGame(path) ||
+                Path.GetExtension(path).Equals(".hdf", StringComparison.OrdinalIgnoreCase));
+            if (!optical && !hard && CopperOsWorkspace.IsWorkspace(path))
                 throw new NotSupportedException("Export an independent ADF before using a CopperOS workspace disk here.");
-            var selected = optical ? null : await Task.Run(() => CopperScreenDiskImageArchive.LoadDiskImage(path));
-            (disk, cd, floppyPath) = (selected, optical ? path : null, optical ? null : path);
+            var selected = optical || hard ? null : await Task.Run(() => CopperScreenDiskImageArchive.LoadDiskImage(path));
+            (disk, cd, floppyPath, hardSource) = (selected, optical ? path : null, selected != null ? path : null, hard ? path : null);
             pick.Content = "Media selected: " + Path.GetFileName(path);
         });
         restore.Click += async (_, _) => await Work(async _ =>
@@ -199,15 +203,28 @@ internal sealed partial class MainWindow
             var runtime = _runtime;
             var freshMedia = fresh.IsChecked == true ? disk : null;
             var freshDisc = fresh.IsChecked == true ? cd : null;
-            if (runtime == null && freshMedia == null) return;
+            var freshHardDisk = fresh.IsChecked == true ? hardSource : null;
+            if (runtime == null && freshMedia == null && freshHardDisk == null) return;
             string path = selectedCheckpoint ?? Path.Combine(directory, "Longplay-" + Guid.NewGuid().ToString("N") + ".game-longplay");
             CopperScreenAtomicFile.ValidateDestination(path + ".lock");
             using var leaseHolder = new LongplayFileLease(path);
             var resume = selectedCheckpoint == null ? null : await Task.Run(() => GameLongplayCheckpoint.Read(path), token);
             string goal = assumedGoal.Text?.Trim() ?? "";
+            string mediaFolder = path + ".media";
+            CopperScreenAtomicFile.ValidateDestination(mediaFolder);
             CopperScreenGameLongplay created;
-            if (runtime != null && freshMedia == null)
-                created = await runtime.StartGameLongplayAsync(goal, freshMedia, cap, token, resume, freshDisc);
+            if (freshHardDisk != null)
+            {
+                SetStatus("Preparing an isolated boot disk. The original will not be written.");
+                var ready = await CreateNewHardDiskLongplayAsync(dialog, freshHardDisk, goal, cap, resume, mediaFolder, token);
+                if (ready == null) return;
+                created = ready;
+            }
+            else if (runtime != null && freshMedia == null)
+            {
+                SetStatus("Capturing the private starting point. Large mounted disks may take a moment.");
+                created = await runtime.StartGameLongplayAsync(goal, freshMedia, cap, token, resume, freshDisc, mediaFolder);
+            }
             else
             {
                 var draft = _committedSettings.Clone();
@@ -264,7 +281,7 @@ internal sealed partial class MainWindow
             SaveCheckpoint();
             savedAndStopped = true;
             consent.IsChecked = false;
-            SetStatus("Saved and stopped. Keep the .game-longplay checkpoint private; it contains the starting state and any swapped disk copies.");
+            SetStatus("Saved and stopped. Keep the .game-longplay checkpoint and its .media folder together and private.");
             return Task.CompletedTask;
         });
         export.Click += async (_, _) => await Work(async token =>

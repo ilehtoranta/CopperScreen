@@ -29,6 +29,79 @@ public sealed class WhdLoadGuestSaveTests : IDisposable
     [WhdLoadSaveFact(full: true)]
     public Task FullRestoresTheGuestFileWithoutExportingTheOldBranch() => CheckProgress(full: true);
 
+    [WhdLoadSaveFact(full: false)]
+    public Task NativeKickstartLongplayUsesPrivateHdfAndSaveDrawer() => CheckLongplay(full: false);
+
+    [WhdLoadSaveFact(full: true)]
+    public Task CopperStartLongplayUsesAnIndependentGeneratedBootDisk() => CheckLongplay(full: true);
+
+    private async Task CheckLongplay(bool full)
+    {
+        var setup = new CopperScreenWhdLoadSetup(
+            Environment.GetEnvironmentVariable("COPPERSCREEN_WHDLOAD_TEST_ROM") ?? "",
+            Environment.GetEnvironmentVariable("COPPERSCREEN_WHDLOAD_TEST_WORKBENCH")!,
+            Environment.GetEnvironmentVariable("COPPERSCREEN_WHDLOAD_TEST_LOADER")!, "",
+            UseOriginalKickstart: !full);
+        var game = Path.Combine(_root.FullName, "Longplay.lha");
+        var checkpointPath = Path.Combine(_root.FullName, "branch.game-longplay");
+        var media = checkpointPath + ".media";
+        WhdLoadLaunchTests.WriteLha(game, ("Game/A.slave", ProgressSlave()), ("Game/Data/Seed", [2]));
+        async Task<CopperScreenSettingsDraft> Prepare(CopperScreenWhdLoadLaunch launch)
+            => await launch.PrepareAsync(new(), setup, launch.Slaves.Single(), "Data", _root.FullName);
+
+        string progress;
+        using (var launch = await CopperScreenWhdLoadLaunch.OpenAsync(game))
+        {
+            var draft = await Prepare(launch);
+            var hardfile = Assert.Single(draft.HardDrives);
+            progress = Path.Combine(_root.FullName, "WHDLoad", "Saves",
+                Path.GetFileName(hardfile.StateBaseDirectory!), "Game", "Progress");
+            using var live = new CopperScreenLightweightSession(draft.ToStartupOptions(AppContext.BaseDirectory));
+            WaitFor(live, "WAIT", 6000);
+            long start = live.Machine.CompletedFrames;
+            string? before = File.Exists(progress) ? File.ReadAllText(progress) : null;
+            using (var fork = live.CreateGameLongplay("Save the current level", null, LongplayLimits.Default,
+                privateMedia: media))
+            {
+                fork.GuideStart = 0;
+                Assert.Equal("WAIT", Probe(fork).Tag[..4]);
+                fork.Apply(new("joystick", "fire", 120));
+                var afterFire = Probe(fork);
+                fork.Apply(new("wait", "", 480));
+                var afterWait = Probe(fork);
+                Assert.True(afterWait.Tag == "DONEL003", $"After fire: {afterFire}; after wait: {afterWait}");
+                fork.Save(checkpointPath, replace: false);
+                Assert.NotNull(fork.Export(_root.FullName, CancellationToken.None).Guide);
+            }
+            Assert.Equal(start, live.Machine.CompletedFrames);
+            Assert.False(File.Exists(hardfile.Path + ".copper-delta"));
+            Assert.Equal(before, File.Exists(progress) ? File.ReadAllText(progress) : null);
+        }
+        Assert.Equal("L002", File.ReadAllText(progress));
+        using (var launch = await CopperScreenWhdLoadLaunch.OpenAsync(game))
+        {
+            var draft = await Prepare(launch);
+            using var fresh = new CopperScreenLightweightSession(draft.ToStartupOptions(AppContext.BaseDirectory));
+            var saved = GameLongplayCheckpoint.Read(checkpointPath);
+            using var fork = fresh.CreateGameLongplay(saved.Journal.Goal, null, LongplayLimits.Default, saved,
+                privateMedia: media);
+            fork.RestoreJournal(saved.Journal.Steps, CancellationToken.None);
+            Assert.Equal(602, fork.Fields);
+            Assert.Equal("DONEL003", Probe(fork).Tag);
+            Assert.NotNull(fork.Export(_root.FullName, CancellationToken.None).Guide);
+        }
+        Assert.Equal("L002", File.ReadAllText(progress));
+    }
+
+    private static (string Tag, string Hex, uint Pc) Probe(CopperScreenGameLongplay run)
+    {
+        var field = typeof(CopperScreenGameLongplay).GetField("_machine",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var machine = Assert.IsType<CopperMod.Amiga.Lightweight.LightweightA500Machine>(field!.GetValue(run));
+        var bytes = machine.ChipRam.Span.Slice(0x6000, 8);
+        return (Encoding.ASCII.GetString(bytes), Convert.ToHexString(bytes), machine.Cpu.ProgramCounter);
+    }
+
     private async Task CheckProgress(bool full)
     {
         var setup = new CopperScreenWhdLoadSetup(
