@@ -7,6 +7,15 @@ assets for deployment. Engineering documentation and validation receipts are
 available through the repository. No framework, package installation, analytics,
 external fonts or runtime API is required.
 
+## User guide
+
+`guide.html` is the release-specific end-user manual. It uses shared
+`styles.css` and scoped `guide.css`, with no JavaScript. Keep the edition split
+and menu names tied to the published release. Link versioned references using
+the release tag rather than documenting unreleased development features.
+The homepage and gallery link to the guide, and the sitemap lists its
+canonical URL.
+
 ## CopperDisk page
 
 `copperdisk.html` is the dedicated library landing page at

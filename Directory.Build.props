@@ -2,7 +2,7 @@
   <!-- Append the staged filesystem package even when a build or pack script supplies
        another feed on the command line. Keep that caller's sources too. -->
   <PropertyGroup>
-    <Copper68kBoundaryVersion Condition="'$(Copper68kBoundaryVersion)' == ''">1.5.36</Copper68kBoundaryVersion>
+    <Copper68kBoundaryVersion Condition="'$(Copper68kBoundaryVersion)' == ''">1.5.37</Copper68kBoundaryVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreAdditionalProjectSources Condition="Exists('$(MSBuildThisFileDirectory)artifacts/filesystem-service-feed')">$(RestoreAdditionalProjectSources);$(MSBuildThisFileDirectory)artifacts/filesystem-service-feed</RestoreAdditionalProjectSources>
   </PropertyGroup>

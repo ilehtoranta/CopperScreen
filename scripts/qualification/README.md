@@ -5,9 +5,30 @@ guide](../../PLAYING.md). The [native replay log](REPLAYS.md) records
 the exact editions, checksums, controls, hardware probes, fixes and
 remaining questions for the four regression titles and Cannon Fodder.
 
+## Copper68k 1.5.37 release check
+
+Current builds restore [Copper68k 1.5.37](https://www.nuget.org/packages/Copper68k/1.5.37)
+from NuGet. Only the filesystem service needs local staging. A fresh locked
+restore matched the signed download. The NuGet repository signature and
+[tagged revision](https://github.com/ilehtoranta/Copper68k/commit/fc7e5cb95e8aa169cbcf074d0791896ec542aeca)
+were verified. All ten package entries matched the
+[CI artifact](https://github.com/ilehtoranta/Copper68k/actions/runs/50481956530)
+before signing.
+
+The [posted-write probe](../probes/ChipInstructionCache/README.md#ec020-posted-writes)
+checks that a cached EC020 store loop cannot advance two video fields in one
+call to the engine. With 1.5.36 the cached scalar PAL case completed two fields.
+With 1.5.37 all eight combinations of PAL or NTSC, scalar or batch execution,
+and cache enabled or disabled completed one field each.
+
+The Release solution and all nine affected probes built on Windows x64.
+The 17 lock files changed only for Copper68k. The desktop, host, disk and
+engine suites passed 545, 474, 186 and 2,205 tests respectively, with 42,
+60, 0 and 9 skipped. No tests failed.
+
 ## Copper68k 1.5.36 release check
 
-Current builds restore [Copper68k 1.5.36](https://www.nuget.org/packages/Copper68k/1.5.36)
+This release restored [Copper68k 1.5.36](https://www.nuget.org/packages/Copper68k/1.5.36)
 from NuGet. Only the filesystem service needs local staging. A fresh restore
 verified the NuGet repository signature and [tagged source](https://github.com/ilehtoranta/Copper68k/commit/dff4edabf8bea0584734381b2cfdb1cd10975c24).
 All ten package entries matched the [validated artifact](https://github.com/ilehtoranta/Copper68k/actions/runs/49154186572)

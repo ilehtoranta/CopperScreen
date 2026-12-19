@@ -4,6 +4,12 @@ using System.Text.Json;
 using Copper68k;
 using CopperMod.Amiga.Lightweight;
 
+if (args is ["--posted-writes"])
+{
+    PostedWriteRegression.Run();
+    return;
+}
+
 if (args.Length != 2) throw new ArgumentException("Provide a new output directory and 68020 or 68ec020.");
 var model = args[1].ToLowerInvariant() switch
 {
