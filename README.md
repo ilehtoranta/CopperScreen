@@ -31,6 +31,8 @@ To run Workbench or attach an HDF, use **Choose ROM…** to select an original K
 
 CopperScreen saves settings per model and ROM. Input, display, volume, and floppy changes apply live. Select **Restart Amiga** to apply pending hardware changes. See the [onboarding guide](https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/docs/ONBOARDING.md) and [ROM and HDF setup](https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/docs/COPPERSTART_APP.md).
 
+See [Compatibility investigations](COMPATIBILITY.md) for tested configurations and workarounds for specific games, demos, and applications.
+
 ## Development build
 
 - **Game launcher.** [Drop media, review disk order, scan ROMs and import UAE configurations](PLAYING.md#start-a-game). Reopen a game with its own machine and controller assignments.
