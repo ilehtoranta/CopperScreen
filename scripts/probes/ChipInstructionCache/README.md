@@ -27,3 +27,18 @@ with a 68020, 512 KiB Chip RAM and 512 KiB slow RAM, CPU compatibility and cycle
 exactness enabled, and JIT disabled. No disks or input events are needed. Read
 the three longwords after STOP. See the
 [correction record](../../../docs/engine/LOTUS_III_020_CACHE_2026-09-26.md).
+
+## EC020 posted writes
+
+```powershell
+dotnet run --project scripts/probes/ChipInstructionCache -c Release -- --posted-writes
+```
+
+This separate regression runs two consecutive Chip RAM byte stores in a DBF
+loop for one field. It checks PAL and NTSC, scalar and batch execution, and
+both cache settings. Each case must complete exactly one field, keep bus
+progress bounded and write the expected data. Copper68k 1.5.36 reproduces
+the two-field failure with caching enabled. To test a local package, pass
+`-p:Copper68kBoundaryVersion=<version>` and
+`-p:RestoreAdditionalProjectSources=<feed>` before the argument separator
+in a disposable checkout so restore can update its lock files.

@@ -52,7 +52,7 @@ See the [qualification record](scripts/qualification/README.md) for the machines
 ## Build and run
 
 Use the .NET 10 SDK and PowerShell 7.3 or later. NuGet restores the pinned
-[Copper68k 1.5.36](https://www.nuget.org/packages/Copper68k/1.5.36) package
+[Copper68k 1.5.37](https://www.nuget.org/packages/Copper68k/1.5.37) package
 for CPU emulation, instruction inspection and save states.
 
 Stage the filesystem service once. The script verifies its hash before
@@ -121,7 +121,7 @@ Store packages have their own [MSIX build](scripts/package-msix.ps1) and
 - [Lightweight Amiga engine](CopperMod.Amiga.Lightweight/README.md)
 - [CopperDisk image library](CopperDisk/README.md)
 - [Headless runner](CopperMod.Amiga.Lightweight.Runner/) and [validation workloads](scripts/qualification/README.md)
-- [Copper68k standalone CPU emulation library](https://github.com/ilehtoranta/Copper68k) uses the pinned package `1.5.36`.
+- [Copper68k standalone CPU emulation library](https://github.com/ilehtoranta/Copper68k) uses the pinned package `1.5.37`.
 
 ## License
 
