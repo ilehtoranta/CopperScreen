@@ -37,6 +37,27 @@ internal sealed partial class CopperScreenRuntime
         { return new(false, ex.Message, CurrentState); }
     }
 
+    internal async Task<CopperScreenAiGameHint?> CaptureGameHintAsync(string question)
+    {
+        if (CopperScreenAiGameHint.ValidateQuestion(question) is not { } valid) return null;
+        (int[] Pixels, int Width, int Height)? frame = null;
+        var result = await EnqueueAsync(session =>
+        {
+            var width = session.Width;
+            var height = session.Height;
+            var pixels = session.Framebuffer;
+            if (width is < 1 or > CopperScreenAiGameHint.MaxDimension ||
+                height is < 1 or > CopperScreenAiGameHint.MaxDimension || pixels.Length != width * height)
+                return new(false, "No game picture available.", CurrentState);
+
+            frame = (pixels.ToArray(), width, height);
+            return new(true, "", CurrentState);
+        }).ConfigureAwait(false);
+        if (!result.Success || frame is not { } captured) return null;
+        return await Task.Run(() => CopperScreenAiGameHint.Create(
+            captured.Pixels, captured.Width, captured.Height, valid)).ConfigureAwait(false);
+    }
+
     internal Task<CopperScreenCommandResult> StartRecordingAsync(string path, bool replace = false)
         => EnqueueAsync(session =>
         {

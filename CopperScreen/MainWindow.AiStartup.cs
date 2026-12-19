@@ -79,7 +79,7 @@ internal sealed partial class MainWindow
         keyForm.Children.Add(status);
         layout.Children.Add(CreateSettingsGroup("OpenAI API key", keyForm));
 
-        layout.Children.Add(SettingsNote("Open Help on the main screen for startup analysis and usage questions."));
+        layout.Children.Add(SettingsNote("Open Help on the main screen for game hints, startup analysis, and usage questions."));
         return CreateScrollableSettingsPage(layout);
     }
 
@@ -110,7 +110,8 @@ internal sealed partial class MainWindow
     }
 
     private static Task OpenAiPreviewAsync(Window owner, string title, string notice, string input, string resultName,
-        Func<CancellationToken, Task<string>> analyze)
+        Func<CancellationToken, Task<string>> analyze, Control? imagePreview = null,
+        string? confirmationNotice = null)
     {
         var dialog = new Window
         {
@@ -120,19 +121,21 @@ internal sealed partial class MainWindow
         };
         var body = new StackPanel { Spacing = 10, Margin = new Thickness(18) };
         body.Children.Add(SettingsNote(notice));
+        if (imagePreview != null) body.Children.Add(imagePreview);
         var preview = new TextBox
         {
             Text = input, IsReadOnly = true, AcceptsReturn = true, MaxHeight = 320,
             TextWrapping = TextWrapping.Wrap, FontFamily = FontFamily.Parse("monospace")
         };
-        AutomationProperties.SetName(preview, "Report to send to OpenAI");
+        AutomationProperties.SetName(preview, imagePreview == null
+            ? "Report to send to OpenAI" : "Game question to send to OpenAI");
         body.Children.Add(preview);
         var result = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         AutomationProperties.SetName(result, resultName);
         body.Children.Add(result);
         var buttons = new WrapPanel();
         var send = new Button { Content = "Analyze with AI" };
-        const string sendNotice = "The previewed diagnostic data will be sent to OpenAI using your API key.";
+        var sendNotice = confirmationNotice ?? "The previewed diagnostic data will be sent to OpenAI using your API key.";
         ToolTip.SetTip(send, sendNotice);
         AutomationProperties.SetHelpText(send, sendNotice);
         var close = new Button { Content = "Close" };

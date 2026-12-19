@@ -200,6 +200,54 @@ public sealed class AiStartupTests
         Assert.Equal(1, handler.Count);
     }
 
+    [Fact]
+    public async Task GameHintSendsOneExactPreviewImageAndQuestionWithoutToolsOrState()
+    {
+        var hint = CopperScreenAiGameHint.Create([0x00FF0000, 0x0000FF00], 2, 1, "  What should I try?  ")!;
+        using var expected = new MemoryStream();
+        CopperScreenPng.Encode(expected, [0x00FF0000, 0x0000FF00], 2, 1);
+        using var handler = new StubHandler((request, body) =>
+        {
+            Assert.Equal(CopperScreenAiStartup.Endpoint, request.RequestUri);
+            Assert.Equal(FakeKey, request.Headers.Authorization?.Parameter);
+            Assert.DoesNotContain(FakeKey, body);
+            using var json = JsonDocument.Parse(body);
+            var root = json.RootElement;
+            Assert.False(root.GetProperty("store").GetBoolean());
+            Assert.False(root.TryGetProperty("tools", out _));
+            var message = Assert.Single(root.GetProperty("input").EnumerateArray());
+            Assert.Equal("user", message.GetProperty("role").GetString());
+            var parts = message.GetProperty("content").EnumerateArray().ToArray();
+            Assert.Equal(2, parts.Length);
+            Assert.Equal("input_text", parts[0].GetProperty("type").GetString());
+            Assert.Equal("What should I try?", parts[0].GetProperty("text").GetString());
+            Assert.Equal("input_image", parts[1].GetProperty("type").GetString());
+            Assert.Equal("data:image/png;base64," + Convert.ToBase64String(expected.ToArray()),
+                parts[1].GetProperty("image_url").GetString());
+            Assert.Equal("game_hint", root.GetProperty("text").GetProperty("format").GetProperty("name").GetString());
+            var detail = JsonSerializer.Serialize(new { observation = "Two colors.", hint = "Look for a match." });
+            return JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(new
+            {
+                status = "completed",
+                output = new[] { new { type = "message", content = new[] { new { type = "output_text", text = detail } } } }
+            }));
+        });
+        using var client = new HttpClient(handler);
+        var answer = await new CopperScreenAiStartup(client).AskGameHintAsync(FakeKey, hint, CancellationToken.None);
+        Assert.Equal("Look for a match.", answer.Hint);
+        Assert.Equal(1, handler.Count);
+    }
+
+    [Fact]
+    public void GameHintRejectsOversizedOrInvalidInputsButAllowsNoQuestion()
+    {
+        Assert.Null(CopperScreenAiGameHint.Create([0], 1, 1, FakeKey));
+        Assert.Null(CopperScreenAiGameHint.Create([0], 1, 1, new string('x', 401)));
+        Assert.Null(CopperScreenAiGameHint.Create([0], 2, 1, ""));
+        Assert.Null(CopperScreenAiGameHint.Create([0], 4096, 1, ""));
+        Assert.Equal("", CopperScreenAiGameHint.Create([0], 1, 1, "   ")!.Question);
+    }
+
     private static HttpResponseMessage JsonResponse(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 

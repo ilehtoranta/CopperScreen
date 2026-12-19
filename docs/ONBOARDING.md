@@ -239,6 +239,17 @@ then choose **Preview question**. Only **Analyze with AI** sends that question
 and built-in guide notes to OpenAI. It does not include your current machine
 configuration. Avoid adding secrets or private paths to your question.
 
+### Optional game hints
+
+While a game is running, open **Help > Ask for a hint**. Optionally type the
+game name or a short question, then choose **Preview game picture**. CopperScreen
+captures one guest frame in memory, not your desktop or the CopperScreen UI.
+Review the picture and question. Only **Analyze with AI** sends them to OpenAI
+using your key and can incur API charges. The feature does not send game files,
+save states, or audio, and does not play or change the game for you. The reply
+aims to offer one spoiler-free next step, or asks for more context when one
+picture is not enough.
+
 ### Offline bug reports
 
 Choose **More > Report a bug**, then select a symptom and review the draft.

@@ -17,6 +17,7 @@ internal sealed partial class MainWindow
         var body = new StackPanel { Spacing = 12, Margin = new Thickness(18) };
         dialog.Content = new ScrollViewer { Content = body };
 
+        body.Children.Add(CreateGameHintHelp(dialog));
         var startup = CreateSettingsGroupForm();
         var symptom = new ComboBox { ItemsSource = DiagnosticSymptoms.Select(s => s.Label).ToArray(), SelectedIndex = 0 };
         startup.Children.Add(CreateSettingsRow("Observed symptom", symptom));

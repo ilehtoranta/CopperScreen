@@ -160,6 +160,7 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             Click(Named<Button>(app, "Help"));
             var help = Assert.Single(app.OwnedWindows);
             Assert.Equal("CopperScreen Help", help.Title);
+            Assert.False(Command(help, "Preview game picture").IsEnabled);
             Assert.Contains(help.GetLogicalDescendants().OfType<Expander>(), c => Equals(c.Header, "Quick help (offline)"));
             var question = Named<TextBox>(help, "Question about CopperScreen");
             var previewQuestion = Command(help, "Preview question");
@@ -215,6 +216,50 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             Assert.Contains("Press F10.", Named<TextBox>(dialog, "CopperScreen usage answer").Text);
             Click(Command(dialog, "Close"));
             await opened;
+            return true;
+        }
+        finally
+        {
+            foreach (var dialog in owner.OwnedWindows.ToArray()) dialog.Close();
+            owner.Close();
+        }
+    }, CancellationToken.None);
+
+    [Fact]
+    public Task GameHintRequiresConfirmationAndUsesTheReviewedPicture() => ui.Session.Dispatch(async () =>
+    {
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var hint = CopperScreenAiGameHint.Create([0xFF00, 0xFF0000], 2, 1, "What should I try?")!;
+            var sent = 0;
+            Task<CopperScreenAiGameHintAnswer> Ask(CopperScreenAiGameHint actual, CancellationToken token)
+            {
+                Assert.Same(hint, actual);
+                Assert.False(token.IsCancellationRequested);
+                sent++;
+                return Task.FromResult(new CopperScreenAiGameHintAnswer("Two colors.", "Look for a match."));
+            }
+            var preview = MainWindow.OpenGameHintAsync(owner, hint, Ask);
+            var dialog = Assert.Single(owner.OwnedWindows);
+            Assert.NotNull(Named<Image>(dialog, "Game picture to send to OpenAI").Source);
+            Assert.Equal(hint.Question, Named<TextBox>(dialog, "Game question to send to OpenAI").Text);
+            Assert.Equal(0, sent);
+            Click(Command(dialog, "Close"));
+            await preview;
+            Assert.Equal(0, sent);
+
+            preview = MainWindow.OpenGameHintAsync(owner, hint, Ask);
+            dialog = Assert.Single(owner.OwnedWindows);
+            var button = Command(dialog, "Analyze with AI");
+            Assert.Equal(ToolTip.GetTip(button), AutomationProperties.GetHelpText(button));
+            Click(button);
+            Assert.Equal(1, sent);
+            Assert.False(button.IsEnabled);
+            Assert.Contains("Hint: Look for a match.", Named<TextBox>(dialog, "Game hint result").Text);
+            Click(Command(dialog, "Close"));
+            await preview;
             return true;
         }
         finally

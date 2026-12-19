@@ -28,7 +28,7 @@ internal sealed partial class CopperScreenUsageQuestion
         opens the debugger. Continue resumes. The user can select disassembly or Copper trace text
         for optional AI explanation; only their confirmed preview is sent.
         docs/ONBOARDING.md — Optional AI startup analysis: Help offers a startup report or general
-        usage question. A confirmed AI request uses the user's own OpenAI API key configured in
+        usage question, or a hint from a reviewed game picture. A confirmed AI request uses the user's own OpenAI API key configured in
         Settings > AI. Ordinary emulation and More > Report a bug do not use AI or require a key.
         """;
 

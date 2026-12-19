@@ -186,6 +186,37 @@ public sealed partial class LaunchWorkflowTests
             Task Execute(string command) => (Task)typeof(MainWindow).GetMethod("RunDebuggerCommandAsync", GameInstance)!
                 .Invoke(window, [command])!;
             await Execute("");
+            // Compare the Help preview with the native capture of the same paused guest field.
+            var expectedPath = Path.Combine(_root, "hint-control.png");
+            Assert.True((await runtime.SaveScreenshotAsync(expectedPath)).Success);
+            using (var expected = new Avalonia.Media.Imaging.Bitmap(expectedPath))
+            {
+                Click(Named<Button>(window, "Help"));
+                var help = window.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
+                try
+                {
+                    Named<TextBox>(help, "Optional game question").Text = "What is on screen?";
+                    var review = help.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, "Preview game picture"));
+                    Assert.True(review.IsEnabled);
+                    Click(review);
+                    await Until(() => help.OwnedWindows.Any(d => d.Title == "Review game hint"));
+                    var preview = help.OwnedWindows.Single(w => w.Title == "Review game hint");
+                    var picture = Assert.IsType<Avalonia.Media.Imaging.Bitmap>(Named<Image>(preview, "Game picture to send to OpenAI").Source);
+                    using var actualPng = new MemoryStream();
+                    using var expectedPng = new MemoryStream();
+                    picture.Save(actualPng);
+                    expected.Save(expectedPng);
+                    Assert.Equal(expectedPng.ToArray(), actualPng.ToArray());
+                    Assert.Equal("What is on screen?", Named<TextBox>(preview, "Game question to send to OpenAI").Text);
+                    Assert.False(Named<TextBox>(preview, "Game hint result").IsVisible);
+                }
+                finally
+                {
+                    foreach (var child in help.OwnedWindows.ToArray()) child.Close();
+                    help.Close();
+                }
+            }
+
             var picker = Named<ComboBox>(window, "Debugger view");
             var list = Named<ListBox>(window, "Disassembly");
             list.Selection!.Clear();
