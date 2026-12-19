@@ -214,3 +214,20 @@ offline walkthrough of the final signed package by a clean-account tester using
 only in-app guidance, including real file pickers, Shell/Demo, keyboard-only
 navigation and supported DPI/window sizes. Headless controls do not establish
 Windows picker/accessibility behavior or that manual installed walkthrough.
+
+## Optional AI startup analysis
+
+Open **Settings > AI**, paste your own OpenAI API key, and select **Use API
+key**. By default it lasts for this application session. Windows can
+optionally remember it in Credential Manager. Linux and macOS keep it only
+for the session. **Forget key** clears the session and, on Windows, removes
+the saved credential if present. Keys are not included in profile exports.
+
+Choose an observed symptom and select **Analyze startup problem**. The report
+is previewed locally. Only **Send report to OpenAI** submits it. The report
+contains the app version, a selected symptom, the machine configuration and
+media presence, not media contents, ROMs, screenshots, save states, raw logs,
+filenames or local paths. The current tool covers Amiga computer profiles, not
+CD32 sessions. The response is a suggestion, not a verified cause or a
+settings change. API charges belong to the key owner's OpenAI project.
+Normal CopperScreen use does not require the feature, an account, or a network.

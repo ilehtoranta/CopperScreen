@@ -42,7 +42,8 @@ internal sealed partial class MainWindow : Window
 		"Storage",
 		"Display",
 		"Audio",
-		"Input"
+		"Input",
+		"AI"
 	];
 	private readonly Button?[] _driveSaveAdfButtons = new Button?[4];
 	private readonly Button?[] _driveEjectButtons = new Button?[4];
@@ -1706,7 +1707,8 @@ internal sealed partial class MainWindow : Window
 			CreateStorageSettingsPage(),
 			CreateDisplaySettingsPage(),
 			CreateAudioSettingsPage(),
-			CreateInputSettingsPage()
+			CreateInputSettingsPage(),
+			CreateAiSettingsPage()
 		];
 		_settingsPageIndex = Math.Clamp(_settingsPageIndex, 0, _settingsPages.Length - 1);
 
@@ -1894,6 +1896,7 @@ internal sealed partial class MainWindow : Window
 		AddNavigationButton(4, SettingsPageTitles[4]);
 		AddNavigationButton(5, SettingsPageTitles[5]);
 		AddNavigationButton(6, SettingsPageTitles[6]);
+		AddNavigationButton(7, SettingsPageTitles[7]);
 		_settingsNavigationButtons = buttons.OrderBy(button => (int)button.Tag!).ToArray();
 
 		return new Border

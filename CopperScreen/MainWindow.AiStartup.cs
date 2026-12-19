@@ -1,0 +1,176 @@
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+
+namespace CopperScreen;
+
+internal sealed partial class MainWindow
+{
+    private static readonly (CopperScreenBootSymptom Symptom, string Label)[] AiBootSymptoms =
+    [
+        (CopperScreenBootSymptom.NoBoot, "Amiga or game does not start"),
+        (CopperScreenBootSymptom.BlankScreen, "Black or blank screen"),
+        (CopperScreenBootSymptom.InsertDisk, "Insert disk screen"),
+        (CopperScreenBootSymptom.CorruptGraphics, "Corrupt graphics"),
+        (CopperScreenBootSymptom.StopsAfterBoot, "Freezes or stops after startup"),
+        (CopperScreenBootSymptom.Other, "Other startup problem")
+    ];
+
+    private static readonly CopperScreenAiKeyVault AiKeyVault = new("CopperScreen/OpenAI/ApiKey");
+    private static readonly Lazy<HttpClient> AiHttp = new(CopperScreenAiStartup.CreateClient);
+    private string? _sessionAiKey;
+    private TextBox _aiKeyBox = null!;
+
+    private Control CreateAiSettingsPage()
+    {
+        var layout = CreateSettingsPageLayout();
+        var keyForm = CreateSettingsGroupForm();
+        _aiKeyBox = new TextBox { PasswordChar = '●', IsUndoEnabled = false, MaxLength = 512, PlaceholderText = "Paste your own OpenAI API key" };
+        AutomationProperties.SetName(_aiKeyBox, "OpenAI API key");
+        _aiKeyBox.DetachedFromVisualTree += (_, _) => _aiKeyBox.Clear();
+        keyForm.Children.Add(CreateSettingsRow("OpenAI API key", _aiKeyBox));
+        var remember = new CheckBox { Content = "Remember in Windows Credential Manager", IsVisible = CopperScreenAiKeyVault.IsAvailable };
+        keyForm.Children.Add(remember);
+        var status = SettingsNote("Enter a key for this session, or use one you previously remembered.");
+        keyForm.Children.Add(SettingsNote(CopperScreenAiKeyVault.IsAvailable
+            ? "Saving a key does not test it or send anything. Only a confirmed analysis uses the OpenAI API."
+            : "On this platform the key is kept for this session only. Nothing is written to app settings."));
+        var keyButtons = new WrapPanel();
+        keyButtons.Children.Add(CreatePanelButton("Use API key", () =>
+        {
+            var key = (_aiKeyBox.Text ?? "").Trim();
+            if (!CopperScreenAiStartup.IsValidKey(key))
+            {
+                status.Text = "Paste a valid OpenAI API key.";
+                return;
+            }
+
+            try
+            {
+                if (CopperScreenAiKeyVault.IsAvailable)
+                {
+                    if (remember.IsChecked == true) AiKeyVault.Save(key);
+                    else AiKeyVault.Forget();
+                }
+                _sessionAiKey = key;
+                status.Text = remember.IsChecked == true ? "Key saved in Windows Credential Manager." : "Key set for this session only.";
+            }
+            catch (Win32Exception)
+            {
+                status.Text = "Windows could not update Credential Manager. The existing key was not changed.";
+            }
+            finally { _aiKeyBox.Clear(); }
+        }));
+        keyButtons.Children.Add(CreatePanelButton("Forget key", () =>
+        {
+            _aiKeyBox.Clear();
+            _sessionAiKey = null;
+            try
+            {
+                if (CopperScreenAiKeyVault.IsAvailable) AiKeyVault.Forget();
+                status.Text = "Key removed.";
+            }
+            catch (Win32Exception) { status.Text = "Windows could not remove the saved key. Remove it in Credential Manager."; }
+        }));
+        keyForm.Children.Add(keyButtons);
+        keyForm.Children.Add(status);
+        layout.Children.Add(CreateSettingsGroup("OpenAI API key", keyForm));
+
+        var analysisForm = CreateSettingsGroupForm();
+        analysisForm.Children.Add(SettingsNote("Review a small startup report before sending it directly to OpenAI. Usage is billed to your API project. No ROM, disk image, save state, path, or raw log is sent."));
+        var symptom = new ComboBox { ItemsSource = AiBootSymptoms.Select(s => s.Label).ToArray(), SelectedIndex = 0 };
+        analysisForm.Children.Add(CreateSettingsRow("Observed symptom", symptom));
+        var review = new Button { Content = "Analyze startup problem" };
+        review.Click += async (_, _) =>
+        {
+            if (_runtime?.IsCd32 == true)
+            {
+                status.Text = "Startup analysis currently covers Amiga computer profiles, not CD32.";
+                return;
+            }
+            if (symptom.SelectedIndex < 0 || TopLevel.GetTopLevel(review) is not Window owner) return;
+            string? key;
+            try { key = _sessionAiKey ?? (CopperScreenAiKeyVault.IsAvailable ? AiKeyVault.Read() : null); }
+            catch (Win32Exception)
+            {
+                status.Text = "The saved key could not be read. Enter a key for this session or check Credential Manager.";
+                return;
+            }
+            if (key == null)
+            {
+                status.Text = "Set an OpenAI API key first.";
+                _aiKeyBox.Focus();
+                return;
+            }
+            _aiKeyBox.Clear();
+            var active = _runtime;
+            var report = CopperScreenAiReport.Capture(active == null ? _settingsDraft : _committedSettings,
+                active?.CurrentState, cd32: false, _settingsStartupError != null, AiBootSymptoms[symptom.SelectedIndex].Symptom);
+            await OpenStartupAnalysisAsync(owner, report, (payload, token) =>
+                new CopperScreenAiStartup(AiHttp.Value).AnalyzeAsync(key, payload, token));
+        };
+        analysisForm.Children.Add(review);
+        layout.Children.Add(CreateSettingsGroup("Startup analysis", analysisForm));
+        return CreateScrollableSettingsPage(layout);
+    }
+
+    internal static Task OpenStartupAnalysisAsync(Window owner, CopperScreenAiReport report,
+        Func<CopperScreenAiReport, CancellationToken, Task<CopperScreenAiDiagnosis>> analyze)
+    {
+        var dialog = new Window
+        {
+            Title = "Review startup report",
+            Width = 660, Height = 670, MinWidth = 390, MinHeight = 350,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        var body = new StackPanel { Spacing = 10, Margin = new Thickness(18) };
+        body.Children.Add(SettingsNote("Only the report below is sent as diagnostic data to OpenAI, with your API key used for authorization. CopperScreen will not change settings."));
+        var preview = new TextBox
+        {
+            Text = report.Preview(), IsReadOnly = true, AcceptsReturn = true, MaxHeight = 320,
+            TextWrapping = TextWrapping.Wrap, FontFamily = FontFamily.Parse("monospace")
+        };
+        AutomationProperties.SetName(preview, "Report to send to OpenAI");
+        body.Children.Add(preview);
+        var result = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        AutomationProperties.SetName(result, "Startup analysis result");
+        body.Children.Add(result);
+        var buttons = new WrapPanel();
+        var send = new Button { Content = "Send report to OpenAI" };
+        var close = new Button { Content = "Close" };
+        buttons.Children.Add(send);
+        buttons.Children.Add(close);
+        body.Children.Add(buttons);
+        dialog.Content = new ScrollViewer { Content = body };
+        close.Click += (_, _) => dialog.Close();
+
+        CancellationTokenSource? activeRequest = null;
+        dialog.Closed += (_, _) => activeRequest?.Cancel();
+        send.Click += async (_, _) =>
+        {
+            if (activeRequest != null) return;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            activeRequest = timeout;
+            send.IsEnabled = false;
+            result.IsVisible = true;
+            result.Text = "Waiting for OpenAI…";
+            try
+            {
+                var response = await analyze(report, timeout.Token);
+                result.Text = $"AI suggestion, not a verified diagnosis\n\nObservation: {response.Observation}\n\nNext test: {response.NextTest}";
+            }
+            catch (CopperScreenAiException ex) { result.Text = ex.Message; send.IsEnabled = true; }
+            catch (OperationCanceledException) { if (dialog.IsVisible) { result.Text = "The request timed out."; send.IsEnabled = true; } }
+            catch (Exception ex) when (ex is HttpRequestException or IOException)
+            {
+                result.Text = "Could not reach OpenAI. Check your connection and try again.";
+                send.IsEnabled = true;
+            }
+            finally { activeRequest = null; }
+        };
+        return dialog.ShowDialog(owner);
+    }
+}

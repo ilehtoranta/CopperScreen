@@ -659,6 +659,7 @@ internal sealed partial class MainWindow
     private void CloseSettingsAfterApply()
     {
         _settingsVisible = false;
+        _aiKeyBox?.Clear();
         _settingsWindow.Hide();
         _settingsStartupError = null;
         RefreshCopperBenchUi();

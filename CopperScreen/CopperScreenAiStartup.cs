@@ -1,0 +1,146 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Text.Json;
+
+namespace CopperScreen;
+
+internal enum CopperScreenBootSymptom { NoBoot, BlankScreen, InsertDisk, CorruptGraphics, StopsAfterBoot, Other }
+
+internal sealed record CopperScreenAiReport(
+    string Version, CopperScreenBootSymptom Symptom, bool Running, bool Cd32,
+    DmaChipModel Agnus, DisplayChipModel Denise, VideoStandard Video, M68kBackendKind Cpu,
+    CopperScreenKickstartSource BootMethod, KickstartVersion SelectedRom,
+    int ChipRamKiB, int SlowRamKiB, int FastRamKiB, int ConnectedFloppies, int FloppyMedia,
+    bool Df0HasMedia, int HardDisks, int SharedFolders, bool LaunchError)
+{
+    internal static CopperScreenAiReport Capture(CopperScreenSettingsDraft draft,
+        CopperScreenState? state, bool cd32, bool launchError, CopperScreenBootSymptom symptom)
+    {
+        var drives = state?.Drives;
+        var count = Math.Clamp(draft.FloppyDriveCount, 0, draft.DriveDiskPaths.Length);
+        return new(typeof(CopperScreenAiReport).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
+                .InformationalVersion.Split('+')[0], symptom, state.HasValue, cd32,
+            draft.Chipset.DmaChip, draft.Chipset.DisplayChip, draft.Chipset.VideoStandard, draft.CpuBackend,
+            draft.KickstartSource, draft.RomVersion, draft.ChipRamKb, draft.PseudoFastRamKb, draft.RealFastRamKb,
+            drives?.Count(d => d.Connected) ?? count,
+            drives?.Count(d => d.Connected && d.HasDisk) ?? draft.DriveDiskPaths.Take(count).Count(p => !string.IsNullOrWhiteSpace(p)),
+            drives?.Any(d => d.Index == 0 && d.Connected && d.HasDisk) ??
+                (count > 0 && !string.IsNullOrWhiteSpace(draft.DriveDiskPaths[0])),
+            draft.HardDrives.Count, draft.HostDirectories.Count, launchError);
+    }
+
+    internal string Preview() => JsonSerializer.Serialize(this, JsonOptions);
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+    };
+}
+
+internal sealed record CopperScreenAiDiagnosis(string Observation, string NextTest);
+
+internal sealed class CopperScreenAiStartup(HttpClient http)
+{
+    internal const string Model = "gpt-5.4-mini";
+    internal static readonly Uri Endpoint = new("https://api.openai.com/v1/responses");
+    private const int MaxResponseBytes = 64 * 1024;
+    private const string Instructions =
+        "You help diagnose startup issues in the CopperScreen Amiga emulator. Use only the diagnostic facts in this report " +
+        "as observations; explicitly separate hypotheses. A selected ROM is not proof of actual firmware. " +
+        "Give one safe reversible test, do not claim compatibility has been verified, and say if evidence is insufficient. " +
+        "Do not tell the user to upload files, buy anything, run commands, or search for ROMs. Do not invent sources. " +
+        "Use concise plain English.";
+
+    internal static bool IsValidKey(string key) =>
+        key is { Length: >= 12 and <= 512 } && key.StartsWith("sk-", StringComparison.Ordinal) &&
+        key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
+    internal async Task<CopperScreenAiDiagnosis> AnalyzeAsync(
+        string key, CopperScreenAiReport report, CancellationToken cancellationToken)
+    {
+        if (!IsValidKey(key))
+            throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
+        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        request.Content = JsonContent.Create(new
+        {
+            model = Model,
+            instructions = Instructions,
+            input = report.Preview(),
+            store = false,
+            max_output_tokens = 500,
+            reasoning = new { effort = "none" },
+            text = new
+            {
+                format = new
+                {
+                    type = "json_schema", name = "startup_diagnosis", strict = true,
+                    schema = new
+                    {
+                        type = "object",
+                        properties = new { observation = new { type = "string" }, next_test = new { type = "string" } },
+                        required = new[] { "observation", "next_test" },
+                        additionalProperties = false
+                    }
+                }
+            }
+        });
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+            throw new CopperScreenAiException(response.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized => "OpenAI did not accept the API key. Replace it in AI settings.",
+                HttpStatusCode.Forbidden or HttpStatusCode.NotFound => "The OpenAI project does not have access to the selected model.",
+                HttpStatusCode.TooManyRequests => "OpenAI rejected the request due to a rate or quota limit. Check your API project.",
+                _ => "OpenAI could not complete the request. Try again later."
+            });
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        var buffer = new byte[MaxResponseBytes + 1];
+        var size = await stream.ReadAtLeastAsync(buffer.AsMemory(), buffer.Length, false, cancellationToken)
+            .ConfigureAwait(false);
+        if (size > MaxResponseBytes) throw Unusable();
+        try
+        {
+            using var document = JsonDocument.Parse(buffer.AsMemory(0, size));
+            var root = document.RootElement;
+            if (root.GetProperty("status").GetString() != "completed") throw Unusable();
+            foreach (var item in root.GetProperty("output").EnumerateArray())
+            {
+                if (item.GetProperty("type").GetString() != "message") continue;
+                foreach (var block in item.GetProperty("content").EnumerateArray())
+                {
+                    if (block.GetProperty("type").GetString() != "output_text") continue;
+                    using var data = JsonDocument.Parse(block.GetProperty("text").GetString() ?? "");
+                    return new(ReadField(data.RootElement, "observation"), ReadField(data.RootElement, "next_test"));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            throw Unusable();
+        }
+        throw Unusable();
+
+        string ReadField(JsonElement element, string name)
+        {
+            var value = element.GetProperty(name).GetString()?.Trim();
+            if (string.IsNullOrEmpty(value) || value.Length > 1200) throw Unusable();
+            return value.Replace(key, "[redacted]", StringComparison.Ordinal);
+        }
+    }
+
+    internal static HttpClient CreateClient() => new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false
+    });
+
+    private static CopperScreenAiException Unusable() => new("OpenAI did not return a usable diagnosis. No settings were changed.");
+}
+
+internal sealed class CopperScreenAiException(string message) : Exception(message);
