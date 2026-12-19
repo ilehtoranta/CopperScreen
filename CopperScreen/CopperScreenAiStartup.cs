@@ -94,7 +94,7 @@ internal sealed record CopperScreenAiReport(
 
 internal sealed record CopperScreenAiDiagnosis(string Observation, string NextTest);
 
-internal sealed partial class CopperScreenAiStartup(HttpClient http)
+internal sealed partial class CopperScreenAiStartup(HttpClient http, CopperScreenAiModels? models = null)
 {
     internal const string Model = "gpt-5.4-mini";
     internal static readonly Uri Endpoint = new("https://api.openai.com/v1/responses");
@@ -130,7 +130,7 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http)
         string key, CopperScreenAiDebuggerExcerpt excerpt, CancellationToken cancellationToken)
     {
         var (observation, interpretation) = await RequestAsync(key, excerpt.Preview(), DebuggerInstructions,
-            "debugger_explanation", "interpretation", cancellationToken).ConfigureAwait(false) ?? throw Unusable();
+            "debugger_explanation", "interpretation", cancellationToken, model: models?.Debugger).ConfigureAwait(false) ?? throw Unusable();
         return new(observation, interpretation);
     }
 
@@ -147,7 +147,7 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http)
             "A difference between pauses does not establish cause or show what happened in between. " +
             "Do not give patch code, exploit advice, or executable debugger commands. Do not invent memory, device states, or missing values. Use concise English.";
         var (observation, interpretation) = await RequestAsync(key, request.Preview, instructions,
-            request.Compare ? "debugger_stop_comparison" : "debugger_stop", "interpretation", cancellationToken)
+            request.Compare ? "debugger_stop_comparison" : "debugger_stop", "interpretation", cancellationToken, model: models?.Debugger)
             .ConfigureAwait(false) ?? throw Unusable();
         return new(observation, interpretation);
     }
@@ -191,13 +191,13 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http)
             }
         };
         var answer = await RequestAsync(key, input, instructions,
-            "game_hint", "hint", cancellationToken, allowDecline: true).ConfigureAwait(false);
+            "game_hint", "hint", cancellationToken, allowDecline: true, model: models?.GameHint).ConfigureAwait(false);
         return answer is { } result ? new(result.Observation, result.Detail) : new("", "", Declined: true);
     }
 
     private async Task<(string Observation, string Detail)?> RequestAsync(string key, object input,
         string instructions, string schemaName, string detailField, CancellationToken cancellationToken,
-        bool allowDecline = false)
+        bool allowDecline = false, CopperScreenAiModel? model = null)
     {
         if (!IsValidKey(key))
             throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
@@ -211,7 +211,7 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http)
 
         using var body = JsonContent.Create(new
         {
-            model = Model,
+            model = model?.Id ?? Model,
             instructions,
             input,
             store = false,
@@ -232,11 +232,12 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http)
                 }
             }
         });
-        using var document = await SendAsync(key, body, cancellationToken).ConfigureAwait(false);
+        using var document = await SendAsync(key, body, cancellationToken, model).ConfigureAwait(false);
         return ParseStructuredAnswer(document.RootElement, key, detailField, allowDecline);
     }
 
-    private async Task<JsonDocument> SendAsync(string key, JsonContent body, CancellationToken cancellationToken)
+    private async Task<JsonDocument> SendAsync(string key, JsonContent body, CancellationToken cancellationToken,
+        CopperScreenAiModel? model = null)
     {
         if (!IsValidKey(key))
             throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
@@ -249,7 +250,9 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http)
             throw new CopperScreenAiException(response.StatusCode switch
             {
                 HttpStatusCode.Unauthorized => "OpenAI did not accept the API key. Replace it in AI settings.",
-                HttpStatusCode.Forbidden or HttpStatusCode.NotFound => "The OpenAI project does not have access to the selected model.",
+                HttpStatusCode.Forbidden or HttpStatusCode.NotFound =>
+                    $"Your OpenAI project could not use {(model ?? CopperScreenAiModels.Default).Name}. Check project access." +
+                    (model is null ? "" : " You can change the model in Settings > AI > Advanced model settings. No other model was tried."),
                 HttpStatusCode.TooManyRequests => "OpenAI rejected the request due to a rate or quota limit. Check your API project.",
                 _ => "OpenAI could not complete the request. Try again later."
             });

@@ -78,9 +78,43 @@ internal sealed partial class MainWindow
         keyForm.Children.Add(keyButtons);
         keyForm.Children.Add(status);
         layout.Children.Add(CreateSettingsGroup("OpenAI API key", keyForm));
+        layout.Children.Add(CreateAiModelSettings());
 
         layout.Children.Add(SettingsNote("Open Help on the main screen for game hints, startup analysis, and usage questions."));
         return CreateScrollableSettingsPage(layout);
+    }
+
+    private Control CreateAiModelSettings()
+    {
+        var form = CreateSettingsGroupForm();
+        var current = _recentSession.AiModels;
+        ComboBox AddChoice(string label, IReadOnlyList<CopperScreenAiModel> options, CopperScreenAiModel selected)
+        {
+            var choice = new ComboBox { ItemsSource = options, SelectedItem = selected };
+            AutomationProperties.SetName(choice, label);
+            form.Children.Add(CreateSettingsRow(label, choice));
+            return choice;
+        }
+
+        var gameHint = AddChoice("Game hint model", CopperScreenAiModels.GameHintOptions, current.GameHint);
+        var debugger = AddChoice("Debugger model", CopperScreenAiModels.DebuggerOptions, current.Debugger);
+        form.Children.Add(SettingsNote("Startup analysis, usage questions and game guide search use GPT-5.4 mini. Game guide search may incur a separate search charge."));
+        form.Children.Add(SettingsNote("Selections apply to future previews. Saving does not contact OpenAI or test model access."));
+        var status = SettingsNote("");
+        AutomationProperties.SetName(status, "Model settings status");
+        form.Children.Add(CreatePanelButton("Save model choices", () =>
+        {
+            if (gameHint.SelectedItem is not CopperScreenAiModel hint || debugger.SelectedItem is not CopperScreenAiModel debug) return;
+            status.Text = _recentSession.RememberAiModels(new(hint.Id, debug.Id))
+                ? "Model choices saved." : "Could not save model choices. The previous choices are still in use.";
+        }));
+        form.Children.Add(status);
+        return new Expander
+        {
+            Header = "Advanced model settings",
+            Content = form,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
     }
 
     private string? ReadAiKey(out string message)
@@ -112,7 +146,7 @@ internal sealed partial class MainWindow
     private static Task OpenAiPreviewAsync(Window owner, string title, string notice, string input, string resultName,
         Func<CancellationToken, Task<string>> analyze, Control? imagePreview = null,
         string? confirmationNotice = null, string confirmationLabel = "Analyze with AI",
-        string? previewName = null, Control? resultContent = null)
+        string? previewName = null, Control? resultContent = null, CopperScreenAiModel? model = null)
     {
         var dialog = new Window
         {
@@ -122,6 +156,9 @@ internal sealed partial class MainWindow
         };
         var body = new StackPanel { Spacing = 10, Margin = new Thickness(18) };
         body.Children.Add(SettingsNote(notice));
+        var modelNote = SettingsNote($"Model: {(model ?? CopperScreenAiModels.Default).Name}. API charges may apply.");
+        AutomationProperties.SetName(modelNote, "AI model for this request");
+        body.Children.Add(modelNote);
         if (imagePreview != null) body.Children.Add(imagePreview);
         var preview = new TextBox
         {

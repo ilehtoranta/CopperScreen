@@ -223,6 +223,15 @@ optionally remember it in Credential Manager. Linux and macOS keep it only
 for the session. **Forget key** clears the session and, on Windows, removes
 the saved credential if present. Keys are not included in profile exports.
 
+GPT-5.4 mini is the default for all AI requests. To change only the game hint
+or debugger model, open **Settings > AI > Advanced model settings** and select
+**Save model choices**. The game-hint alternative uses lower token rates and
+the debugger alternative uses higher token rates. The selection is saved
+locally, separate from the key, without an API call. Each request preview
+shows its model before you send. If the project cannot use that model,
+CopperScreen reports the failure and does not retry with another model.
+Startup analysis, usage questions and web guide search stay on GPT-5.4 mini.
+
 On the main screen, open **Help**, choose an observed symptom and select
 **Analyze startup problem**. The report
 is previewed locally. Only **Analyze with AI** submits it to OpenAI. The report

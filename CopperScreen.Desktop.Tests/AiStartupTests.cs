@@ -65,15 +65,48 @@ public sealed class AiStartupTests
             Assert.DoesNotContain(FakeKey, body);
             using var json = JsonDocument.Parse(body);
             Assert.Equal(report.Preview(), json.RootElement.GetProperty("input").GetString());
+            Assert.Equal(CopperScreenAiStartup.Model, json.RootElement.GetProperty("model").GetString());
             Assert.False(json.RootElement.GetProperty("store").GetBoolean());
             Assert.False(json.RootElement.TryGetProperty("tools", out _));
             return JsonResponse(HttpStatusCode.OK, reply);
         });
         using var client = new HttpClient(handler);
-        var diagnosis = await new CopperScreenAiStartup(client).AnalyzeAsync(FakeKey, report, CancellationToken.None);
+        var diagnosis = await new CopperScreenAiStartup(client, new("gpt-6-luna", "gpt-5.4")).AnalyzeAsync(FakeKey, report, CancellationToken.None);
         Assert.Equal("DF0 is empty.", diagnosis.Observation);
         Assert.Equal("Insert a bootable floppy.", diagnosis.NextTest);
         Assert.Equal(1, handler.Count);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task MissingModelAccessNamesTheModelWithoutRetrying(HttpStatusCode status)
+    {
+        using var handler = new StubHandler((_, payload) =>
+        {
+            using var json = JsonDocument.Parse(payload);
+            Assert.Equal("gpt-6-luna", json.RootElement.GetProperty("model").GetString());
+            return JsonResponse(status, FakeKey);
+        });
+        using var client = new HttpClient(handler);
+        var service = new CopperScreenAiStartup(client, new(GameHintId: "gpt-6-luna"));
+        var hint = CopperScreenAiGameHint.Create([0xFFFFFF], 1, 1, "")!;
+        var error = await Assert.ThrowsAsync<CopperScreenAiException>(() => service.AskGameHintAsync(FakeKey, hint, default));
+        Assert.Contains("GPT-6 Luna", error.Message);
+        Assert.Contains("No other model was tried.", error.Message);
+        Assert.DoesNotContain(FakeKey, error.Message);
+        Assert.Equal(1, handler.Count);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("gpt-5.4", "gpt-6-luna")]
+    [InlineData("unknown", "unknown")]
+    public void MissingUnknownAndWrongPurposeModelIdsUseTheDefault(string? hint, string? debugger)
+    {
+        var models = new CopperScreenAiModels(hint, debugger);
+        Assert.Same(CopperScreenAiModels.Default, models.GameHint);
+        Assert.Same(CopperScreenAiModels.Default, models.Debugger);
     }
 
     [Fact]
@@ -225,6 +258,8 @@ public sealed class AiStartupTests
             Assert.Equal("data:image/png;base64," + Convert.ToBase64String(expected.ToArray()),
                 parts[1].GetProperty("image_url").GetString());
             Assert.Equal("game_hint", root.GetProperty("text").GetProperty("format").GetProperty("name").GetString());
+            Assert.Equal("gpt-6-luna", root.GetProperty("model").GetString());
+            Assert.False(root.TryGetProperty("tools", out _));
             var detail = JsonSerializer.Serialize(new { disposition = "answer", observation = "Two colors.", hint = "Look for a match." });
             return JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(new
             {
@@ -233,7 +268,7 @@ public sealed class AiStartupTests
             }));
         });
         using var client = new HttpClient(handler);
-        var answer = await new CopperScreenAiStartup(client).AskGameHintAsync(FakeKey, hint, CancellationToken.None);
+        var answer = await new CopperScreenAiStartup(client, new("gpt-6-luna", "gpt-5.4")).AskGameHintAsync(FakeKey, hint, CancellationToken.None);
         Assert.Equal("Look for a match.", answer.Hint);
         Assert.Equal(1, handler.Count);
     }

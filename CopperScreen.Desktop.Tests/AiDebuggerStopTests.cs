@@ -56,7 +56,7 @@ public sealed class AiDebuggerStopTests
             ? CopperScreenAiDebuggerStop.Capture(Snapshot(null, 2, 0x100))!.CompareWith(stop)
             : stop.Explain();
         using var client = new HttpClient(new Handler(request, format));
-        var answer = await new CopperScreenAiStartup(client)
+        var answer = await new CopperScreenAiStartup(client, new("gpt-6-luna", "gpt-5.4"))
             .ExplainDebuggerStopAsync("sk-fake-debugger-test", request, CancellationToken.None);
         Assert.Equal("Read the stop reason.", answer.Observation);
         Assert.Equal("Inspect the register history.", answer.Interpretation);
@@ -84,6 +84,7 @@ public sealed class AiDebuggerStopTests
             using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
             var root = json.RootElement;
             Assert.Equal(review.Preview, root.GetProperty("input").GetString());
+            Assert.Equal("gpt-5.4", root.GetProperty("model").GetString());
             Assert.Equal(format, root.GetProperty("text").GetProperty("format").GetProperty("name").GetString());
             Assert.False(root.GetProperty("store").GetBoolean());
             Assert.False(root.TryGetProperty("tools", out _));

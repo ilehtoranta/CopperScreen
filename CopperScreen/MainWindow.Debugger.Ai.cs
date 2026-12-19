@@ -73,15 +73,17 @@ internal sealed partial class MainWindow
         if (compare && (_debugBaseline is not { } baseline || baseline.Runtime != runtime ||
             ReferenceEquals(baseline.Stop, stop))) return;
         var input = compare ? _debugBaseline!.Value.Data.CompareWith(current) : current.Explain();
+        var models = _recentSession.AiModels;
         await OpenDebuggerStopPreviewAsync(this, input, (reviewed, token) =>
         {
             if (ReadAiKey(out var message) is not { } key) throw new CopperScreenAiException(message);
-            return new CopperScreenAiStartup(AiHttp.Value).ExplainDebuggerStopAsync(key, reviewed, token);
-        });
+            return new CopperScreenAiStartup(AiHttp.Value, models).ExplainDebuggerStopAsync(key, reviewed, token);
+        }, models.Debugger);
     }
 
     internal static Task OpenDebuggerStopPreviewAsync(Window owner, CopperScreenAiDebuggerStopRequest request,
-        Func<CopperScreenAiDebuggerStopRequest, CancellationToken, Task<CopperScreenAiDebugExplanation>> explain)
+        Func<CopperScreenAiDebuggerStopRequest, CancellationToken, Task<CopperScreenAiDebugExplanation>> explain,
+        CopperScreenAiModel? model = null)
         => OpenAiPreviewAsync(owner, request.Compare ? "Review debugger stop comparison" : "Review debugger stop",
             request.Compare
                 ? "CopperScreen computed these CPU differences locally. Only the two short excerpts and listed differences are sent to OpenAI if you confirm. No debugger command will run."
@@ -90,7 +92,7 @@ internal sealed partial class MainWindow
             {
                 var result = await explain(request, token);
                 return $"What the debugger shows: {result.Observation}\n\nPossible explanation and next check: {result.Interpretation}";
-            }, previewName: "Debugger stop excerpt to send to OpenAI");
+            }, previewName: "Debugger stop excerpt to send to OpenAI", model: model);
 
     private async Task ExplainDebuggerSelectionAsync()
     {
@@ -109,21 +111,23 @@ internal sealed partial class MainWindow
             return;
         }
 
+        var models = _recentSession.AiModels;
         await OpenDebuggerExplanationAsync(this, excerpt, (selection, token) =>
         {
             if (ReadAiKey(out var message) is not { } key)
                 throw new CopperScreenAiException(message);
-            return new CopperScreenAiStartup(AiHttp.Value).ExplainDebuggerAsync(key, selection, token);
-        });
+            return new CopperScreenAiStartup(AiHttp.Value, models).ExplainDebuggerAsync(key, selection, token);
+        }, models.Debugger);
     }
 
     internal static Task OpenDebuggerExplanationAsync(Window owner, CopperScreenAiDebuggerExcerpt excerpt,
-        Func<CopperScreenAiDebuggerExcerpt, CancellationToken, Task<CopperScreenAiDebugExplanation>> explain)
+        Func<CopperScreenAiDebuggerExcerpt, CancellationToken, Task<CopperScreenAiDebugExplanation>> explain,
+        CopperScreenAiModel? model = null)
         => OpenAiPreviewAsync(owner, "Review debugger selection",
             "Only the selected excerpt below is sent to OpenAI. Review any guest code before sending. No debugger command will run.",
             excerpt.Preview(), "Debugger explanation", async token =>
             {
                 var response = await explain(excerpt, token);
                 return $"AI explanation, not a verified diagnosis\n\nWhat the lines show: {response.Observation}\n\nInterpretation and limits: {response.Interpretation}";
-            });
+            }, model: model);
 }

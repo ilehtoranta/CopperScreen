@@ -43,11 +43,12 @@ internal sealed partial class MainWindow
                     status.Text = "No game picture available. Start or resume a game and try again.";
                     return;
                 }
+                var models = _recentSession.AiModels;
                 await OpenGameHintAsync(owner, hint, (payload, token) =>
                 {
                     if (ReadAiKey(out var message) is not { } key) throw new CopperScreenAiException(message);
-                    return new CopperScreenAiStartup(AiHttp.Value).AskGameHintAsync(key, payload, token);
-                });
+                    return new CopperScreenAiStartup(AiHttp.Value, models).AskGameHintAsync(key, payload, token);
+                }, models.GameHint);
             }
             catch (Exception ex) when (LaunchError(ex))
             {
@@ -62,7 +63,8 @@ internal sealed partial class MainWindow
     }
 
     internal static async Task OpenGameHintAsync(Window owner, CopperScreenAiGameHint hint,
-        Func<CopperScreenAiGameHint, CancellationToken, Task<CopperScreenAiGameHintAnswer>> ask)
+        Func<CopperScreenAiGameHint, CancellationToken, Task<CopperScreenAiGameHintAnswer>> ask,
+        CopperScreenAiModel? model = null)
     {
         using var stream = hint.OpenImage();
         using var bitmap = new Bitmap(stream);
@@ -77,6 +79,6 @@ internal sealed partial class MainWindow
                 return answer.Declined
                     ? "This request couldn't be answered here. Try asking about your next move, a game control, or something visible on the screen."
                     : $"Visible clue: {answer.Observation}\n\nHint: {answer.Hint}";
-            }, picture, "Send this game picture and optional question to OpenAI using your API key.");
+            }, picture, "Send this game picture and optional question to OpenAI using your API key.", model: model);
     }
 }

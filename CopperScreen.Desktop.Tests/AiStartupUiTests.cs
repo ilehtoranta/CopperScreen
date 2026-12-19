@@ -37,6 +37,51 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
     }, CancellationToken.None);
 
     [Fact]
+    public Task AdvancedModelChoicesAreOptInAndPersistWithoutAnApiKey() => ui.Session.Dispatch(() =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), "copperscreen-ai-model-ui-" + Guid.NewGuid().ToString("N"));
+        var session = new CopperScreenRecentSession(path);
+        var app = new MainWindow([], session);
+        app.Show();
+        try
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(MainWindow).GetMethod("ShowSettingsWindow", flags)!.Invoke(app, null);
+            var settings = (Window)typeof(MainWindow).GetField("_settingsWindow", flags)!.GetValue(app)!;
+            Click(Command(settings, "AI"));
+            var advanced = settings.GetLogicalDescendants().OfType<Expander>()
+                .Single(c => Equals(c.Header, "Advanced model settings"));
+            Assert.False(advanced.IsExpanded);
+            advanced.IsExpanded = true;
+            var hint = Named<ComboBox>(settings, "Game hint model");
+            var debug = Named<ComboBox>(settings, "Debugger model");
+            Assert.False(hint.IsEditable);
+            Assert.False(debug.IsEditable);
+            Assert.Equal(0, hint.SelectedIndex);
+            Assert.Equal(0, debug.SelectedIndex);
+            hint.SelectedIndex = 1;
+            debug.SelectedIndex = 1;
+            Assert.Equal(CopperScreenAiStartup.Model, session.AiModels.Debugger.Id);
+            // Do not touch the user's session key or Credential Manager.
+            Click(Command(settings, "Save model choices"));
+            Assert.Equal("Model choices saved.", Named<TextBlock>(settings, "Model settings status").Text);
+            var reloaded = new CopperScreenRecentSession(path);
+            Assert.Equal("gpt-6-luna", reloaded.AiModels.GameHint.Id);
+            Assert.Equal("gpt-5.4", reloaded.AiModels.Debugger.Id);
+            hint.SelectedIndex = 0;
+            debug.SelectedIndex = 0;
+            Click(Command(settings, "Save model choices"));
+            Assert.Equal(CopperScreenAiStartup.Model, new CopperScreenRecentSession(path).AiModels.GameHint.Id);
+            Assert.Equal(CopperScreenAiStartup.Model, new CopperScreenRecentSession(path).AiModels.Debugger.Id);
+        }
+        finally
+        {
+            app.Close();
+            if (Directory.Exists(path)) Directory.Delete(path, true);
+        }
+    }, CancellationToken.None);
+
+    [Fact]
     public Task OfflineBugReportCanBeOpenedAndCopiedFromMore() => ui.Session.Dispatch(async () =>
     {
         var path = Path.Combine(Path.GetTempPath(), "copperscreen-bug-report-ui-" + Guid.NewGuid().ToString("N"));
@@ -252,8 +297,9 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
                 sent++;
                 return Task.FromResult(new CopperScreenAiGameHintAnswer("Two colors.", "Look for a match."));
             }
-            var preview = MainWindow.OpenGameHintAsync(owner, hint, Ask);
+            var preview = MainWindow.OpenGameHintAsync(owner, hint, Ask, CopperScreenAiModels.GameHintOptions[1]);
             var dialog = Assert.Single(owner.OwnedWindows);
+            Assert.Contains("GPT-6 Luna", Named<TextBlock>(dialog, "AI model for this request").Text);
             Assert.NotNull(Named<Image>(dialog, "Game picture to send to OpenAI").Source);
             Assert.Equal(hint.Question, Named<TextBox>(dialog, "Game question to send to OpenAI").Text);
             Assert.Equal(0, sent);
@@ -373,8 +419,9 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
                 count++;
                 return Task.FromResult(new CopperScreenAiDebugExplanation("Recorded reason.", "Inspect the previous register value."));
             }
-            var first = MainWindow.OpenDebuggerStopPreviewAsync(owner, input, Explain);
+            var first = MainWindow.OpenDebuggerStopPreviewAsync(owner, input, Explain, CopperScreenAiModels.DebuggerOptions[1]);
             var dialog = Assert.Single(owner.OwnedWindows);
+            Assert.Equal("Model: GPT-5.4. API charges may apply.", Named<TextBlock>(dialog, "AI model for this request").Text);
             Assert.Equal(input.Preview, Named<TextBox>(dialog, "Debugger stop excerpt to send to OpenAI").Text);
             Assert.Equal(0, count);
             Click(Command(dialog, "Close"));

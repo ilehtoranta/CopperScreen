@@ -171,7 +171,9 @@ public sealed partial class LaunchWorkflowTests
     [Fact]
     public Task DesktopDebuggerPreviewsOnlySelectedDisassemblyAndCopperTraceLines() => UiAsync(async () =>
     {
-        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        var session = new CopperScreenRecentSession(_root);
+        Assert.True(session.RememberAiModels(new("gpt-6-luna", "gpt-5.4")));
+        var window = new MainWindow([], session);
         window.Show();
         try
         {
@@ -201,6 +203,7 @@ public sealed partial class LaunchWorkflowTests
                     Click(review);
                     await Until(() => help.OwnedWindows.Any(d => d.Title == "Review game hint"));
                     var preview = help.OwnedWindows.Single(w => w.Title == "Review game hint");
+                    Assert.Contains("GPT-6 Luna", Named<TextBlock>(preview, "AI model for this request").Text);
                     var picture = Assert.IsType<Avalonia.Media.Imaging.Bitmap>(Named<Image>(preview, "Game picture to send to OpenAI").Source);
                     using var actualPng = new MemoryStream();
                     using var expectedPng = new MemoryStream();
@@ -246,6 +249,7 @@ public sealed partial class LaunchWorkflowTests
                 Click(explain);
                 await Until(() => window.OwnedWindows.Any(d => d.Title == "Review debugger selection"));
                 var dialog = window.OwnedWindows.Single(d => d.Title == "Review debugger selection");
+                Assert.Equal("Model: GPT-5.4. API charges may apply.", Named<TextBlock>(dialog, "AI model for this request").Text);
                 using var payload = JsonDocument.Parse(Named<TextBox>(dialog, "Report to send to OpenAI").Text!);
                 Assert.Equal(view, payload.RootElement.GetProperty("view").GetString());
                 Assert.Equal(expected, payload.RootElement.GetProperty("lines").EnumerateArray().Select(line => line.GetString()!).ToArray());
@@ -263,7 +267,9 @@ public sealed partial class LaunchWorkflowTests
     [Fact]
     public Task DesktopDebuggerReviewsAndComparesTwoActualStopsWithoutSending() => UiAsync(async () =>
     {
-        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        var session = new CopperScreenRecentSession(_root);
+        Assert.True(session.RememberAiModels(new(DebuggerId: "gpt-5.4")));
+        var window = new MainWindow([], session);
         window.Show();
         try
         {
@@ -315,6 +321,7 @@ public sealed partial class LaunchWorkflowTests
             {
                 Click(Action(button));
                 var dialog = window.OwnedWindows.Single(w => w.Title == dialogTitle);
+                Assert.Equal("Model: GPT-5.4. API charges may apply.", Named<TextBlock>(dialog, "AI model for this request").Text);
                 var preview = Named<TextBox>(dialog, "Debugger stop excerpt to send to OpenAI");
                 Assert.False(Named<TextBox>(dialog, "Debugger stop result").IsVisible);
                 var json = JsonDocument.Parse(preview.Text!);

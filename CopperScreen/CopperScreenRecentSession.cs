@@ -24,6 +24,8 @@ internal sealed class CopperScreenRecentSession
             if (history?.Version != 1) return;
             Volume = double.IsFinite(history.Volume) ? Math.Clamp(history.Volume, 0, 100) : 100;
             Muted = history.Muted;
+            var models = new CopperScreenAiModels(history.AiGameHintModel, history.AiDebuggerModel);
+            AiModels = new(models.GameHint.Id, models.Debugger.Id);
             foreach (var path in (history.RecentDisks ?? []).Reverse()) RememberDisk(path);
             foreach (var entry in history.KickstartRoms ?? [])
                 if (Enum.TryParse<CopperScreenMachineModel>(entry.Key, out var model) && Enum.IsDefined(model) &&
@@ -48,6 +50,17 @@ internal sealed class CopperScreenRecentSession
     private string HistoryPath => Path.Combine(_directory, "recent-session.json");
     public double Volume { get; private set; } = 100;
     public bool Muted { get; private set; }
+    internal CopperScreenAiModels AiModels { get; private set; } = new();
+
+    internal bool RememberAiModels(CopperScreenAiModels selection)
+    {
+        var previous = AiModels;
+        AiModels = new(selection.GameHint.Id, selection.Debugger.Id);
+        Save(null, Volume, Muted);
+        if (LastError == null) return true;
+        AiModels = previous;
+        return false;
+    }
     public IReadOnlyList<string> RecentDisks => _recentDisks;
 
     public CopperScreenSettingsDraft? LoadMachine(string baseDirectory)
@@ -89,7 +102,8 @@ internal sealed class CopperScreenRecentSession
             if (machine != null) TryRememberDisks(machine, baseDirectory ?? AppContext.BaseDirectory);
             if (machine != null) RememberConfiguration(machine, baseDirectory ?? AppContext.BaseDirectory);
             if (machine != null) CopperScreenProfileStore.SaveToPath(machine, MachinePath, baseDirectory: baseDirectory);
-            CopperScreenUserData.WriteAtomically(HistoryPath, JsonSerializer.Serialize(new History { Volume = Volume, Muted = Muted, RecentDisks = _recentDisks.ToArray(), KickstartRoms = _kickstartRoms, ModelDisks = _modelDisks, ModelUsesMini = _modelUsesMini }));
+            CopperScreenUserData.WriteAtomically(HistoryPath, JsonSerializer.Serialize(new History { Volume = Volume, Muted = Muted, RecentDisks = _recentDisks.ToArray(), KickstartRoms = _kickstartRoms, ModelDisks = _modelDisks, ModelUsesMini = _modelUsesMini,
+                AiGameHintModel = AiModels.GameHint.Id, AiDebuggerModel = AiModels.Debugger.Id }));
             LastError = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -227,5 +241,7 @@ internal sealed class CopperScreenRecentSession
         public Dictionary<string, NativeRom>? KickstartRoms { get; set; }
         public Dictionary<string, ModelDisks>? ModelDisks { get; set; }
         public Dictionary<string, bool>? ModelUsesMini { get; set; }
+        public string? AiGameHintModel { get; set; }
+        public string? AiDebuggerModel { get; set; }
     }
 }

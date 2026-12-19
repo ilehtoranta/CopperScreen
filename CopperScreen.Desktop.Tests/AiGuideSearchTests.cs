@@ -24,6 +24,7 @@ public sealed class AiGuideSearchTests
             var root = json.RootElement;
             Assert.Equal("Game: Lemmings\nQuestion: How does the basher work?", root.GetProperty("input").GetString());
             Assert.False(root.GetProperty("store").GetBoolean());
+            Assert.Equal(CopperScreenAiStartup.Model, root.GetProperty("model").GetString());
             Assert.Equal(1, root.GetProperty("max_tool_calls").GetInt32());
             var tool = Assert.Single(root.GetProperty("tools").EnumerateArray());
             Assert.Equal("web_search", tool.GetProperty("type").GetString());
@@ -33,7 +34,7 @@ public sealed class AiGuideSearchTests
             return Reply(Source, searched: true);
         });
         using var client = new HttpClient(handler);
-        var guide = await new CopperScreenAiStartup(client).SearchGameGuidesAsync(Key, query, CancellationToken.None);
+        var guide = await new CopperScreenAiStartup(client, new("gpt-6-luna", "gpt-5.4")).SearchGameGuidesAsync(Key, query, CancellationToken.None);
         Assert.NotNull(guide);
         Assert.Equal("Bash horizontally through an obstacle.", guide.Hint);
         Assert.Equal(Source, Assert.Single(guide.Sources).AbsoluteUri);
