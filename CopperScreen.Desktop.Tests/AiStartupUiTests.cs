@@ -114,6 +114,41 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
         }
     }, CancellationToken.None);
 
+    [Fact]
+    public Task DebuggerPreviewDoesNotSendUntilConfirmed() => ui.Session.Dispatch(async () =>
+    {
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var excerpt = CopperScreenAiDebuggerExcerpt.FromDisassembly(["MOVEQ #1,D0", "PRIVATE LINE", "RTS"], [2, 0])!;
+            var sent = 0;
+            var opened = MainWindow.OpenDebuggerExplanationAsync(owner, excerpt, (actual, _) =>
+            {
+                Assert.Same(excerpt, actual);
+                sent++;
+                return Task.FromResult(new CopperScreenAiDebugExplanation("Line 1 sets D0.", "No register trace is shown."));
+            });
+            var dialog = Assert.Single(owner.OwnedWindows);
+            Assert.Equal(0, sent);
+            Assert.DoesNotContain("PRIVATE LINE", Named<TextBox>(dialog, "Report to send to OpenAI").Text);
+            Assert.False(Command(dialog, "Copy bug report").IsVisible);
+            Click(Command(dialog, "Analyze with AI"));
+            Assert.Equal(1, sent);
+            var output = Named<TextBox>(dialog, "Debugger explanation").Text;
+            Assert.Contains("What the lines show: Line 1 sets D0.", output);
+            Assert.Contains("Interpretation and limits: No register trace is shown.", output);
+            Click(Command(dialog, "Close"));
+            await opened;
+            return true;
+        }
+        finally
+        {
+            foreach (var dialog in owner.OwnedWindows.ToArray()) dialog.Close();
+            owner.Close();
+        }
+    }, CancellationToken.None);
+
     private static T Named<T>(Window root, string name) where T : Control => root.GetLogicalDescendants()
         .OfType<T>().Single(c => AutomationProperties.GetName(c) == name);
     private static Button Command(Window root, string text) => root.GetLogicalDescendants()

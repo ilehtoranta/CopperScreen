@@ -101,16 +101,9 @@ internal sealed partial class MainWindow
         review.Click += async (_, _) =>
         {
             if (CaptureReport() is not { } report || !_settingsWindow.IsVisible) return;
-            string? key;
-            try { key = _sessionAiKey ?? (CopperScreenAiKeyVault.IsAvailable ? AiKeyVault.Read() : null); }
-            catch (Win32Exception)
+            if (ReadAiKey(out var keyMessage) is not { } key)
             {
-                status.Text = "The saved key could not be read. Enter a key for this session or check Credential Manager.";
-                return;
-            }
-            if (key == null)
-            {
-                status.Text = "Set an OpenAI API key first.";
+                status.Text = keyMessage;
                 _aiKeyBox.Focus();
                 return;
             }
@@ -133,29 +126,56 @@ internal sealed partial class MainWindow
         return CreateScrollableSettingsPage(layout);
     }
 
+    private string? ReadAiKey(out string message)
+    {
+        try
+        {
+            message = "Set an OpenAI API key in Settings > AI first.";
+            return _sessionAiKey ?? (CopperScreenAiKeyVault.IsAvailable ? AiKeyVault.Read() : null);
+        }
+        catch (Win32Exception)
+        {
+            message = "The saved key could not be read. Enter a key in Settings > AI or check Credential Manager.";
+            return null;
+        }
+    }
+
     internal static Task OpenStartupAnalysisAsync(Window owner, CopperScreenAiReport report,
         Func<CopperScreenAiReport, CancellationToken, Task<CopperScreenAiDiagnosis>>? analyze = null)
     {
+        var markdown = report.ToBugReportMarkdown();
+        return OpenAiPreviewAsync(owner, analyze == null ? "Preview bug report" : "Review startup report",
+            analyze == null
+                ? "Copy this draft, then fill in the steps and expected behavior before sharing it. Nothing is sent."
+                : "Only the report below is sent as diagnostic data to OpenAI, with your API key used for authorization. CopperScreen will not change settings.",
+            analyze == null ? markdown : report.Preview(), "Startup analysis result", markdown,
+            analyze == null ? null : async token =>
+            {
+                var response = await analyze(report, token);
+                return $"AI suggestion, not a verified diagnosis\n\nObservation: {response.Observation}\n\nNext test: {response.NextTest}";
+            });
+    }
+
+    private static Task OpenAiPreviewAsync(Window owner, string title, string notice, string input, string resultName,
+        string? markdown, Func<CancellationToken, Task<string>>? analyze)
+    {
         var dialog = new Window
         {
-            Title = analyze == null ? "Preview bug report" : "Review startup report",
+            Title = title,
             Width = 660, Height = 670, MinWidth = 390, MinHeight = 350,
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
         var body = new StackPanel { Spacing = 10, Margin = new Thickness(18) };
-        var markdown = report.ToBugReportMarkdown();
-        body.Children.Add(SettingsNote(analyze == null
-            ? "Copy this draft, then fill in the steps and expected behavior before sharing it. Nothing is sent."
-            : "Only the report below is sent as diagnostic data to OpenAI, with your API key used for authorization. CopperScreen will not change settings."));
+        body.Children.Add(SettingsNote(notice));
         var preview = new TextBox
         {
-            Text = analyze == null ? markdown : report.Preview(), IsReadOnly = true, AcceptsReturn = true, MaxHeight = 320,
+            Text = input, IsReadOnly = true, AcceptsReturn = true, MaxHeight = 320,
             TextWrapping = TextWrapping.Wrap, FontFamily = FontFamily.Parse("monospace")
         };
         AutomationProperties.SetName(preview, analyze == null ? "Bug report draft" : "Report to send to OpenAI");
         body.Children.Add(preview);
         var result = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-        AutomationProperties.SetName(result, "Startup analysis result");
+        AutomationProperties.SetName(result, resultName);
         body.Children.Add(result);
         var buttons = new WrapPanel();
         var send = new Button { Content = "Analyze with AI", IsVisible = analyze != null };
@@ -163,7 +183,7 @@ internal sealed partial class MainWindow
         ToolTip.SetTip(send, sendNotice);
         AutomationProperties.SetHelpText(send, sendNotice);
         var close = new Button { Content = "Close" };
-        var copy = new Button { Content = "Copy bug report" };
+        var copy = new Button { Content = "Copy bug report", IsVisible = markdown != null };
         ToolTip.SetTip(copy, "Copy a Markdown draft to the clipboard. Nothing is sent.");
         buttons.Children.Add(send);
         buttons.Children.Add(copy);
@@ -174,6 +194,7 @@ internal sealed partial class MainWindow
         body.Children.Add(copyStatus);
         copy.Click += async (_, _) =>
         {
+            if (markdown == null) return;
             if (dialog.Clipboard is not { } clipboard)
             {
                 copyStatus.Text = "Clipboard not available. You can select and copy the draft from Preview bug report.";
@@ -204,8 +225,7 @@ internal sealed partial class MainWindow
             result.Text = "Waiting for OpenAI…";
             try
             {
-                var response = await analyze(report, timeout.Token);
-                result.Text = $"AI suggestion, not a verified diagnosis\n\nObservation: {response.Observation}\n\nNext test: {response.NextTest}";
+                result.Text = await analyze(timeout.Token);
             }
             catch (CopperScreenAiException ex) { result.Text = ex.Message; send.IsEnabled = true; }
             catch (OperationCanceledException) { if (dialog.IsVisible) { result.Text = "The request timed out."; send.IsEnabled = true; } }

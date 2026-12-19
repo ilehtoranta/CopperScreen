@@ -15,7 +15,7 @@ internal sealed partial class MainWindow
     private TextBox _debugCommand = null!;
     private ComboBox _debugView = null!;
     private Border _debuggerInspectorPane = null!;
-    private TextBlock _debuggerInspector = null!;
+    private SelectableTextBlock _debuggerInspector = null!;
     private Grid _debuggerCpuView = null!;
     private bool _executingDebugCommand;
     private const string CpuView = "CPU and stack";
@@ -23,6 +23,7 @@ internal sealed partial class MainWindow
     private Control BuildDisassemblyPane()
     {
         var list = _debuggerDisassembly;
+        list.SelectionMode = SelectionMode.Multiple;
         list.FontFamily = FontFamily.Parse("Consolas");
         list.FontSize = 12;
         list.Foreground = new SolidColorBrush(Color.FromRgb(226, 238, 216));
@@ -119,6 +120,9 @@ internal sealed partial class MainWindow
         Button("Trace", "trace", "Toggle bounded CPU, DMA, Copper and Paula recording");
         Button("Clear stops", "clear", "Remove breakpoints and watchpoints");
         buttons.Children.Add(CreatePanelButton("Copy report", CopyDebuggerReport));
+        var explain = CreatePanelButton("Explain selection", () => _ = ExplainDebuggerSelectionAsync());
+        ToolTip.SetTip(explain, "Preview selected disassembly or Copper trace lines for optional AI explanation.");
+        buttons.Children.Add(explain);
         buttons.Children.Add(CreatePanelButton("Reset", async () => await ResetRuntimeAsync()));
         Button("Detach", "close", "Release probes and resume (Esc)");
         panel.Children.Add(buttons);

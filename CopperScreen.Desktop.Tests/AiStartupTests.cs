@@ -117,6 +117,53 @@ public sealed class AiStartupTests
         finally { vault.Forget(); }
     }
 
+    [Fact]
+    public void DebuggerExcerptIncludesOnlySelectedLinesInViewOrder()
+    {
+        var excerpt = CopperScreenAiDebuggerExcerpt.FromDisassembly(
+            ["MOVEQ #1,D0", "UNSELECTED", "RTS", "UNSELECTED TOO"], [2, 0, 0]);
+        Assert.NotNull(excerpt);
+        using var json = JsonDocument.Parse(excerpt.Preview());
+        Assert.Equal("68k disassembly", json.RootElement.GetProperty("view").GetString());
+        Assert.Equal(["MOVEQ #1,D0", "RTS"], json.RootElement.GetProperty("lines")
+            .EnumerateArray().Select(v => v.GetString()!).ToArray());
+        Assert.Null(CopperScreenAiDebuggerExcerpt.FromDisassembly(["RTS"], []));
+        Assert.Null(CopperScreenAiDebuggerExcerpt.FromDisassembly(["RTS"], [-1]));
+        Assert.Null(CopperScreenAiDebuggerExcerpt.FromDisassembly(Enumerable.Repeat("RTS", 25).ToArray(), Enumerable.Range(0, 25)));
+        Assert.Null(CopperScreenAiDebuggerExcerpt.FromCopperTrace(new string('x', 4001)));
+        Assert.Null(CopperScreenAiDebuggerExcerpt.FromCopperTrace("   "));
+    }
+
+    [Fact]
+    public async Task DebuggerUsesThePreviewAndKeepsInterpretationSeparate()
+    {
+        var excerpt = CopperScreenAiDebuggerExcerpt.FromCopperTrace(
+            "00000001 004 03A 00000200 MOVE COLOR00,$0F00\r\n00000001 004 03C 00000202 WAIT\r\n")!;
+        using var handler = new StubHandler((request, body) =>
+        {
+            Assert.Equal(CopperScreenAiStartup.Endpoint, request.RequestUri);
+            using var json = JsonDocument.Parse(body);
+            var root = json.RootElement;
+            Assert.Equal(excerpt.Preview(), root.GetProperty("input").GetString());
+            Assert.False(root.GetProperty("store").GetBoolean());
+            Assert.False(root.TryGetProperty("tools", out _));
+            var format = root.GetProperty("text").GetProperty("format");
+            Assert.Equal("debugger_explanation", format.GetProperty("name").GetString());
+            Assert.True(format.GetProperty("schema").GetProperty("properties").TryGetProperty("interpretation", out _));
+            var detail = JsonSerializer.Serialize(new { observation = "Line 1 writes color.", interpretation = "The later pixel color is not shown." });
+            return JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(new
+            {
+                status = "completed",
+                output = new[] { new { type = "message", content = new[] { new { type = "output_text", text = detail } } } }
+            }));
+        });
+        using var client = new HttpClient(handler);
+        var result = await new CopperScreenAiStartup(client).ExplainDebuggerAsync(FakeKey, excerpt, CancellationToken.None);
+        Assert.Equal("Line 1 writes color.", result.Observation);
+        Assert.Equal("The later pixel color is not shown.", result.Interpretation);
+        Assert.Equal(1, handler.Count);
+    }
+
     private static HttpResponseMessage JsonResponse(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 

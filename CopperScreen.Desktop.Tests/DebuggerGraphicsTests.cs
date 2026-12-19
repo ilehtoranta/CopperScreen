@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -159,6 +160,67 @@ public sealed partial class LaunchWorkflowTests
             Shortcut(Key.Escape);
             await Until(() => Snapshot() == null && !runtime.CurrentState.IsPaused);
             await Until(() => runtime.CurrentState.FrameNumber >= field + 3);
+        }
+        finally
+        {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task DesktopDebuggerPreviewsOnlySelectedDisassemblyAndCopperTraceLines() => UiAsync(async () =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            var disk = Path.Combine(_root, "explain.adf");
+            File.WriteAllBytes(disk, new byte[901120]);
+            window.SelectOriginalRom(InspectorRom());
+            var launching = OpenGame(window, disk);
+            Click(DialogAction(await GameDialog(window, "Launch floppy game"), "Start game"));
+            await launching;
+            var runtime = (CopperScreenRuntime)typeof(MainWindow).GetField("_runtime", GameInstance)!.GetValue(window)!;
+            await Until(() => runtime.CurrentState.FrameNumber >= 3);
+            Task Execute(string command) => (Task)typeof(MainWindow).GetMethod("RunDebuggerCommandAsync", GameInstance)!
+                .Invoke(window, [command])!;
+            await Execute("");
+            var picker = Named<ComboBox>(window, "Debugger view");
+            var list = Named<ListBox>(window, "Disassembly");
+            list.Selection!.Clear();
+            list.Selection.Select(1);
+            list.Selection.Select(3);
+            var disassembly = runtime.CurrentState.DebugSnapshot!.Disassembly;
+            await CheckPreview("68k disassembly", [disassembly[1], disassembly[3]]);
+            await Execute("trace");
+            await Execute("frame");
+            await Execute("frame");
+            picker.SelectedItem = "Copper trace";
+            var inspector = (SelectableTextBlock)typeof(MainWindow).GetField("_debuggerInspector", GameInstance)!.GetValue(window)!;
+            var trace = inspector.Text!.ReplaceLineEndings("\n");
+            var lines = trace.Split('\n');
+            Assert.True(lines.Length > 2);
+            var actualText = inspector.Text!;
+            var start = actualText.IndexOf(lines[1], StringComparison.Ordinal);
+            Assert.True(start > 0);
+            inspector.SelectionStart = start;
+            inspector.SelectionEnd = start + lines[1].Length;
+            await CheckPreview("Copper execution trace", [lines[1]]);
+
+            async Task CheckPreview(string view, string[] expected)
+            {
+                var before = runtime.CurrentState.DebugSnapshot!;
+                var explain = window.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, "Explain selection"));
+                Click(explain);
+                await Until(() => window.OwnedWindows.Any(d => d.Title == "Review debugger selection"));
+                var dialog = window.OwnedWindows.Single(d => d.Title == "Review debugger selection");
+                using var payload = JsonDocument.Parse(Named<TextBox>(dialog, "Report to send to OpenAI").Text!);
+                Assert.Equal(view, payload.RootElement.GetProperty("view").GetString());
+                Assert.Equal(expected, payload.RootElement.GetProperty("lines").EnumerateArray().Select(line => line.GetString()!).ToArray());
+                Assert.Same(before, runtime.CurrentState.DebugSnapshot);
+                dialog.Close();
+            }
         }
         finally
         {

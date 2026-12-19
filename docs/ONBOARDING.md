@@ -237,3 +237,11 @@ bug report**. **Copy bug report** copies an English Markdown draft with
 configuration and placeholders for reproduction steps, expected behavior and
 actual behavior. It never submits an issue or contacts OpenAI. The copy
 action is also available in the startup analysis window.
+
+For an optional AI explanation in the debugger, select instructions in
+**CPU and stack** (Ctrl-click or Shift-click for multiple instructions), or
+highlight text in **Copper trace**, then choose **Explain selection**.
+The preview contains only that excerpt, up to 24 lines and 4,000
+characters. Nothing leaves CopperScreen until you choose **Analyze with
+AI**. The explanation separates what the excerpt shows from interpretation
+and missing context. It does not execute a debugger command.

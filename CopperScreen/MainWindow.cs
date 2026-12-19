@@ -3620,7 +3620,7 @@ internal sealed partial class MainWindow : Window
         _debuggerCpuView = details;
         Grid.SetRow(details, 2);
         panel.Children.Add(details);
-        _debuggerInspector = new TextBlock { FontFamily = _debuggerRegisters.FontFamily, FontSize = 13,
+        _debuggerInspector = new SelectableTextBlock { Focusable = true, FontFamily = _debuggerRegisters.FontFamily, FontSize = 13,
             Foreground = _debuggerRegisters.Foreground, TextWrapping = TextWrapping.NoWrap };
         _debuggerInspectorPane = CreateDebuggerPane(_debuggerInspector);
         _debuggerInspectorPane.IsVisible = false;
