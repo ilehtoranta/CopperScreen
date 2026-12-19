@@ -19,6 +19,7 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
     private readonly CopperScreenStartupDiagnostics _startupDiagnostics = CopperScreenStartupDiagnostics.Default;
     private int _checkpointFields;
     private bool _disposed;
+    private readonly bool _hasLongplayUnsafeStorage;
     private bool _workspaceSaveFailed, _discardWorkspaceChanges;
     private CopperScreenInputOptions _inputOptions;
     private byte _mouseButtons, _joystick0, _joystick1;
@@ -63,6 +64,8 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
     public CopperScreenLightweightSession(CopperScreenStartupOptions options, CopperScreenLightweightSession? previous = null)
     {
         Validate(options);
+        _hasLongplayUnsafeStorage = options.HardDrives.Count != 0 || options.HostDirectories.Count != 0 ||
+            CopperOsWorkspace.IsWorkspace(options.DriveDiskPaths.FirstOrDefault());
         var boot = options.HardDrives.FirstOrDefault();
         if (options.FloppyGame is { } game)
         {

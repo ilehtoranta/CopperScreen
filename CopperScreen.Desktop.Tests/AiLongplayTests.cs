@@ -263,4 +263,35 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
             if (Directory.Exists(path)) Directory.Delete(path, true);
         }
     }, CancellationToken.None);
+    [Fact]
+    public Task HelpOpensGameIndependentSetupAndDoesNotEnableAiByDefault() => ui.Session.Dispatch(() =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), "copperscreen-generic-longplay-ui-" + Guid.NewGuid().ToString("N"));
+        var app = new MainWindow([], new CopperScreenRecentSession(path));
+        app.Show();
+        try
+        {
+            var helpButton = app.GetLogicalDescendants().OfType<Button>().Single(c => AutomationProperties.GetName(c) == "Help");
+            helpButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var help = app.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
+            help.GetLogicalDescendants().OfType<Button>().Single(c => Equals(c.Content, "AI longplay"))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var setup = help.OwnedWindows.Single(w => w.Title == "AI longplay");
+            var objective = setup.GetLogicalDescendants().OfType<TextBox>()
+                .Single(c => AutomationProperties.GetName(c) == "Gameplay objective");
+            objective.Text = "Play my own new game until the tutorial is over.";
+            Assert.Contains(setup.GetLogicalDescendants().OfType<Button>(), c => Equals(c.Content, "Select game media"));
+            Assert.Contains(setup.GetLogicalDescendants().OfType<TextBox>(), c => AutomationProperties.GetName(c) == "Guide start cue");
+            Assert.Contains(setup.GetLogicalDescendants().OfType<TextBox>(), c => AutomationProperties.GetName(c) == "Video start cue");
+            Assert.False(setup.GetLogicalDescendants().OfType<Button>().Single(c => Equals(c.Content, "Play with AI")).IsEnabled);
+            setup.Close();
+            help.Close();
+        }
+        finally
+        {
+            app.Close();
+            if (Directory.Exists(path)) Directory.Delete(path, true);
+        }
+    }, CancellationToken.None);
+
 }

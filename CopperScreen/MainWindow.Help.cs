@@ -19,7 +19,9 @@ internal sealed partial class MainWindow
 
         body.Children.Add(CreateGameHintHelp(dialog));
         body.Children.Add(CreateGameGuideSearchHelp(dialog));
-        body.Children.Add(CreatePanelButton("AI longplay: Lemmings", () => _ = OpenLemmingsLongplayAsync(dialog)));
+        body.Children.Add(CreatePanelButton("AI longplay", () => _ = OpenGameLongplayAsync(dialog)));
+        body.Children.Add(new Expander { Header = "Longplay qualification example",
+            Content = CreatePanelButton("AI longplay: Lemmings", () => _ = OpenLemmingsLongplayAsync(dialog)) });
         var startup = CreateSettingsGroupForm();
         var symptom = new ComboBox { ItemsSource = DiagnosticSymptoms.Select(s => s.Label).ToArray(), SelectedIndex = 0 };
         startup.Children.Add(CreateSettingsRow("Observed symptom", symptom));

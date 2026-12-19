@@ -1,0 +1,80 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace CopperScreen;
+
+internal sealed record GameLongplayJournal(string Goal, string Note, string VideoCue, string GuideCue,
+    int? VideoStart, int? GuideStart, string OriginPicture, GameLongplayStep[] Steps, int MaxRequests, decimal BudgetUsd,
+    int Requests, decimal EstimatedUsd);
+
+internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal Journal, Dictionary<string, byte[]> Swaps)
+{
+    internal const int MaxSwaps = 4;
+    private const int Version = 1, MaxJournalBytes = 256 * 1024;
+
+    internal static GameLongplayCheckpoint Read(string path)
+    {
+        CopperScreenAtomicFile.ValidateDestination(path);
+        using var stream = File.OpenRead(path);
+        using var reader = new BinaryReader(stream);
+        if (reader.ReadInt32() != Version) throw new InvalidDataException("This is not a supported longplay checkpoint.");
+        int n = reader.ReadInt32(), length = reader.ReadInt32(), count = reader.ReadInt32();
+        if (n is <= 0 or > CopperScreenGameLongplay.MaxOriginBytes || length is <= 0 or > MaxJournalBytes ||
+            count is < 0 or > MaxSwaps || stream.Length < 16L + n + length ||
+            stream.Length > 16L + n + length + MaxSwaps * (4 + 2 * CopperScreenAdfImage.StandardAdfSize))
+            throw new InvalidDataException("Invalid checkpoint size.");
+        var state = reader.ReadBytes(n);
+        var journal = JsonSerializer.Deserialize<GameLongplayJournal>(reader.ReadBytes(length))
+            ?? throw new InvalidDataException("Invalid checkpoint journal.");
+        var swaps = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        for (int i = 0; i < count; i++)
+        {
+            int size = reader.ReadInt32();
+            if (size is not (CopperScreenAdfImage.StandardAdfSize or CopperScreenAdfImage.StandardAdfSize * 2))
+                throw new InvalidDataException("Invalid checkpoint disk size.");
+            var disk = reader.ReadBytes(size);
+            if (disk.Length != size || !swaps.TryAdd(Convert.ToHexString(SHA256.HashData(disk)), disk))
+                throw new InvalidDataException("Invalid checkpoint disk data.");
+        }
+        if (stream.Position != stream.Length ||
+            journal.Goal is null || journal.Note is null || journal.VideoCue is null || journal.GuideCue is null || journal.Steps is null ||
+            !CopperScreenGameLongplay.ValidText(journal.Goal, 700) || !CopperScreenGameLongplay.ValidText(journal.Note, 300, true) ||
+            !CopperScreenGameLongplay.ValidText(journal.VideoCue, 160, true) || !CopperScreenGameLongplay.ValidText(journal.GuideCue, 160, true) ||
+            journal.Steps.Length > CopperScreenGameLongplay.MaxSteps ||
+            !ValidMark(journal.VideoStart, journal.Steps.Length) || !ValidMark(journal.GuideStart, journal.Steps.Length) ||
+            journal.Steps.Any(s => s?.Action == null || !GameLongplayAction.Valid(s.Action) || !Digest(s.Picture) ||
+                s.Swap != null && (!swaps.ContainsKey(s.Swap) || s.Action != new GameLongplayAction("wait", "", 25))) ||
+            journal.Steps.Sum(s => s.Action.Frames + 1) > CopperScreenGameLongplay.MaxFields ||
+            !Digest(journal.OriginPicture) || new LongplayLimits(journal.MaxRequests, journal.BudgetUsd) !=
+            LongplayLimits.Normalize(journal.MaxRequests, journal.BudgetUsd) ||
+            journal.Requests < 0 || journal.Requests > journal.MaxRequests || journal.EstimatedUsd < 0 ||
+            journal.EstimatedUsd > journal.Requests * 3m)
+            throw new InvalidDataException("Invalid checkpoint data.");
+        return new(state, journal, swaps);
+
+        static bool Digest(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
+        static bool ValidMark(int? mark, int steps) => mark is null || mark.Value >= 0 && mark.Value <= steps;
+    }
+
+    internal static void Write(string path, byte[] origin, GameLongplayJournal journal,
+        IReadOnlyDictionary<string, byte[]> swaps, bool replace)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(journal);
+        if (bytes.Length > MaxJournalBytes) throw new InvalidDataException("The private journal exceeds the checkpoint size limit.");
+        CopperScreenAtomicFile.WriteSnapshot(path, stream =>
+        {
+            using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+            writer.Write(Version);
+            writer.Write(origin.Length);
+            writer.Write(bytes.Length);
+            writer.Write(swaps.Count);
+            writer.Write(origin);
+            writer.Write(bytes);
+            foreach (var disk in swaps.Values)
+            {
+                writer.Write(disk.Length);
+                writer.Write(disk);
+            }
+        }, beforePublish: null, replace: replace);
+    }
+}

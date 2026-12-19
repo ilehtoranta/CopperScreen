@@ -51,6 +51,22 @@ internal sealed partial class CopperScreenRuntime
         return copy.Value;
     }
 
+    internal async Task<CopperScreenGameLongplay> StartGameLongplayAsync(string goal, CopperScreenAdfImage? disk,
+        LongplayLimits limits, CancellationToken token, GameLongplayCheckpoint? saved = null, string? cd = null)
+    {
+        CopperScreenGameLongplay? game = null;
+        var result = await EnqueueAsync(session =>
+        {
+            token.ThrowIfCancellationRequested();
+            if (session is not CopperScreenLightweightSession amiga)
+                return new(false, "Start an Amiga session first.", CurrentState);
+            game = amiga.CreateGameLongplay(goal, disk, limits, saved, cd);
+            return new(true, "", CurrentState);
+        }).ConfigureAwait(false);
+        if (!result.Success || game == null) throw new InvalidDataException(result.Message);
+        return game;
+    }
+
     internal async Task<CopperScreenAiGameHint?> CaptureGameHintAsync(string question)
     {
         if (CopperScreenAiGameHint.ValidateQuestion(question) is not { } valid) return null;

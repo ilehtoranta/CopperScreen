@@ -46,7 +46,7 @@ internal static class CopperScreenAtomicFile
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
 
-    internal static void WriteSnapshot(string destination, Action<Stream> write, Action? beforePublish = null)
+    internal static void WriteSnapshot(string destination, Action<Stream> write, Action? beforePublish = null, bool replace = true)
     {
         destination = Path.GetFullPath(destination);
         ValidateDestination(destination);
@@ -62,7 +62,7 @@ internal static class CopperScreenAtomicFile
             }
             beforePublish?.Invoke();
             ValidateDestination(destination);
-            if (File.Exists(destination)) File.Replace(pending, destination, null);
+            if (replace && File.Exists(destination)) File.Replace(pending, destination, null);
             else File.Move(pending, destination);
         }
         finally { if (File.Exists(pending)) File.Delete(pending); }

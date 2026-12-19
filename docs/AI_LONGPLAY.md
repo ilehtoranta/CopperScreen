@@ -1,0 +1,54 @@
+# AI longplay (development branch)
+
+Open **Help → AI longplay**. The general workflow does not select games from a
+catalog or require named titles, disk checksums, game-specific controls, or
+fixed levels. The Lemmings qualification example is a separate test workflow.
+
+1. Enter a free-form gameplay goal, such as “reach the first checkpoint.”
+   Continue from the current emulator frame, or select game media and boot it
+   in a private machine. A new Amiga floppy game can use the configured profile
+   even when no session is running. For optical media, first open a CD32
+   profile in the main window. The active machine and original media are not
+   changed. The copied media are read-only.
+2. Select a local output folder and create the private run. At this point no
+   OpenAI request has been sent. Use **Manual guest controls** or opt in and
+   select **One AI move** or **Play with AI**. The guest pauses during requests.
+   **Pause** stops the loop at the next safe point. Add or change the current
+   gameplay note at any pause. If a floppy game asks for the other disk, use
+   **Swap DF0 (.adf)** to select it in the private run.
+3. Choose video and guide starts independently. You can enable either from the
+   origin, mark the current point while paused, or supply a description of a
+   screen to look for. If the model thinks a described screen is visible, the
+   run pauses before applying the proposed move so you can check and mark
+   the desired output. Only actions from that marker onward are in its output.
+4. Use **Save and stop** and reopen the same private checkpoint later with the
+   original profile and initial media. If you booted fresh, select that boot
+   medium again when opening the checkpoint. Resume is paused and does not
+   reset either request count or estimated cost.
+5. Check the game result and select **Export checked replay**. CopperScreen
+   replays the accepted guest moves locally, matches the native framebuffer
+   after each accepted move, and writes the selected outputs only on success.
+   A model claim that the goal is complete is not a game-wide verification.
+   The guide lists confirmed control inputs and waits, not unstated puzzle
+   solutions. Video is a local MKV with guest audio and no inference pauses.
+
+## Scope and privacy
+
+- Supported starting sources are Amiga floppy and CD32 profiles without shared
+  hard drives, host folders, or adaptive CPU timing. A new floppy run supports
+  the app's local supported floppy formats; mid-run swaps support standard ADF
+  images in DF0. HDF/WHDLoad and host-mounted directories are deliberately not
+  copied. The generic AI can get stuck or need a control hint in any game.
+- The model only supplies bounded guest inputs (keyboard, mouse, joystick or
+  CD32 pad). It cannot open files, change media, reset the real machine, or
+  execute host commands. The session stops at its configured request/estimated
+  budget limits and also has a fixed limit of 256 moves and 30,000 fields.
+- After opt-in, each API request includes the paused guest picture, free-form
+  goal, current note, active output cues, and a short history of controls. It
+  does not send ROMs, mounted files, host paths, state files, or credentials as
+  prompt text. Never put private information in the free-text fields.
+- The local checkpoint and origin contain guest state, and the checkpoint also
+  contains any explicitly swapped ADF copies. Keep those files private. The
+  input JSON is a relative input journal, not a standalone boot script; a
+  saved run uses its corresponding checkpoint and matching original media.
+  The Markdown and MKV contain only the selected replay output.

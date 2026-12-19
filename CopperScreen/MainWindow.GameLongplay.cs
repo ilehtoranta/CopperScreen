@@ -1,0 +1,416 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+
+namespace CopperScreen;
+
+internal sealed partial class MainWindow
+{
+    private Task OpenGameLongplayAsync(Window owner)
+    {
+        var dialog = new Window
+        {
+            Title = "AI longplay", Width = 720, Height = 820, MinWidth = 390, MinHeight = 440,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        var body = new StackPanel { Margin = new Thickness(18), Spacing = 9 };
+        var setup = CreateSettingsGroupForm();
+        var controls = CreateSettingsGroupForm();
+        var status = SettingsNote("Choose a starting point. The active machine and your disks will not be changed. Keep checkpoints and .origin files private.");
+        var preview = new Image { IsVisible = false, MaxHeight = 285, Stretch = Stretch.Uniform };
+        var assumedGoal = Box("Gameplay objective", "e.g. Play until the first race ends.", 700);
+        var note = Box("Current gameplay note", "Optional: controls, current level, or a hint for the AI", 300);
+        var videoCue = Box("Video start cue", "Optional: e.g. when the race countdown appears", 160);
+        var guideCue = Box("Guide start cue", "Optional: e.g. when the first race starts", 160);
+        var pick = Button("Select game media");
+        var restore = Button("Open longplay checkpoint");
+        var output = Button("Choose output folder");
+        var fresh = new CheckBox { Content = "Boot selected game media in the private copy" };
+        var consent = new CheckBox { Content = "Allow AI planning using my API key" };
+        var videoNow = new CheckBox { Content = "Video from the starting point" };
+        var guideNow = new CheckBox { Content = "Guide from the starting point" };
+        var start = Button("Create private run");
+        var auto = Button("Play with AI");
+        var one = Button("One AI move");
+        var stop = Button("Pause");
+        var save = Button("Save and stop");
+        var export = Button("Export checked replay");
+        var markVideo = Button("Start video here");
+        var markGuide = Button("Start guide here");
+        var clearVideo = Button("No video");
+        var clearGuide = Button("No guide");
+        var close = Button("Close");
+        var cap = _recentSession.AiLongplayLimits;
+        CopperScreenAdfImage? disk = null;
+        string? directory = null, selectedCheckpoint = null, cd = null, floppyPath = null;
+        FileStream? checkpointLock = null;
+        Action? persist = null;
+        CopperScreenGameLongplay? game = null;
+        CancellationTokenSource? active = null;
+        bool savedAndStopped = false, cuesOffered = false;
+        Bitmap? bitmap = null;
+        var kind = new ComboBox { ItemsSource = new[] { "wait", "joystick", "mouse", "key" }, SelectedIndex = 0 };
+        var control = new ComboBox { MinWidth = 100 };
+        NumericUpDown frames = Number(1, 650, 20), x = Number(-100, 100, 0), y = Number(-100, 100, 0);
+        var apply = Button("Apply manual move");
+        var swap = Button("Swap DF0 (.adf)");
+        AutomationProperties.SetName(status, "Game longplay status");
+
+        setup.Children.Add(SettingsNote("Continue the current game or boot your chosen media in a copy of the running Amiga profile. Use floppy or CD32 media. No fixed games or ROM lists."));
+        setup.Children.Add(assumedGoal);
+        setup.Children.Add(fresh);
+        setup.Children.Add(Row(pick, restore));
+        setup.Children.Add(Row(videoNow, guideNow));
+        setup.Children.Add(output);
+        setup.Children.Add(start);
+        body.Children.Add(setup);
+        body.Children.Add(status);
+        body.Children.Add(preview);
+        controls.Children.Add(note);
+        controls.Children.Add(videoCue);
+        controls.Children.Add(guideCue);
+        controls.Children.Add(Row(markVideo, clearVideo, markGuide, clearGuide));
+        controls.Children.Add(SettingsNote($"AI receives your objective, optional notes/cues, recent controls and one guest image per request. No ROMs, disks or state files. New-run limits: {cap.MaxRequests} calls, estimated USD {cap.BudgetUsd:F2}. Watch the preview; AI cannot certify that a game is complete."));
+        controls.Children.Add(consent);
+        controls.Children.Add(Row(auto, one, stop));
+        controls.Children.Add(new Expander { Header = "Manual guest controls", Content = Row(kind, control, frames, x, y, apply, swap) });
+        controls.Children.Add(Row(save, export));
+        body.Children.Add(controls);
+        body.Children.Add(close);
+        dialog.Content = new ScrollViewer { Content = body };
+
+        void Refresh()
+        {
+            setup.IsEnabled = game == null && active == null;
+            assumedGoal.IsEnabled = selectedCheckpoint == null;
+            videoNow.IsEnabled = guideNow.IsEnabled = selectedCheckpoint == null;
+            pick.IsEnabled = fresh.IsChecked == true;
+            bool validSource = fresh.IsChecked == true ? disk != null || cd != null : _runtime != null;
+            start.IsEnabled = directory != null && validSource &&
+                (selectedCheckpoint != null || CopperScreenGameLongplay.ValidText(assumedGoal.Text ?? "", 700));
+            start.Content = selectedCheckpoint is null ? "Create private run" : "Restore private run";
+            controls.IsVisible = game != null;
+            bool ready = active == null && game is { Faulted: false } && !savedAndStopped;
+            bool canMove = ready && game!.Fields < CopperScreenGameLongplay.MaxFields && game.Steps.Count < CopperScreenGameLongplay.MaxSteps;
+            auto.IsEnabled = one.IsEnabled = canMove && consent.IsChecked == true && game!.Budget.CanRequest;
+            consent.IsEnabled = ready;
+            stop.IsEnabled = active != null;
+            export.IsEnabled = ready && (game!.VideoStart < game.Steps.Count || game.GuideStart < game.Steps.Count);
+            save.IsEnabled = ready || savedAndStopped;
+            save.Content = savedAndStopped ? "Resume paused run" : "Save and stop";
+            markVideo.IsEnabled = clearVideo.IsEnabled = markGuide.IsEnabled = clearGuide.IsEnabled =
+                note.IsEnabled = videoCue.IsEnabled = guideCue.IsEnabled = ready;
+            apply.IsEnabled = canMove;
+            swap.IsEnabled = canMove && game is { IsCd32: false };
+            close.IsEnabled = active == null;
+        }
+
+        void SetStatus(string detail)
+        {
+            if (game is not { } current) { status.Text = detail; return; }
+            string Mark(int? start) => start is int n ? $"after move {n}" : "not marked";
+            status.Text = $"{detail}\nObjective: {current.Goal}\nMoves: {current.Steps.Count}; fields: {current.Fields}; AI calls: {current.Budget.Requests}/{current.Budget.Limits.MaxRequests}; est. USD {current.Budget.EstimatedUsd:F2}.\nVideo: {Mark(current.VideoStart)}. Guide: {Mark(current.GuideStart)}.";
+        }
+
+        void Present()
+        {
+            if (game is not { } current) return;
+            using var png = new MemoryStream(current.Preview(), writable: false);
+            var next = new Bitmap(png);
+            preview.Source = next;
+            bitmap?.Dispose();
+            bitmap = next;
+            preview.IsVisible = true;
+        }
+
+        void SaveCheckpoint() => persist?.Invoke();
+
+        async Task Work(Func<CancellationToken, Task> work)
+        {
+            if (active != null) return;
+            using var token = new CancellationTokenSource();
+            active = token;
+            Refresh();
+            try { await work(token.Token); }
+            catch (OperationCanceledException) { SetStatus("Paused. The last accepted move and any dispatched requests are kept."); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or ArgumentException or OverflowException or
+                UnauthorizedAccessException or NotSupportedException or CopperScreenAiException or HttpRequestException or
+                System.Text.Json.JsonException)
+            { SetStatus(ex.Message); }
+            finally { active = null; Refresh(); }
+        }
+
+        async Task<string?> Pick(string title, string[] patterns)
+        {
+            var result = await dialog.StorageProvider.OpenFilePickerAsync(new()
+            {
+                Title = title, AllowMultiple = false, FileTypeFilter = [new(title) { Patterns = patterns }]
+            });
+            return result.Count == 1 ? result[0].TryGetLocalPath() : null;
+        }
+
+        assumedGoal.TextChanged += (_, _) => Refresh();
+        fresh.IsCheckedChanged += (_, _) => Refresh();
+        consent.IsCheckedChanged += (_, _) => Refresh();
+        pick.Click += async (_, _) => await Work(async _ =>
+        {
+            bool optical = _runtime?.IsCd32 == true;
+            if (await Pick(optical ? "CD32 disc image" : "Amiga floppy image",
+                optical ? ["*.iso", "*.cue", "*.zip"] : ["*.adf", "*.adz", "*.dms", "*.ipf", "*.scp", "*.gz"]) is not { } path)
+                return;
+            if (!optical && CopperOsWorkspace.IsWorkspace(path))
+                throw new NotSupportedException("Export an independent ADF before using a CopperOS workspace disk here.");
+            var selected = optical ? null : await Task.Run(() => CopperScreenDiskImageArchive.LoadDiskImage(path));
+            (disk, cd, floppyPath) = (selected, optical ? path : null, optical ? null : path);
+            pick.Content = "Media selected: " + Path.GetFileName(path);
+        });
+        restore.Click += async (_, _) => await Work(async _ =>
+        {
+            if (selectedCheckpoint != null)
+            {
+                selectedCheckpoint = null;
+                restore.Content = "Open longplay checkpoint";
+                SetStatus("Choose a gameplay objective for a new run.");
+                return;
+            }
+            selectedCheckpoint = await Pick("Game longplay checkpoint", ["*.game-longplay"]);
+            if (selectedCheckpoint != null)
+            {
+                restore.Content = "Use a new run instead";
+                SetStatus("Use the original machine profile and mounted disks. If this was a fresh boot, select the same media.");
+                directory ??= Path.GetDirectoryName(selectedCheckpoint);
+            }
+        });
+        output.Click += async (_, _) => await Work(async _ =>
+        {
+            var result = await dialog.StorageProvider.OpenFolderPickerAsync(new() { Title = "Longplay output folder" });
+            if (result.Count == 1 && result[0].TryGetLocalPath() is { } path)
+            {
+                directory = path;
+                output.Content = "Output folder selected";
+            }
+        });
+        start.Click += async (_, _) => await Work(async token =>
+        {
+            if (directory == null) return;
+            var runtime = _runtime;
+            var freshMedia = fresh.IsChecked == true ? disk : null;
+            var freshDisc = fresh.IsChecked == true ? cd : null;
+            if (runtime == null && freshMedia == null) return;
+            string path = selectedCheckpoint ?? Path.Combine(directory, "Longplay-" + Guid.NewGuid().ToString("N") + ".game-longplay");
+            CopperScreenAtomicFile.ValidateDestination(path + ".lock");
+            using var leaseHolder = new LongplayFileLease(path);
+            var resume = selectedCheckpoint == null ? null : await Task.Run(() => GameLongplayCheckpoint.Read(path), token);
+            string goal = assumedGoal.Text?.Trim() ?? "";
+            CopperScreenGameLongplay created;
+            if (runtime != null && freshMedia == null)
+                created = await runtime.StartGameLongplayAsync(goal, freshMedia, cap, token, resume, freshDisc);
+            else
+            {
+                var draft = _committedSettings.Clone();
+                draft.HardDrives.Clear();
+                draft.HostDirectories.Clear();
+                draft.WhdLoadFull = false;
+                Array.Clear(draft.DriveDiskPaths);
+                Array.Fill(draft.DriveWriteProtected, true);
+                // CopperStart A1200 requires a selected boot medium in the startup profile.
+                draft.DriveDiskPaths[0] = floppyPath;
+                var options = draft.ToStartupOptions(AppContext.BaseDirectory);
+                created = await Task.Run(() =>
+                {
+                    using var session = new CopperScreenLightweightSession(options);
+                    return session.CreateGameLongplay(goal, freshMedia, cap, resume);
+                }, token);
+            }
+            try
+            {
+                if (resume != null) await Task.Run(() => created.RestoreJournal(resume.Journal.Steps, token), token);
+                else
+                {
+                    created.VideoStart = videoNow.IsChecked == true ? 0 : null;
+                    created.GuideStart = guideNow.IsChecked == true ? 0 : null;
+                }
+                token.ThrowIfCancellationRequested();
+                created.Save(path, replace: resume != null);
+            }
+            catch { created.Dispose(); throw; }
+            game = created;
+            checkpointLock = leaseHolder.Detach();
+            persist = () => created.Save(path, replace: true);
+            game.Budget.Changed = persist;
+            note.Text = game.Note;
+            videoCue.Text = game.VideoCue;
+            guideCue.Text = game.GuideCue;
+            Present();
+            SetStatus(resume == null ? "Private run ready." : "Restored and paused. No AI request was sent.");
+        });
+        auto.Click += async (_, _) => await Play(true);
+        one.Click += async (_, _) => await Play(false);
+        stop.Click += (_, _) => active?.Cancel();
+        close.Click += (_, _) => dialog.Close();
+        save.Click += async (_, _) => await Work(_ =>
+        {
+            if (game == null) return Task.CompletedTask;
+            if (savedAndStopped)
+            {
+                savedAndStopped = false;
+                SetStatus("Ready. Use manual controls or allow AI planning and continue.");
+                return Task.CompletedTask;
+            }
+            ReadGuidance(game);
+            SaveCheckpoint();
+            savedAndStopped = true;
+            consent.IsChecked = false;
+            SetStatus("Saved and stopped. Keep the .game-longplay checkpoint private; it contains the starting state and any swapped disk copies.");
+            return Task.CompletedTask;
+        });
+        export.Click += async (_, _) => await Work(async token =>
+        {
+            if (game is not { } current || directory == null) return;
+            SetStatus("Verifying replay before exporting…");
+            var exported = await Task.Run(() => current.Export(directory, token), token);
+            SetStatus("Replay verified and saved: " + string.Join(", ", new[] { exported.Video, exported.Guide, exported.Replay }
+                .Where(p => p != null).Select(p => Path.GetFileName(p))));
+        });
+        kind.SelectionChanged += (_, _) => SelectControls();
+        SelectControls();
+        apply.Click += async (_, _) => await Work(async token =>
+        {
+            if (game is not { } current || kind.SelectedItem is not string action) return;
+            ReadGuidance(current);
+            var move = new GameLongplayAction(action, control.SelectedItem as string ?? "", (int)(frames.Value ?? 1),
+                x.IsEnabled ? (int)(x.Value ?? 0) : 0, y.IsEnabled ? (int)(y.Value ?? 0) : 0);
+            await Task.Run(() => current.Apply(move), token);
+            SaveCheckpoint();
+            Present();
+            SetStatus(move.Describe());
+        });
+        swap.Click += async (_, _) => await Work(async token =>
+        {
+            if (game is not { } current || await Pick("Read-only disk for DF0", ["*.adf"]) is not { } path) return;
+            ReadGuidance(current);
+            await Task.Run(() => current.SwapFloppy(CopperScreenAdfImage.Load(path)), token);
+            SaveCheckpoint();
+            Present();
+            SetStatus("Inserted the selected floppy in the private DF0.");
+        });
+        markVideo.Click += async (_, _) => await Mark(video: true, clear: false);
+        clearVideo.Click += async (_, _) => await Mark(video: true, clear: true);
+        markGuide.Click += async (_, _) => await Mark(video: false, clear: false);
+        clearGuide.Click += async (_, _) => await Mark(video: false, clear: true);
+        dialog.Closing += (_, e) => { if (active != null) { e.Cancel = true; active.Cancel(); } };
+        dialog.Closed += (_, _) =>
+        {
+            preview.Source = null;
+            bitmap?.Dispose();
+            game?.Dispose();
+            checkpointLock?.Dispose();
+        };
+        Refresh();
+        return dialog.ShowDialog(owner);
+
+        async Task Mark(bool video, bool clear) => await Work(_ =>
+        {
+            if (game == null) return Task.CompletedTask;
+            int? index = clear ? null : game.Steps.Count;
+            ReadGuidance(game);
+            if (video) game.VideoStart = index; else game.GuideStart = index;
+            cuesOffered = false;
+            SaveCheckpoint();
+            SetStatus(clear ? "Output disabled." : "Marked the current frame. The next accepted move is included.");
+            return Task.CompletedTask;
+        });
+
+        async Task Play(bool continuous) => await Work(async token =>
+        {
+            if (game is not { } current || consent.IsChecked != true) return;
+            if (ReadAiKey(out var error) is not { } key) { SetStatus(error); return; }
+            ReadGuidance(current);
+            string vc = current.VideoCue, gc = current.GuideCue;
+            var planner = new CopperScreenAiStartup(AiHttp.Value);
+            do
+            {
+                token.ThrowIfCancellationRequested();
+                if (!current.Budget.CanRequest) { SetStatus("The AI limit was reached. Manual controls remain available."); return; }
+                SetStatus("Waiting for one AI move. The private game is paused.");
+                var result = await Task.Run(() => planner.PlanGameLongplayAsync(key, current,
+                    cuesOffered ? "" : vc, cuesOffered ? "" : gc, token), token);
+                if (!cuesOffered && (result.Video && current.VideoStart is null && vc.Length != 0 ||
+                    result.Guide && current.GuideStart is null && gc.Length != 0))
+                {
+                    cuesOffered = true;
+                    SetStatus("AI thinks a start cue is visible. Check the image and mark the video and/or guide start if correct.");
+                    return;
+                }
+                if (result.Action is not { } action)
+                {
+                    SetStatus(result.Status == "goal" ? "AI thinks the objective is reached. Check the picture before exporting." :
+                        "AI needs help. Update the note or use manual controls.");
+                    return;
+                }
+                await Task.Run(() => current.Apply(action), token);
+                SaveCheckpoint();
+                Present();
+                SetStatus(action.Describe());
+            } while (continuous);
+        });
+
+        void ReadGuidance(CopperScreenGameLongplay current)
+        {
+            var nextNote = Read(note, 300, true);
+            var nextVideo = Read(videoCue, 160, true);
+            var nextGuide = Read(guideCue, 160, true);
+            if (nextVideo != current.VideoCue || nextGuide != current.GuideCue) cuesOffered = false;
+            (current.Note, current.VideoCue, current.GuideCue) = (nextNote, nextVideo, nextGuide);
+        }
+
+        void SelectControls()
+        {
+            var k = kind.SelectedItem as string;
+            control.ItemsSource = k switch
+            {
+                "key" => GameLongplayAction.Keys, "joystick" => GameLongplayAction.Directions,
+                "mouse" => new[] { "move", "left", "right" }, _ => new[] { "" }
+            };
+            control.SelectedIndex = 0;
+            x.IsEnabled = y.IsEnabled = k == "mouse";
+            frames.Maximum = k == "wait" ? 650 : k == "joystick" ? 240 : 120;
+        }
+
+        static string Read(TextBox box, int limit, bool empty)
+        {
+            string value = box.Text?.Trim() ?? "";
+            return CopperScreenGameLongplay.ValidText(value, limit, empty) ? value :
+                throw new InvalidDataException("Review the gameplay text. Remove any API keys or control characters.");
+        }
+        static Button Button(string label) => new() { Content = label };
+        static WrapPanel Row(params Control[] items)
+        {
+            var panel = new WrapPanel();
+            foreach (var item in items) { item.Margin = new Thickness(0, 0, 6, 4); panel.Children.Add(item); }
+            return panel;
+        }
+        static NumericUpDown Number(int min, int max, int value) => new() { Minimum = min, Maximum = max, Value = value, MinWidth = 76 };
+        static TextBox Box(string label, string placeholder, int length)
+        {
+            var box = new TextBox { PlaceholderText = placeholder, MaxLength = length, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true };
+            AutomationProperties.SetName(box, label);
+            return box;
+        }
+    }
+
+    private sealed class LongplayFileLease(string path) : IDisposable
+    {
+        private FileStream? _file = new(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        internal FileStream Detach()
+        {
+            var result = _file!;
+            _file = null;
+            return result;
+        }
+        public void Dispose() => _file?.Dispose();
+    }
+}

@@ -22,6 +22,9 @@ internal sealed class LongplayBudget(LongplayLimits? selected = null)
     internal LongplayBudget(LongplaySave saved) : this(saved.Limits) =>
         (Requests, EstimatedUsd) = (saved.Requests, saved.EstimatedUsd);
 
+    internal LongplayBudget(LongplayLimits limits, int requests, decimal estimatedUsd) : this(limits) =>
+        (Requests, EstimatedUsd) = (requests, estimatedUsd);
+
     // Called before dispatch, so a crash cannot reset the cost of an outstanding request.
     internal Action? Changed { get; set; }
     internal bool CanRequest => Requests < Limits.MaxRequests &&
