@@ -49,7 +49,7 @@ internal sealed record LongplayInput(int Frame, int MouseDeltaX = 0, int MouseDe
     bool EjectAdf = false, string? AdfPath = null);
 internal sealed record LongplayAction(string Kind, string Skill, int X, int Y, int Delay, int Fields);
 internal sealed record LongplayObservation(int Level, int Field, int Attempts, int CursorX, int CursorY, string Prior, byte[] Png);
-internal sealed record LongplayProgress(int Level, int Calls, string Message, byte[]? Png = null);
+internal sealed record LongplayProgress(int Level, int Calls, string Message, byte[]? Png = null, bool Exporting = false);
 internal sealed record LongplayResult(string Video, string Replay, int Fields, int Checks, int Calls);
 
 internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
@@ -67,7 +67,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
         "43CBADE8A9830EFF1C97901D3B9A77759C3807DF6FC6D0EC6C21A42EE242A5A3"
     ];
     private readonly List<LongplayInput> _events = [];
-    private readonly List<(int Field, string Digest)> _checks = [];
+    private readonly List<LongplayMark> _checks = [];
     private int _x = 160, _y = 100;
     private string? _selectedSkill;
     private LightweightA500Machine _machine = null!;
@@ -84,68 +84,175 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
             _ => false
         });
 
-    internal LongplayResult Run(string output, Func<LongplayObservation, CancellationToken, Task<LongplayAction[]>> decide,
-        Action<LongplayProgress> progress, CancellationToken token, LongplayLimits? limits = null)
+    internal LongplayResult Run(string output, string checkpointPath, LongplaySave? resume, LongplayBudget budget,
+        Func<LongplayObservation, CancellationToken, Task<LongplayAction[]>>? decide,
+        Action<LongplayProgress> progress, Func<bool> manualRequested,
+        Func<LongplayIntervention, CancellationToken, Task<LongplayChoice>> intervene, CancellationToken token)
     {
-        int maxCalls = LongplayLimits.Normalize(limits?.MaxRequests, limits?.BudgetUsd).MaxRequests;
         _token = token;
         _machine = NewMachine();
-        int calls = 0;
+        bool automatic = decide != null && resume == null;
+        string? guidance = resume == null ? null : "Checkpoint restored. Take a step or continue with AI.";
         try
         {
-            progress(new(1, calls, "Booting a separate read-only PAL Amiga and loading Fun 1."));
-            ReplayInputs(_machine, BootInputs(), BootField, (_, _) => { });
-            _events.AddRange(BootInputs());
-            if (!Gameplay(_machine)) throw new InvalidDataException("The qualified Lemmings starting screen was not found.");
-            for (int level = 1; level <= 3; level++)
+            if (resume == null)
             {
-                if (level != 1) NextLevel(level - 1);
-                Checkpoint();
+                progress(new(1, budget.Requests, "Booting a separate read-only PAL Amiga and loading Fun 1."));
+                var boot = BootInputs();
+                ReplayInputs(_machine, boot, BootField, (_, _) => { });
+                _events.AddRange(boot);
+                if (!Gameplay(_machine)) throw new InvalidDataException("The qualified Lemmings starting screen was not found.");
+            }
+
+            for (int level = resume?.Level ?? 1; level <= 3; level++)
+            {
                 using var start = new MemoryStream();
-                _machine.SaveState(start);
-                int startField = Field, startInputs = _events.Count, attempts = 0;
-                var origin = (_x, _y, _selectedSkill);
-                int[] used = new int[Skills.Length];
-                string prior = "New level. No skills assigned yet.";
+                int startField, startInputs, attempts;
+                (int X, int Y, string? Skill) origin;
+                int[] used;
+                string prior;
+                if (resume is { } saved)
+                {
+                    if (!saved.Inputs.Take(BootInputs().Length).SequenceEqual(BootInputs()) ||
+                        saved.Inputs.Skip(BootInputs().Length).Any(e => e.EjectAdf || e.AdfPath != null))
+                        throw new InvalidDataException("The checkpoint does not contain the supported disk boot sequence.");
+                    progress(new(level, budget.Requests, "Restoring from power-on and checking the saved frames."));
+                    startField = saved.Marks[2 * (level - 1)].Field;
+                    startInputs = saved.Inputs.Count(e => e.Frame < startField);
+                    int matched = 0;
+                    ReplayInputs(_machine, saved.Inputs, saved.Field, (m, n) =>
+                    {
+                        if (matched < saved.Marks.Length && n == saved.Marks[matched].Field)
+                        {
+                            if (FrameDigest(m) != saved.Marks[matched++].Digest)
+                                throw new InvalidDataException("The checkpoint did not replay on this build. No data was sent.");
+                        }
+                        if (n == startField) m.SaveState(start);
+                    });
+                    if (matched != saved.Marks.Length || FrameDigest(_machine) != saved.Digest ||
+                        (saved.Marks.Length == level * 2 && !Passed(_machine, level)))
+                        throw new InvalidDataException("The checkpoint did not replay on this build. No data was sent.");
+                    _events.AddRange(saved.Inputs);
+                    _checks.AddRange(saved.Marks);
+                    (_x, _y, _selectedSkill) = (saved.X, saved.Y, saved.SelectedSkill);
+                    origin = (saved.StartX, saved.StartY, saved.StartSkill);
+                    (attempts, used, prior) = (saved.Attempts, saved.Used.ToArray(), saved.Prior);
+                    resume = null;
+                }
+                else
+                {
+                    if (level != 1) NextLevel(level - 1);
+                    Checkpoint();
+                    _machine.SaveState(start);
+                    (startField, startInputs, attempts) = (Field, _events.Count, 0);
+                    origin = (_x, _y, _selectedSkill);
+                    used = new int[Skills.Length];
+                    prior = "New level. No skills assigned yet.";
+                }
+
+                Save();
                 while (!Passed(_machine, level))
                 {
-                    if (calls >= maxCalls) throw new InvalidOperationException("The planning limit was reached before all three levels passed. No longplay was exported.");
-                    if (Field - startField > MaxFieldsPerAttempt || (!Gameplay(_machine) && !Passed(_machine, level)))
+                    token.ThrowIfCancellationRequested();
+                    bool lost = Field - startField > MaxFieldsPerAttempt || !Gameplay(_machine);
+                    if (manualRequested()) automatic = false;
+                    if (lost && automatic && attempts < 2)
                     {
                         Retry();
+                        Save();
                         continue;
                     }
+                    if (lost || decide == null || !budget.CanRequest) automatic = false;
                     byte[] picture = Preview(_machine);
-                    progress(new(level, calls + 1, $"Planning Fun {level} (request {calls + 1}/{maxCalls}). The guest is paused.", picture));
-                    calls++;
-                    var actions = decide(new(level, Field, attempts, _x, _y, prior, picture), token).GetAwaiter().GetResult();
-                    token.ThrowIfCancellationRequested();
-                    if (actions.Length is < 1 or > 3 || actions.Any(a => !Valid(a)))
-                        throw new InvalidDataException("The model returned an invalid game action. No action was applied.");
+                    var observation = new LongplayObservation(level, Field, attempts, _x, _y, prior, picture);
+                    LongplayAction[] actions;
+                    bool local;
+                    if (!automatic)
+                    {
+                        string reason = guidance ?? (lost ? "This attempt ended. Restart the level to take another route." :
+                            decide == null ? "Manual mode. No game images will be sent." :
+                            !budget.CanRequest ? "The AI limit is reached. You can finish the level by hand." :
+                            "The game is paused. Choose a move or hand control back to AI.");
+                        var choice = intervene(new(observation, reason, !lost && decide != null && budget.CanRequest, lost), token)
+                            .GetAwaiter().GetResult();
+                        token.ThrowIfCancellationRequested();
+                        guidance = null;
+                        if (choice.UseAi && !lost && decide != null && budget.CanRequest)
+                        {
+                            automatic = true;
+                            continue;
+                        }
+                        if (choice.Action is not { } action || !Valid(action) || (lost && action.Kind != "restart"))
+                            throw new InvalidDataException("Choose a supported manual move.");
+                        actions = [action];
+                        local = true;
+                    }
+                    else
+                    {
+                        progress(new(level, budget.Requests + 1,
+                            $"Planning Fun {level} (request {budget.Requests + 1}/{budget.Limits.MaxRequests}). The guest is paused.", picture));
+                        var position = Capture();
+                        budget.Changed = () => (position with { Requests = budget.Requests, EstimatedUsd = budget.EstimatedUsd }).Write(checkpointPath);
+                        try
+                        {
+                            actions = decide!(observation, token).GetAwaiter().GetResult();
+                            token.ThrowIfCancellationRequested();
+                            if (actions.Length is < 1 or > 3 || actions.Any(a => !Valid(a)))
+                                throw new InvalidDataException("The model returned an invalid game action.");
+                        }
+                        catch (Exception ex) when (ex is HttpRequestException or CopperScreenAiException or InvalidDataException ||
+                            ex is OperationCanceledException && !token.IsCancellationRequested)
+                        {
+                            automatic = false;
+                            guidance = "AI could not provide a usable move. No move was applied. You can continue by hand.";
+                            continue;
+                        }
+                        finally { budget.Changed = null; }
+                        local = false;
+                        if (manualRequested()) { automatic = false; continue; }
+                    }
+
                     foreach (var action in actions)
                     {
-                        if (action.Kind == "restart") { Retry(); break; }
+                        if (action.Kind == "restart")
+                        {
+                            if (local && attempts == 2) attempts = 0;
+                            if (attempts == 2)
+                            {
+                                automatic = false;
+                                guidance = "AI ran out of retries. Try your own move or restart the level.";
+                            }
+                            else Retry();
+                            break;
+                        }
                         int skillIndex = action.Kind == "skill" ? Array.IndexOf(Skills, action.Skill) : -1;
-                        bool applied = Perform(action);
+                        bool applied = Perform(action, local);
                         if (skillIndex >= 0 && applied) used[skillIndex]++;
-                        // A run can be between the end of play and the score screen.
-                        // Let the game finish drawing it before treating the attempt as failed.
+                        // Allow the result screen to finish drawing before deciding the attempt ended.
                         for (int settling = 0; settling < 650 && !Passed(_machine, level) && !Gameplay(_machine); settling += 10)
                             Advance(10);
                         string counts = string.Join(", ", Skills.Select((name, i) => (name, count: used[i]))
                             .Where(skill => skill.count != 0).Select(skill => $"{skill.name} {skill.count}"));
                         string note = skillIndex < 0 ? "" : applied ? " Stock decreased." : " No stock decrease.";
-                        prior = $"{action.Kind} {action.Skill} ({action.X},{action.Y}), field {Field}.{note} Confirmed skill uses this attempt: {(counts.Length == 0 ? "none" : counts)}.";
-                        if (Passed(_machine, level) || !Gameplay(_machine)) break;
+                        prior = $"{(local ? "Manual: " : "")}{action.Kind} {action.Skill} ({action.X},{action.Y}), field {Field}.{note} Confirmed skill uses: {(counts.Length == 0 ? "none" : counts)}.";
+                        if (Passed(_machine, level) || !Gameplay(_machine) ||
+                            Field - startField > MaxFieldsPerAttempt || manualRequested()) break;
                     }
+                    if (!Passed(_machine, level)) Save();
                 }
-                Checkpoint();
-                progress(new(level, calls, $"The game confirmed Fun {level} passed.", Preview(_machine)));
+                if (_checks.Count < level * 2) Checkpoint();
+                Save();
+                progress(new(level, budget.Requests, $"The game confirmed Fun {level} passed.", Preview(_machine)));
+
+                LongplaySave Capture() => new(LongplaySave.CurrentVersion, level, Field, FrameDigest(_machine),
+                    _events.ToArray(), _checks.ToArray(), attempts, origin.X, origin.Y, origin.Skill,
+                    _x, _y, _selectedSkill, used.ToArray(), prior, budget.Limits, budget.Requests, budget.EstimatedUsd);
+
+                void Save() => Capture().Write(checkpointPath);
 
                 void Retry()
                 {
-                    if (++attempts > 2)
-                        throw new InvalidOperationException($"Fun {level} did not pass within the retry limit. No longplay was exported.");
+                    attempts++;
                     start.Position = 0;
                     var restored = _machine.CreateStateCandidate(start);
                     _machine.Dispose();
@@ -153,20 +260,19 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                     _events.RemoveRange(startInputs, _events.Count - startInputs);
                     (_x, _y, _selectedSkill) = origin;
                     Array.Clear(used);
-                    prior = "Previous attempt did not finish. Original level state restored; try a different timing or route.";
+                    prior = "Original level state restored. Try a different timing or route.";
                 }
             }
 
-            // Keep the final score on screen without adding a menu transition.
-            Advance(65);
-            progress(new(3, calls, "All three passed. Replaying from power-on without the model or saved states."));
-            return Export(output, calls);
+            Advance(65); // Keep the final score on screen.
+            progress(new(3, budget.Requests, "All three passed. Replaying from power-on without the model or saved states.", Exporting: true));
+            return Export(output, budget.Requests);
         }
         finally { _machine.Dispose(); }
     }
 
     private int Field => checked((int)_machine.CompletedFrames);
-    private void Checkpoint() => _checks.Add((Field, FrameDigest(_machine)));
+    private void Checkpoint() => _checks.Add(new(Field, FrameDigest(_machine)));
 
     private void NextLevel(int previous)
     {
@@ -205,7 +311,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
         if (!done()) throw new InvalidOperationException(failure);
     }
 
-    private bool Perform(LongplayAction a)
+    private bool Perform(LongplayAction a, bool local)
     {
         if (a.Kind == "wait")
         {
@@ -235,8 +341,11 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
             // Sample only the rendered silhouette, not guest objects or RAM.
             // If the target left the neighborhood, ask again instead of
             // clicking the terrain and blindly running a long wait.
-            if (NearestBody(_machine, a.X, a.Y) is not { } target) return false;
-            Move(target.X, target.Y);
+            if (!local)
+            {
+                if (NearestBody(_machine, a.X, a.Y) is not { } target) return false;
+                Move(target.X, target.Y);
+            }
             int digitX = 35 + 16 * Array.IndexOf(Skills, a.Skill);
             string before = Area(_machine, digitX, 176, 10, 10);
             Press();

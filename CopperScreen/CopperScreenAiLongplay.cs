@@ -19,6 +19,13 @@ internal readonly record struct LongplayLimits(int MaxRequests, decimal BudgetUs
 
 internal sealed class LongplayBudget(LongplayLimits? selected = null)
 {
+    internal LongplayBudget(LongplaySave saved) : this(saved.Limits) =>
+        (Requests, EstimatedUsd) = (saved.Requests, saved.EstimatedUsd);
+
+    // Called before dispatch, so a crash cannot reset the cost of an outstanding request.
+    internal Action? Changed { get; set; }
+    internal bool CanRequest => Requests < Limits.MaxRequests &&
+        EstimatedUsd + LongplayLimits.RequestReserve <= Limits.BudgetUsd;
     internal LongplayLimits Limits { get; } = selected is { } configured
         ? LongplayLimits.Normalize(configured.MaxRequests, configured.BudgetUsd) : LongplayLimits.Default;
     internal decimal EstimatedUsd { get; private set; }
@@ -32,6 +39,7 @@ internal sealed class LongplayBudget(LongplayLimits? selected = null)
             throw new CopperScreenAiException("The estimated longplay budget does not cover another request. No further request was sent.");
         Requests++;
         EstimatedUsd += LongplayLimits.RequestReserve;
+        Changed?.Invoke();
     }
 
     internal void Complete(JsonElement root)
@@ -43,6 +51,7 @@ internal sealed class LongplayBudget(LongplayLimits? selected = null)
             !i.TryGetInt32(out int input) || !o.TryGetInt32(out int output) ||
             input is < 0 or > 272000 || output is < 0 or > 1800) return;
         EstimatedUsd += input * .000008m + output * .00004m - LongplayLimits.RequestReserve;
+        Changed?.Invoke();
     }
 }
 
