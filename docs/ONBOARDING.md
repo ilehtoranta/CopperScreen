@@ -215,6 +215,45 @@ only in-app guidance, including real file pickers, Shell/Demo, keyboard-only
 navigation and supported DPI/window sizes. Headless controls do not establish
 Windows picker/accessibility behavior or that manual installed walkthrough.
 
+## Optional AI longplay: Lemmings
+
+In **Help > AI longplay: Lemmings**, choose the supported original uncompressed
+two-disk ADF set, the qualified CopperStart Full ROM if it is not bundled, and
+an output folder. The tool currently covers only the first three Fun levels of
+that specific release. It runs a separate read-only PAL Amiga 500. It does not
+take over your current game. Allow space for a Matroska recording with native
+picture and stereo sound (which can approach a gigabyte).
+
+After explicit consent, GPT-6.3 Astra receives cropped guest frames and short
+game-only action summaries, never disks, credentials in prompts, save states,
+or filenames. The experiment is bounded to 28 planning calls and an estimated
+3 USD at standard rates. Stop any time with **Cancel run**. Model availability,
+success, and exact charges depend on your API project. There is no model fallback.
+
+The model can use limited restarts. A local game-screen check must confirm every
+level. CopperScreen then verifies the successful path from power-on without AI
+or saved states and writes an MKV plus a JSON input script in the chosen folder.
+For offline runner replay place the script beside the same disk 2, named
+`lemmings2.adf`. Supply the original disk 1 and matching firmware separately.
+Video starts at the first briefing. Nothing is posted or published automatically.
+
+Supported input SHA-256 values:
+
+- Lemmings disk 1: `A4FDBA69017F1A760BBA3BB06C55F7E434226C498C9D22C1F627212B08D24F91`
+- Lemmings disk 2: `1526000B96D196EFECAB9C63AA72C0CE6257649A4993141B00EAD8738FD97A65`
+- CopperStart Full firmware: `87CD41D99D40EAC2D16A093CA746CD39938873D44B1059E404E52FFB38D933F5`
+
+From the directory containing the replay JSON and disk 2, pass the recorded
+field count (reported at completion) and the original media to the native
+runner. This reproduces the inputs without a key or network:
+
+```powershell
+CopperMod.Amiga.Lightweight.Runner.exe --rom "<ROM>" --adf "<disk 1 ADF>" --agnus 8371 --chip-ram-kib 512 --slow-ram-kib 512 --frames <field-count> --input-script "<export.input.json>" --boot-probe "./replay-check" --boot-probe-interval 40000
+```
+
+Boot-probe output also contains local diagnostic memory snapshots; do not
+redistribute those alongside a replay.
+
 ## Optional AI startup analysis
 
 Open **Settings > AI**, paste your own OpenAI API key, and select **Use API

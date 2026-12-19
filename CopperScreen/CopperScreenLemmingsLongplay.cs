@@ -1,0 +1,450 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text.Json;
+using CopperMod.Amiga.Lightweight;
+
+namespace CopperScreen;
+
+internal sealed record LongplayMedia(byte[] Rom, byte[] First, byte[] Second)
+{
+    internal const string RomDigest = "87CD41D99D40EAC2D16A093CA746CD39938873D44B1059E404E52FFB38D933F5";
+    internal const string FirstDigest = "A4FDBA69017F1A760BBA3BB06C55F7E434226C498C9D22C1F627212B08D24F91";
+    internal const string SecondDigest = "1526000B96D196EFECAB9C63AA72C0CE6257649A4993141B00EAD8738FD97A65";
+    internal const string RomResource = "CopperScreen.Bundled.CopperStart-A1200.rom";
+
+    internal static LongplayMedia Load(string first, string second, string? externalRom)
+    {
+        if (externalRom != null)
+            return ReadDisks(Read(externalRom, RomDigest, 1048576, "CopperStart Full ROM"), first, second);
+        using var bundled = typeof(LongplayMedia).Assembly.GetManifestResourceStream(RomResource)
+            ?? throw new InvalidDataException("This experiment requires the CopperScreen edition with the qualified CopperStart ROM.");
+        using var rom = new MemoryStream(1048576);
+        bundled.CopyTo(rom);
+        return ReadDisks(rom.ToArray(), first, second);
+    }
+
+    internal static LongplayMedia ReadDisks(byte[] rom, string first, string second)
+    {
+        if (rom.Length != 1048576 || Digest(rom) != RomDigest)
+            throw new InvalidDataException("This experiment requires the qualified CopperStart ROM.");
+        return new(rom, Read(first, FirstDigest, 901120, "Lemmings disk 1"), Read(second, SecondDigest, 901120, "Lemmings disk 2"));
+    }
+
+    private static byte[] Read(string path, string checksum, int size, string name)
+    {
+        using var file = File.OpenRead(path);
+        if (file.Length != size)
+            throw new InvalidDataException($"{name} has an unexpected file size. Select the supported, uncompressed revision.");
+        var bytes = new byte[size];
+        file.ReadExactly(bytes);
+        if (Digest(bytes) != checksum)
+            throw new InvalidDataException($"{name} is not the supported revision. No data was sent.");
+        return bytes;
+    }
+
+    private static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+}
+
+internal sealed record LongplayInput(int Frame, int MouseDeltaX = 0, int MouseDeltaY = 0, int MouseButtons = 0,
+    bool EjectAdf = false, string? AdfPath = null);
+internal sealed record LongplayAction(string Kind, string Skill, int X, int Y, int Delay, int Fields);
+internal sealed record LongplayObservation(int Level, int Field, int Attempts, int CursorX, int CursorY, string Prior, byte[] Png);
+internal sealed record LongplayProgress(int Level, int Calls, string Message, byte[]? Png = null);
+internal sealed record LongplayResult(string Video, string Replay, int Fields, int Checks, int Calls);
+
+internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
+{
+    internal const int MaxCalls = 28;
+    private const int BootField = 13850, VideoStart = 13200;
+    private const int MaxFieldsPerAttempt = 9000;
+    private const int Width = 640, Height = 200, FullWidth = 908;
+    private const int StartX = 258, StartY = 44;
+    private const int MouseY = 188;
+    private static readonly string[] Skills = ["climber", "floater", "bomber", "blocker", "builder", "basher", "miner", "digger"];
+    private static readonly string[] ResultDigits =
+    [
+        "F12C7BA0624612AB21B19EAF03F231286301F3047B1DB3D3386746A001E9071B",
+        "7426BA52545B010197CCB1D03696AB6E50F6860201EF5E2955751DFD2286CCAD",
+        "43CBADE8A9830EFF1C97901D3B9A77759C3807DF6FC6D0EC6C21A42EE242A5A3"
+    ];
+    private readonly List<LongplayInput> _events = [];
+    private readonly List<(int Field, string Digest)> _checks = [];
+    private int _x = 160, _y = 100;
+    private string? _selectedSkill;
+    private LightweightA500Machine _machine = null!;
+    private CancellationToken _token;
+
+    internal static bool Valid(LongplayAction a) =>
+        a.Delay is >= 0 and <= 2400 && a.Fields is >= 0 and <= 4800 &&
+        (a.Kind switch
+        {
+            "skill" => Skills.Contains(a.Skill, StringComparer.Ordinal) && a.X is >= 0 and < 320 && a.Y is >= 0 and < 160,
+            "click" => a.Skill == "" && a.X is >= 0 and < 320 && a.Y is >= 0 and < 200,
+            "wait" => a.Skill == "" && a.Fields > 0,
+            "finish" or "restart" => a.Skill == "",
+            _ => false
+        });
+
+    internal LongplayResult Run(string output, Func<LongplayObservation, CancellationToken, Task<LongplayAction[]>> decide,
+        Action<LongplayProgress> progress, CancellationToken token)
+    {
+        _token = token;
+        _machine = NewMachine();
+        int calls = 0;
+        try
+        {
+            progress(new(1, calls, "Booting a separate read-only PAL Amiga and loading Fun 1."));
+            ReplayInputs(_machine, BootInputs(), BootField, (_, _) => { });
+            _events.AddRange(BootInputs());
+            if (!Gameplay(_machine)) throw new InvalidDataException("The qualified Lemmings starting screen was not found.");
+            for (int level = 1; level <= 3; level++)
+            {
+                if (level != 1) NextLevel(level - 1);
+                Checkpoint();
+                using var start = new MemoryStream();
+                _machine.SaveState(start);
+                int startField = Field, startInputs = _events.Count, attempts = 0;
+                var origin = (_x, _y, _selectedSkill);
+                string prior = "New level. No skills assigned yet.";
+                while (!Passed(_machine, level))
+                {
+                    if (calls >= MaxCalls) throw new InvalidOperationException("The planning limit was reached before all three levels passed. No longplay was exported.");
+                    if (Field - startField > MaxFieldsPerAttempt || (!Gameplay(_machine) && !Passed(_machine, level)))
+                    {
+                        Retry();
+                        continue;
+                    }
+                    byte[] picture = Preview(_machine);
+                    progress(new(level, calls + 1, $"Planning Fun {level} (request {calls + 1}/{MaxCalls}). The guest is paused.", picture));
+                    calls++;
+                    var actions = decide(new(level, Field, attempts, _x, _y, prior, picture), token).GetAwaiter().GetResult();
+                    token.ThrowIfCancellationRequested();
+                    if (actions.Length is < 1 or > 3 || actions.Any(a => !Valid(a)))
+                        throw new InvalidDataException("The model returned an invalid game action. No action was applied.");
+                    foreach (var action in actions)
+                    {
+                        if (action.Kind == "restart") { Retry(); break; }
+                        Perform(action);
+                        // A run can be between the end of play and the score screen.
+                        // Let the game finish drawing it before treating the attempt as failed.
+                        for (int settling = 0; settling < 650 && !Passed(_machine, level) && !Gameplay(_machine); settling += 10)
+                            Advance(10);
+                        prior = $"{action.Kind} {action.Skill} ({action.X},{action.Y}), now at field {Field}.";
+                        if (Passed(_machine, level) || !Gameplay(_machine)) break;
+                    }
+                }
+                Checkpoint();
+                progress(new(level, calls, $"The game confirmed Fun {level} passed.", Preview(_machine)));
+
+                void Retry()
+                {
+                    if (++attempts > 2)
+                        throw new InvalidOperationException($"Fun {level} did not pass within the retry limit. No longplay was exported.");
+                    start.Position = 0;
+                    var restored = _machine.CreateStateCandidate(start);
+                    _machine.Dispose();
+                    _machine = restored;
+                    _events.RemoveRange(startInputs, _events.Count - startInputs);
+                    (_x, _y, _selectedSkill) = origin;
+                    prior = "Previous attempt did not finish. Original level state restored; try a different timing or route.";
+                }
+            }
+
+            // Keep the final score on screen without adding a menu transition.
+            Advance(65);
+            progress(new(3, calls, "All three passed. Replaying from power-on without the model or saved states."));
+            return Export(output, calls);
+        }
+        finally { _machine.Dispose(); }
+    }
+
+    private int Field => checked((int)_machine.CompletedFrames);
+    private void Checkpoint() => _checks.Add((Field, FrameDigest(_machine)));
+
+    private void NextLevel(int previous)
+    {
+        // The score glyphs are sometimes visible before the game accepts a
+        // continue click. Retry ONLY while the prior success picture remains.
+        // Never send a speculative click to the next briefing or playfield.
+        Move(12, 12);
+        int deadline = Field + 2800;
+        int nextPress = Field + 120;
+        while (!BriefingReady() && Field < deadline)
+        {
+            if (Field >= nextPress && Passed(_machine, previous))
+            {
+                Press();
+                nextPress = Field + 160;
+            }
+            else Advance(5);
+        }
+        if (!BriefingReady())
+            throw new InvalidOperationException("The next level briefing did not become ready.");
+        Press();
+        Advance(240);
+        Until(() => Gameplay(_machine), 850, "The next Fun level did not start.");
+        (_x, _y) = (160, 100); // This version centers the guest cursor when a new level opens.
+        _selectedSkill = null;
+    }
+
+    private bool BriefingReady() =>
+        Area(_machine, 100, 129, 120, 14) == "FADE1C7F905F51A02F2B56BC833A4F084E2E2CFCD53EA2397198C6BB5AC589B3" &&
+        Area(_machine, 77, 194, 138, 5) == "55D9EC385737B1F440B4A89388AB12DB195D4364327AE304303AD052553D5586";
+
+    private void Until(Func<bool> done, int limit, string failure)
+    {
+        int deadline = Field + limit;
+        while (!done() && Field < deadline) Advance(5);
+        if (!done()) throw new InvalidOperationException(failure);
+    }
+
+    private void Perform(LongplayAction a)
+    {
+        if (a.Kind == "wait")
+        {
+            // Keep the pointer clear of the result/HUD glyphs during long waits.
+            if (a.Fields >= 120 && _y >= 118) Move(12, 12);
+            Advance(a.Fields);
+            return;
+        }
+        if (a.Kind == "skill" && a.Skill != _selectedSkill)
+        {
+            Move(40 + 16 * Array.IndexOf(Skills, a.Skill), MouseY);
+            Press();
+            _selectedSkill = a.Skill;
+        }
+        if (a.Kind == "finish")
+        {
+            Move(184, MouseY);
+            Press(); Advance(3); Press();
+            Advance(Math.Max(700, a.Fields));
+            return;
+        }
+        Move(a.X, a.Y);
+        Advance(a.Delay);
+        if (a.Kind == "skill")
+        {
+            // Resolve small observation-to-click motion on the qualified title.
+            // Sample only the rendered silhouette, not guest objects or RAM.
+            // If the target left the neighborhood, ask again instead of
+            // clicking the terrain and blindly running a long wait.
+            if (NearestBody(_machine, a.X, a.Y) is not { } target) return;
+            Move(target.X, target.Y);
+            Press();
+            Advance(Math.Min(a.Fields, 360));
+        }
+        else
+        {
+            if (a.Y >= 176) _selectedSkill = null;
+            Press();
+            Advance(a.Fields);
+        }
+    }
+
+    private static (int X, int Y)? NearestBody(LightweightA500Machine m, int x, int y)
+    {
+        var raster = m.Framebuffer.Span;
+        (int X, int Y)? best = null;
+        int distance = int.MaxValue;
+        for (int row = Math.Max(0, y - 6); row < Math.Min(160, y + 7); row++)
+        for (int col = Math.Max(1, x - 7); col < Math.Min(319, x + 8); col++)
+        {
+            int idx = (StartY + row) * FullWidth + StartX + 2 * col;
+            if ((raster[idx] & 0xFFFFFF) != 0x4444EE) continue;
+            bool face = false;
+            for (int off = -2; off <= 2; off += 2)
+                face |= (raster[idx + off] & 0xFFFFFF) == 0xFFDDDD;
+            if (!face && row > 0) face = (raster[idx - FullWidth] & 0xFFFFFF) == 0xFFDDDD;
+            if (!face) continue;
+            int d = 2 * Math.Abs(col - x) + Math.Abs(row - y);
+            if (d >= distance) continue;
+            distance = d;
+            best = (col, row);
+        }
+        return best;
+    }
+
+    private void Move(int x, int y)
+    {
+        while ((_x, _y) != (x, y))
+        {
+            int dx = Math.Clamp(x - _x, -100, 100), dy = Math.Clamp(y - _y, -100, 100);
+            Apply(new(Field, dx, dy));
+            Advance(3);
+            _x += dx; _y += dy;
+        }
+    }
+
+    private void Press()
+    {
+        Apply(new(Field, MouseButtons: 1));
+        Advance(5);
+        Apply(new(Field));
+        Advance(3);
+    }
+
+    private void Apply(LongplayInput e)
+    {
+        _events.Add(e);
+        Apply(_machine, e);
+    }
+
+    private void Advance(int count)
+    {
+        for (int i = 0; i < count; i++) Step(_machine);
+    }
+
+    private void Step(LightweightA500Machine m)
+    {
+        _token.ThrowIfCancellationRequested();
+        m.ExecuteFrame();
+        if (m.UnsupportedActiveFeature is not null || m.FramebufferWidth != FullWidth || m.FramebufferHeight < StartY + Height)
+            throw new InvalidOperationException("The isolated guest left the supported video or emulation mode.");
+    }
+
+    private LightweightA500Machine NewMachine()
+    {
+        var m = new LightweightA500Machine(new()
+        {
+            FramebufferWidth = FullWidth, AgnusModel = LightweightAgnusModel.Mos8371,
+            DeniseModel = LightweightDeniseModel.Mos8362, ChipRamBytes = 524288, SlowRamBytes = 524288,
+            FloppyDriveCount = 1, RtcEnabled = false
+        });
+        try
+        {
+            m.LoadKickstart(media.Rom.AsSpan(524288));
+            m.LoadExtensionRom(media.Rom.AsSpan(0, 524288));
+            m.Reset();
+            m.MountDisk(0, media.First, "lemmings1.adf");
+            m.SetDriveWriteProtected(0, true);
+            return m;
+        }
+        catch { m.Dispose(); throw; }
+    }
+
+    private void Apply(LightweightA500Machine m, LongplayInput e)
+    {
+        if (e.EjectAdf) m.EjectAdf(0);
+        if (e.AdfPath is not null)
+        {
+            if (e.AdfPath != "lemmings2.adf") throw new InvalidDataException("Unexpected replay media.");
+            m.MountDisk(0, media.Second, "lemmings2.adf");
+            m.SetDriveWriteProtected(0, true);
+        }
+        m.SubmitInput(new(0, 0, (byte)e.MouseButtons, (short)e.MouseDeltaX, (short)e.MouseDeltaY, 0));
+    }
+
+    private void ReplayInputs(LightweightA500Machine m, IReadOnlyList<LongplayInput> events, int last,
+        Action<LightweightA500Machine, int> onField)
+    {
+        int next = 0;
+        for (int field = 0; field < last; field++)
+        {
+            while (next < events.Count && events[next].Frame == field) Apply(m, events[next++]);
+            Step(m);
+            onField(m, field + 1);
+        }
+        if (next != events.Count || m.IsDriveDirty(0))
+            throw new InvalidDataException("The replay contained out-of-order input or modified the isolated disk.");
+    }
+
+    private static LongplayInput[] BootInputs() =>
+    [
+        new(600, MouseButtons: 1), new(606), new(7200, MouseButtons: 1), new(7206),
+        new(8400, EjectAdf: true), new(8460, AdfPath: "lemmings2.adf"), new(8520, MouseButtons: 1), new(8526),
+        new(11600,-100,-100), new(11604,-100,-100), new(11608,-100,-100), new(11612,-100,-100), new(11616,-100,-100),
+        new(11620,35,75), new(11624,0,75), new(11630, MouseButtons: 1), new(11636), new(13600, MouseButtons: 1), new(13606)
+    ];
+
+    private LongplayResult Export(string output, int calls)
+    {
+        _token.ThrowIfCancellationRequested();
+        // Keep the full set private until both files and every replay checkpoint are valid.
+        string tag = "Lemmings-Fun-1-3-" + Guid.NewGuid().ToString("N")[..8];
+        string video = Path.Combine(output, tag + ".mkv"), script = Path.Combine(output, tag + ".input.json");
+        string stagedVideo = video + ".partial", stagedScript = script + ".partial";
+        int matched = 0;
+        try
+        {
+            using var replay = NewMachine();
+            using (var stream = new FileStream(stagedVideo, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new CopperScreenMatroska(stream, Width, Height, 48000, replay.VideoVBlankHz))
+            {
+                var crop = new int[Width * Height];
+                ReplayInputs(replay, _events, Field, (m, n) =>
+                {
+                    if (matched < _checks.Count && n == _checks[matched].Field)
+                    {
+                        if (FrameDigest(m) != _checks[matched].Digest)
+                            throw new InvalidDataException("Cold replay did not match the successful play. No longplay was exported.");
+                        matched++;
+                    }
+                    if (n < VideoStart) return;
+                    CopyPicture(m, crop);
+                    writer.Write(crop, Width, Height, MemoryMarshal.AsBytes(m.AudioSamples.Span));
+                });
+            }
+            if (matched != _checks.Count) throw new InvalidDataException("Cold replay did not reach all checkpoints.");
+            _token.ThrowIfCancellationRequested();
+            using (var json = new FileStream(stagedScript, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                JsonSerializer.Serialize(json, _events, new JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true,
+                    DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault
+                });
+            File.Move(stagedScript, script);
+            try { File.Move(stagedVideo, video); }
+            catch { File.Delete(script); throw; }
+            return new(video, script, Field, matched, calls);
+        }
+        finally
+        {
+            File.Delete(stagedVideo);
+            File.Delete(stagedScript);
+        }
+    }
+
+    private static bool Gameplay(LightweightA500Machine m) =>
+        Area(m, 111, 160, 25, 15) == "2609ECAEA6E9F166F025D20CB5BD513AAD532EC6B008521BF72483FB5C5B3D8C";
+
+    private static bool Passed(LightweightA500Machine m, int level) =>
+        Area(m, 100, 129, 120, 14) == "EC6F678B38D2F1E2BF83D12CAB1C9C8F159756F41957C0D7E8CA839CA7609712" &&
+        Area(m, 263, 129, 12, 15) == ResultDigits[level - 1];
+
+    // Hash only small fixed glyph areas in this exact media revision, not the
+    // whole picture (score, cursor and animations can vary between solutions).
+    private static string Area(LightweightA500Machine m, int x, int y, int width, int height)
+    {
+        Span<byte> bytes = stackalloc byte[width * height * 3];
+        var pixels = m.Framebuffer.Span;
+        int n = 0;
+        for (int row = y; row < y + height; row++)
+        for (int col = x; col < x + width; col++)
+        {
+            int c = pixels[(StartY + row) * FullWidth + StartX + 2 * col];
+            bytes[n++] = (byte)c; bytes[n++] = (byte)(c >> 8); bytes[n++] = (byte)(c >> 16);
+        }
+        return Convert.ToHexString(SHA256.HashData(bytes));
+    }
+
+    private static string FrameDigest(LightweightA500Machine m) =>
+        Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(m.Framebuffer.Span)));
+
+    private static void CopyPicture(LightweightA500Machine m, Span<int> crop)
+    {
+        var pixels = m.Framebuffer.Span;
+        for (int y = 0; y < Height; y++)
+            pixels.Slice((StartY + y) * FullWidth + StartX, Width).CopyTo(crop.Slice(y * Width, Width));
+    }
+
+    private static byte[] Preview(LightweightA500Machine m)
+    {
+        var crop = new int[Width * Height * 2];
+        var pixels = m.Framebuffer.Span;
+        for (int y = 0; y < Height * 2; y++)
+            pixels.Slice((StartY + y / 2) * FullWidth + StartX, Width).CopyTo(crop.AsSpan(y * Width, Width));
+        using var png = new MemoryStream();
+        CopperScreenPng.Encode(png, crop, Width, Height * 2);
+        return png.ToArray();
+    }
+}

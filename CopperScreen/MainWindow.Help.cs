@@ -19,6 +19,7 @@ internal sealed partial class MainWindow
 
         body.Children.Add(CreateGameHintHelp(dialog));
         body.Children.Add(CreateGameGuideSearchHelp(dialog));
+        body.Children.Add(CreatePanelButton("AI longplay: Lemmings", () => _ = OpenLemmingsLongplayAsync(dialog)));
         var startup = CreateSettingsGroupForm();
         var symptom = new ComboBox { ItemsSource = DiagnosticSymptoms.Select(s => s.Label).ToArray(), SelectedIndex = 0 };
         startup.Children.Add(CreateSettingsRow("Observed symptom", symptom));
@@ -76,7 +77,7 @@ internal sealed partial class MainWindow
             Header = "Quick help (offline)",
             Content = SettingsNote("Drop a game on the launcher to start. Use Inputs to check controls and Num Lock to switch keyboard joystick mode. F10 releases the mouse. More > Save states opens save slots. More > Report a bug copies a local draft.")
         });
-        body.Children.Add(SettingsNote("Only Analyze with AI or Search with AI sends the preview to OpenAI using your API key. Manage the key in Settings > AI."));
+        body.Children.Add(SettingsNote("Analyze with AI and Search with AI send their preview using your API key. The longplay experiment requests separate consent for its run. Manage the key in Settings > AI."));
         body.Children.Add(CreatePanelButton("Close", dialog.Close));
         return dialog.ShowDialog(this);
     }

@@ -237,7 +237,7 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http, CopperScree
     }
 
     private async Task<JsonDocument> SendAsync(string key, JsonContent body, CancellationToken cancellationToken,
-        CopperScreenAiModel? model = null)
+        CopperScreenAiModel? model = null, bool modelCanBeChanged = true)
     {
         if (!IsValidKey(key))
             throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
@@ -252,7 +252,9 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http, CopperScree
                 HttpStatusCode.Unauthorized => "OpenAI did not accept the API key. Replace it in AI settings.",
                 HttpStatusCode.Forbidden or HttpStatusCode.NotFound =>
                     $"Your OpenAI project could not use {(model ?? CopperScreenAiModels.Default).Name}. Check project access." +
-                    (model is null ? "" : " You can change the model in Settings > AI > Advanced model settings. No other model was tried."),
+                    (model is null ? "" : modelCanBeChanged
+                        ? " You can change the model in Settings > AI > Advanced model settings. No other model was tried."
+                        : " This feature requires access to that model. No other model was tried."),
                 HttpStatusCode.TooManyRequests => "OpenAI rejected the request due to a rate or quota limit. Check your API project.",
                 _ => "OpenAI could not complete the request. Try again later."
             });
