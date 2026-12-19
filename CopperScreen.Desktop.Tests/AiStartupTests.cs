@@ -39,6 +39,11 @@ public sealed class AiStartupTests
         Assert.DoesNotContain("unpublished-game", markdown);
         Assert.DoesNotContain("PRIVATE-NOTES", markdown);
         Assert.DoesNotContain(FakeKey, markdown);
+        var cd32 = (report with { Cd32 = true, CdMediaPresent = true, Video = VideoStandard.Ntsc }).ToBugReportMarkdown();
+        Assert.Contains("Profile: CD32 (NTSC)", cd32);
+        Assert.Contains("CD mounted: yes", cd32);
+        Assert.DoesNotContain("configured ROM", cd32);
+        Assert.DoesNotContain("Floppy drives", cd32);
     }
 
     [Fact]

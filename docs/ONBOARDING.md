@@ -232,11 +232,13 @@ CD32 sessions. The response is a suggestion, not a verified cause or a
 settings change. API charges belong to the key owner's OpenAI project.
 Normal CopperScreen use does not require the feature, an account, or a network.
 
-A bug report does not require the API. Choose a symptom and select **Preview
-bug report**. **Copy bug report** copies an English Markdown draft with
-configuration and placeholders for reproduction steps, expected behavior and
-actual behavior. It never submits an issue or contacts OpenAI. The copy
-action is also available in the startup analysis window.
+### Offline bug reports
+
+Choose **More > Report a bug**, then select a symptom and review the draft.
+**Copy bug report** copies English Markdown with the configuration and slots
+for reproduction steps, expected behavior, and actual behavior. No API key,
+AI feature, or internet connection is required. Nothing is submitted from
+CopperScreen.
 
 For an optional AI explanation in the debugger, select instructions in
 **CPU and stack** (Ctrl-click or Shift-click for multiple instructions), or

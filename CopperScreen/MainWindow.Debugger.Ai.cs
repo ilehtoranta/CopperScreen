@@ -35,7 +35,7 @@ internal sealed partial class MainWindow
         Func<CopperScreenAiDebuggerExcerpt, CancellationToken, Task<CopperScreenAiDebugExplanation>> explain)
         => OpenAiPreviewAsync(owner, "Review debugger selection",
             "Only the selected excerpt below is sent to OpenAI. Review any guest code before sending. No debugger command will run.",
-            excerpt.Preview(), "Debugger explanation", markdown: null, async token =>
+            excerpt.Preview(), "Debugger explanation", async token =>
             {
                 var response = await explain(excerpt, token);
                 return $"AI explanation, not a verified diagnosis\n\nWhat the lines show: {response.Observation}\n\nInterpretation and limits: {response.Interpretation}";

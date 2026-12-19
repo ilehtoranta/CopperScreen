@@ -27,6 +27,7 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             Assert.NotEqual('\0', input.PasswordChar);
             Assert.False(input.IsUndoEnabled);
             Assert.True(Command(settings, "Analyze startup problem").IsEnabled);
+            Assert.DoesNotContain(settings.GetLogicalDescendants().OfType<Button>(), b => Equals(b.Content, "Preview bug report"));
         }
         finally
         {
@@ -36,23 +37,23 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
     }, CancellationToken.None);
 
     [Fact]
-    public Task OfflineBugReportCanBeOpenedAndCopiedFromSettings() => ui.Session.Dispatch(async () =>
+    public Task OfflineBugReportCanBeOpenedAndCopiedFromMore() => ui.Session.Dispatch(async () =>
     {
         var path = Path.Combine(Path.GetTempPath(), "copperscreen-bug-report-ui-" + Guid.NewGuid().ToString("N"));
         var app = new MainWindow([], new CopperScreenRecentSession(path));
         app.Show();
         try
         {
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            typeof(MainWindow).GetMethod("ShowSettingsWindow", flags)!.Invoke(app, null);
-            var settings = (Window)typeof(MainWindow).GetField("_settingsWindow", flags)!.GetValue(app)!;
-            Click(Command(settings, "AI"));
-            Click(Command(settings, "Preview bug report"));
-            var dialog = Assert.Single(settings.OwnedWindows);
-            Assert.Equal("Preview bug report", dialog.Title);
+            var flyout = Assert.IsType<Flyout>(Named<Button>(app, "More").Flyout);
+            var menu = Assert.IsType<StackPanel>(Assert.IsType<ScrollViewer>(flyout.Content).Content);
+            Click(menu.Children.OfType<Button>().Single(b => Equals(b.Content, "Report a bug")));
+            var dialog = Assert.Single(app.OwnedWindows);
+            Assert.Equal("Report a bug", dialog.Title);
+            Named<ComboBox>(dialog, "Observed symptom").SelectedIndex = 2;
             var preview = Named<TextBox>(dialog, "Bug report draft");
             Assert.True(preview.IsReadOnly);
-            Assert.False(Command(dialog, "Analyze with AI").IsVisible);
+            Assert.DoesNotContain(dialog.GetLogicalDescendants().OfType<Button>(), b => Equals(b.Content, "Analyze with AI"));
+            Assert.Contains("Selected symptom: Insert disk screen", preview.Text);
             Click(Command(dialog, "Copy bug report"));
             Assert.Contains("## Steps to reproduce", preview.Text);
             Assert.Equal(preview.Text, await dialog.Clipboard!.TryGetTextAsync());
@@ -87,8 +88,7 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             var dialog = Assert.Single(owner.OwnedWindows);
             Assert.Equal(report.Preview(), Named<TextBox>(dialog, "Report to send to OpenAI").Text);
             Assert.Equal(0, sent);
-            Click(Command(dialog, "Copy bug report"));
-            Assert.Equal(report.ToBugReportMarkdown(), await dialog.Clipboard!.TryGetTextAsync());
+            Assert.DoesNotContain(dialog.GetLogicalDescendants().OfType<Button>(), b => Equals(b.Content, "Copy bug report"));
             Assert.Equal(0, sent);
             Click(Command(dialog, "Close"));
             await first;
@@ -132,7 +132,7 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             var dialog = Assert.Single(owner.OwnedWindows);
             Assert.Equal(0, sent);
             Assert.DoesNotContain("PRIVATE LINE", Named<TextBox>(dialog, "Report to send to OpenAI").Text);
-            Assert.False(Command(dialog, "Copy bug report").IsVisible);
+            Assert.DoesNotContain(dialog.GetLogicalDescendants().OfType<Button>(), b => Equals(b.Content, "Copy bug report"));
             Click(Command(dialog, "Analyze with AI"));
             Assert.Equal(1, sent);
             var output = Named<TextBox>(dialog, "Debugger explanation").Text;

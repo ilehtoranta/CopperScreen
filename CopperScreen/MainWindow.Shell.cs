@@ -174,6 +174,13 @@ internal sealed partial class MainWindow
         ToolTip.SetTip(_openDebugger, "Pause and inspect the machine (Ctrl+Shift+D)");
         more.Children.Add(_openDebugger);
         more.Children.Add(CreatePanelButton("Disk Image Manager…", () => _ = ShowDiskImageManagerAsync()));
+        var reportBug = CreatePanelButton("Report a bug", () =>
+        {
+            _moreButton.Flyout?.Hide();
+            _ = ShowBugReportAsync();
+        });
+        ToolTip.SetTip(reportBug, "Prepare a bug report locally. No account or internet required.");
+        more.Children.Add(reportBug);
         if (CopperScreenItchUpdates.Configured is { } updates)
         {
             more.Children.Add(CreatePanelButton("Check for updates…", () =>

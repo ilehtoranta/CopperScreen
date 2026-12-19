@@ -34,6 +34,9 @@ internal sealed record CopperScreenAiReport(
 
     internal string Preview() => JsonSerializer.Serialize(this, JsonOptions);
 
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal bool CdMediaPresent { get; init; }
+
     internal string ToBugReportMarkdown()
     {
         var symptom = Symptom switch
@@ -43,8 +46,22 @@ internal sealed record CopperScreenAiReport(
             CopperScreenBootSymptom.InsertDisk => "Insert disk screen",
             CopperScreenBootSymptom.CorruptGraphics => "Corrupt graphics",
             CopperScreenBootSymptom.StopsAfterBoot => "Freezes or stops after startup",
-            _ => "Other startup problem"
+            _ => "Other problem"
         };
+        var video = Video.ToString().ToUpperInvariant();
+        var configuration = Cd32
+            ? $"""
+                - Profile: CD32 ({video})
+                - CD mounted: {YesNo(CdMediaPresent)}
+                """
+            : $"""
+                - Profile: {CopperScreenMachinePresets.Label(Machine)} ({video})
+                - Chipset: {Agnus} / {Denise}; CPU backend: {Cpu}
+                - Boot method: {BootMethod}; configured ROM: {SelectedRom}
+                - Memory (KiB): {ChipRamKiB} Chip, {SlowRamKiB} Slow, {FastRamKiB} Fast
+                - Floppy drives: {ConnectedFloppies} connected, {FloppyMedia} with media; DF0 populated: {YesNo(Df0HasMedia)}
+                - Hard disks: {HardDisks}; shared folders: {SharedFolders}
+                """;
         return $"""
             ## Steps to reproduce
             1. [Game or application and media version]
@@ -61,12 +78,7 @@ internal sealed record CopperScreenAiReport(
 
             ## Configuration
             - CopperScreen: {Version}
-            - Profile: {(Cd32 ? "CD32" : CopperScreenMachinePresets.Label(Machine))} ({Video.ToString().ToUpperInvariant()})
-            - Chipset: {Agnus} / {Denise}; CPU backend: {Cpu}
-            - Boot method: {BootMethod}; configured ROM: {SelectedRom}
-            - Memory (KiB): {ChipRamKiB} Chip, {SlowRamKiB} Slow, {FastRamKiB} Fast
-            - Floppy drives: {ConnectedFloppies} connected, {FloppyMedia} with media; DF0 populated: {YesNo(Df0HasMedia)}
-            - Hard disks: {HardDisks}; shared folders: {SharedFolders}
+            {configuration}
             - Captured from: {(Running ? "active session" : "launcher configuration")}
             """;
 
