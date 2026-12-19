@@ -37,6 +37,20 @@ internal sealed partial class CopperScreenRuntime
         { return new(false, ex.Message, CurrentState); }
     }
 
+    internal async Task<(byte[] State, byte[] Preview)> CaptureLongplayOriginAsync()
+    {
+        (byte[] State, byte[] Preview)? copy = null;
+        var result = await EnqueueAsync(session =>
+        {
+            if (session is not CopperScreenLightweightSession { IsCd32: false } amiga || amiga.IsDiskSwapPending)
+                return new(false, "Start a supported PAL A500 Lemmings game and wait for disk insertion first.", CurrentState);
+            copy = CopperScreenLemmingsLongplay.CaptureOrigin(amiga.Machine);
+            return new(true, "", CurrentState);
+        }).ConfigureAwait(false);
+        if (!result.Success || copy == null) throw new InvalidDataException(result.Message);
+        return copy.Value;
+    }
+
     internal async Task<CopperScreenAiGameHint?> CaptureGameHintAsync(string question)
     {
         if (CopperScreenAiGameHint.ValidateQuestion(question) is not { } valid) return null;

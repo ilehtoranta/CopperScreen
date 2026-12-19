@@ -243,6 +243,15 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
             Assert.Equal(new[] { "Fun 1", "Fun 2", "Fun 3" },
                 inputs.Select(AutomationProperties.GetName));
             Assert.All(inputs, input => Assert.Equal(240, input.MaxLength));
+            var prompt = dialog.GetLogicalDescendants().OfType<TextBox>()
+                .Single(c => AutomationProperties.GetName(c) == "Longplay launch prompt");
+            var plan = dialog.GetLogicalDescendants().OfType<TextBlock>()
+                .Single(c => AutomationProperties.GetName(c) == "Longplay plan preview");
+            prompt.Text = "Lemmings Fun 1–3, video from Fun 2 and guide from Fun 3";
+            Assert.Contains("Video from Fun 2", plan.Text);
+            Assert.Contains("Written guide from Fun 3", plan.Text);
+            prompt.Text = "Continue Lemmings Fun 2–3";
+            Assert.Contains("Start Lemmings first", plan.Text);
             Assert.Contains(dialog.GetLogicalDescendants().OfType<Button>(), c => AutomationProperties.GetName(c) == "Lemmings disk 1");
             Assert.Contains(dialog.GetLogicalDescendants().OfType<Button>(), c => AutomationProperties.GetName(c) == "Lemmings disk 2");
             dialog.Close();

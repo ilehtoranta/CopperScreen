@@ -20,8 +20,8 @@ internal sealed partial class MainWindow
         };
         var body = new StackPanel { Margin = new Thickness(18), Spacing = 10 };
         var setup = CreateSettingsGroupForm();
-        body.Children.Add(SettingsNote("Record Lemmings Fun 1-3 on a separate read-only PAL Amiga. Your current game stays untouched."));
-        body.Children.Add(SettingsNote("CopperScreen checkpoints each decision in the output folder. Reopen a checkpoint with the same disks and firmware. Video is exported only after all three levels pass a cold replay."));
+        body.Children.Add(SettingsNote("Start a separate read-only Lemmings run or copy the current playfield. Your active game and disks stay untouched."));
+        body.Children.Add(SettingsNote("CopperScreen checkpoints each decision locally. Keep a copied game's .origin file with its checkpoint. Outputs are saved only after replay verification."));
         var limits = _recentSession.AiLongplayLimits;
         var limitNote = SettingsNote("");
         AutomationProperties.SetName(limitNote, "Longplay run limits");
@@ -36,6 +36,17 @@ internal sealed partial class MainWindow
         var cancel = new Button { Content = "Close" };
         var takeOver = new Button { Content = "Take over", IsVisible = false };
         var consent = new CheckBox { Content = "Allow AI planning" };
+        var launchPrompt = new TextBox
+        {
+            MaxLength = 300, AcceptsReturn = true, MinHeight = 58, TextWrapping = TextWrapping.Wrap,
+            PlaceholderText = "Lemmings Fun 1–3, video from Fun 2 and guide from Fun 3"
+        };
+        AutomationProperties.SetName(launchPrompt, "Longplay launch prompt");
+        var launchSummary = SettingsNote("");
+        AutomationProperties.SetName(launchSummary, "Longplay plan preview");
+        setup.Children.Add(launchPrompt);
+        setup.Children.Add(SettingsNote("Try: Continue Lemmings Fun 2–3, video from Fun 2 and guide from Fun 3. Use your actual current Fun level. The launch prompt is interpreted locally."));
+        setup.Children.Add(launchSummary);
         var noteBoxes = Enumerable.Range(1, 3).Select(n => NoteBox($"Fun {n} gameplay note")).ToArray();
         var noteForm = CreateSettingsGroupForm();
         noteForm.Children.Add(SettingsNote("Optional tips for the AI, saved in the local checkpoint, not in the video or input replay. Leave a field blank for no guidance."));
@@ -64,6 +75,7 @@ internal sealed partial class MainWindow
         LongplaySave? resume = null;
         CancellationTokenSource? active = null;
         bool closed = false;
+        LongplayPlan selectedPlan = LongplayPlan.Default;
         int takeoverRequested = 0;
         TaskCompletionSource<LongplayChoice>? pendingMove = null;
 
@@ -90,7 +102,17 @@ internal sealed partial class MainWindow
 
         void Update()
         {
-            run.IsEnabled = active == null && disk1 != null && disk2 != null && folder != null && (hasBundled || rom != null);
+            bool validPlan = LongplayPlan.TryParse(launchPrompt.Text, out var suggested, out var planError);
+            selectedPlan = resume?.Plan ?? (resume == null ? suggested : LongplayPlan.Default);
+            launchPrompt.IsEnabled = resume == null;
+            if (resume != null) validPlan = true;
+            if (validPlan && selectedPlan.Current && resume == null && _runtime == null)
+            {
+                validPlan = false;
+                planError = "Start Lemmings first to copy a current game.";
+            }
+            launchSummary.Text = validPlan ? selectedPlan.Describe() : planError;
+            run.IsEnabled = active == null && validPlan && disk1 != null && disk2 != null && folder != null && (hasBundled || rom != null);
             run.Content = resume == null ? "Start AI longplay" : "Resume longplay";
             var cap = resume?.Limits ?? limits;
             limitNote.Text = $"GPT-6.3 Astra: up to {cap.MaxRequests} planning requests and an estimated {cap.BudgetUsd:F2} USD at standard rates." +
@@ -98,6 +120,11 @@ internal sealed partial class MainWindow
                     $" This checkpoint has used {resume.Requests} requests and an estimated {resume.EstimatedUsd:F2} USD.") +
                 " Firmware, disks, filenames and saved states are never uploaded.";
         }
+
+        launchPrompt.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty) Update();
+        };
 
         Button FileChoice(string label, string pattern, Action<string> assign)
         {
@@ -280,7 +307,10 @@ internal sealed partial class MainWindow
                 pendingMove = answer;
                 pausedNote.Text = prompt.Observation.LevelNote;
                 point = null;
-                position.Text = prompt.NeedsRestart ? "Restart returns to the beginning of this level, not the whole recording." :
+                restart.Content = prompt.RestartFromCopy ? "Restart from copied frame" : "Restart level";
+                position.Text = prompt.NeedsRestart ? (prompt.RestartFromCopy
+                    ? "Restart returns to the copied position, not the beginning of the level."
+                    : "Restart returns to the beginning of this level, not the whole recording.") :
                     "Click the preview to pick a target, or choose Wait to advance without clicking.";
                 SetPreview(prompt.Observation.Png);
                 status.Text = $"Fun {prompt.Observation.Level}, field {prompt.Observation.Field}. {prompt.Reason}";
@@ -316,6 +346,7 @@ internal sealed partial class MainWindow
         {
             if (!run.IsEnabled || active != null || disk1 is not { } a || disk2 is not { } b || folder is not { } target) return;
             var notes = ReadNotes();
+            var plan = selectedPlan;
             if (!notes.Valid)
             {
                 status.Text = "Use up to 240 characters of ordinary text for each level note.";
@@ -349,13 +380,25 @@ internal sealed partial class MainWindow
             });
             try
             {
+                LongplayOrigin? origin = null;
+                if (plan.Current && resume == null)
+                {
+                    if (_runtime is not { } runtime) throw new InvalidDataException("There is no active game to copy.");
+                    var capture = await runtime.CaptureLongplayOriginAsync();
+                    token.ThrowIfCancellationRequested();
+                    var cursor = await PickLongplayCursorAsync(dialog, capture.Preview);
+                    token.ThrowIfCancellationRequested();
+                    if (cursor == null) { status.Text = "No game copy was started."; return; }
+                    origin = new(capture.State, cursor.Value.X, cursor.Value.Y);
+                }
                 var result = await Task.Run(() =>
                 {
                     var media = LongplayMedia.Load(a, b, selectedRom);
                     if (!Directory.Exists(target)) throw new DirectoryNotFoundException("The selected output folder is unavailable.");
                     using var lease = LongplaySave.Lock(savePath);
                     var saved = checkpoint != null ? LongplaySave.Read(savePath) : null;
-                    if (saved != null && (saved.Limits != resume?.Limits || saved.Guidance != resume?.Guidance))
+                    if (saved != null && (saved.Limits != resume?.Limits || saved.Guidance != resume?.Guidance ||
+                        saved.Plan != resume?.Plan || saved.OriginDigest != resume?.OriginDigest))
                         throw new InvalidDataException("This checkpoint changed after selection. Open it again to review its usage limits and level notes.");
                     opened = true;
                     if (saved != null) budget = new(saved);
@@ -363,10 +406,12 @@ internal sealed partial class MainWindow
                     return new CopperScreenLemmingsLongplay(media).Run(target, savePath, saved, budget,
                         ai == null ? null : (o, t) => ai.PlanLongplayAsync(key!, o, budget, t),
                         p => ((IProgress<LongplayProgress>)progress).Report(p),
-                        () => Volatile.Read(ref takeoverRequested) != 0, Intervene, token, notes);
+                        () => Volatile.Read(ref takeoverRequested) != 0, Intervene, token, notes, plan, origin);
                 }, token);
                 succeeded = true;
-                status.Text = $"Verified {result.Checks} cold replay checkpoints. Saved {Path.GetFileName(result.Video)} and {Path.GetFileName(result.Replay)}. " +
+                string outputs = string.Join(", ", new[] { result.Video, result.Guide, result.Replay }
+                    .Where(p => !string.IsNullOrEmpty(p)).Select(p => Path.GetFileName(p)));
+                status.Text = $"Verified {result.Checks} replay checkpoints. Saved {outputs}. " +
                     $"{result.Fields} fields, {result.Calls} model requests, estimated {budget.EstimatedUsd:F2} USD.";
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -406,6 +451,39 @@ internal sealed partial class MainWindow
         };
         Update();
         return dialog.ShowDialog(owner);
+    }
+
+    private static async Task<(int X, int Y)?> PickLongplayCursorAsync(Window owner, byte[] png)
+    {
+        using var buffer = new MemoryStream(png);
+        using var bitmap = new Bitmap(buffer);
+        var dialog = new Window
+        {
+            Title = "Locate the Lemmings cursor", Width = 640, Height = 510,
+            MinWidth = 390, MinHeight = 390, WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        var instructions = SettingsNote("On the copied frame, click the center of the game's cursor. This calibrates the copied mouse; it does not click or move the running game.");
+        var preview = new Image { Source = bitmap, MaxHeight = 365, Stretch = Stretch.Uniform };
+        var accept = new Button { Content = "Use this position", IsEnabled = false };
+        var cancel = new Button { Content = "Cancel" };
+        var controls = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { accept, cancel } };
+        dialog.Content = new ScrollViewer
+        {
+            Content = new StackPanel { Margin = new Thickness(14), Spacing = 8, Children = { instructions, preview, controls } }
+        };
+        (int X, int Y)? point = null, confirmed = null;
+        preview.PointerPressed += (_, e) =>
+        {
+            var p = e.GetPosition(preview);
+            point = LongplayPreviewPoint(p.X, p.Y, preview.Bounds.Width, preview.Bounds.Height);
+            accept.IsEnabled = point != null;
+            if (point is { } location) instructions.Text = $"Cursor position: ({location.X}, {location.Y}).";
+        };
+        accept.Click += (_, _) => { confirmed = point; dialog.Close(); };
+        cancel.Click += (_, _) => dialog.Close();
+        await dialog.ShowDialog(owner);
+        preview.Source = null;
+        return confirmed;
     }
 
     internal static (int X, int Y)? LongplayPreviewPoint(double x, double y, double width, double height)

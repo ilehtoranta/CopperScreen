@@ -86,7 +86,7 @@ public sealed class AiLongplayResumeTests
                     }
                     return Task.FromResult(new[] { Route[o.Field] });
                 }, _ => { }, () => false, (_, _) => throw new InvalidOperationException("Unexpected takeover."), stop.Token,
-                new("Original Fun 1 note", "Floater in Fun 2", "")));
+                new("Original Fun 1 note", "Floater in Fun 2", ""), new(false, 1, 3, 2, 3)));
             var saved = LongplaySave.Read(path);
             Assert.Equal(14238, saved.Field);
             Assert.Equal(2, saved.Requests);
@@ -141,6 +141,11 @@ public sealed class AiLongplayResumeTests
             Assert.Equal(19, result.Calls);
             Assert.True(new FileInfo(result.Video).Length > 1_000_000);
             Assert.True(File.Exists(result.Replay));
+            Assert.NotNull(result.Guide);
+            var guide = File.ReadAllText(result.Guide);
+            Assert.Contains("## Fun 3", guide);
+            Assert.DoesNotContain("## Fun 2", guide);
+            Assert.DoesNotContain("## Fun 1", guide);
             var completed = LongplaySave.Read(path);
             Assert.Equal(result.Calls, completed.Requests);
             Assert.Equal(new LongplayGuidance("Wait for the digger", "Floater in Fun 2", ""), completed.Guidance);

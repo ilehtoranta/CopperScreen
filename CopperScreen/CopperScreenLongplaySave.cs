@@ -8,7 +8,9 @@ internal sealed record LongplaySave(
     int Version, int Level, int Field, string Digest, LongplayInput[] Inputs, LongplayMark[] Marks,
     int Attempts, int StartX, int StartY, string? StartSkill,
     int X, int Y, string? SelectedSkill, int[] Used, string Prior,
-    LongplayLimits Limits, int Requests, decimal EstimatedUsd, LongplayGuidance? Guidance = null)
+    LongplayLimits Limits, int Requests, decimal EstimatedUsd, LongplayGuidance? Guidance = null,
+    LongplayPlan? Plan = null, string? OriginDigest = null, int OriginX = 0, int OriginY = 0,
+    LongplayGuideStep[]? GuideSteps = null)
 {
     internal const int CurrentVersion = 1;
     private const int MaxBytes = 2 * 1024 * 1024;
@@ -24,9 +26,16 @@ internal sealed record LongplaySave(
 
     internal LongplaySave Validate()
     {
-        if (Version != CurrentVersion || Level is < 1 or > 3 || Field is < 13850 or > 100000 ||
-            !IsDigest(Digest) || Inputs is null || Inputs.Length is < 1 or > 12000 ||
-            Marks is null || (Marks.Length != Level * 2 - 1 && Marks.Length != Level * 2) ||
+        var plan = Plan ?? LongplayPlan.Default;
+        int span = Level - plan.FirstLevel + 1;
+        if (Version != CurrentVersion || !plan.Valid || Level < plan.FirstLevel || Level > plan.LastLevel ||
+            Field < (plan.Current ? 0 : 13850) || Field > 100000 ||
+            (plan.Current ? !IsDigest(OriginDigest) || !Point(OriginX, OriginY) : OriginDigest != null) ||
+            !IsDigest(Digest) || Inputs is null || Inputs.Length > 12000 || (!plan.Current && Inputs.Length == 0) ||
+            Marks is null || (Marks.Length != span * 2 - 1 && Marks.Length != span * 2) ||
+            (GuideSteps != null && (GuideSteps.Length > 2500 || GuideSteps.Any(step =>
+                step is null || !step.Valid || step.Level < plan.GuideFrom || plan.GuideFrom == null ||
+                step.Level > Level || step.Field > Field))) ||
             Attempts is < 0 or > 2 || !Point(StartX, StartY) || !Point(X, Y) ||
             !KnownSkill(StartSkill) || !KnownSkill(SelectedSkill) ||
             Used is null || Used.Length != 8 || Used.Any(n => n is < 0 or > 300) ||
@@ -46,14 +55,14 @@ internal sealed record LongplaySave(
                 throw Invalid();
             field = e.Frame;
         }
-        field = 13849;
+        field = plan.Current ? -1 : 13849;
         foreach (var mark in Marks)
         {
             if (mark is null || mark.Field <= field || mark.Field > Field || !IsDigest(mark.Digest))
                 throw Invalid();
             field = mark.Field;
         }
-        if (Marks.Length == Level * 2 && Marks[^1] != new LongplayMark(Field, Digest))
+        if (Marks.Length == span * 2 && Marks[^1] != new LongplayMark(Field, Digest))
             throw Invalid();
         return this;
     }
@@ -87,7 +96,7 @@ internal sealed record LongplaySave(
 }
 
 internal sealed record LongplayIntervention(LongplayObservation Observation, string Reason,
-    bool CanUseAi, bool NeedsRestart = false);
+    bool CanUseAi, bool NeedsRestart = false, bool RestartFromCopy = false);
 
 internal sealed record LongplayChoice(LongplayAction? Action = null, bool UseAi = false, string? LevelNote = null);
 

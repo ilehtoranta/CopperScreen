@@ -51,7 +51,7 @@ internal sealed record LongplayAction(string Kind, string Skill, int X, int Y, i
 internal sealed record LongplayObservation(int Level, int Field, int Attempts, int CursorX, int CursorY,
     string Prior, byte[] Png, string LevelNote = "");
 internal sealed record LongplayProgress(int Level, int Calls, string Message, byte[]? Png = null, bool Exporting = false);
-internal sealed record LongplayResult(string Video, string Replay, int Fields, int Checks, int Calls);
+internal sealed record LongplayResult(string Video, string Replay, int Fields, int Checks, int Calls, string? Guide = null);
 
 internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
 {
@@ -69,6 +69,10 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
     ];
     private readonly List<LongplayInput> _events = [];
     private readonly List<LongplayMark> _checks = [];
+    private readonly List<LongplayGuideStep> _guide = [];
+    private int _originField;
+    private LongplayOrigin? _origin;
+    private LongplayPlan _plan = LongplayPlan.Default;
     private int _x = 160, _y = 100;
     private string? _selectedSkill;
     private LightweightA500Machine _machine = null!;
@@ -89,17 +93,30 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
         Func<LongplayObservation, CancellationToken, Task<LongplayAction[]>>? decide,
         Action<LongplayProgress> progress, Func<bool> manualRequested,
         Func<LongplayIntervention, CancellationToken, Task<LongplayChoice>> intervene, CancellationToken token,
-        LongplayGuidance? levelNotes = null)
+        LongplayGuidance? levelNotes = null, LongplayPlan? requested = null, LongplayOrigin? liveOrigin = null)
     {
+        _plan = resume?.Plan ?? requested ?? LongplayPlan.Default;
+        if (!_plan.Valid) throw new InvalidDataException("This play plan is not supported.");
         var notes = levelNotes ?? resume?.Guidance ?? new LongplayGuidance();
         if (!notes.Valid) throw new InvalidDataException("A level note is too long or contains unsupported control characters.");
         _token = token;
-        _machine = NewMachine();
+        _origin = _plan.Current ? (resume == null ? liveOrigin :
+            LongplayOrigin.Read(checkpointPath, resume.OriginDigest!, resume.OriginX, resume.OriginY)) : null;
+        if (_plan.Current && _origin is not { Valid: true })
+            throw new InvalidDataException("Capture the active Lemmings game before starting this plan.");
+        _machine = NewOriginMachine();
+        _originField = checked((int)_machine.CompletedFrames);
         bool automatic = decide != null && resume == null;
         string? guidance = resume == null ? null : "Checkpoint restored. Take a step or continue with AI.";
         try
         {
-            if (resume == null)
+            if (resume == null && _origin != null)
+            {
+                if (!Gameplay(_machine)) throw new InvalidDataException("Pause inside a playable Lemmings Fun level before taking a copy.");
+                _origin.Write(checkpointPath);
+                (_x, _y) = (_origin.X, _origin.Y);
+            }
+            if (resume == null && !_plan.Current)
             {
                 progress(new(1, budget.Requests, "Booting a separate read-only PAL Amiga and loading Fun 1."));
                 var boot = BootInputs();
@@ -108,8 +125,9 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                 if (!Gameplay(_machine)) throw new InvalidDataException("The qualified Lemmings starting screen was not found.");
             }
 
-            for (int level = resume?.Level ?? 1; level <= 3; level++)
+            for (int level = resume?.Level ?? _plan.FirstLevel; level <= _plan.LastLevel; level++)
             {
+                int mark = 2 * (level - _plan.FirstLevel);
                 using var start = new MemoryStream();
                 int startField, startInputs, attempts;
                 (int X, int Y, string? Skill) origin;
@@ -117,14 +135,15 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                 string prior;
                 if (resume is { } saved)
                 {
-                    if (!saved.Inputs.Take(BootInputs().Length).SequenceEqual(BootInputs()) ||
-                        saved.Inputs.Skip(BootInputs().Length).Any(e => e.EjectAdf || e.AdfPath != null))
+                    var boot = _plan.Current ? [] : BootInputs();
+                    if (!saved.Inputs.Take(boot.Length).SequenceEqual(boot) ||
+                        saved.Inputs.Skip(boot.Length).Any(e => e.EjectAdf || e.AdfPath != null))
                         throw new InvalidDataException("The checkpoint does not contain the supported disk boot sequence.");
-                    progress(new(level, budget.Requests, "Restoring from power-on and checking the saved frames."));
-                    startField = saved.Marks[2 * (level - 1)].Field;
+                    progress(new(level, budget.Requests, "Restoring from the recording origin and checking the saved frames."));
+                    startField = saved.Marks[mark].Field;
                     startInputs = saved.Inputs.Count(e => e.Frame < startField);
                     int matched = 0;
-                    ReplayInputs(_machine, saved.Inputs, saved.Field, (m, n) =>
+                    void VerifyField(LightweightA500Machine m, int n)
                     {
                         if (matched < saved.Marks.Length && n == saved.Marks[matched].Field)
                         {
@@ -132,12 +151,15 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                                 throw new InvalidDataException("The checkpoint did not replay on this build. No data was sent.");
                         }
                         if (n == startField) m.SaveState(start);
-                    });
+                    }
+                    if (_plan.Current) VerifyField(_machine, 0);
+                    ReplayInputs(_machine, saved.Inputs, saved.Field, VerifyField);
                     if (matched != saved.Marks.Length || FrameDigest(_machine) != saved.Digest ||
-                        (saved.Marks.Length == level * 2 && !Passed(_machine, level)))
+                        (saved.Marks.Length == mark + 2 && !Passed(_machine, level)))
                         throw new InvalidDataException("The checkpoint did not replay on this build. No data was sent.");
                     _events.AddRange(saved.Inputs);
                     _checks.AddRange(saved.Marks);
+                    if (saved.GuideSteps != null) _guide.AddRange(saved.GuideSteps);
                     (_x, _y, _selectedSkill) = (saved.X, saved.Y, saved.SelectedSkill);
                     origin = (saved.StartX, saved.StartY, saved.StartSkill);
                     (attempts, used, prior) = (saved.Attempts, saved.Used.ToArray(), saved.Prior);
@@ -145,13 +167,15 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                 }
                 else
                 {
-                    if (level != 1) NextLevel(level - 1);
+                    if (level != _plan.FirstLevel) NextLevel(level - 1);
                     Checkpoint();
                     _machine.SaveState(start);
                     (startField, startInputs, attempts) = (Field, _events.Count, 0);
                     origin = (_x, _y, _selectedSkill);
                     used = new int[Skills.Length];
-                    prior = "New level. No skills assigned yet.";
+                    prior = _plan.Current && level == _plan.FirstLevel
+                        ? "Continuing from the player's current game. Earlier moves are not recorded."
+                        : "New level. No skills assigned yet.";
                 }
 
                 Save();
@@ -177,7 +201,8 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                             decide == null ? "Manual mode. No game images will be sent." :
                             !budget.CanRequest ? "The AI limit is reached. You can finish the level by hand." :
                             "The game is paused. Choose a move or hand control back to AI.");
-                        var choice = intervene(new(observation, reason, !lost && decide != null && budget.CanRequest, lost), token)
+                        var choice = intervene(new(observation, reason, !lost && decide != null && budget.CanRequest, lost,
+                            _plan.Current && level == _plan.FirstLevel), token)
                             .GetAwaiter().GetResult();
                         token.ThrowIfCancellationRequested();
                         guidance = null;
@@ -242,8 +267,12 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                             break;
                         }
                         int skillIndex = action.Kind == "skill" ? Array.IndexOf(Skills, action.Skill) : -1;
+                        int moveField = Field;
                         bool applied = Perform(action, local);
                         if (skillIndex >= 0 && applied) used[skillIndex]++;
+                        if (_plan.GuideFrom is int guideFrom && level >= guideFrom && (skillIndex < 0 || applied))
+                            _guide.Add(new(level, moveField, action.Kind, action.Skill, _x, _y, action.Delay,
+                                skillIndex < 0 ? action.Fields : Math.Min(action.Fields, 360)));
                         // Allow the result screen to finish drawing before deciding the attempt ended.
                         for (int settling = 0; settling < 650 && !Passed(_machine, level) && !Gameplay(_machine); settling += 10)
                             Advance(10);
@@ -256,13 +285,14 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                     }
                     if (!Passed(_machine, level)) Save();
                 }
-                if (_checks.Count < level * 2) Checkpoint();
+                if (_checks.Count < mark + 2) Checkpoint();
                 Save();
                 progress(new(level, budget.Requests, $"The game confirmed Fun {level} passed.", Preview(_machine)));
 
                 LongplaySave Capture() => new(LongplaySave.CurrentVersion, level, Field, FrameDigest(_machine),
                     _events.ToArray(), _checks.ToArray(), attempts, origin.X, origin.Y, origin.Skill,
-                    _x, _y, _selectedSkill, used.ToArray(), prior, budget.Limits, budget.Requests, budget.EstimatedUsd, notes);
+                    _x, _y, _selectedSkill, used.ToArray(), prior, budget.Limits, budget.Requests, budget.EstimatedUsd, notes,
+                    _plan, _origin?.Digest, _origin?.X ?? 0, _origin?.Y ?? 0, _guide.ToArray());
 
                 void Save() => Capture().Write(checkpointPath);
 
@@ -274,20 +304,25 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                     _machine.Dispose();
                     _machine = restored;
                     _events.RemoveRange(startInputs, _events.Count - startInputs);
+                    _guide.RemoveAll(step => step.Level == level);
                     (_x, _y, _selectedSkill) = origin;
                     Array.Clear(used);
-                    prior = "Original level state restored. Try a different timing or route.";
+                    prior = _plan.Current && level == _plan.FirstLevel
+                        ? "Starting game copy restored. Try a different timing or route."
+                        : "Original level state restored. Try a different timing or route.";
                 }
             }
 
             Advance(65); // Keep the final score on screen.
-            progress(new(3, budget.Requests, "All three passed. Replaying from power-on without the model or saved states.", Exporting: true));
+            progress(new(_plan.LastLevel, budget.Requests,
+                _plan.Current ? "Replaying from the local game copy without the model." : "Replaying from power-on without the model.",
+                Exporting: true));
             return Export(output, budget.Requests);
         }
         finally { _machine.Dispose(); }
     }
 
-    private int Field => checked((int)_machine.CompletedFrames);
+    private int Field => checked((int)_machine.CompletedFrames) - _originField;
     private void Checkpoint() => _checks.Add(new(Field, FrameDigest(_machine)));
 
     private void NextLevel(int previous)
@@ -441,13 +476,44 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
             throw new InvalidOperationException("The isolated guest left the supported video or emulation mode.");
     }
 
-    private LightweightA500Machine NewMachine()
+    internal static (byte[] State, byte[] Preview) CaptureOrigin(LightweightA500Machine machine)
+    {
+        if (machine.FramebufferWidth != FullWidth || machine.FramebufferHeight < StartY + Height ||
+            machine.FloppyDriveCount != 1 || !Gameplay(machine) || machine.IsDriveDirty(0))
+            throw new InvalidDataException("The current game is not a supported clean PAL A500 Lemmings playfield with one drive.");
+        using var buffer = new MemoryStream();
+        machine.SaveState(buffer);
+        if (buffer.Length > LongplayOrigin.MaxBytes) throw new InvalidDataException("The current machine copy is too large.");
+        return (buffer.ToArray(), Preview(machine));
+    }
+
+    private LightweightA500Machine NewOriginMachine()
+    {
+        if (_origin == null) return NewMachine();
+        foreach (bool clear in new[] { false, true })
+        {
+            using var seed = NewMachine(clear);
+            seed.MountDisk(0, media.Second, "lemmings2.adf");
+            seed.SetDriveWriteProtected(0, true);
+            using var source = new MemoryStream(_origin.State, writable: false);
+            try
+            {
+                var copy = seed.CreateStateCandidate(source);
+                copy.SetDriveWriteProtected(0, true);
+                return copy;
+            }
+            catch (InvalidDataException) when (!clear) { }
+        }
+        throw new InvalidDataException("Current game requires the supported PAL A500 configuration, CopperStart Full and Lemmings disk 2.");
+    }
+
+    private LightweightA500Machine NewMachine(bool clear = false)
     {
         var m = new LightweightA500Machine(new()
         {
             FramebufferWidth = FullWidth, AgnusModel = LightweightAgnusModel.Mos8371,
             DeniseModel = LightweightDeniseModel.Mos8362, ChipRamBytes = 524288, SlowRamBytes = 524288,
-            FloppyDriveCount = 1, RtcEnabled = false
+            FloppyDriveCount = 1, RtcEnabled = false, ClearChipRamOnPowerUp = clear
         });
         try
         {
@@ -498,32 +564,49 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
     private LongplayResult Export(string output, int calls)
     {
         _token.ThrowIfCancellationRequested();
-        // Keep the full set private until both files and every replay checkpoint are valid.
-        string tag = "Lemmings-Fun-1-3-" + Guid.NewGuid().ToString("N")[..8];
-        string video = Path.Combine(output, tag + ".mkv"), script = Path.Combine(output, tag + ".input.json");
-        string stagedVideo = video + ".partial", stagedScript = script + ".partial";
+        string tag = "Lemmings-Fun-" + _plan.FirstLevel + "-" + _plan.LastLevel + "-" + Guid.NewGuid().ToString("N")[..8];
+        string video = _plan.VideoFrom != null ? Path.Combine(output, tag + ".mkv") : "";
+        string script = Path.Combine(output, tag + (_plan.Current ? ".relative-input.json" : ".input.json"));
+        string? guide = _plan.GuideFrom != null ? Path.Combine(output, tag + "-guide.md") : null;
+        string? stagedVideo = video.Length != 0 ? video + ".partial" : null;
+        string? stagedGuide = guide == null ? null : guide + ".partial";
+        string stagedScript = script + ".partial";
         int matched = 0;
+        var published = new List<string>();
         try
         {
-            using var replay = NewMachine();
-            using (var stream = new FileStream(stagedVideo, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (var writer = new CopperScreenMatroska(stream, Width, Height, 48000, replay.VideoVBlankHz))
+            using var replay = NewOriginMachine();
+            using (var stream = stagedVideo == null ? null : new FileStream(stagedVideo, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = stream == null ? null : new CopperScreenMatroska(stream, Width, Height, 48000, replay.VideoVBlankHz))
             {
-                var crop = new int[Width * Height];
-                ReplayInputs(replay, _events, Field, (m, n) =>
+                var crop = writer == null ? [] : new int[Width * Height];
+                int videoStart = _plan.VideoFrom switch
+                {
+                    null => int.MaxValue,
+                    1 when !_plan.Current => VideoStart,
+                    int level => _checks[2 * (level - _plan.FirstLevel)].Field
+                };
+                void VerifyAndWrite(LightweightA500Machine m, int n)
                 {
                     if (matched < _checks.Count && n == _checks[matched].Field)
                     {
                         if (FrameDigest(m) != _checks[matched].Digest)
-                            throw new InvalidDataException("Cold replay did not match the successful play. No longplay was exported.");
+                            throw new InvalidDataException("Replay did not match the successful play. Nothing was exported.");
                         matched++;
                     }
-                    if (n < VideoStart) return;
+                    if (writer == null || n < videoStart) return;
                     CopyPicture(m, crop);
                     writer.Write(crop, Width, Height, MemoryMarshal.AsBytes(m.AudioSamples.Span));
-                });
+                }
+                if (_plan.Current)
+                {
+                    if (_checks[0] != new LongplayMark(0, FrameDigest(replay)))
+                        throw new InvalidDataException("The saved game origin does not match the successful play.");
+                    matched++;
+                }
+                ReplayInputs(replay, _events, Field, VerifyAndWrite);
             }
-            if (matched != _checks.Count) throw new InvalidDataException("Cold replay did not reach all checkpoints.");
+            if (matched != _checks.Count) throw new InvalidDataException("Replay did not reach all checkpoints.");
             _token.ThrowIfCancellationRequested();
             using (var json = new FileStream(stagedScript, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 JsonSerializer.Serialize(json, _events, new JsonSerializerOptions
@@ -531,17 +614,49 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                     PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true,
                     DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault
                 });
-            File.Move(stagedScript, script);
-            try { File.Move(stagedVideo, video); }
-            catch { File.Delete(script); throw; }
-            return new(video, script, Field, matched, calls);
+            if (stagedGuide != null)
+            {
+                var lines = new List<string> { "# Lemmings Fun walkthrough", "",
+                    _plan.Current ? "Starts from the saved copy of the running game. Earlier moves are not included." :
+                        "Moves from the completed, replay-verified run. Timing uses PAL video fields.", "" };
+                for (int level = _plan.GuideFrom!.Value; level <= _plan.LastLevel; level++)
+                {
+                    int first = _checks[2 * (level - _plan.FirstLevel)].Field;
+                    lines.Add($"## Fun {level}");
+                    lines.Add("");
+                    lines.AddRange(_guide.Where(s => s.Level == level).Select(s => s.Describe(first)));
+                    lines.Add("");
+                }
+                using var markdown = new FileStream(stagedGuide, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                using var text = new StreamWriter(markdown);
+                foreach (var line in lines) text.WriteLine(line);
+            }
+
+            _token.ThrowIfCancellationRequested();
+            Publish(stagedScript, script);
+            if (stagedGuide != null) Publish(stagedGuide, guide!);
+            if (stagedVideo != null) Publish(stagedVideo, video);
+            return new(video, script, Field, matched, calls, guide);
+        }
+        catch
+        {
+            foreach (string path in published) File.Delete(path);
+            throw;
         }
         finally
         {
-            File.Delete(stagedVideo);
+            if (stagedVideo != null) File.Delete(stagedVideo);
+            if (stagedGuide != null) File.Delete(stagedGuide);
             File.Delete(stagedScript);
         }
+
+        void Publish(string staged, string target)
+        {
+            File.Move(staged, target);
+            published.Add(target);
+        }
     }
+
 
     private static bool Gameplay(LightweightA500Machine m) =>
         Area(m, 111, 160, 25, 15) == "2609ECAEA6E9F166F025D20CB5BD513AAD532EC6B008521BF72483FB5C5B3D8C";
