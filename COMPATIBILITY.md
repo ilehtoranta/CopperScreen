@@ -107,10 +107,10 @@ and corruption with stock Kickstart 3.1 (40.63, A500/A600/A2000).
 **Cause and confirmation.** The game sets `BPL1MOD` but never initializes
 `BPL2MOD`, the end-of-line stride adjustment for even bitplanes. It
 inherits `$0000` under Kickstart 1.3 and `$FFFC` (-4) under 3.1 in the
-tested runs. Cycle-exact WinUAE 6.1.0 reproduced both results. In WinUAE,
-setting `BPL2MOD` to zero under 3.1 restored the title pixel-for-pixel and
-cleared the attract scene. Writing `$FFFC` under 1.3 reproduced both symptoms
-without altering the ADF. See the [December retest](docs/engine/ISSUES.md#major-motion-kickstart-retest---2026-12-15).
+tested runs. In controlled register tests, setting `BPL2MOD` to zero under
+Kickstart 3.1 restored the title pixel-for-pixel and cleared the attract
+scene. Forcing `$FFFC` under Kickstart 1.3 reproduced both symptoms without
+altering the ADF.
 
 **Workaround.** Use stock Kickstart 1.3 for this ADF. Separately, the
 shipped itch.io CopperScreen 1.3.0 Windows package with CopperStart Full
