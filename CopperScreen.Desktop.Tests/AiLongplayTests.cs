@@ -40,6 +40,33 @@ public sealed class AiLongplayTests
         Assert.Equal(.012m, budget.EstimatedUsd);
     }
 
+    [Fact]
+    public async Task CurrentLevelNoteIsUserContextAndCannotExtendTheActionSchema()
+    {
+        const string note = "Käytä blokkereita. Viisi pelastunutta riittää.";
+        using var handler = new Planner((request, root) =>
+        {
+            var content = root.GetProperty("input")[0].GetProperty("content");
+            Assert.Equal(3, content.GetArrayLength());
+            Assert.Contains("Fun 3", content[0].GetProperty("text").GetString());
+            Assert.EndsWith(note, content[1].GetProperty("text").GetString());
+            Assert.Equal("input_image", content[2].GetProperty("type").GetString());
+            Assert.DoesNotContain(note, root.GetProperty("instructions").GetString());
+            Assert.Equal(CopperScreenAiStartup.Endpoint, request.RequestUri);
+            Assert.False(root.TryGetProperty("tools", out _));
+            return Result("""{"actions":[{"kind":"wait","skill":"","x":0,"y":0,"delay":0,"fields":10}]}""");
+        });
+        using var http = new HttpClient(handler);
+        var ai = new CopperScreenAiStartup(http);
+        var budget = new LongplayBudget();
+        var input = new LongplayObservation(3, 20311, 0, 160, 100, "", [1], note);
+        await ai.PlanLongplayAsync(Key, input, budget, default);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            ai.PlanLongplayAsync(Key, input with { LevelNote = new string('x', 241) }, budget, default));
+        Assert.Equal(1, handler.Count);
+        Assert.Equal(1, budget.Requests);
+    }
+
     [Theory]
     [InlineData("""{"actions":[]}""")]
     [InlineData("""{"actions":[{"kind":"shell","skill":"","x":0,"y":0,"delay":0,"fields":0}]}""")]
@@ -210,6 +237,12 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
             Assert.NotEqual(true, agree.IsChecked);
             agree.IsChecked = true;
             Assert.False(run.IsEnabled); // Still needs the selected local inputs and output.
+            var notes = dialog.GetLogicalDescendants().OfType<Expander>().Single(c => Equals(c.Header, "Level notes"));
+            notes.IsExpanded = true;
+            var inputs = Assert.IsAssignableFrom<Control>(notes.Content).GetLogicalDescendants().OfType<TextBox>().ToArray();
+            Assert.Equal(new[] { "Fun 1", "Fun 2", "Fun 3" },
+                inputs.Select(AutomationProperties.GetName));
+            Assert.All(inputs, input => Assert.Equal(240, input.MaxLength));
             Assert.Contains(dialog.GetLogicalDescendants().OfType<Button>(), c => AutomationProperties.GetName(c) == "Lemmings disk 1");
             Assert.Contains(dialog.GetLogicalDescendants().OfType<Button>(), c => AutomationProperties.GetName(c) == "Lemmings disk 2");
             dialog.Close();

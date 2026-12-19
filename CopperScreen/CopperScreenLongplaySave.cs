@@ -8,7 +8,7 @@ internal sealed record LongplaySave(
     int Version, int Level, int Field, string Digest, LongplayInput[] Inputs, LongplayMark[] Marks,
     int Attempts, int StartX, int StartY, string? StartSkill,
     int X, int Y, string? SelectedSkill, int[] Used, string Prior,
-    LongplayLimits Limits, int Requests, decimal EstimatedUsd)
+    LongplayLimits Limits, int Requests, decimal EstimatedUsd, LongplayGuidance? Guidance = null)
 {
     internal const int CurrentVersion = 1;
     private const int MaxBytes = 2 * 1024 * 1024;
@@ -30,7 +30,7 @@ internal sealed record LongplaySave(
             Attempts is < 0 or > 2 || !Point(StartX, StartY) || !Point(X, Y) ||
             !KnownSkill(StartSkill) || !KnownSkill(SelectedSkill) ||
             Used is null || Used.Length != 8 || Used.Any(n => n is < 0 or > 300) ||
-            Prior is null || Prior.Length > 240 ||
+            Prior is null || Prior.Length > 240 || (Guidance != null && !Guidance.Valid) ||
             Limits != LongplayLimits.Normalize(Limits.MaxRequests, Limits.BudgetUsd) ||
             Requests < 0 || Requests > Limits.MaxRequests || EstimatedUsd < 0 ||
             EstimatedUsd > Math.Max(Limits.BudgetUsd, Requests * 2.248m) ||
@@ -89,4 +89,24 @@ internal sealed record LongplaySave(
 internal sealed record LongplayIntervention(LongplayObservation Observation, string Reason,
     bool CanUseAi, bool NeedsRestart = false);
 
-internal sealed record LongplayChoice(LongplayAction? Action = null, bool UseAi = false);
+internal sealed record LongplayChoice(LongplayAction? Action = null, bool UseAi = false, string? LevelNote = null);
+
+internal sealed record LongplayGuidance(string Fun1 = "", string Fun2 = "", string Fun3 = "")
+{
+    internal const int MaxLength = 240;
+    internal bool Valid => ValidNote(Fun1) && ValidNote(Fun2) && ValidNote(Fun3);
+
+    internal static bool ValidNote(string? text) => text is { Length: <= MaxLength } &&
+        !text.Any(c => char.IsControl(c) && c is not ('\r' or '\n' or '\t'));
+
+    internal string ForLevel(int level) => level switch
+    {
+        1 => Fun1, 2 => Fun2, 3 => Fun3, _ => throw new ArgumentOutOfRangeException(nameof(level))
+    };
+
+    internal LongplayGuidance WithLevel(int level, string note) => level switch
+    {
+        1 => this with { Fun1 = note }, 2 => this with { Fun2 = note }, 3 => this with { Fun3 = note },
+        _ => throw new ArgumentOutOfRangeException(nameof(level))
+    };
+}

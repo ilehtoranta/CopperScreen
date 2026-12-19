@@ -48,7 +48,8 @@ internal sealed record LongplayMedia(byte[] Rom, byte[] First, byte[] Second)
 internal sealed record LongplayInput(int Frame, int MouseDeltaX = 0, int MouseDeltaY = 0, int MouseButtons = 0,
     bool EjectAdf = false, string? AdfPath = null);
 internal sealed record LongplayAction(string Kind, string Skill, int X, int Y, int Delay, int Fields);
-internal sealed record LongplayObservation(int Level, int Field, int Attempts, int CursorX, int CursorY, string Prior, byte[] Png);
+internal sealed record LongplayObservation(int Level, int Field, int Attempts, int CursorX, int CursorY,
+    string Prior, byte[] Png, string LevelNote = "");
 internal sealed record LongplayProgress(int Level, int Calls, string Message, byte[]? Png = null, bool Exporting = false);
 internal sealed record LongplayResult(string Video, string Replay, int Fields, int Checks, int Calls);
 
@@ -87,8 +88,11 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
     internal LongplayResult Run(string output, string checkpointPath, LongplaySave? resume, LongplayBudget budget,
         Func<LongplayObservation, CancellationToken, Task<LongplayAction[]>>? decide,
         Action<LongplayProgress> progress, Func<bool> manualRequested,
-        Func<LongplayIntervention, CancellationToken, Task<LongplayChoice>> intervene, CancellationToken token)
+        Func<LongplayIntervention, CancellationToken, Task<LongplayChoice>> intervene, CancellationToken token,
+        LongplayGuidance? levelNotes = null)
     {
+        var notes = levelNotes ?? resume?.Guidance ?? new LongplayGuidance();
+        if (!notes.Valid) throw new InvalidDataException("A level note is too long or contains unsupported control characters.");
         _token = token;
         _machine = NewMachine();
         bool automatic = decide != null && resume == null;
@@ -164,7 +168,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                     }
                     if (lost || decide == null || !budget.CanRequest) automatic = false;
                     byte[] picture = Preview(_machine);
-                    var observation = new LongplayObservation(level, Field, attempts, _x, _y, prior, picture);
+                    var observation = new LongplayObservation(level, Field, attempts, _x, _y, prior, picture, notes.ForLevel(level));
                     LongplayAction[] actions;
                     bool local;
                     if (!automatic)
@@ -177,6 +181,18 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                             .GetAwaiter().GetResult();
                         token.ThrowIfCancellationRequested();
                         guidance = null;
+                        if (choice.LevelNote is { } updated)
+                        {
+                            if (!LongplayGuidance.ValidNote(updated))
+                                throw new InvalidDataException("The level note is too long or contains unsupported control characters.");
+                            notes = notes.WithLevel(level, updated.Trim());
+                            Save();
+                            if (!choice.UseAi && choice.Action == null)
+                            {
+                                guidance = "Level note saved. Continue by hand or hand control back to AI.";
+                                continue;
+                            }
+                        }
                         if (choice.UseAi && !lost && decide != null && budget.CanRequest)
                         {
                             automatic = true;
@@ -246,7 +262,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
 
                 LongplaySave Capture() => new(LongplaySave.CurrentVersion, level, Field, FrameDigest(_machine),
                     _events.ToArray(), _checks.ToArray(), attempts, origin.X, origin.Y, origin.Skill,
-                    _x, _y, _selectedSkill, used.ToArray(), prior, budget.Limits, budget.Requests, budget.EstimatedUsd);
+                    _x, _y, _selectedSkill, used.ToArray(), prior, budget.Limits, budget.Requests, budget.EstimatedUsd, notes);
 
                 void Save() => Capture().Write(checkpointPath);
 

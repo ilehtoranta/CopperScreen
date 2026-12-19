@@ -35,7 +35,30 @@ internal sealed partial class MainWindow
         var run = new Button { Content = "Start AI longplay", IsEnabled = false };
         var cancel = new Button { Content = "Close" };
         var takeOver = new Button { Content = "Take over", IsVisible = false };
-        var consent = new CheckBox { Content = "Allow AI planning to send cropped game images and action summaries to OpenAI." };
+        var consent = new CheckBox { Content = "Allow AI planning" };
+        var noteBoxes = Enumerable.Range(1, 3).Select(n => NoteBox($"Fun {n} gameplay note")).ToArray();
+        var noteForm = CreateSettingsGroupForm();
+        noteForm.Children.Add(SettingsNote("Optional tips for the AI, saved in the local checkpoint, not in the video or input replay. Leave a field blank for no guidance."));
+        for (int i = 0; i < noteBoxes.Length; i++)
+            noteForm.Children.Add(CreateSettingsRow($"Fun {i + 1}", noteBoxes[i]));
+        setup.Children.Add(new Expander { Header = "Level notes", Content = noteForm });
+
+        static TextBox NoteBox(string name)
+        {
+            var box = new TextBox
+            {
+                MaxLength = LongplayGuidance.MaxLength, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 50
+            };
+            AutomationProperties.SetName(box, name);
+            return box;
+        }
+
+        void SetNotes(LongplayGuidance? notes)
+        {
+            for (int i = 0; i < noteBoxes.Length; i++) noteBoxes[i].Text = notes?.ForLevel(i + 1) ?? "";
+        }
+        LongplayGuidance ReadNotes() => new(noteBoxes[0].Text?.Trim() ?? "",
+            noteBoxes[1].Text?.Trim() ?? "", noteBoxes[2].Text?.Trim() ?? "");
         bool hasBundled = typeof(LongplayMedia).Assembly.GetManifestResourceInfo(LongplayMedia.RomResource) != null;
         string? disk1 = null, disk2 = null, folder = null, rom = null, checkpoint = null;
         LongplaySave? resume = null;
@@ -60,6 +83,8 @@ internal sealed partial class MainWindow
         var restart = new Button { Content = "Restart level" };
         var aiContinue = new Button { Content = "Continue with AI" };
         var finish = new Button { Content = "End attempt (nuke)" };
+        var pausedNote = NoteBox("Current level gameplay note");
+        var saveNote = new Button { Content = "Save level note" };
         (int X, int Y)? point = null;
         LongplayIntervention? decision = null;
 
@@ -104,6 +129,7 @@ internal sealed partial class MainWindow
             var saved = LongplaySave.Read(path);
             checkpoint = path;
             resume = saved;
+            SetNotes(saved.Guidance);
             if (folder == null)
             {
                 folder = Path.GetDirectoryName(path);
@@ -116,6 +142,7 @@ internal sealed partial class MainWindow
         {
             checkpoint = null;
             resume = null;
+            SetNotes(null);
             chooseCheckpoint.Content = "Choose.";
             status.Text = "Select the two original floppy images and an output folder.";
             Update();
@@ -144,7 +171,7 @@ internal sealed partial class MainWindow
             { status.Text = "Could not open that picker. Select a local folder."; }
         };
         setup.Children.Add(consent);
-        setup.Children.Add(SettingsNote("Leave AI planning unchecked to play by hand without an API key."));
+        setup.Children.Add(SettingsNote("AI planning sends the cropped game image, action summary and only the active level's note to OpenAI. Don't include personal information or API keys in level notes. Leave planning off to play by hand."));
         body.Children.Add(status);
         var row = new WrapPanel();
         row.Children.Add(run);
@@ -159,6 +186,8 @@ internal sealed partial class MainWindow
         var controls = new WrapPanel();
         foreach (var b in new[] { apply, restart, finish, aiContinue }) controls.Children.Add(b);
         manual.Children.Add(controls);
+        manual.Children.Add(CreateSettingsRow("Current level note", pausedNote));
+        manual.Children.Add(saveNote);
         body.Children.Add(manual);
         dialog.Content = new ScrollViewer { Content = body };
 
@@ -183,6 +212,11 @@ internal sealed partial class MainWindow
 
         void Submit(LongplayChoice choice)
         {
+            if (choice.Action != null && pendingMove != null)
+            {
+                if (!TryReadPausedNote(out var note)) return;
+                if (note != decision?.Observation.LevelNote) choice = choice with { LevelNote = note };
+            }
             if (choice.UseAi) Interlocked.Exchange(ref takeoverRequested, 0);
             if (pendingMove?.TrySetResult(choice) != true) return;
             pendingMove = null;
@@ -212,7 +246,22 @@ internal sealed partial class MainWindow
         };
         restart.Click += (_, _) => Submit(new(new("restart", "", 0, 0, 0, 0)));
         finish.Click += (_, _) => Submit(new(new("finish", "", 0, 0, 0, 0)));
-        aiContinue.Click += (_, _) => { if (aiContinue.IsEnabled) Submit(new(UseAi: true)); };
+        bool TryReadPausedNote(out string note)
+        {
+            note = pausedNote.Text?.Trim() ?? "";
+            if (LongplayGuidance.ValidNote(note)) return true;
+            status.Text = "Use up to 240 characters of ordinary text for a level note.";
+            return false;
+        }
+        saveNote.Click += (_, _) =>
+        {
+            if (pendingMove != null && TryReadPausedNote(out var note)) Submit(new(LevelNote: note));
+        };
+        aiContinue.Click += (_, _) =>
+        {
+            if (aiContinue.IsEnabled && TryReadPausedNote(out var note))
+                Submit(new(UseAi: true, LevelNote: note == decision?.Observation.LevelNote ? null : note));
+        };
         takeOver.Click += (_, _) =>
         {
             Interlocked.Exchange(ref takeoverRequested, 1);
@@ -229,6 +278,7 @@ internal sealed partial class MainWindow
                 if (closed || token.IsCancellationRequested) return;
                 decision = prompt;
                 pendingMove = answer;
+                pausedNote.Text = prompt.Observation.LevelNote;
                 point = null;
                 position.Text = prompt.NeedsRestart ? "Restart returns to the beginning of this level, not the whole recording." :
                     "Click the preview to pick a target, or choose Wait to advance without clicking.";
@@ -265,6 +315,12 @@ internal sealed partial class MainWindow
         run.Click += async (_, _) =>
         {
             if (!run.IsEnabled || active != null || disk1 is not { } a || disk2 is not { } b || folder is not { } target) return;
+            var notes = ReadNotes();
+            if (!notes.Valid)
+            {
+                status.Text = "Use up to 240 characters of ordinary text for each level note.";
+                return;
+            }
             string? key = null;
             if (consent.IsChecked == true && (key = ReadAiKey(out string message)) == null)
             {
@@ -299,15 +355,15 @@ internal sealed partial class MainWindow
                     if (!Directory.Exists(target)) throw new DirectoryNotFoundException("The selected output folder is unavailable.");
                     using var lease = LongplaySave.Lock(savePath);
                     var saved = checkpoint != null ? LongplaySave.Read(savePath) : null;
-                    if (saved != null && saved.Limits != resume?.Limits)
-                        throw new InvalidDataException("This checkpoint changed after selection. Open it again to review its usage limits.");
+                    if (saved != null && (saved.Limits != resume?.Limits || saved.Guidance != resume?.Guidance))
+                        throw new InvalidDataException("This checkpoint changed after selection. Open it again to review its usage limits and level notes.");
                     opened = true;
                     if (saved != null) budget = new(saved);
                     var ai = key == null ? null : new CopperScreenAiStartup(AiHttp.Value);
                     return new CopperScreenLemmingsLongplay(media).Run(target, savePath, saved, budget,
                         ai == null ? null : (o, t) => ai.PlanLongplayAsync(key!, o, budget, t),
                         p => ((IProgress<LongplayProgress>)progress).Report(p),
-                        () => Volatile.Read(ref takeoverRequested) != 0, Intervene, token);
+                        () => Volatile.Read(ref takeoverRequested) != 0, Intervene, token, notes);
                 }, token);
                 succeeded = true;
                 status.Text = $"Verified {result.Checks} cold replay checkpoints. Saved {Path.GetFileName(result.Video)} and {Path.GetFileName(result.Replay)}. " +
@@ -326,6 +382,7 @@ internal sealed partial class MainWindow
                         try
                         {
                             resume = LongplaySave.Read(savePath);
+                            SetNotes(resume.Guidance);
                             checkpoint = savePath;
                             chooseCheckpoint.Content = Path.GetFileName(savePath);
                             status.Text += $" Resume from {resume.Field} using {Path.GetFileName(savePath)}.";

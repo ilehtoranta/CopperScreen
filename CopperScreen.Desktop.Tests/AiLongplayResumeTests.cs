@@ -10,7 +10,8 @@ public sealed class AiLongplayResumeTests
         WithTemp(folder =>
         {
             string path = Path.Combine(folder, "session.longplay.json");
-            var save = Example();
+            var notes = new LongplayGuidance("Dig on the left.", "Use a floater.", "");
+            var save = Example() with { Guidance = notes };
             using var lease = LongplaySave.Lock(path);
             Assert.Throws<IOException>(() => LongplaySave.Lock(path).Dispose());
             save.Write(path);
@@ -22,6 +23,7 @@ public sealed class AiLongplayResumeTests
             Assert.Equal(.20m, loaded.EstimatedUsd);
             Assert.Equal(save.Inputs, loaded.Inputs);
             Assert.Equal(save.Marks, loaded.Marks);
+            Assert.Equal(notes, loaded.Guidance);
             var restored = new LongplayBudget(loaded);
             Assert.False(restored.CanRequest);
             Assert.Throws<CopperScreenAiException>(restored.Begin);
@@ -41,6 +43,8 @@ public sealed class AiLongplayResumeTests
             Assert.Throws<InvalidDataException>(() => (save with { Version = 0 }).Write(path));
             Assert.Throws<InvalidDataException>(() => (save with { Inputs = [new(save.Field)] }).Write(path));
             Assert.Throws<InvalidDataException>(() => (save with { Marks = [] }).Write(path));
+            Assert.Throws<InvalidDataException>(() =>
+                (save with { Guidance = new LongplayGuidance(new string('x', 241)) }).Write(path));
             Assert.Equal(save.Digest, LongplaySave.Read(path).Digest);
         });
     }
@@ -73,6 +77,7 @@ public sealed class AiLongplayResumeTests
             Assert.ThrowsAny<OperationCanceledException>(() => new CopperScreenLemmingsLongplay(media).Run(folder, path, null,
                 budget, (o, t) =>
                 {
+                    Assert.Equal("Original Fun 1 note", o.LevelNote);
                     budget.Begin();
                     if (o.Field == 14238)
                     {
@@ -80,7 +85,8 @@ public sealed class AiLongplayResumeTests
                         t.ThrowIfCancellationRequested();
                     }
                     return Task.FromResult(new[] { Route[o.Field] });
-                }, _ => { }, () => false, (_, _) => throw new InvalidOperationException("Unexpected takeover."), stop.Token));
+                }, _ => { }, () => false, (_, _) => throw new InvalidOperationException("Unexpected takeover."), stop.Token,
+                new("Original Fun 1 note", "Floater in Fun 2", "")));
             var saved = LongplaySave.Read(path);
             Assert.Equal(14238, saved.Field);
             Assert.Equal(2, saved.Requests);
@@ -88,11 +94,13 @@ public sealed class AiLongplayResumeTests
             Assert.Empty(Directory.GetFiles(folder, "*.mkv"));
 
             var restored = new LongplayBudget(saved);
-            bool manual = false, resumeAi = false, tookOver = false, restarted = false;
+            bool savedEdit = false, manual = false, resumeAi = false, tookOver = false, restarted = false;
             // Keep the frame-correct route from the previously qualified run, but replace a
             // model wait with a manual wait and explicitly restart Fun 2 once.
             var result = new CopperScreenLemmingsLongplay(media).Run(folder, path, saved, restored, (o, _) =>
             {
+                string expectedNote = o.Level switch { 1 => "Wait for the digger", 2 => "Floater in Fun 2", _ => "" };
+                Assert.Equal(expectedNote, o.LevelNote);
                 if (o.Field == 17206 && !restarted) tookOver = true;
                 restored.Begin();
                 using var usage = System.Text.Json.JsonDocument.Parse("""{"usage":{"input_tokens":500,"output_tokens":200}}""");
@@ -100,12 +108,21 @@ public sealed class AiLongplayResumeTests
                 return Task.FromResult(new[] { Route[o.Field] });
             }, _ => { }, () => tookOver, (p, _) =>
             {
+                if (!savedEdit)
+                {
+                    Assert.Equal(14238, p.Observation.Field);
+                    Assert.Equal("Original Fun 1 note", p.Observation.LevelNote);
+                    savedEdit = true;
+                    return Task.FromResult(new LongplayChoice(LevelNote: "Wait for the digger"));
+                }
                 if (!manual)
                 {
                     Assert.Equal(14238, p.Observation.Field);
+                    Assert.Equal("Wait for the digger", p.Observation.LevelNote);
+                    Assert.Equal("Wait for the digger", LongplaySave.Read(path).Guidance?.Fun1);
                     Assert.True(p.CanUseAi);
                     manual = true;
-                    return Task.FromResult(new LongplayChoice(new("wait", "", 0, 0, 0, 1500)));
+                    return Task.FromResult(new LongplayChoice(new("wait", "", 0, 0, 0, 500)));
                 }
                 if (tookOver)
                 {
@@ -121,10 +138,13 @@ public sealed class AiLongplayResumeTests
             Assert.True(manual && resumeAi && restarted);
             Assert.Equal(6, result.Checks);
             Assert.Equal(27824, result.Fields);
-            Assert.Equal(18, result.Calls);
+            Assert.Equal(19, result.Calls);
             Assert.True(new FileInfo(result.Video).Length > 1_000_000);
             Assert.True(File.Exists(result.Replay));
-            Assert.Equal(result.Calls, LongplaySave.Read(path).Requests);
+            var completed = LongplaySave.Read(path);
+            Assert.Equal(result.Calls, completed.Requests);
+            Assert.Equal(new LongplayGuidance("Wait for the digger", "Floater in Fun 2", ""), completed.Guidance);
+            Assert.DoesNotContain("Wait for the digger", File.ReadAllText(result.Replay));
             Assert.Empty(Directory.GetFiles(folder, "*.partial"));
         });
     }
@@ -140,6 +160,7 @@ public sealed class AiLongplayResumeTests
     private static readonly Dictionary<int, LongplayAction> Route = new()
     {
         [13850] = new("skill", "digger", 120, 68, 0, 360),
+        [14738] = new("wait", "", 0, 0, 0, 1000),
         [17206] = new("skill", "floater", 55, 41, 0, 360),
         [17597] = new("wait", "", 0, 0, 0, 1500),
         [20311] = new("skill", "blocker", 157, 34, 15, 180),
