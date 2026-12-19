@@ -3,21 +3,35 @@ using System.Text.Json;
 
 namespace CopperScreen;
 
-internal sealed class LongplayBudget
+internal readonly record struct LongplayLimits(int MaxRequests, decimal BudgetUsd)
 {
-    internal const decimal Limit = 3m;
-    // At the documented Standard rates, this reserves more than the maximum
-    // output plus the expected bounded text and single 640 x 400 image input.
-    private const decimal Reserve = .20m;
+    internal const int MaximumRequests = 28;
+    internal const decimal MaximumUsd = 3m;
+    // Fixed request-size envelope: maximum output and a conservatively
+    // reserved bounded text plus single 640 x 400 image input at Standard rates.
+    internal const decimal RequestReserve = .20m;
+    internal static LongplayLimits Default => new(MaximumRequests, MaximumUsd);
+
+    internal static LongplayLimits Normalize(int? requests, decimal? usd) => new(
+        Math.Clamp(requests ?? MaximumRequests, 1, MaximumRequests),
+        decimal.Round(Math.Clamp(usd ?? MaximumUsd, RequestReserve, MaximumUsd), 2, MidpointRounding.ToZero));
+}
+
+internal sealed class LongplayBudget(LongplayLimits? selected = null)
+{
+    internal LongplayLimits Limits { get; } = selected is { } configured
+        ? LongplayLimits.Normalize(configured.MaxRequests, configured.BudgetUsd) : LongplayLimits.Default;
     internal decimal EstimatedUsd { get; private set; }
     internal int Requests { get; private set; }
 
     internal void Begin()
     {
-        if (Requests >= CopperScreenLemmingsLongplay.MaxCalls || EstimatedUsd + Reserve > Limit)
-            throw new CopperScreenAiException("The longplay planning budget was reached. No further request was sent.");
+        if (Requests >= Limits.MaxRequests)
+            throw new CopperScreenAiException("The longplay request limit was reached. No further request was sent.");
+        if (EstimatedUsd + LongplayLimits.RequestReserve > Limits.BudgetUsd)
+            throw new CopperScreenAiException("The estimated longplay budget does not cover another request. No further request was sent.");
         Requests++;
-        EstimatedUsd += Reserve;
+        EstimatedUsd += LongplayLimits.RequestReserve;
     }
 
     internal void Complete(JsonElement root)
@@ -25,9 +39,10 @@ internal sealed class LongplayBudget
         // Leave the reservation in place if usage data is missing or invalid.
         if (!root.TryGetProperty("usage", out var usage) || usage.ValueKind != JsonValueKind.Object ||
             !usage.TryGetProperty("input_tokens", out var i) || !usage.TryGetProperty("output_tokens", out var o) ||
+            i.ValueKind != JsonValueKind.Number || o.ValueKind != JsonValueKind.Number ||
             !i.TryGetInt32(out int input) || !o.TryGetInt32(out int output) ||
             input is < 0 or > 272000 || output is < 0 or > 1800) return;
-        EstimatedUsd += input * .000008m + output * .00004m - Reserve;
+        EstimatedUsd += input * .000008m + output * .00004m - LongplayLimits.RequestReserve;
     }
 }
 
@@ -36,6 +51,9 @@ internal sealed partial class CopperScreenAiStartup
     internal const string LongplayModel = "gpt-6.3-astra";
     private const string LongplayInstructions =
         "You plan Lemmings Fun levels 1 to 3, using only the supplied game image, observations and Lemmings mechanics, no walkthroughs. " +
+        "The goal is to pass, not maximize rescues: Fun 1 and 2 require just one of ten, Fun 3 requires five of fifty. " +
+        "Once enough Lemmings are likely on a successful route, stop assigning extra skills. The game has time to play out locally. " +
+        "Use waits of several hundred or up to a few thousand fields when nothing needs doing; spend short requests on real decisions, not on watching every step. " +
         "The guest is paused. The 640x400 image is doubled: use original game coordinates x=0..319 and y=0..199. " +
         "Identify the relevant individual Lemming and terrain. Walking is typically about one pixel per 3–4 emulated fields. " +
         "Use small wait steps to verify timing near edges. A skill action selects the named skill then clicks at x,y. " +
@@ -54,7 +72,7 @@ internal sealed partial class CopperScreenAiStartup
             observation.Prior.Length > 240)
             throw new InvalidDataException("Invalid bounded longplay observation.");
         string situation = $"Fun {observation.Level}, video field {observation.Field}, attempt {observation.Attempts + 1}. " +
-            $"Guest cursor approximately ({observation.CursorX},{observation.CursorY}). Last action: {observation.Prior}";
+            $"Guest cursor approximately ({observation.CursorX},{observation.CursorY}). Last action and verified skill use: {observation.Prior}";
         var actionSchema = new
         {
             type = "object",
@@ -94,11 +112,13 @@ internal sealed partial class CopperScreenAiStartup
                 }
             } }
         });
+        token.ThrowIfCancellationRequested();
         budget.Begin();
         using var document = await SendAsync(key, request, token, new(LongplayModel, "GPT-6.3 Astra", "GPT-6.3 Astra"),
             modelCanBeChanged: false).ConfigureAwait(false);
         var root = document.RootElement;
         budget.Complete(root);
+        token.ThrowIfCancellationRequested();
         return ReadLongplayActions(root);
     }
 

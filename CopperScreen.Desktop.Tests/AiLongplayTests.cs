@@ -74,6 +74,46 @@ public sealed class AiLongplayTests
         Assert.Equal(3m, b.EstimatedUsd);
     }
 
+    [Theory]
+    [InlineData(1, 3.00)]
+    [InlineData(8, 0.20)]
+    public async Task ConfiguredLimitsStopBeforeASecondRequest(int maxRequests, double usd)
+    {
+        using var handler = new Planner((_, _) =>
+            Result("""{"actions":[{"kind":"wait","skill":"","x":0,"y":0,"delay":0,"fields":10}]}"""));
+        using var http = new HttpClient(handler);
+        var ai = new CopperScreenAiStartup(http);
+        var budget = new LongplayBudget(new LongplayLimits(maxRequests, (decimal)usd));
+        var input = new LongplayObservation(1, 13850, 0, 160, 100, "", [1]);
+        await ai.PlanLongplayAsync(Key, input, budget, default);
+        await Assert.ThrowsAsync<CopperScreenAiException>(() => ai.PlanLongplayAsync(Key, input, budget, default));
+        Assert.Equal(1, handler.Count);
+        Assert.Equal(.012m, budget.EstimatedUsd);
+    }
+
+    [Fact]
+    public async Task AlreadyCancelledPlanningDoesNotReserveOrSend()
+    {
+        using var handler = new Planner((_, _) => throw new InvalidOperationException("Request was sent after cancel."));
+        using var http = new HttpClient(handler);
+        var budget = new LongplayBudget();
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new CopperScreenAiStartup(http).PlanLongplayAsync(
+            Key, new(1, 13850, 0, 160, 100, "", [1]), budget, cancel.Token));
+        Assert.Equal(0, handler.Count);
+        Assert.Equal(0, budget.Requests);
+    }
+
+    [Fact]
+    public void MissingValuesKeepExistingDefaultsAndTamperedValuesStayBounded()
+    {
+        Assert.Equal(new LongplayLimits(28, 3m), LongplayLimits.Normalize(null, null));
+        Assert.Equal(new LongplayLimits(1, 3m), LongplayLimits.Normalize(-5, 400m));
+        Assert.Equal(new LongplayLimits(28, .20m), LongplayLimits.Normalize(1000, -1m));
+        Assert.Equal(new LongplayLimits(8, .25m), LongplayLimits.Normalize(8, .259m));
+    }
+
     [Fact]
     public void UnknownFirmwareIsRejectedBeforeOpeningEitherAdf()
     {
@@ -105,6 +145,50 @@ public sealed class AiLongplayTests
 [Collection("Desktop UI")]
 public sealed class AiLongplayUiTests(LaunchUiFixture ui)
 {
+    [Fact]
+    public Task SettingsSaveLimitsAndLongplayDisplaysTheSavedRequestCap() => ui.Session.Dispatch(() =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), "copperscreen-usage-limit-ui-" + Guid.NewGuid().ToString("N"));
+        var session = new CopperScreenRecentSession(path);
+        var app = new MainWindow([], session);
+        app.Show();
+        try
+        {
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(MainWindow).GetMethod("ShowSettingsWindow", f)!.Invoke(app, null);
+            var settings = (Window)typeof(MainWindow).GetField("_settingsWindow", f)!.GetValue(app)!;
+            Button Find(Window w, string caption) => w.GetLogicalDescendants().OfType<Button>().Single(c =>
+                Equals(c.Content, caption) || c.Content is TextBlock t && t.Text == caption);
+            void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(Find(settings, "AI"));
+            var expander = settings.GetLogicalDescendants().OfType<Expander>().Single(c => Equals(c.Header, "Usage limits"));
+            expander.IsExpanded = true;
+            var fields = settings.GetLogicalDescendants().OfType<NumericUpDown>().ToArray();
+            Assert.Equal(28m, fields.Single(c => AutomationProperties.GetName(c) == "Maximum longplay requests").Value);
+            fields.Single(c => AutomationProperties.GetName(c) == "Maximum longplay requests").Value = 7m;
+            fields.Single(c => AutomationProperties.GetName(c) == "Estimated longplay budget in USD").Value = .45m;
+            Click(Find(settings, "Save usage limits"));
+            Assert.Equal(new LongplayLimits(7, .45m), new CopperScreenRecentSession(path).AiLongplayLimits);
+            settings.Close();
+            var helpButton = app.GetLogicalDescendants().OfType<Button>().Single(c => AutomationProperties.GetName(c) == "Help");
+            Click(helpButton);
+            var help = app.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
+            Click(Find(help, "AI longplay: Lemmings"));
+            var dialog = help.OwnedWindows.Single(w => w.Title == "AI longplay: Lemmings");
+            var note = dialog.GetLogicalDescendants().OfType<TextBlock>().Single(c => AutomationProperties.GetName(c) == "Longplay run limits");
+            Assert.Contains("7 planning requests", note.Text);
+            Assert.Contains(.45m.ToString("F2"), note.Text);
+            Assert.False(Find(dialog, "Start AI longplay").IsEnabled);
+            dialog.Close();
+            help.Close();
+        }
+        finally
+        {
+            app.Close();
+            if (Directory.Exists(path)) Directory.Delete(path, true);
+        }
+    }, CancellationToken.None);
+
     [Fact]
     public Task HelpOpensLongplaySetupWithoutStartingOrUsingAnApiKey() => ui.Session.Dispatch(() =>
     {

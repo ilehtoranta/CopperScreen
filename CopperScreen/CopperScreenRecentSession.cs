@@ -26,6 +26,7 @@ internal sealed class CopperScreenRecentSession
             Muted = history.Muted;
             var models = new CopperScreenAiModels(history.AiGameHintModel, history.AiDebuggerModel);
             AiModels = new(models.GameHint.Id, models.Debugger.Id);
+            AiLongplayLimits = LongplayLimits.Normalize(history.AiLongplayMaxRequests, history.AiLongplayBudgetUsd);
             foreach (var path in (history.RecentDisks ?? []).Reverse()) RememberDisk(path);
             foreach (var entry in history.KickstartRoms ?? [])
                 if (Enum.TryParse<CopperScreenMachineModel>(entry.Key, out var model) && Enum.IsDefined(model) &&
@@ -61,6 +62,18 @@ internal sealed class CopperScreenRecentSession
         AiModels = previous;
         return false;
     }
+    internal LongplayLimits AiLongplayLimits { get; private set; } = LongplayLimits.Default;
+
+    internal bool RememberAiLongplayLimits(LongplayLimits limits)
+    {
+        var previous = AiLongplayLimits;
+        AiLongplayLimits = LongplayLimits.Normalize(limits.MaxRequests, limits.BudgetUsd);
+        Save(null, Volume, Muted);
+        if (LastError == null) return true;
+        AiLongplayLimits = previous;
+        return false;
+    }
+
     public IReadOnlyList<string> RecentDisks => _recentDisks;
 
     public CopperScreenSettingsDraft? LoadMachine(string baseDirectory)
@@ -103,7 +116,8 @@ internal sealed class CopperScreenRecentSession
             if (machine != null) RememberConfiguration(machine, baseDirectory ?? AppContext.BaseDirectory);
             if (machine != null) CopperScreenProfileStore.SaveToPath(machine, MachinePath, baseDirectory: baseDirectory);
             CopperScreenUserData.WriteAtomically(HistoryPath, JsonSerializer.Serialize(new History { Volume = Volume, Muted = Muted, RecentDisks = _recentDisks.ToArray(), KickstartRoms = _kickstartRoms, ModelDisks = _modelDisks, ModelUsesMini = _modelUsesMini,
-                AiGameHintModel = AiModels.GameHint.Id, AiDebuggerModel = AiModels.Debugger.Id }));
+                AiGameHintModel = AiModels.GameHint.Id, AiDebuggerModel = AiModels.Debugger.Id,
+                AiLongplayMaxRequests = AiLongplayLimits.MaxRequests, AiLongplayBudgetUsd = AiLongplayLimits.BudgetUsd }));
             LastError = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -243,5 +257,7 @@ internal sealed class CopperScreenRecentSession
         public Dictionary<string, bool>? ModelUsesMini { get; set; }
         public string? AiGameHintModel { get; set; }
         public string? AiDebuggerModel { get; set; }
+        public int? AiLongplayMaxRequests { get; set; }
+        public decimal? AiLongplayBudgetUsd { get; set; }
     }
 }

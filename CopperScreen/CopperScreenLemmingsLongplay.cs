@@ -54,7 +54,6 @@ internal sealed record LongplayResult(string Video, string Replay, int Fields, i
 
 internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
 {
-    internal const int MaxCalls = 28;
     private const int BootField = 13850, VideoStart = 13200;
     private const int MaxFieldsPerAttempt = 9000;
     private const int Width = 640, Height = 200, FullWidth = 908;
@@ -86,8 +85,9 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
         });
 
     internal LongplayResult Run(string output, Func<LongplayObservation, CancellationToken, Task<LongplayAction[]>> decide,
-        Action<LongplayProgress> progress, CancellationToken token)
+        Action<LongplayProgress> progress, CancellationToken token, LongplayLimits? limits = null)
     {
+        int maxCalls = LongplayLimits.Normalize(limits?.MaxRequests, limits?.BudgetUsd).MaxRequests;
         _token = token;
         _machine = NewMachine();
         int calls = 0;
@@ -105,17 +105,18 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                 _machine.SaveState(start);
                 int startField = Field, startInputs = _events.Count, attempts = 0;
                 var origin = (_x, _y, _selectedSkill);
+                int[] used = new int[Skills.Length];
                 string prior = "New level. No skills assigned yet.";
                 while (!Passed(_machine, level))
                 {
-                    if (calls >= MaxCalls) throw new InvalidOperationException("The planning limit was reached before all three levels passed. No longplay was exported.");
+                    if (calls >= maxCalls) throw new InvalidOperationException("The planning limit was reached before all three levels passed. No longplay was exported.");
                     if (Field - startField > MaxFieldsPerAttempt || (!Gameplay(_machine) && !Passed(_machine, level)))
                     {
                         Retry();
                         continue;
                     }
                     byte[] picture = Preview(_machine);
-                    progress(new(level, calls + 1, $"Planning Fun {level} (request {calls + 1}/{MaxCalls}). The guest is paused.", picture));
+                    progress(new(level, calls + 1, $"Planning Fun {level} (request {calls + 1}/{maxCalls}). The guest is paused.", picture));
                     calls++;
                     var actions = decide(new(level, Field, attempts, _x, _y, prior, picture), token).GetAwaiter().GetResult();
                     token.ThrowIfCancellationRequested();
@@ -124,12 +125,17 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                     foreach (var action in actions)
                     {
                         if (action.Kind == "restart") { Retry(); break; }
-                        Perform(action);
+                        int skillIndex = action.Kind == "skill" ? Array.IndexOf(Skills, action.Skill) : -1;
+                        bool applied = Perform(action);
+                        if (skillIndex >= 0 && applied) used[skillIndex]++;
                         // A run can be between the end of play and the score screen.
                         // Let the game finish drawing it before treating the attempt as failed.
                         for (int settling = 0; settling < 650 && !Passed(_machine, level) && !Gameplay(_machine); settling += 10)
                             Advance(10);
-                        prior = $"{action.Kind} {action.Skill} ({action.X},{action.Y}), now at field {Field}.";
+                        string counts = string.Join(", ", Skills.Select((name, i) => (name, count: used[i]))
+                            .Where(skill => skill.count != 0).Select(skill => $"{skill.name} {skill.count}"));
+                        string note = skillIndex < 0 ? "" : applied ? " Stock decreased." : " No stock decrease.";
+                        prior = $"{action.Kind} {action.Skill} ({action.X},{action.Y}), field {Field}.{note} Confirmed skill uses this attempt: {(counts.Length == 0 ? "none" : counts)}.";
                         if (Passed(_machine, level) || !Gameplay(_machine)) break;
                     }
                 }
@@ -146,6 +152,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                     _machine = restored;
                     _events.RemoveRange(startInputs, _events.Count - startInputs);
                     (_x, _y, _selectedSkill) = origin;
+                    Array.Clear(used);
                     prior = "Previous attempt did not finish. Original level state restored; try a different timing or route.";
                 }
             }
@@ -198,14 +205,14 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
         if (!done()) throw new InvalidOperationException(failure);
     }
 
-    private void Perform(LongplayAction a)
+    private bool Perform(LongplayAction a)
     {
         if (a.Kind == "wait")
         {
             // Keep the pointer clear of the result/HUD glyphs during long waits.
             if (a.Fields >= 120 && _y >= 118) Move(12, 12);
             Advance(a.Fields);
-            return;
+            return false;
         }
         if (a.Kind == "skill" && a.Skill != _selectedSkill)
         {
@@ -218,7 +225,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
             Move(184, MouseY);
             Press(); Advance(3); Press();
             Advance(Math.Max(700, a.Fields));
-            return;
+            return false;
         }
         Move(a.X, a.Y);
         Advance(a.Delay);
@@ -228,16 +235,23 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
             // Sample only the rendered silhouette, not guest objects or RAM.
             // If the target left the neighborhood, ask again instead of
             // clicking the terrain and blindly running a long wait.
-            if (NearestBody(_machine, a.X, a.Y) is not { } target) return;
+            if (NearestBody(_machine, a.X, a.Y) is not { } target) return false;
             Move(target.X, target.Y);
+            int digitX = 35 + 16 * Array.IndexOf(Skills, a.Skill);
+            string before = Area(_machine, digitX, 176, 10, 10);
             Press();
-            Advance(Math.Min(a.Fields, 360));
+            // The HUD may redraw on the following simulation tick.
+            Advance(12);
+            bool applied = Gameplay(_machine) && before != Area(_machine, digitX, 176, 10, 10);
+            Advance(Math.Max(0, Math.Min(a.Fields, 360) - 12));
+            return applied;
         }
         else
         {
             if (a.Y >= 176) _selectedSkill = null;
             Press();
             Advance(a.Fields);
+            return false;
         }
     }
 

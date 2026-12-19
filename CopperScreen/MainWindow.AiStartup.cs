@@ -79,6 +79,7 @@ internal sealed partial class MainWindow
         keyForm.Children.Add(status);
         layout.Children.Add(CreateSettingsGroup("OpenAI API key", keyForm));
         layout.Children.Add(CreateAiModelSettings());
+        layout.Children.Add(CreateAiLongplayLimitSettings());
 
         layout.Children.Add(SettingsNote("Open Help on the main screen for game hints, startup analysis, and usage questions."));
         return CreateScrollableSettingsPage(layout);
@@ -112,6 +113,55 @@ internal sealed partial class MainWindow
         return new Expander
         {
             Header = "Advanced model settings",
+            Content = form,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+    }
+
+    private Control CreateAiLongplayLimitSettings()
+    {
+        var current = _recentSession.AiLongplayLimits;
+        var form = CreateSettingsGroupForm();
+        var requests = new NumericUpDown
+        {
+            Value = current.MaxRequests,
+            Minimum = 1, Maximum = LongplayLimits.MaximumRequests, Increment = 1, FormatString = "0"
+        };
+        var usd = new NumericUpDown
+        {
+            Value = current.BudgetUsd,
+            Minimum = LongplayLimits.RequestReserve, Maximum = LongplayLimits.MaximumUsd, Increment = .05m, FormatString = "0.00"
+        };
+        form.Children.Add(CreateSettingsRow("Requests per run", requests));
+        form.Children.Add(CreateSettingsRow("Estimated USD per run", usd));
+        AutomationProperties.SetName(requests, "Maximum longplay requests");
+        AutomationProperties.SetName(usd, "Estimated longplay budget in USD");
+        form.Children.Add(SettingsNote("Applies to each future Lemmings longplay run. CopperScreen stops before either limit; it does not change your OpenAI project limits or control billing for other apps."));
+        var status = SettingsNote("");
+        AutomationProperties.SetName(status, "Longplay limits status");
+        form.Children.Add(CreatePanelButton("Save usage limits", () =>
+        {
+            if (requests.Value is not { } count || usd.Value is not { } money ||
+                count != decimal.Truncate(count) || count < 1 || count > LongplayLimits.MaximumRequests ||
+                money < LongplayLimits.RequestReserve || money > LongplayLimits.MaximumUsd)
+            {
+                status.Text = "Enter a whole request count and a budget within the shown ranges.";
+                return;
+            }
+
+            var limits = LongplayLimits.Normalize((int)count, money);
+            if (_recentSession.RememberAiLongplayLimits(limits))
+            {
+                requests.Value = limits.MaxRequests;
+                usd.Value = limits.BudgetUsd;
+                status.Text = "Longplay limits saved.";
+            }
+            else status.Text = "Could not save. The previous longplay limits are still in use.";
+        }));
+        form.Children.Add(status);
+        return new Expander
+        {
+            Header = "Usage limits",
             Content = form,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };

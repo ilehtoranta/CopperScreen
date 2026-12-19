@@ -20,7 +20,10 @@ internal sealed partial class MainWindow
         var setup = CreateSettingsGroupForm();
         body.Children.Add(SettingsNote("Create a continuous Lemmings Fun 1–3 recording. CopperScreen starts a separate read-only PAL Amiga and leaves your current game alone."));
         body.Children.Add(SettingsNote("Only cropped game images, level and action summaries go to OpenAI. No firmware, disks, saved states, filenames or desktop images are uploaded."));
-        body.Children.Add(SettingsNote("Uses GPT-6.3 Astra and your API key. Up to 28 planning requests and an estimated limit of 3 USD at standard rates. If planning or offline replay verification fails, no video is exported."));
+        var limits = _recentSession.AiLongplayLimits;
+        var limitNote = SettingsNote($"Uses GPT-6.3 Astra and your API key. This run allows up to {limits.MaxRequests} planning requests and an estimated {limits.BudgetUsd:F2} USD at standard rates. Change the limits in Settings > AI. If planning or replay verification fails, no video is exported.");
+        AutomationProperties.SetName(limitNote, "Longplay run limits");
+        body.Children.Add(limitNote);
         body.Children.Add(setup);
         var status = SettingsNote("Select the two original floppy images and an output folder.");
         AutomationProperties.SetName(status, "Longplay status");
@@ -121,7 +124,8 @@ internal sealed partial class MainWindow
             using var cts = new CancellationTokenSource();
             active = cts;
             var token = cts.Token;
-            var budget = new LongplayBudget();
+            var budget = new LongplayBudget(limits);
+            bool succeeded = false;
             setup.IsEnabled = false;
             run.IsEnabled = false;
             cancel.Content = "Cancel run";
@@ -148,8 +152,9 @@ internal sealed partial class MainWindow
                     var ai = new CopperScreenAiStartup(AiHttp.Value);
                     return new CopperScreenLemmingsLongplay(media).Run(target,
                         (o, t) => ai.PlanLongplayAsync(key, o, budget, t),
-                        p => ((IProgress<LongplayProgress>)progress).Report(p), token);
+                        p => ((IProgress<LongplayProgress>)progress).Report(p), token, limits);
                 }, token);
+                succeeded = true;
                 status.Text = $"Verified {result.Checks} cold replay checkpoints. Saved {Path.GetFileName(result.Video)} and {Path.GetFileName(result.Replay)}. " +
                     $"{result.Fields} fields, {result.Calls} model requests, estimated {budget.EstimatedUsd:F2} USD.";
             }
@@ -164,6 +169,8 @@ internal sealed partial class MainWindow
             { status.Text = ex.Message; }
             finally
             {
+                if (!succeeded && budget.Requests > 0)
+                    status.Text += $" Requests made: {budget.Requests}. Estimated cost including any outstanding request: {budget.EstimatedUsd:F2} USD.";
                 active = null;
                 consent.IsChecked = false;
                 setup.IsEnabled = true;

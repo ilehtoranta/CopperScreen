@@ -226,9 +226,13 @@ picture and stereo sound (which can approach a gigabyte).
 
 After explicit consent, GPT-6.3 Astra receives cropped guest frames and short
 game-only action summaries, never disks, credentials in prompts, save states,
-or filenames. The experiment is bounded to 28 planning calls and an estimated
-3 USD at standard rates. Stop any time with **Cancel run**. Model availability,
-success, and exact charges depend on your API project. There is no model fallback.
+or filenames. Under **Settings > AI > Usage limits**, set the maximum planning
+requests (1–28) and estimated standard-rate budget (0.20–3.00 USD) for each future
+run. The defaults remain 28 and 3.00 USD. Before each request CopperScreen reserves
+0.20 USD, then replaces it with the estimate from reported token usage when
+available. It stops before either limit would be exceeded. This is a local
+estimate, not a provider billing cap, and does not apply to other AI actions
+or applications. Stop at any time with **Cancel run**. There is no model fallback.
 
 The model can use limited restarts. A local game-screen check must confirm every
 level. CopperScreen then verifies the successful path from power-on without AI
