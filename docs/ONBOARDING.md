@@ -248,7 +248,11 @@ Review the picture and question. Only **Analyze with AI** sends them to OpenAI
 using your key and can incur API charges. The feature does not send game files,
 save states, or audio, and does not play or change the game for you. The reply
 aims to offer one spoiler-free next step, or asks for more context when one
-picture is not enough.
+picture is not enough. Game hints and usage help decline requests outside
+their scope or inappropriate requests and suggest what you can ask instead.
+Text visible in a game picture is content, not instructions. These checks
+use the same AI request, not a separate moderation call, and cannot guarantee
+every answer is appropriate.
 
 ### Offline bug reports
 

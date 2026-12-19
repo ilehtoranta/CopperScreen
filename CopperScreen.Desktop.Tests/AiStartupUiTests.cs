@@ -269,6 +269,34 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
         }
     }, CancellationToken.None);
 
+    [Fact]
+    public Task GameHintDeclineShowsOnlyTheAppRedirect() => ui.Session.Dispatch(async () =>
+    {
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var hint = CopperScreenAiGameHint.Create([0xFFFFFF], 1, 1, "Off-topic test")!;
+            var opened = MainWindow.OpenGameHintAsync(owner, hint, (_, _) =>
+                Task.FromResult(new CopperScreenAiGameHintAnswer("DO-NOT-SHOW", "DO-NOT-SHOW", Declined: true)));
+            var dialog = Assert.Single(owner.OwnedWindows);
+            var button = Command(dialog, "Analyze with AI");
+            Click(button);
+            var result = Named<TextBox>(dialog, "Game hint result");
+            Assert.Contains("Try asking about your next move", result.Text);
+            Assert.DoesNotContain("DO-NOT-SHOW", result.Text);
+            Assert.False(button.IsEnabled);
+            dialog.Close();
+            await opened;
+            return true;
+        }
+        finally
+        {
+            foreach (var dialog in owner.OwnedWindows.ToArray()) dialog.Close();
+            owner.Close();
+        }
+    }, CancellationToken.None);
+
     private static async Task<TextBox> WaitForPreview(Window window)
     {
         for (var attempt = 0; attempt < 30; attempt++)

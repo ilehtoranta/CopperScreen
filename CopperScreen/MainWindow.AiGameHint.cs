@@ -74,7 +74,9 @@ internal sealed partial class MainWindow
             "Game hint result", async token =>
             {
                 var answer = await ask(hint, token);
-                return $"Visible clue: {answer.Observation}\n\nHint: {answer.Hint}";
+                return answer.Declined
+                    ? "This request couldn't be answered here. Try asking about your next move, a game control, or something visible on the screen."
+                    : $"Visible clue: {answer.Observation}\n\nHint: {answer.Hint}";
             }, picture, "Send this game picture and optional question to OpenAI using your API key.");
     }
 }

@@ -87,6 +87,8 @@ internal sealed partial class MainWindow
             question.Text, "CopperScreen usage answer", async token =>
             {
                 var response = await ask(question, token);
-                return $"AI help\n\n{response.Answer}\n\nGuide reference: {response.Reference}";
+                return response.Declined
+                    ? "This request couldn't be answered here. Try asking how to use CopperScreen, for example how to swap a disk or configure controls."
+                    : $"AI help\n\n{response.Answer}\n\nGuide reference: {response.Reference}";
             });
 }

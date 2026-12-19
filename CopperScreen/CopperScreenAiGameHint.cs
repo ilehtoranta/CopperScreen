@@ -31,4 +31,4 @@ internal sealed class CopperScreenAiGameHint
     internal string ImageDataUrl() => "data:image/png;base64," + Convert.ToBase64String(_png);
 }
 
-internal sealed record CopperScreenAiGameHintAnswer(string Observation, string Hint);
+internal sealed record CopperScreenAiGameHintAnswer(string Observation, string Hint, bool Declined = false);

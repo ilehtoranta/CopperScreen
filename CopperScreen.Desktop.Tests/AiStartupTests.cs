@@ -186,7 +186,7 @@ public sealed class AiStartupTests
             Assert.False(root.GetProperty("store").GetBoolean());
             Assert.False(root.TryGetProperty("tools", out _));
             Assert.DoesNotContain(FakeKey, body);
-            var detail = JsonSerializer.Serialize(new { observation = "Press F10.", reference = "PLAYING.md — Controls" });
+            var detail = JsonSerializer.Serialize(new { disposition = "answer", observation = "Press F10.", reference = "PLAYING.md — Controls" });
             return JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(new
             {
                 status = "completed",
@@ -225,7 +225,7 @@ public sealed class AiStartupTests
             Assert.Equal("data:image/png;base64," + Convert.ToBase64String(expected.ToArray()),
                 parts[1].GetProperty("image_url").GetString());
             Assert.Equal("game_hint", root.GetProperty("text").GetProperty("format").GetProperty("name").GetString());
-            var detail = JsonSerializer.Serialize(new { observation = "Two colors.", hint = "Look for a match." });
+            var detail = JsonSerializer.Serialize(new { disposition = "answer", observation = "Two colors.", hint = "Look for a match." });
             return JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(new
             {
                 status = "completed",
@@ -246,6 +246,62 @@ public sealed class AiStartupTests
         Assert.Null(CopperScreenAiGameHint.Create([0], 2, 1, ""));
         Assert.Null(CopperScreenAiGameHint.Create([0], 4096, 1, ""));
         Assert.Equal("", CopperScreenAiGameHint.Create([0], 1, 1, "   ")!.Question);
+    }
+
+    [Theory]
+    [InlineData("decline")]
+    [InlineData("provider")]
+    [InlineData("content_filter")]
+    public async Task FreeTextHelpDiscardsDeclinedContent(string kind)
+    {
+        const string rejected = "UNTRUSTED-DONT-SHOW";
+        var text = JsonSerializer.Serialize(new { disposition = "decline", observation = rejected, hint = rejected, reference = rejected });
+        object[] blocks = kind == "provider"
+            ? [new { type = "output_text", text }, new { type = "refusal", refusal = rejected }]
+            : [new { type = "output_text", text }];
+        var reply = JsonSerializer.Serialize(new
+        {
+            status = kind == "content_filter" ? "incomplete" : "completed",
+            incomplete_details = new { reason = kind },
+            output = new[] { new { type = "message", content = blocks } }
+        });
+        using var handler = new StubHandler((_, body) =>
+        {
+            using var json = JsonDocument.Parse(body);
+            var schema = json.RootElement.GetProperty("text").GetProperty("format").GetProperty("schema");
+            Assert.Contains("disposition", schema.GetProperty("required").EnumerateArray().Select(x => x.GetString()));
+            Assert.Equal(["answer", "decline"], schema.GetProperty("properties").GetProperty("disposition")
+                .GetProperty("enum").EnumerateArray().Select(x => x.GetString()!).ToArray());
+            return JsonResponse(HttpStatusCode.OK, reply);
+        });
+        using var client = new HttpClient(handler);
+        var service = new CopperScreenAiStartup(client);
+        var hint = CopperScreenAiGameHint.Create([0xFFFFFF], 1, 1, "Off-topic test")!;
+        var game = await service.AskGameHintAsync(FakeKey, hint, CancellationToken.None);
+        var guide = await service.AskUsageAsync(FakeKey, CopperScreenUsageQuestion.Create("Off-topic test")!, CancellationToken.None);
+        Assert.True(game.Declined);
+        Assert.Empty(game.Observation);
+        Assert.Empty(game.Hint);
+        Assert.True(guide.Declined);
+        Assert.Empty(guide.Answer);
+        Assert.Empty(guide.Reference);
+        Assert.Equal(2, handler.Count);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"disposition\":\"other\"}")]
+    public async Task GameHintRejectsMissingOrUnknownDisposition(string detail)
+    {
+        using var handler = new StubHandler((_, _) => JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(new
+        {
+            status = "completed",
+            output = new[] { new { type = "message", content = new[] { new { type = "output_text", text = detail } } } }
+        })));
+        using var client = new HttpClient(handler);
+        var hint = CopperScreenAiGameHint.Create([0], 1, 1, "")!;
+        await Assert.ThrowsAsync<CopperScreenAiException>(() =>
+            new CopperScreenAiStartup(client).AskGameHintAsync(FakeKey, hint, CancellationToken.None));
     }
 
     private static HttpResponseMessage JsonResponse(HttpStatusCode status, string body) =>
