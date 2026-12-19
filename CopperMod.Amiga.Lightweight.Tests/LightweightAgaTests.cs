@@ -180,6 +180,68 @@ public sealed class LightweightAgaTests
         Assert.Equal(0x1234, m.GetBitplaneDataLatch(7)); Assert.Equal(oldAddress + 4, m.GetLiveBitplanePointer(7));
     }
 
+    [Theory]
+    [InlineData(0xE0, 0x32, 6)]
+    [InlineData(0xF0, 0x1A, 7)]
+    public void Cd32WideFetchStartsEarlyOnlyWhenBorderLinesMissDdfStop(
+        ushort stop, int firstOutputClock, int fetchesPerPlane)
+    {
+        using var m = new LightweightA500Machine(LightweightA500Configuration.CreateCd32());
+        const int planes = 7;
+        const long line = 454;
+        static uint PlaneBase(int plane) => 0x20000u + (uint)plane * 0x4000;
+        for (int p = 0; p < planes; p++)
+        {
+            uint address = PlaneBase(p);
+            Write(m, (ushort)(0xE0 + 4 * p), (ushort)(address >> 16));
+            Write(m, (ushort)(0xE2 + 4 * p), (ushort)address);
+            m.WriteChipWordDma(address + 48, (ushort)(0xA000 + p));
+            m.WriteChipWordDma(address + 64, (ushort)(0xB000 + p));
+        }
+        Write(m, 0x08E, 0x2C81);
+        Write(m, 0x090, 0x30C1);
+        Write(m, LightweightRegisters.Ddfstrt, 0x30);
+        Write(m, LightweightRegisters.Ddfstop, stop);
+        Write(m, 0x108, 8);
+        Write(m, 0x10A, 8);
+        Write(m, 0x1FC, 3);
+        Write(m, 0x102, 0xCC11);
+        Write(m, 0x100, 0x7200);
+        Write(m, 0x096, 0x8300);
+
+        // A PAL line has 227 color clocks. Only $E0 closes the window in
+        // the top border. With $F0 the first visible line starts at release.
+        m.AdvanceHardwareTo(44 * line);
+        int rows = stop == 0xF0 ? 2 : 1;
+        for (int row = 0; row < rows; row++)
+        {
+            var counts = new int[planes];
+            long firstOutput = -1;
+            long start = (44 + row) * line;
+            for (long cycle = start + 1; cycle <= start + line; cycle++)
+            {
+                m.AdvanceHardwareTo(cycle);
+                if (m.BitplaneLastOutputCycle != cycle) continue;
+                if (firstOutput < 0) firstOutput = cycle;
+                int p = m.BitplaneLastPlane;
+                Assert.InRange(p, 0, planes - 1);
+                uint offset = (uint)(row * 64 + counts[p] * 8);
+                counts[p]++;
+                Assert.Equal(PlaneBase(p) + offset, m.BitplaneLastAddress);
+                if (offset is 48 or 64)
+                    Assert.Equal((ushort)((offset == 48 ? 0xA000 : 0xB000) + p), m.GetBitplaneDataLatch(p));
+            }
+            Assert.All(counts, count => Assert.Equal(fetchesPerPlane, count));
+            Assert.Equal(firstOutputClock, (firstOutput - start) / 2);
+            if (stop == 0xE0) continue;
+
+            // Seven 64-bit fetches plus the eight-byte modulo advance one row.
+            uint advance = (uint)(row + 1) * 64;
+            for (int p = 0; p < planes; p++)
+                Assert.Equal(PlaneBase(p) + advance, m.GetLiveBitplanePointer(p));
+        }
+    }
+
     [Fact]
     public void EarlyDdfStartWaitsForAliceAndFetchesEveryRasterline()
     {
