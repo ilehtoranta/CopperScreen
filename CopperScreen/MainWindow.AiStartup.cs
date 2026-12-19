@@ -139,7 +139,10 @@ internal sealed partial class MainWindow
         AutomationProperties.SetName(result, "Startup analysis result");
         body.Children.Add(result);
         var buttons = new WrapPanel();
-        var send = new Button { Content = "Send report to OpenAI" };
+        var send = new Button { Content = "Analyze with AI" };
+        const string sendNotice = "The previewed diagnostic data will be sent to OpenAI using your API key.";
+        ToolTip.SetTip(send, sendNotice);
+        AutomationProperties.SetHelpText(send, sendNotice);
         var close = new Button { Content = "Close" };
         buttons.Children.Add(send);
         buttons.Children.Add(close);

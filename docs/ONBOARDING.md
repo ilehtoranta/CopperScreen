@@ -224,7 +224,7 @@ for the session. **Forget key** clears the session and, on Windows, removes
 the saved credential if present. Keys are not included in profile exports.
 
 Choose an observed symptom and select **Analyze startup problem**. The report
-is previewed locally. Only **Send report to OpenAI** submits it. The report
+is previewed locally. Only **Analyze with AI** submits it to OpenAI. The report
 contains the app version, a selected symptom, the machine configuration and
 media presence, not media contents, ROMs, screenshots, save states, raw logs,
 filenames or local paths. The current tool covers Amiga computer profiles, not

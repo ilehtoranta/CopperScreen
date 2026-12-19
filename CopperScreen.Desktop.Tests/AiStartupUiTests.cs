@@ -61,10 +61,13 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
 
             var second = MainWindow.OpenStartupAnalysisAsync(owner, report, Analyze);
             dialog = Assert.Single(owner.OwnedWindows);
-            Click(Command(dialog, "Send report to OpenAI"));
+            var analyzeButton = Command(dialog, "Analyze with AI");
+            Assert.Equal("The previewed diagnostic data will be sent to OpenAI using your API key.", ToolTip.GetTip(analyzeButton));
+            Assert.Equal(ToolTip.GetTip(analyzeButton), AutomationProperties.GetHelpText(analyzeButton));
+            Click(analyzeButton);
             Assert.Equal(1, sent);
             Assert.Contains("Insert a bootable floppy.", Named<TextBox>(dialog, "Startup analysis result").Text);
-            Assert.False(Command(dialog, "Send report to OpenAI").IsEnabled);
+            Assert.False(analyzeButton.IsEnabled);
             Click(Command(dialog, "Close"));
             await second;
             return true;
