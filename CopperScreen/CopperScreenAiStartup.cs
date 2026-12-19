@@ -9,7 +9,7 @@ namespace CopperScreen;
 internal enum CopperScreenBootSymptom { NoBoot, BlankScreen, InsertDisk, CorruptGraphics, StopsAfterBoot, Other }
 
 internal sealed record CopperScreenAiReport(
-    string Version, CopperScreenBootSymptom Symptom, bool Running, bool Cd32,
+    string Version, CopperScreenBootSymptom Symptom, bool Running, bool Cd32, CopperScreenMachineModel Machine,
     DmaChipModel Agnus, DisplayChipModel Denise, VideoStandard Video, M68kBackendKind Cpu,
     CopperScreenKickstartSource BootMethod, KickstartVersion SelectedRom,
     int ChipRamKiB, int SlowRamKiB, int FastRamKiB, int ConnectedFloppies, int FloppyMedia,
@@ -22,6 +22,7 @@ internal sealed record CopperScreenAiReport(
         var count = Math.Clamp(draft.FloppyDriveCount, 0, draft.DriveDiskPaths.Length);
         return new(typeof(CopperScreenAiReport).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
                 .InformationalVersion.Split('+')[0], symptom, state.HasValue, cd32,
+            CopperScreenMachinePresets.Identify(draft),
             draft.Chipset.DmaChip, draft.Chipset.DisplayChip, draft.Chipset.VideoStandard, draft.CpuBackend,
             draft.KickstartSource, draft.RomVersion, draft.ChipRamKb, draft.PseudoFastRamKb, draft.RealFastRamKb,
             drives?.Count(d => d.Connected) ?? count,
@@ -32,6 +33,45 @@ internal sealed record CopperScreenAiReport(
     }
 
     internal string Preview() => JsonSerializer.Serialize(this, JsonOptions);
+
+    internal string ToBugReportMarkdown()
+    {
+        var symptom = Symptom switch
+        {
+            CopperScreenBootSymptom.NoBoot => "Amiga or game does not start",
+            CopperScreenBootSymptom.BlankScreen => "Black or blank screen",
+            CopperScreenBootSymptom.InsertDisk => "Insert disk screen",
+            CopperScreenBootSymptom.CorruptGraphics => "Corrupt graphics",
+            CopperScreenBootSymptom.StopsAfterBoot => "Freezes or stops after startup",
+            _ => "Other startup problem"
+        };
+        return $"""
+            ## Steps to reproduce
+            1. [Game or application and media version]
+            2. [What you did before the problem]
+            3. [When and how often the problem appears]
+
+            ## Expected behavior
+            [What you expected to happen]
+
+            ## Actual behavior
+            - Selected symptom: {symptom}
+            - CopperScreen reported a setup or startup error: {YesNo(LaunchError)}
+            - [Describe what you saw, including any error text you are comfortable sharing]
+
+            ## Configuration
+            - CopperScreen: {Version}
+            - Profile: {(Cd32 ? "CD32" : CopperScreenMachinePresets.Label(Machine))} ({Video.ToString().ToUpperInvariant()})
+            - Chipset: {Agnus} / {Denise}; CPU backend: {Cpu}
+            - Boot method: {BootMethod}; configured ROM: {SelectedRom}
+            - Memory (KiB): {ChipRamKiB} Chip, {SlowRamKiB} Slow, {FastRamKiB} Fast
+            - Floppy drives: {ConnectedFloppies} connected, {FloppyMedia} with media; DF0 populated: {YesNo(Df0HasMedia)}
+            - Hard disks: {HardDisks}; shared folders: {SharedFolders}
+            - Captured from: {(Running ? "active session" : "launcher configuration")}
+            """;
+
+        static string YesNo(bool value) => value ? "yes" : "no";
+    }
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {

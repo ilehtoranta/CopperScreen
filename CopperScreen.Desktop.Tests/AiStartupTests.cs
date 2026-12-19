@@ -28,6 +28,17 @@ public sealed class AiStartupTests
         Assert.DoesNotContain("unpublished-game", preview);
         Assert.DoesNotContain("PRIVATE-NOTES", preview);
         Assert.DoesNotContain(FakeKey, preview);
+        var markdown = report.ToBugReportMarkdown();
+        Assert.Contains("## Steps to reproduce", markdown);
+        Assert.Contains("## Expected behavior", markdown);
+        Assert.Contains("## Actual behavior", markdown);
+        Assert.Contains("Selected symptom: Insert disk screen", markdown);
+        Assert.Contains("DF0 populated: yes", markdown);
+        Assert.Contains("Profile: Amiga 500 (PAL)", markdown);
+        Assert.DoesNotContain("PrivateUser", markdown);
+        Assert.DoesNotContain("unpublished-game", markdown);
+        Assert.DoesNotContain("PRIVATE-NOTES", markdown);
+        Assert.DoesNotContain(FakeKey, markdown);
     }
 
     [Fact]

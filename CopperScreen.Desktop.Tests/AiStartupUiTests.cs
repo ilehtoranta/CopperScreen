@@ -2,6 +2,7 @@ using System.Reflection;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Input.Platform;
 using Avalonia.LogicalTree;
 using CopperScreen;
 
@@ -35,6 +36,37 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
     }, CancellationToken.None);
 
     [Fact]
+    public Task OfflineBugReportCanBeOpenedAndCopiedFromSettings() => ui.Session.Dispatch(async () =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), "copperscreen-bug-report-ui-" + Guid.NewGuid().ToString("N"));
+        var app = new MainWindow([], new CopperScreenRecentSession(path));
+        app.Show();
+        try
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(MainWindow).GetMethod("ShowSettingsWindow", flags)!.Invoke(app, null);
+            var settings = (Window)typeof(MainWindow).GetField("_settingsWindow", flags)!.GetValue(app)!;
+            Click(Command(settings, "AI"));
+            Click(Command(settings, "Preview bug report"));
+            var dialog = Assert.Single(settings.OwnedWindows);
+            Assert.Equal("Preview bug report", dialog.Title);
+            var preview = Named<TextBox>(dialog, "Bug report draft");
+            Assert.True(preview.IsReadOnly);
+            Assert.False(Command(dialog, "Analyze with AI").IsVisible);
+            Click(Command(dialog, "Copy bug report"));
+            Assert.Contains("## Steps to reproduce", preview.Text);
+            Assert.Equal(preview.Text, await dialog.Clipboard!.TryGetTextAsync());
+            Click(Command(dialog, "Close"));
+            return true;
+        }
+        finally
+        {
+            app.Close();
+            if (Directory.Exists(path)) Directory.Delete(path, true);
+        }
+    }, CancellationToken.None);
+
+    [Fact]
     public Task PreviewDoesNotUseTheApiBeforeExplicitSend() => ui.Session.Dispatch(async () =>
     {
         var owner = new Window();
@@ -54,6 +86,9 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             var first = MainWindow.OpenStartupAnalysisAsync(owner, report, Analyze);
             var dialog = Assert.Single(owner.OwnedWindows);
             Assert.Equal(report.Preview(), Named<TextBox>(dialog, "Report to send to OpenAI").Text);
+            Assert.Equal(0, sent);
+            Click(Command(dialog, "Copy bug report"));
+            Assert.Equal(report.ToBugReportMarkdown(), await dialog.Clipboard!.TryGetTextAsync());
             Assert.Equal(0, sent);
             Click(Command(dialog, "Close"));
             await first;

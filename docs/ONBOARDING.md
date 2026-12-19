@@ -231,3 +231,9 @@ filenames or local paths. The current tool covers Amiga computer profiles, not
 CD32 sessions. The response is a suggestion, not a verified cause or a
 settings change. API charges belong to the key owner's OpenAI project.
 Normal CopperScreen use does not require the feature, an account, or a network.
+
+A bug report does not require the API. Choose a symptom and select **Preview
+bug report**. **Copy bug report** copies an English Markdown draft with
+configuration and placeholders for reproduction steps, expected behavior and
+actual behavior. It never submits an issue or contacts OpenAI. The copy
+action is also available in the startup analysis window.

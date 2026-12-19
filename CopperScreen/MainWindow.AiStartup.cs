@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Input.Platform;
 using Avalonia.Media;
 
 namespace CopperScreen;
@@ -83,15 +84,23 @@ internal sealed partial class MainWindow
         analysisForm.Children.Add(SettingsNote("Review a small startup report before sending it directly to OpenAI. Usage is billed to your API project. No ROM, disk image, save state, path, or raw log is sent."));
         var symptom = new ComboBox { ItemsSource = AiBootSymptoms.Select(s => s.Label).ToArray(), SelectedIndex = 0 };
         analysisForm.Children.Add(CreateSettingsRow("Observed symptom", symptom));
-        var review = new Button { Content = "Analyze startup problem" };
-        review.Click += async (_, _) =>
+        CopperScreenAiReport? CaptureReport()
         {
             if (_runtime?.IsCd32 == true)
             {
-                status.Text = "Startup analysis currently covers Amiga computer profiles, not CD32.";
-                return;
+                status.Text = "Startup reports currently cover Amiga computer profiles, not CD32.";
+                return null;
             }
-            if (symptom.SelectedIndex < 0 || TopLevel.GetTopLevel(review) is not Window owner) return;
+            if (symptom.SelectedIndex < 0) return null;
+            var active = _runtime;
+            return CopperScreenAiReport.Capture(active == null ? _settingsDraft : _committedSettings,
+                active?.CurrentState, cd32: false, _settingsStartupError != null, AiBootSymptoms[symptom.SelectedIndex].Symptom);
+        }
+
+        var review = new Button { Content = "Analyze startup problem" };
+        review.Click += async (_, _) =>
+        {
+            if (CaptureReport() is not { } report || !_settingsWindow.IsVisible) return;
             string? key;
             try { key = _sessionAiKey ?? (CopperScreenAiKeyVault.IsAvailable ? AiKeyVault.Read() : null); }
             catch (Win32Exception)
@@ -106,47 +115,80 @@ internal sealed partial class MainWindow
                 return;
             }
             _aiKeyBox.Clear();
-            var active = _runtime;
-            var report = CopperScreenAiReport.Capture(active == null ? _settingsDraft : _committedSettings,
-                active?.CurrentState, cd32: false, _settingsStartupError != null, AiBootSymptoms[symptom.SelectedIndex].Symptom);
-            await OpenStartupAnalysisAsync(owner, report, (payload, token) =>
+
+            await OpenStartupAnalysisAsync(_settingsWindow, report, (payload, token) =>
                 new CopperScreenAiStartup(AiHttp.Value).AnalyzeAsync(key, payload, token));
         };
-        analysisForm.Children.Add(review);
+        var bugReport = new Button { Content = "Preview bug report" };
+        bugReport.Click += async (_, _) =>
+        {
+            if (CaptureReport() is { } report && _settingsWindow.IsVisible)
+                await OpenStartupAnalysisAsync(_settingsWindow, report);
+        };
+        var actions = new WrapPanel();
+        actions.Children.Add(review);
+        actions.Children.Add(bugReport);
+        analysisForm.Children.Add(actions);
         layout.Children.Add(CreateSettingsGroup("Startup analysis", analysisForm));
         return CreateScrollableSettingsPage(layout);
     }
 
     internal static Task OpenStartupAnalysisAsync(Window owner, CopperScreenAiReport report,
-        Func<CopperScreenAiReport, CancellationToken, Task<CopperScreenAiDiagnosis>> analyze)
+        Func<CopperScreenAiReport, CancellationToken, Task<CopperScreenAiDiagnosis>>? analyze = null)
     {
         var dialog = new Window
         {
-            Title = "Review startup report",
+            Title = analyze == null ? "Preview bug report" : "Review startup report",
             Width = 660, Height = 670, MinWidth = 390, MinHeight = 350,
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
         var body = new StackPanel { Spacing = 10, Margin = new Thickness(18) };
-        body.Children.Add(SettingsNote("Only the report below is sent as diagnostic data to OpenAI, with your API key used for authorization. CopperScreen will not change settings."));
+        var markdown = report.ToBugReportMarkdown();
+        body.Children.Add(SettingsNote(analyze == null
+            ? "Copy this draft, then fill in the steps and expected behavior before sharing it. Nothing is sent."
+            : "Only the report below is sent as diagnostic data to OpenAI, with your API key used for authorization. CopperScreen will not change settings."));
         var preview = new TextBox
         {
-            Text = report.Preview(), IsReadOnly = true, AcceptsReturn = true, MaxHeight = 320,
+            Text = analyze == null ? markdown : report.Preview(), IsReadOnly = true, AcceptsReturn = true, MaxHeight = 320,
             TextWrapping = TextWrapping.Wrap, FontFamily = FontFamily.Parse("monospace")
         };
-        AutomationProperties.SetName(preview, "Report to send to OpenAI");
+        AutomationProperties.SetName(preview, analyze == null ? "Bug report draft" : "Report to send to OpenAI");
         body.Children.Add(preview);
         var result = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         AutomationProperties.SetName(result, "Startup analysis result");
         body.Children.Add(result);
         var buttons = new WrapPanel();
-        var send = new Button { Content = "Analyze with AI" };
+        var send = new Button { Content = "Analyze with AI", IsVisible = analyze != null };
         const string sendNotice = "The previewed diagnostic data will be sent to OpenAI using your API key.";
         ToolTip.SetTip(send, sendNotice);
         AutomationProperties.SetHelpText(send, sendNotice);
         var close = new Button { Content = "Close" };
+        var copy = new Button { Content = "Copy bug report" };
+        ToolTip.SetTip(copy, "Copy a Markdown draft to the clipboard. Nothing is sent.");
         buttons.Children.Add(send);
+        buttons.Children.Add(copy);
         buttons.Children.Add(close);
         body.Children.Add(buttons);
+        var copyStatus = SettingsNote("");
+        AutomationProperties.SetName(copyStatus, "Bug report copy status");
+        body.Children.Add(copyStatus);
+        copy.Click += async (_, _) =>
+        {
+            if (dialog.Clipboard is not { } clipboard)
+            {
+                copyStatus.Text = "Clipboard not available. You can select and copy the draft from Preview bug report.";
+                return;
+            }
+            try
+            {
+                await clipboard.SetTextAsync(markdown);
+                copyStatus.Text = "Bug report copied.";
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+            {
+                copyStatus.Text = "Could not copy the report. You can select and copy the draft from Preview bug report.";
+            }
+        };
         dialog.Content = new ScrollViewer { Content = body };
         close.Click += (_, _) => dialog.Close();
 
@@ -154,7 +196,7 @@ internal sealed partial class MainWindow
         dialog.Closed += (_, _) => activeRequest?.Cancel();
         send.Click += async (_, _) =>
         {
-            if (activeRequest != null) return;
+            if (analyze == null || activeRequest != null) return;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
             activeRequest = timeout;
             send.IsEnabled = false;
