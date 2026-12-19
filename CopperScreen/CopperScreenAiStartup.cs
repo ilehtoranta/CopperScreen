@@ -94,7 +94,7 @@ internal sealed record CopperScreenAiReport(
 
 internal sealed record CopperScreenAiDiagnosis(string Observation, string NextTest);
 
-internal sealed class CopperScreenAiStartup(HttpClient http)
+internal sealed partial class CopperScreenAiStartup(HttpClient http)
 {
     internal const string Model = "gpt-5.4-mini";
     internal static readonly Uri Endpoint = new("https://api.openai.com/v1/responses");
@@ -191,9 +191,7 @@ internal sealed class CopperScreenAiStartup(HttpClient http)
         if (allowDecline)
             properties["disposition"] = new { type = "string", @enum = new[] { "answer", "decline" } };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
-        request.Content = JsonContent.Create(new
+        using var body = JsonContent.Create(new
         {
             model = Model,
             instructions,
@@ -216,6 +214,17 @@ internal sealed class CopperScreenAiStartup(HttpClient http)
                 }
             }
         });
+        using var document = await SendAsync(key, body, cancellationToken).ConfigureAwait(false);
+        return ParseStructuredAnswer(document.RootElement, key, detailField, allowDecline);
+    }
+
+    private async Task<JsonDocument> SendAsync(string key, JsonContent body, CancellationToken cancellationToken)
+    {
+        if (!IsValidKey(key))
+            throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
+        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        request.Content = body;
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
@@ -232,10 +241,15 @@ internal sealed class CopperScreenAiStartup(HttpClient http)
         var size = await stream.ReadAtLeastAsync(buffer.AsMemory(), buffer.Length, false, cancellationToken)
             .ConfigureAwait(false);
         if (size > MaxResponseBytes) throw Unusable();
+        try { return JsonDocument.Parse(buffer.AsMemory(0, size)); }
+        catch (JsonException) { throw Unusable(); }
+    }
+
+    private static (string Observation, string Detail)? ParseStructuredAnswer(
+        JsonElement root, string key, string detailField, bool allowDecline)
+    {
         try
         {
-            using var document = JsonDocument.Parse(buffer.AsMemory(0, size));
-            var root = document.RootElement;
             var status = root.GetProperty("status").GetString();
             if (allowDecline && status == "incomplete" &&
                 root.TryGetProperty("incomplete_details", out var details) &&

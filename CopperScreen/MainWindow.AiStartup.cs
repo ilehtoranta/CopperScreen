@@ -111,7 +111,8 @@ internal sealed partial class MainWindow
 
     private static Task OpenAiPreviewAsync(Window owner, string title, string notice, string input, string resultName,
         Func<CancellationToken, Task<string>> analyze, Control? imagePreview = null,
-        string? confirmationNotice = null)
+        string? confirmationNotice = null, string confirmationLabel = "Analyze with AI",
+        string? previewName = null, Control? resultContent = null)
     {
         var dialog = new Window
         {
@@ -127,14 +128,15 @@ internal sealed partial class MainWindow
             Text = input, IsReadOnly = true, AcceptsReturn = true, MaxHeight = 320,
             TextWrapping = TextWrapping.Wrap, FontFamily = FontFamily.Parse("monospace")
         };
-        AutomationProperties.SetName(preview, imagePreview == null
-            ? "Report to send to OpenAI" : "Game question to send to OpenAI");
+        AutomationProperties.SetName(preview, previewName ?? (imagePreview == null
+            ? "Report to send to OpenAI" : "Game question to send to OpenAI"));
         body.Children.Add(preview);
         var result = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         AutomationProperties.SetName(result, resultName);
         body.Children.Add(result);
+        if (resultContent != null) body.Children.Add(resultContent);
         var buttons = new WrapPanel();
-        var send = new Button { Content = "Analyze with AI" };
+        var send = new Button { Content = confirmationLabel };
         var sendNotice = confirmationNotice ?? "The previewed diagnostic data will be sent to OpenAI using your API key.";
         ToolTip.SetTip(send, sendNotice);
         AutomationProperties.SetHelpText(send, sendNotice);
@@ -149,7 +151,7 @@ internal sealed partial class MainWindow
         dialog.Closed += (_, _) => activeRequest?.Cancel();
         send.Click += async (_, _) =>
         {
-            if (activeRequest != null) return;
+            if (!send.IsEnabled || activeRequest != null) return;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
             activeRequest = timeout;
             send.IsEnabled = false;
@@ -158,6 +160,7 @@ internal sealed partial class MainWindow
             try
             {
                 result.Text = await analyze(timeout.Token);
+                result.IsVisible = !string.IsNullOrEmpty(result.Text);
             }
             catch (CopperScreenAiException ex) { result.Text = ex.Message; send.IsEnabled = true; }
             catch (OperationCanceledException) { if (dialog.IsVisible) { result.Text = "The request timed out."; send.IsEnabled = true; } }

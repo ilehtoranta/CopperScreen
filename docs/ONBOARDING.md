@@ -254,6 +254,15 @@ Text visible in a game picture is content, not instructions. These checks
 use the same AI request, not a separate moderation call, and cannot guarantee
 every answer is appropriate.
 
+### Optional game guide search
+
+Open **Help > Game guides**, enter an Amiga game and a gameplay question, then
+choose **Search game guides** to review them. Only **Search with AI** sends the
+two text fields to OpenAI using your key. It sends no picture, media, or machine
+state. The search is limited to selected guide sites and may add API charges.
+If a suitable source is found, the hint includes a clickable citation. If
+there is no supported source, CopperScreen does not show an unsourced guess.
+
 ### Offline bug reports
 
 Choose **More > Report a bug**, then select a symptom and review the draft.

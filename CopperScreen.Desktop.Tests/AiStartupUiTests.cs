@@ -161,6 +161,17 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             var help = Assert.Single(app.OwnedWindows);
             Assert.Equal("CopperScreen Help", help.Title);
             Assert.False(Command(help, "Preview game picture").IsEnabled);
+            Assert.True(Command(help, "Search game guides").IsEnabled);
+            Click(Command(help, "Search game guides"));
+            Assert.Empty(help.OwnedWindows);
+            Named<TextBox>(help, "Game name for guide search").Text = "Lemmings";
+            Named<TextBox>(help, "Guide search question").Text = "How does the basher work?";
+            Click(Command(help, "Search game guides"));
+            var search = Assert.Single(help.OwnedWindows);
+            Assert.Equal("Review game guide search", search.Title);
+            Assert.Contains("Game: Lemmings", Named<TextBox>(search, "Game guide search to send to OpenAI").Text);
+            Assert.Empty(search.GetLogicalDescendants().OfType<Image>());
+            Click(Command(search, "Close"));
             Assert.Contains(help.GetLogicalDescendants().OfType<Expander>(), c => Equals(c.Header, "Quick help (offline)"));
             var question = Named<TextBox>(help, "Question about CopperScreen");
             var previewQuestion = Command(help, "Preview question");
@@ -288,6 +299,53 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             Assert.False(button.IsEnabled);
             dialog.Close();
             await opened;
+            return true;
+        }
+        finally
+        {
+            foreach (var dialog in owner.OwnedWindows.ToArray()) dialog.Close();
+            owner.Close();
+        }
+    }, CancellationToken.None);
+
+    [Fact]
+    public Task GameGuideSearchRequiresConfirmationAndRendersAnExplicitSourceLink() => ui.Session.Dispatch(async () =>
+    {
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var query = CopperScreenAiGuideQuery.Create("Lemmings", "How does the basher work?")!;
+            var source = new Uri("https://www.lemonamiga.com/doc/lemmings/1100");
+            var calls = 0;
+            Task<CopperScreenAiGuideAnswer?> Search(CopperScreenAiGuideQuery actual, CancellationToken token)
+            {
+                Assert.Same(query, actual);
+                Assert.False(token.IsCancellationRequested);
+                calls++;
+                return Task.FromResult<CopperScreenAiGuideAnswer?>(new("Bash sideways.", [source]));
+            }
+            var first = MainWindow.OpenGameGuideSearchAsync(owner, query, Search);
+            var dialog = Assert.Single(owner.OwnedWindows);
+            Assert.Equal(query.Preview(), Named<TextBox>(dialog, "Game guide search to send to OpenAI").Text);
+            Assert.Equal(0, calls);
+            Click(Command(dialog, "Close"));
+            await first;
+            Assert.Equal(0, calls);
+
+            var second = MainWindow.OpenGameGuideSearchAsync(owner, query, Search);
+            dialog = Assert.Single(owner.OwnedWindows);
+            var send = Command(dialog, "Search with AI");
+            Click(send);
+            Click(send);
+            Assert.Equal(1, calls);
+            Assert.False(send.IsEnabled);
+            var output = Named<TextBlock>(dialog, "Sourced game guide hint");
+            Assert.True(output.IsVisible);
+            var inline = Assert.Single(output.Inlines!.OfType<Avalonia.Controls.Documents.InlineUIContainer>());
+            Assert.Equal(source, Assert.IsType<HyperlinkButton>(inline.Child).NavigateUri);
+            Click(Command(dialog, "Close"));
+            await second;
             return true;
         }
         finally
