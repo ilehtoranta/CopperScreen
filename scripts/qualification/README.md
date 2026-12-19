@@ -5,6 +5,12 @@ guide](../../PLAYING.md). The [native replay log](REPLAYS.md) records
 the exact editions, checksums, controls, hardware probes, fixes and
 remaining questions for the four regression titles and Cannon Fodder.
 
+## Copperzoid gameplay smoke test
+
+The [local Copperzoid test](copperzoid/README.md) checks boot, title-to-game
+transition and joystick response from captured frames. Supply your own ROM
+and Aminet floppy image; it does not use a network or an AI model.
+
 ## Copper68k 1.5.37 release check
 
 Current builds restore [Copper68k 1.5.37](https://www.nuget.org/packages/Copper68k/1.5.37)
