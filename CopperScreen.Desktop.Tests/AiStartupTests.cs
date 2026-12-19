@@ -169,6 +169,37 @@ public sealed class AiStartupTests
         Assert.Equal(1, handler.Count);
     }
 
+    [Fact]
+    public async Task UsageHelpSendsOnlyTheTypedQuestionAndBuiltInGuide()
+    {
+        var question = CopperScreenUsageQuestion.Create("  How do I release the mouse?  ")!;
+        Assert.Null(CopperScreenUsageQuestion.Create("My key: " + FakeKey));
+        Assert.Null(CopperScreenUsageQuestion.Create(new string('x', 601)));
+        Assert.Null(CopperScreenUsageQuestion.Create("  "));
+        using var handler = new StubHandler((request, body) =>
+        {
+            using var json = JsonDocument.Parse(body);
+            var root = json.RootElement;
+            Assert.Equal("How do I release the mouse?", root.GetProperty("input").GetString());
+            Assert.Contains("F10 releases it", root.GetProperty("instructions").GetString());
+            Assert.Equal("usage_help", root.GetProperty("text").GetProperty("format").GetProperty("name").GetString());
+            Assert.False(root.GetProperty("store").GetBoolean());
+            Assert.False(root.TryGetProperty("tools", out _));
+            Assert.DoesNotContain(FakeKey, body);
+            var detail = JsonSerializer.Serialize(new { observation = "Press F10.", reference = "PLAYING.md — Controls" });
+            return JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(new
+            {
+                status = "completed",
+                output = new[] { new { type = "message", content = new[] { new { type = "output_text", text = detail } } } }
+            }));
+        });
+        using var client = new HttpClient(handler);
+        var answer = await new CopperScreenAiStartup(client).AskUsageAsync(FakeKey, question, CancellationToken.None);
+        Assert.Equal("Press F10.", answer.Answer);
+        Assert.Equal("PLAYING.md — Controls", answer.Reference);
+        Assert.Equal(1, handler.Count);
+    }
+
     private static HttpResponseMessage JsonResponse(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 

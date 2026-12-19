@@ -134,6 +134,14 @@ internal sealed class CopperScreenAiStartup(HttpClient http)
         return new(observation, interpretation);
     }
 
+    internal async Task<CopperScreenUsageAnswer> AskUsageAsync(
+        string key, CopperScreenUsageQuestion question, CancellationToken cancellationToken)
+    {
+        var (answer, reference) = await RequestAsync(key, question.Text, CopperScreenUsageQuestion.Guide,
+            "usage_help", "reference", cancellationToken).ConfigureAwait(false);
+        return new(answer, reference);
+    }
+
     private async Task<(string Observation, string Detail)> RequestAsync(string key, string input,
         string instructions, string schemaName, string detailField, CancellationToken cancellationToken)
     {

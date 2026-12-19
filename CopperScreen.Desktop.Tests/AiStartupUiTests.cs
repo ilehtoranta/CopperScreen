@@ -26,7 +26,7 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             var input = Named<TextBox>(settings, "OpenAI API key");
             Assert.NotEqual('\0', input.PasswordChar);
             Assert.False(input.IsUndoEnabled);
-            Assert.True(Command(settings, "Analyze startup problem").IsEnabled);
+            Assert.DoesNotContain(settings.GetLogicalDescendants().OfType<Button>(), b => Equals(b.Content, "Analyze startup problem"));
             Assert.DoesNotContain(settings.GetLogicalDescendants().OfType<Button>(), b => Equals(b.Content, "Preview bug report"));
         }
         finally
@@ -148,6 +148,94 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             owner.Close();
         }
     }, CancellationToken.None);
+
+    [Fact]
+    public Task MainScreenHelpOpensBothPreviewsWithoutSending() => ui.Session.Dispatch(async () =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), "copperscreen-help-ui-" + Guid.NewGuid().ToString("N"));
+        var app = new MainWindow([], new CopperScreenRecentSession(path));
+        app.Show();
+        try
+        {
+            Click(Named<Button>(app, "Help"));
+            var help = Assert.Single(app.OwnedWindows);
+            Assert.Equal("CopperScreen Help", help.Title);
+            Assert.Contains(help.GetLogicalDescendants().OfType<Expander>(), c => Equals(c.Header, "Quick help (offline)"));
+            var question = Named<TextBox>(help, "Question about CopperScreen");
+            var previewQuestion = Command(help, "Preview question");
+            Named<ComboBox>(help, "Observed symptom").SelectedIndex = 2;
+            Click(Command(help, "Analyze startup problem"));
+            var preview = Assert.Single(help.OwnedWindows);
+            Assert.Equal("Review startup report", preview.Title);
+            Assert.Contains("InsertDisk", (await WaitForPreview(preview)).Text);
+            Click(Command(preview, "Close"));
+
+            Assert.True(help.IsVisible);
+            question.Text = "How do I release the mouse?";
+            Click(previewQuestion);
+            preview = Assert.Single(help.OwnedWindows);
+            Assert.Equal("Review usage question", preview.Title);
+            Assert.Equal(question.Text, (await WaitForPreview(preview)).Text);
+            Click(Command(preview, "Close"));
+            Click(Command(help, "Close"));
+            await Task.Yield();
+            return true;
+        }
+        finally
+        {
+            foreach (var dialog in app.OwnedWindows.ToArray())
+            {
+                foreach (var child in dialog.OwnedWindows.ToArray()) child.Close();
+                dialog.Close();
+            }
+            app.Close();
+            if (Directory.Exists(path)) Directory.Delete(path, true);
+        }
+    }, CancellationToken.None);
+
+    [Fact]
+    public Task UsagePreviewRequiresConfirmationAndDisplaysTheAnswer() => ui.Session.Dispatch(async () =>
+    {
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var question = CopperScreenUsageQuestion.Create("How do I release the mouse?")!;
+            var sent = 0;
+            var opened = MainWindow.OpenUsageQuestionAsync(owner, question, (actual, _) =>
+            {
+                Assert.Same(question, actual);
+                sent++;
+                return Task.FromResult(new CopperScreenUsageAnswer("Press F10.", "PLAYING.md — Controls"));
+            });
+            var dialog = Assert.Single(owner.OwnedWindows);
+            Assert.Equal(0, sent);
+            Click(Command(dialog, "Analyze with AI"));
+            Assert.Equal(1, sent);
+            Assert.Contains("Press F10.", Named<TextBox>(dialog, "CopperScreen usage answer").Text);
+            Click(Command(dialog, "Close"));
+            await opened;
+            return true;
+        }
+        finally
+        {
+            foreach (var dialog in owner.OwnedWindows.ToArray()) dialog.Close();
+            owner.Close();
+        }
+    }, CancellationToken.None);
+
+    private static async Task<TextBox> WaitForPreview(Window window)
+    {
+        for (var attempt = 0; attempt < 30; attempt++)
+        {
+            window.UpdateLayout();
+            var preview = window.GetLogicalDescendants().OfType<TextBox>()
+                .FirstOrDefault(c => AutomationProperties.GetName(c) == "Report to send to OpenAI");
+            if (preview is not null) return preview;
+            await Task.Delay(20);
+        }
+        throw new InvalidOperationException("The preview field did not appear in " + window.Title);
+    }
 
     private static T Named<T>(Window root, string name) where T : Control => root.GetLogicalDescendants()
         .OfType<T>().Single(c => AutomationProperties.GetName(c) == name);

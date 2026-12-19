@@ -143,6 +143,9 @@ internal sealed partial class MainWindow
         DecorateShellButton(_volumeButton, "Sound", "sound");
         DecorateShellButton(_settingsButton, "Settings", "settings");
         DecorateShellButton(_moreButton, "More", "more");
+        var help = CreateToolbarButton("Help", () => _ = ShowCopperScreenHelpAsync(), "Startup analysis and help using CopperScreen");
+        DecorateShellButton(help, "Help", "help");
+        StyleShellCommand(help);
         StyleShellCommand(_pauseButton, primary: true);
         foreach (var button in new[] { _restartButton, _fullscreenButton, _volumeButton, _settingsButton, _moreButton })
             StyleShellCommand(button);
@@ -151,7 +154,7 @@ internal sealed partial class MainWindow
         _sessionCommands.Margin = new Thickness(0, 0, 12, 0);
         _toolbarCommands.Children.Add(_sessionCommands);
         _utilityCommands = new WrapPanel();
-        foreach (var button in new[] { _fullscreenButton, _volumeButton, _settingsButton, _moreButton })
+        foreach (var button in new[] { _fullscreenButton, _volumeButton, _settingsButton, help, _moreButton })
             _utilityCommands.Children.Add(button);
         _utilitySection = new Border { Child = _utilityCommands };
         _toolbarCommands.Children.Add(_utilitySection);
@@ -364,6 +367,7 @@ internal sealed partial class MainWindow
         "sound" => "M2,6 L5,6 L9,2 L9,14 L5,10 L2,10 Z M12,5 Q16,8 12,11",
         "muted" => "M2,6 L5,6 L9,2 L9,14 L5,10 L2,10 Z M12,6 L16,10 M16,6 L12,10",
         "settings" => "M2,4 L14,4 M2,12 L14,12 M5,1 L5,7 M11,9 L11,15",
+        "help" => "M4,5 Q4,2 8,2 Q12,2 12,5 Q12,7 9,8 Q8,9 8,11 M8,14 L8,15",
         _ => "M2,7 L4,7 L4,9 L2,9 Z M7,7 L9,7 L9,9 L7,9 Z M12,7 L14,7 L14,9 L12,9 Z"
     };
 

@@ -223,7 +223,8 @@ optionally remember it in Credential Manager. Linux and macOS keep it only
 for the session. **Forget key** clears the session and, on Windows, removes
 the saved credential if present. Keys are not included in profile exports.
 
-Choose an observed symptom and select **Analyze startup problem**. The report
+On the main screen, open **Help**, choose an observed symptom and select
+**Analyze startup problem**. The report
 is previewed locally. Only **Analyze with AI** submits it to OpenAI. The report
 contains the app version, a selected symptom, the machine configuration and
 media presence, not media contents, ROMs, screenshots, save states, raw logs,
@@ -231,6 +232,12 @@ filenames or local paths. The current tool covers Amiga computer profiles, not
 CD32 sessions. The response is a suggestion, not a verified cause or a
 settings change. API charges belong to the key owner's OpenAI project.
 Normal CopperScreen use does not require the feature, an account, or a network.
+
+Use **Help > Quick help (offline)** for the most common controls without a
+network connection. For other questions, type into **Ask about CopperScreen**,
+then choose **Preview question**. Only **Analyze with AI** sends that question
+and built-in guide notes to OpenAI. It does not include your current machine
+configuration. Avoid adding secrets or private paths to your question.
 
 ### Offline bug reports
 

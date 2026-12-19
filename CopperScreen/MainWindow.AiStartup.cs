@@ -79,38 +79,7 @@ internal sealed partial class MainWindow
         keyForm.Children.Add(status);
         layout.Children.Add(CreateSettingsGroup("OpenAI API key", keyForm));
 
-        var analysisForm = CreateSettingsGroupForm();
-        analysisForm.Children.Add(SettingsNote("Review a small startup report before sending it directly to OpenAI. Usage is billed to your API project. No ROM, disk image, save state, path, or raw log is sent."));
-        var symptom = new ComboBox { ItemsSource = DiagnosticSymptoms.Select(s => s.Label).ToArray(), SelectedIndex = 0 };
-        analysisForm.Children.Add(CreateSettingsRow("Observed symptom", symptom));
-        CopperScreenAiReport? CaptureReport()
-        {
-            if (_runtime?.IsCd32 == true)
-            {
-                status.Text = "Startup reports currently cover Amiga computer profiles, not CD32.";
-                return null;
-            }
-            if (symptom.SelectedIndex < 0) return null;
-            return CaptureReportForSymptom(DiagnosticSymptoms[symptom.SelectedIndex].Symptom);
-        }
-
-        var review = new Button { Content = "Analyze startup problem" };
-        review.Click += async (_, _) =>
-        {
-            if (CaptureReport() is not { } report || !_settingsWindow.IsVisible) return;
-            if (ReadAiKey(out var keyMessage) is not { } key)
-            {
-                status.Text = keyMessage;
-                _aiKeyBox.Focus();
-                return;
-            }
-            _aiKeyBox.Clear();
-
-            await OpenStartupAnalysisAsync(_settingsWindow, report, (payload, token) =>
-                new CopperScreenAiStartup(AiHttp.Value).AnalyzeAsync(key, payload, token));
-        };
-        analysisForm.Children.Add(review);
-        layout.Children.Add(CreateSettingsGroup("Startup analysis", analysisForm));
+        layout.Children.Add(SettingsNote("Open Help on the main screen for startup analysis and usage questions."));
         return CreateScrollableSettingsPage(layout);
     }
 
