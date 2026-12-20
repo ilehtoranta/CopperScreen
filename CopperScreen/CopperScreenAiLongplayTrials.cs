@@ -65,6 +65,8 @@ internal sealed partial class CopperScreenAiStartup
             {
                 objective = game.Goal, playerNote = game.Note, game.Fields, anchor = game.Steps.Count,
                 hypotheses = game.Lessons,
+                possibleCounters = game.CounterReadings.OrderByDescending(c => c.Delta is not null and not 0)
+                    .ThenByDescending(c => c.Samples).Take(12),
                 machine = game.IsCd32 ? "Amiga CD32" : "Amiga computer",
                 pointer,
                 recentAccepted = game.Steps.TakeLast(6).Select(s => s.Action),
@@ -91,7 +93,7 @@ internal sealed partial class CopperScreenAiStartup
                 localExperiments = "Uncommitted alternatives from this anchor. Rows match options. Columns: immediate, later, later without final active input. Pixel change measures information, not success. Reuse a promising untried sequence or design a different one.",
                 search.Horizon,
                 options = search.Representatives.Select(r => new { r.Actions, r.Effect.Immediate, r.Effect.Delayed,
-                    r.Effect.Persistent, r.Effect.Moving, tried = game.TrialMemory.Any(n => n.Anchor == game.Steps.Count && n.Actions.SequenceEqual(r.Actions)) })
+                    r.Effect.Persistent, r.Effect.Moving, r.Counters, tried = game.TrialMemory.Any(n => n.Anchor == game.Steps.Count && n.Actions.SequenceEqual(r.Actions)) })
             }));
             content.Add(TrialImage(sheet));
         }
@@ -127,6 +129,7 @@ internal sealed partial class CopperScreenAiStartup
         }
         const string instructions =
             "Plan a small experiment in the paused, user-chosen Amiga game. Work toward the goal without assuming game-specific scripts. " +
+            "Counter candidates are fallible numeric OCR in full picture pixels. Verify against images. Delta compares consecutive accepted views. Difference compares an experiment to its control. Neither implies progress. " +
             "Hypotheses summarize prior tests under potentially different conditions. Seek counterexamples and prefer observable tests of disputed predictions. " +
             "If abandonedBranch is present, that path stalled and was rolled back. Learn from those observations and choose a different approach from the current image. " +
             "priorDecisions records your earlier experiments at this exact input history. Their immediate effects were confirmed but later progress was not guaranteed. Use them to refine timing or explore alternatives. " +

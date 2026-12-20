@@ -45,7 +45,10 @@ internal sealed record TrialEffect(int Immediate, int Delayed, int Persistent, i
     }
 }
 
-internal sealed record TrialOption(GameLongplayAction[] Actions, TrialEffect Effect, int Group);
+internal sealed record TrialOption(GameLongplayAction[] Actions, TrialEffect Effect, int Group, CounterEffect[] Counters)
+{
+    public double Interest => Effect.Interest + Math.Min(3, Counters.Length);
+}
 internal sealed record TrialSearch(int Horizon, int FieldsSimulated, TrialOption[] Results,
     TrialOption[] Representatives, [property: System.Text.Json.Serialization.JsonIgnore] byte[]? Sheet);
 
@@ -145,6 +148,8 @@ internal sealed partial class CopperScreenGameLongplay
             return (now, mid, Picture(branch, Width, Height));
         }
 
+        ScreenNumber[] Read(int[] pixels) => LongplayNumbers.Read(pixels, Width, Height);
+        var before = Read(Picture(_machine, Width, Height));
         List<TrialOption> results = [];
         List<TrialOption> groups = [];
         var best = new List<(TrialOption Option, int[] Now, int[] End, int[] Control)>();
@@ -156,16 +161,18 @@ internal sealed partial class CopperScreenGameLongplay
             var actual = Simulate(actions);
             var sham = Simulate(TrialVariants.Control(actions));
             var effect = TrialEffect.Compare(actual.Now, sham.Now, actual.Mid, sham.Mid, actual.End, sham.End);
-            int group = groups.FindIndex(g => effect.Similar(g.Effect));
-            var option = new TrialOption(actions, effect, group < 0 ? groups.Count : group);
+            CounterEffect[] differences = effect.Delayed == 0 ? [] : LongplayCounters.Compare(before,
+                Read(actual.Mid), Read(actual.End), Read(sham.Mid), Read(sham.End));
+            int group = groups.FindIndex(g => effect.Similar(g.Effect) && differences.SequenceEqual(g.Counters));
+            var option = new TrialOption(actions, effect, group < 0 ? groups.Count : group, differences);
             results.Add(option);
             if (group < 0) groups.Add(option);
-            if (group < 0 || effect.Interest > groups[group].Effect.Interest)
+            if (group < 0 || option.Interest > groups[group].Interest)
             {
                 groups[option.Group] = option;
                 best.RemoveAll(b => b.Option.Group == option.Group);
                 best.Add((option, actual.Now, actual.End, sham.End));
-                best.Sort((a,b) => b.Option.Effect.Interest.CompareTo(a.Option.Effect.Interest));
+                best.Sort((a,b) => b.Option.Interest.CompareTo(a.Option.Interest));
                 if (best.Count > 4) best.RemoveAt(4);
             }
             if (results.Count == count) break;

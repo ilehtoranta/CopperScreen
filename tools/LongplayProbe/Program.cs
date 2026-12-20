@@ -1,5 +1,6 @@
 using CopperScreen;
 
+if (args.FirstOrDefault() == "--offline-ocr") return OfflineNumbers.Run(args);
 if (args.FirstOrDefault() == "--offline") return OfflineProbe.Run(args);
 
 if (args.Length != 7 || args[0] is not ("--live" or "--next-batch" or "--continuous") ||
@@ -119,6 +120,7 @@ while (!stop.IsCancellationRequested)
     if (next) run.RestoreJournal(saved.Journal.Steps, stop.Token);
     run.UseMilestones = true;
     run.EnableExperiments = true;
+    run.ObserveCounters();
     run.AbandonedBranch = deadEnd;
     run.PriorBranches = history.ToArray();
     var key = new CopperScreenAiKeyVault("CopperScreen/OpenAI/ApiKey").Read()
@@ -140,6 +142,12 @@ while (!stop.IsCancellationRequested)
             .ThenByDescending(h => h.Confirmed + h.Failed).Take(5).ToArray();
         var outcome = await planner.RunVerifiedTrialAsync(key, run, stop.Token);
         run.Save(checkpoint, true);
+        if (outcome.Status == "accepted")
+        {
+            run.ObserveCounters();
+            File.WriteAllBytes(Path.Combine(folder, $"{i:D3}.counters.json"),
+                System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(run.CounterReadings));
+        }
         archive.Capture(folder, i, run);
         File.WriteAllBytes(Path.Combine(folder, $"{i:D3}-{outcome.Status}.png"), run.LastRejectedPicture ?? run.Preview());
         Console.WriteLine($"{run.Budget.Requests} calls, {run.Fields} fields, {outcome.Status} {outcome.Evidence}");

@@ -244,7 +244,8 @@ checkpoints and replays the highest-ranked available decision prefix.
   The three samples cover the input endpoint, midpoint of the continuation
   and final field. Stable and moving regions use a 32 by 20 grid, numbered
   from zero in row order. Small persistent patches are possible counter
-  regions. They can also be scenery or interface changes.
+  regions. They can also be scenery or interface changes. The separate
+  `Counters` array contains matched numeric OCR differences.
 * `outcomes.png` shows up to four distinct groups in representative order.
   Columns show the immediate result, delayed result and delayed control.
   Interest ranks differences for inspection. It cannot certify progress.
@@ -264,3 +265,39 @@ in-memory history can expire. Keep experiment folders private and separate
 by objective. Archive imports require matching serialized origin, opening
 picture and objective, with blank player guidance. Desktop playback and
 the emulator execution loop are unchanged.
+
+### Numeric OCR and tracking
+
+Run the probe against an existing checkpoint and its recorded images without
+starting the emulator or opening the API key vault.
+
+```powershell
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline-ocr <checkpoint> <new-report.json>
+```
+
+The reader processes `start.png` when present, then the numbered accepted
+pictures. Discarded trials never advance the tracker. Pictures are read
+from the checkpoint directory and assumed to be the original probe outputs.
+This mode does not authenticate the images or replay inputs. Use `--offline`
+for a deterministic replay and matched input experiments.
+
+The same reader runs directly on full preview rasters in the probe. It
+searches bright and dark connected components, normalizes bitmap glyphs,
+and matches decimal shapes. It needs no game profile or predefined region.
+The output includes candidate bounds in picture pixels, original digits
+with leading zeros, numeric value and a heuristic shape quality score.
+Letters, icons, scenery and partially covered digits can be misread.
+Decimal points, signs, separators, units and labels are not interpreted.
+Minutes and seconds can appear as separate numbers, so rollover can
+produce a positive delta even while a timer counts down.
+
+Each run starts a new tracker. It matches repeated fields by position,
+size and digit count. A change in digit count starts a new track. Missing
+or ambiguous readings never imply a zero value. Only consecutive accepted
+observations can produce a delta. Per-step `*.counters.json` files record
+those readings. Local experiment results report an effect only when the
+same nonzero numeric difference from a matched control appears at both
+the midpoint and end of the continuation. These measurements help rank
+distinct experiments and inform planning. They never authorize a move
+or certify a win. The text-derived readings in `strategy.json` remain
+separate from the pixel measurements.
