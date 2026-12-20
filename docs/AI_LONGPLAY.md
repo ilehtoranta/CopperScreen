@@ -194,3 +194,10 @@ Each folder holds its own spending and a continuation records its parent.
 Keep all batches together. The runner sums estimated usage in this directory
 and requires room for a full batch under the supplied total before dispatch.
 These are estimates, not a provider billing cap. Desktop resume limits are unchanged.
+
+When a continued batch ended with four ineffective probes, the runner
+automatically backs up to the last accepted decision available in trial
+memory. It drops the abandoned suffix and milestone track and supplies
+only the prior machine-generated observations and failed decision as
+historical context. The parent stays intact. The original guest is used
+for replay and abandoned actions stay out of exports.

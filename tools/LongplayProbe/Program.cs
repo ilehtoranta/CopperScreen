@@ -23,7 +23,28 @@ var options = CopperScreenStartupOptions.Parse(["--profile", "lightweight-a500-k
     "--kickstart", args[4], args[5]], AppContext.BaseDirectory);
 if (options.Error != null) throw new InvalidDataException(options.Error);
 using var session = new CopperScreenLightweightSession(options);
-// Only the initial machine state crosses into the experiment.
+// A stalled branch can be a consequence of an earlier irreversible move.
+// Replay up to the last accepted decision and report its observed dead end.
+string? deadEnd = null;
+if (next && saved.Journal.TrialMemory is { } notes &&
+    notes.Count(n => n.Anchor == saved.Journal.Steps.Length) >= LongplayTrialNote.MaxAtAnchor)
+{
+    var last = notes.LastOrDefault(n => n.Verdict == "confirmed");
+    int anchor = last?.Anchor ?? saved.Journal.Steps.Length;
+    deadEnd = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        abandonedDecision = last?.Actions,
+        observedAfterDecision = last?.Evidence,
+        failedObjective = saved.Journal.Milestones?.Active,
+        failures = notes.Where(n => n.Anchor == saved.Journal.Steps.Length).Select(n => n.Evidence)
+    });
+    saved = saved with { Journal = saved.Journal with
+    {
+        Steps = saved.Journal.Steps[..anchor],
+        TrialMemory = notes.Where(n => n.Anchor < anchor).ToArray(),
+        Milestones = null
+    }};
+}
 using var run = session.CreateGameLongplay("", null, LongplayLimits.Default, saved with
 {
     Journal = next ? saved.Journal with { Requests = 0, EstimatedUsd = 0 } :
@@ -32,6 +53,7 @@ using var run = session.CreateGameLongplay("", null, LongplayLimits.Default, sav
 });
 if (next) run.RestoreJournal(saved.Journal.Steps, default);
 run.UseMilestones = true;
+run.AbandonedBranch = deadEnd;
 var key = new CopperScreenAiKeyVault("CopperScreen/OpenAI/ApiKey").Read()
     ?? throw new InvalidOperationException("Set the key in CopperScreen first.");
 using var client = CopperScreenAiStartup.CreateClient();

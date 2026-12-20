@@ -52,6 +52,7 @@ internal sealed partial class CopperScreenGameLongplay
     internal byte[]? LastRejectedPicture => _lastRejectedAnchor == Steps.Count ? _lastRejectedPicture : null;
     internal IReadOnlyList<LongplayTrialNote> TrialMemory => _trialMemory;
     internal bool SupportsTrials => !_machine.LongplayHasPrivateMedia;
+    internal string? AbandonedBranch { get; set; }
     internal bool TrialLimitReached => _trialMemory.Count(n => n.Anchor == Steps.Count) >= LongplayTrialNote.MaxAtAnchor;
 
     internal bool PreviouslyTried(LongplayTrialPlan plan) =>
