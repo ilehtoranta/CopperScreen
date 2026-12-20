@@ -7,8 +7,8 @@ internal readonly record struct LongplayLimits(int MaxRequests, decimal BudgetUs
 {
     internal const int MaximumRequests = 28;
     internal const decimal MaximumUsd = 3m;
-    // Fixed request-size envelope: maximum output and a conservatively
-    // reserved bounded text plus single 640 x 400 image input at Standard rates.
+    // Estimated reservation before dispatch. Planning and verification both
+    // spend from the same ledger, including rejected or interrupted trials.
     internal const decimal RequestReserve = .20m;
     internal static LongplayLimits Default => new(MaximumRequests, MaximumUsd);
 

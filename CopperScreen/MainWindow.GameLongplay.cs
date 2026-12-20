@@ -44,6 +44,8 @@ internal sealed partial class MainWindow
         var clearGuide = Button("No guide");
         var close = Button("Close");
         var shareContext = new CheckBox { Content = "Include extra gameplay context in AI requests" };
+        var verifiedTrials = new CheckBox { Content = "Try actions privately and keep only visually verified progress" };
+        var trialNotes = SettingsNote("");
         var attemptNotes = Box("Previous attempt notes", "What did you try, what happened, and what should change?", LongplayContext.MaxAttempts);
         var verification = Box("Verification criterion", "Optional: visible evidence to check before proceeding", LongplayContext.MaxVerify);
         var labelView = Box("Guest view label", "e.g. Left route, inventory, or the result of an earlier move", LongplayContext.MaxLabel);
@@ -94,6 +96,9 @@ internal sealed partial class MainWindow
         controls.Children.Add(new Expander { Header = "Gameplay context and verification", Content = contextPanel });
         controls.Children.Add(SettingsNote($"AI receives your objective, optional notes/cues, recent controls and the current guest image. If enabled above, it also receives attempt notes, the verification criterion, up to four saved views and the view before the last move. No ROMs, disks or state files. New-run limits: {cap.MaxRequests} calls, estimated USD {cap.BudgetUsd:F2}. AI cannot certify that a game is complete."));
         controls.Children.Add(consent);
+        controls.Children.Add(verifiedTrials);
+        controls.Children.Add(SettingsNote("Verified trials share recent trial observations and before/after guest pictures for checking. Planning and checking use the same request and cost limits. Available for floppy and CD32; mark output starts manually in this mode."));
+        controls.Children.Add(trialNotes);
         controls.Children.Add(Row(auto, one, stop));
         controls.Children.Add(new Expander { Header = "Manual guest controls", Content = Row(kind, control, frames, x, y, apply, swap) });
         controls.Children.Add(Row(save, export));
@@ -126,6 +131,10 @@ internal sealed partial class MainWindow
             savedViews.Text = game?.Context.Views is { Length: > 0 } views
                 ? string.Join("\n", views.Select(v => $"After move {v.Step}: {v.Label}")) : "No saved views.";
             consent.IsEnabled = ready;
+            verifiedTrials.IsEnabled = ready && game!.SupportsTrials;
+            trialNotes.IsVisible = verifiedTrials.IsChecked == true;
+            trialNotes.Text = game?.TrialMemory is { Count: > 0 } trials
+                ? string.Join("\n", trials.TakeLast(3).Select(t => $"{t.Verdict}: {t.Evidence}")) : "No trials yet.";
             stop.IsEnabled = active != null;
             export.IsEnabled = ready && (game!.VideoStart < game.Steps.Count || game.GuideStart < game.Steps.Count);
             save.IsEnabled = ready || savedAndStopped;
@@ -184,6 +193,7 @@ internal sealed partial class MainWindow
         assumedGoal.TextChanged += (_, _) => Refresh();
         fresh.IsCheckedChanged += (_, _) => Refresh();
         consent.IsCheckedChanged += (_, _) => Refresh();
+        verifiedTrials.IsCheckedChanged += (_, _) => Refresh();
         shareContext.IsCheckedChanged += (_, _) => Refresh();
         labelView.TextChanged += (_, _) => Refresh();
         verification.TextChanged += (_, _) => Refresh();
@@ -412,6 +422,29 @@ internal sealed partial class MainWindow
             ReadGuidance(current);
             string vc = current.VideoCue, gc = current.GuideCue;
             var planner = new CopperScreenAiStartup(AiHttp.Value);
+            if (verifiedTrials.IsChecked == true)
+            {
+                do
+                {
+                    token.ThrowIfCancellationRequested();
+                    SetStatus("Trying a short sequence in a disposable copy. The accepted game is paused.");
+                    var result = await Task.Run(() => planner.RunVerifiedTrialAsync(key, current, token), token);
+                    SaveCheckpoint();
+                    Present();
+                    Refresh();
+                    if (result.Status == "verify") waitingForVerification = true;
+                    SetStatus(result.Status switch
+                    {
+                        "accepted" => "Kept a checked trial: " + result.Evidence,
+                        "retry" => "Discarded a trial: " + result.Evidence,
+                        "verify" => "AI paused for verification. Check the current picture before you confirm the criterion.",
+                        "goal" => "AI thinks the objective is reached. Check the current picture before exporting.",
+                        _ => string.IsNullOrEmpty(result.Evidence) ? "AI could not find a safe, checkable next move." : result.Evidence
+                    });
+                    if (result.Status is not ("accepted" or "retry")) return;
+                } while (continuous);
+                return;
+            }
             do
             {
                 token.ThrowIfCancellationRequested();

@@ -5,7 +5,7 @@ namespace CopperScreen;
 
 internal sealed record GameLongplayJournal(string Goal, string Note, string VideoCue, string GuideCue,
     int? VideoStart, int? GuideStart, string OriginPicture, GameLongplayStep[] Steps, int MaxRequests, decimal BudgetUsd,
-    int Requests, decimal EstimatedUsd, LongplayContext? Context = null);
+    int Requests, decimal EstimatedUsd, LongplayContext? Context = null, LongplayTrialNote[]? TrialMemory = null);
 
 internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal Journal, Dictionary<string, byte[]> Swaps)
 {
@@ -42,6 +42,7 @@ internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal
             !CopperScreenGameLongplay.ValidText(journal.VideoCue, 160, true) || !CopperScreenGameLongplay.ValidText(journal.GuideCue, 160, true) ||
             journal.Steps.Length > CopperScreenGameLongplay.MaxSteps ||
             journal.Context is { } context && !context.IsValid(journal.Steps.Length) ||
+            !LongplayTrialNote.ValidAll(journal.TrialMemory, journal.Steps.Length) ||
             !ValidMark(journal.VideoStart, journal.Steps.Length) || !ValidMark(journal.GuideStart, journal.Steps.Length) ||
             journal.Steps.Any(s => s?.Action == null || !GameLongplayAction.Valid(s.Action) || !Digest(s.Picture) ||
                 s.Swap != null && (!swaps.ContainsKey(s.Swap) || s.Action != new GameLongplayAction("wait", "", 25))) ||

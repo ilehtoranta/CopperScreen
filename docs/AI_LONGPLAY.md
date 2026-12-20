@@ -51,6 +51,31 @@ fixed levels. The Lemmings qualification example is a separate test workflow.
   inputs. Confirmation is cleared when the criterion changes or a run is
   reopened.
 
+## Verified trials (experimental)
+
+Enable **Try actions privately and keep only visually verified progress**.
+This mode is currently available for floppy and CD32 sessions, not HDF,
+WHDLoad or shared folders. It uses a fresh guest-state copy for each short
+probe: at most four guest inputs, 650 emulated fields including releases.
+The planner states one observable expected change. A separate model request
+compares only the before and after guest screenshots against that criterion;
+it does not see or execute the actions. A visual judgment can be mistaken, so
+review the actual result before declaring a game complete.
+
+The app discards failed, uncertain and canceled trials instead of modifying the
+accepted game. Only accepted controls are recorded for export. The planner can also see the last discarded picture at this anchor, clearly
+marked as historical and kept only in memory. The private checkpoint stores
+bounded trial observations so the next planning request can
+change its approach; they are not included in the exported guide or input
+journal. An unchanged picture is rejected locally, no checker call required.
+After two rejected probes, a suitable single-click plan can seed a bounded
+local sweep of click timing and nearby pointer positions. Each candidate is
+compared with an otherwise identical non-click branch; only a separate visible
+effect is sent for checking. The sweep does not use a game-specific script.
+A repeated input sequence or four inconclusive probes at the same anchor stops
+automatic playback. Planning and checking share the existing request and
+estimated cost limits. Mark video and guide starts manually in this mode.
+
 ## Scope and privacy
 
 - Supported sources are floppy, CD32, raw HDF and installed WHDLoad games. HDF

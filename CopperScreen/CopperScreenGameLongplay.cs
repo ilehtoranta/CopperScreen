@@ -78,7 +78,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
 {
     internal const int Width = 640, Height = 400, MaxFields = 30_000, MaxSteps = 256;
     internal const int MaxOriginBytes = 96 * 1024 * 1024;
-    private readonly LightweightA500Machine _machine;
+    private LightweightA500Machine _machine;
     private readonly byte[] _origin;
     private readonly string _originPicture;
     private LightweightA500Machine? _replaySeed;
@@ -118,6 +118,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         VideoCue = journal.VideoCue;
         GuideCue = journal.GuideCue;
         Context = journal.Context ?? LongplayContext.Empty;
+        _trialMemory.AddRange(journal.TrialMemory ?? []);
         foreach (var image in saved.Swaps) _swapImages.Add(image.Key, image.Value);
         VideoStart = journal.VideoStart;
         GuideStart = journal.GuideStart;
@@ -154,7 +155,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
     {
         if (Faulted) throw new InvalidOperationException("Keep the last valid checkpoint and reopen it.");
         GameLongplayCheckpoint.Write(path, _origin, new(Goal, Note, VideoCue, GuideCue, VideoStart, GuideStart, _originPicture,
-            _steps.ToArray(), Budget.Limits.MaxRequests, Budget.Limits.BudgetUsd, Budget.Requests, Budget.EstimatedUsd, Context), _swapImages, replace);
+            _steps.ToArray(), Budget.Limits.MaxRequests, Budget.Limits.BudgetUsd, Budget.Requests, Budget.EstimatedUsd, Context, _trialMemory.ToArray()), _swapImages, replace);
     }
 
     internal static bool ValidText(string value, int limit, bool empty = false) =>
@@ -163,14 +164,16 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         !System.Text.RegularExpressions.Regex.IsMatch(value, @"(?<![A-Za-z0-9])sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{12,}",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    internal byte[] Preview()
+    internal byte[] Preview() => Preview(_machine);
+
+    private static byte[] Preview(LightweightA500Machine machine)
     {
         using var buffer = new MemoryStream();
-        CopperScreenPng.Encode(buffer, Picture(_machine, Width, Height), Width, Height);
+        CopperScreenPng.Encode(buffer, Picture(machine, Width, Height), Width, Height);
         if (buffer.Length > 512 * 1024)
         {
             buffer.SetLength(0);
-            CopperScreenPng.Encode(buffer, Picture(_machine, 440, 275), 440, 275);
+            CopperScreenPng.Encode(buffer, Picture(machine, 440, 275), 440, 275);
         }
         return buffer.ToArray();
     }

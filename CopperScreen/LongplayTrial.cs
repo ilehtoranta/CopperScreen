@@ -1,0 +1,145 @@
+using CopperMod.Amiga.Lightweight;
+
+namespace CopperScreen;
+
+internal sealed record LongplayTrialPlan(string Status, string Expected, GameLongplayAction[] Actions)
+{
+    internal const int MaxActions = 4;
+    internal const int MaxFields = 650;
+    internal const int MaxExpected = 180;
+
+    internal static bool ValidActions(GameLongplayAction[]? actions) =>
+        actions is { Length: > 0 and <= MaxActions } &&
+        actions.All(a => a != null && GameLongplayAction.Valid(a)) &&
+        actions.Sum(a => a.Frames + 1) <= MaxFields;
+
+    internal bool IsValid() => Status == "probe"
+        ? ValidActions(Actions) && CopperScreenGameLongplay.ValidText(Expected, MaxExpected)
+        : Status is "help" or "goal" or "verify" && Actions.Length == 0 && Expected.Length == 0;
+}
+
+internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Actions, string Expected, string Verdict, string Evidence)
+{
+    internal const int MaxNotes = 12;
+    internal const int MaxEvidence = 240;
+    internal const int MaxAtAnchor = 4;
+
+    internal static bool ValidAll(LongplayTrialNote[]? notes, int steps) =>
+        notes == null || notes.Length <= MaxNotes &&
+        notes.All(n => n != null && n.Anchor >= 0 && n.Anchor <= steps &&
+            LongplayTrialPlan.ValidActions(n.Actions) &&
+            n.Expected != null && CopperScreenGameLongplay.ValidText(n.Expected, LongplayTrialPlan.MaxExpected) &&
+            n.Verdict is "confirmed" or "failed" or "uncertain" &&
+            n.Evidence != null && CopperScreenGameLongplay.ValidText(n.Evidence, MaxEvidence)) &&
+        notes.GroupBy(n => n.Anchor).All(g => g.Count() <= MaxAtAnchor);
+}
+
+internal sealed record LongplayTrialJudgment(string Verdict, string Evidence);
+internal sealed record LongplayTrialOutcome(string Status, string Evidence);
+
+internal sealed partial class CopperScreenGameLongplay
+{
+    private readonly List<LongplayTrialNote> _trialMemory = [];
+    private byte[]? _lastRejectedPicture;
+    private int _lastRejectedAnchor = -1;
+    internal byte[]? LastRejectedPicture => _lastRejectedAnchor == Steps.Count ? _lastRejectedPicture : null;
+    internal IReadOnlyList<LongplayTrialNote> TrialMemory => _trialMemory;
+    internal bool SupportsTrials => !_machine.LongplayHasPrivateMedia;
+    internal bool TrialLimitReached => _trialMemory.Count(n => n.Anchor == Steps.Count) >= LongplayTrialNote.MaxAtAnchor;
+
+    internal bool PreviouslyTried(LongplayTrialPlan plan) =>
+        _trialMemory.Any(n => n.Anchor == Steps.Count && n.Actions.SequenceEqual(plan.Actions));
+
+    internal LongplayTrial BeginTrial(LongplayTrialPlan plan, CancellationToken token, bool comparisonOnly = false)
+    {
+        if (!SupportsTrials) throw new NotSupportedException("Verified trials do not yet support hardfile or shared-directory media.");
+        if (Faulted || !plan.IsValid() || plan.Status != "probe" || TrialLimitReached || !comparisonOnly && PreviouslyTried(plan) ||
+            Steps.Count + plan.Actions.Length > MaxSteps || Fields + plan.Actions.Sum(a => a.Frames + 1) > MaxFields)
+            throw new InvalidOperationException("The trial repeats an input or exceeds the run limits.");
+        token.ThrowIfCancellationRequested();
+        using var state = new MemoryStream();
+        _machine.SaveLongplayState(state);
+        if (state.Length > MaxOriginBytes) throw new InvalidDataException("The trial state exceeds the private memory limit.");
+        state.Position = 0;
+        var candidate = _machine.CreateStateCandidate(state);
+        try
+        {
+            var before = Preview(_machine);
+            var expectedOrigin = Digest(_machine);
+            if (Digest(candidate) != expectedOrigin) throw new InvalidDataException("The trial start did not match.");
+            // Preserve a bounded pair of views. The candidate owns only cloned guest state.
+            var steps = new List<GameLongplayStep>(plan.Actions.Length);
+            int fields = Fields;
+            byte[] beforeLast = before;
+            foreach (var action in plan.Actions)
+            {
+                if (steps.Count == plan.Actions.Length - 1 && steps.Count > 0) beforeLast = Preview(candidate);
+                GameLongplayAction.Apply(candidate, action, () =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    Step(candidate);
+                    fields++;
+                });
+                steps.Add(new(action, Digest(candidate)));
+            }
+            return new(this, candidate, plan, Fields, Steps.Count, expectedOrigin, fields, steps.ToArray(), before, Preview(candidate), beforeLast, comparisonOnly);
+        }
+        catch { candidate.Dispose(); throw; }
+    }
+
+    internal void ResolveTrial(LongplayTrial trial, LongplayTrialJudgment judgment, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (trial.Owner != this || !trial.IsOpen || trial.ComparisonOnly || trial.AnchorSteps != Steps.Count || trial.AnchorFields != Fields ||
+            trial.AnchorPicture != Digest(_machine) || TrialLimitReached || PreviouslyTried(trial.Plan))
+            throw new InvalidOperationException("The trial no longer matches the current anchor.");
+        if (judgment.Verdict is not ("failed" or "uncertain" or "confirmed") ||
+            !ValidText(judgment.Evidence, LongplayTrialNote.MaxEvidence))
+            throw new InvalidDataException("The trial verdict has no usable observation.");
+        if (judgment.Verdict == "confirmed" && !trial.VisibleChange)
+            throw new InvalidDataException("An unchanged picture cannot verify a trial.");
+
+        _trialMemory.Add(new(Steps.Count, trial.Plan.Actions, trial.Plan.Expected, judgment.Verdict, judgment.Evidence));
+        if (_trialMemory.Count > LongplayTrialNote.MaxNotes) _trialMemory.RemoveAt(0);
+        if (judgment.Verdict == "confirmed")
+        {
+            _lastRejectedPicture = null;
+            _lastRejectedAnchor = -1;
+            var previous = _machine;
+            _machine = trial.TakeMachine();
+            _steps.AddRange(trial.Steps);
+            Fields = trial.EndFields;
+            _beforeMove = trial.BeforeLast;
+            previous.Dispose();
+        }
+        else
+        {
+            _lastRejectedPicture = trial.VisibleChange ? trial.After : null;
+            _lastRejectedAnchor = Steps.Count;
+            trial.Dispose();
+        }
+    }
+}
+
+internal sealed class LongplayTrial(CopperScreenGameLongplay owner, LightweightA500Machine candidate,
+    LongplayTrialPlan plan, int anchorFields, int anchorSteps, string anchorPicture, int endFields,
+    GameLongplayStep[] steps, byte[] before, byte[] after, byte[] beforeLast, bool comparisonOnly) : IDisposable
+{
+    private LightweightA500Machine? _candidate = candidate;
+    internal CopperScreenGameLongplay Owner { get; } = owner;
+    internal LongplayTrialPlan Plan { get; } = plan;
+    internal int AnchorFields { get; } = anchorFields;
+    internal int AnchorSteps { get; } = anchorSteps;
+    internal string AnchorPicture { get; } = anchorPicture;
+    internal int EndFields { get; } = endFields;
+    internal GameLongplayStep[] Steps { get; } = steps;
+    internal byte[] Before { get; } = before;
+    internal byte[] After { get; } = after;
+    internal byte[] BeforeLast { get; } = beforeLast;
+    internal bool ComparisonOnly { get; } = comparisonOnly;
+    internal bool VisibleChange => !Before.AsSpan().SequenceEqual(After);
+    internal bool IsOpen => _candidate != null;
+    internal LightweightA500Machine TakeMachine() =>
+        Interlocked.Exchange(ref _candidate, null) ?? throw new InvalidOperationException("The trial has already ended.");
+    public void Dispose() => Interlocked.Exchange(ref _candidate, null)?.Dispose();
+}
