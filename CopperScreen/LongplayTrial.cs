@@ -55,6 +55,27 @@ internal sealed partial class CopperScreenGameLongplay
     internal string? AbandonedBranch { get; set; }
     internal IReadOnlyList<GameLongplayJournal> PriorBranches { get; set; } = [];
 
+    // Keep alternative outcomes separate from notes about the current guest.
+    // A changed input can make a previous result useful but no longer true.
+    internal static IEnumerable<(string Effect, string Setback)> StalledAlternatives(
+        IReadOnlyList<GameLongplayStep> steps, IEnumerable<GameLongplayJournal> branches)
+    {
+        var seen = new HashSet<string>();
+        foreach (var branch in branches)
+        {
+            if (branch.TrialMemory is not { } notes || Math.Abs(branch.Steps.Length - steps.Count) > 48 ||
+                notes.Count(n => n.Anchor == branch.Steps.Length) < LongplayTrialNote.MaxAtAnchor) continue;
+            int shared = 0;
+            while (shared < steps.Count && shared < branch.Steps.Length && steps[shared] == branch.Steps[shared]) shared++;
+            if (shared == 0 || Math.Max(steps.Count, branch.Steps.Length) - shared > 64) continue;
+            var change = notes.LastOrDefault(n => n.Verdict == "confirmed" && n.Anchor + n.Actions.Length > shared);
+            var failure = notes.LastOrDefault(n => n.Anchor == branch.Steps.Length && !n.NoClickEffect && n.Verdict != "confirmed");
+            if (change == null || failure == null || !seen.Add(change.Evidence)) continue;
+            yield return (change.Evidence, failure.Evidence);
+            if (seen.Count == 4) yield break;
+        }
+    }
+
     // Repeated stalls just beyond the same prefix can reflect a much earlier
     // commitment. Prefer a verified checkpoint before the shared interaction,
     // skipping intervening waits and pointer travel.

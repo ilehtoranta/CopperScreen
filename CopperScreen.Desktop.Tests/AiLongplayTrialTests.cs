@@ -8,6 +8,20 @@ namespace CopperScreen.Tests;
 public sealed class AiLongplayTrialTests
 {
     [Fact]
+    public void AlternativeOutcomesExcludeCurrentReplayAndDuplicateOrUnrelatedFailures()
+    {
+        GameLongplayStep step = new(new("wait", "", 4), "before");
+        GameLongplayStep fork = new(new("mouse", "left", 3), "after");
+        LongplayTrialNote accepted = new(1, [fork.Action], "advance", "confirmed", "moved");
+        LongplayTrialNote failed = new(2, [step.Action], "advance", "failed", "stuck");
+        GameLongplayJournal j = new("goal", "", "", "", null, null, "origin", [step, fork],
+            28, 3, 5, 0, TrialMemory: [accepted, failed, failed, failed, failed]);
+        Assert.Equal(("moved", "stuck"), Assert.Single(CopperScreenGameLongplay.StalledAlternatives([step, step], [j, j])));
+        Assert.Empty(CopperScreenGameLongplay.StalledAlternatives(j.Steps, [j]));
+        Assert.Empty(CopperScreenGameLongplay.StalledAlternatives([fork], [j]));
+    }
+
+    [Fact]
     public void RepeatedStallsBackUpAcrossInteractionsOnlyOnSharedHistory()
     {
         GameLongplayStep wait = new(new("wait", "", 4), "w");
