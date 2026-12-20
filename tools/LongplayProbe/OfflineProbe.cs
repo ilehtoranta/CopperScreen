@@ -73,7 +73,7 @@ internal static class OfflineProbe
             game.RestoreJournal(saved.Journal.Steps, default);
             game.UseMilestones = true;
             var before = game.Preview();
-            var pointer = game.MeasurePointer(default);
+            var pointer = game.MeasurePointer(default,out var sceneMotion);
             var survey = game.DiscoverControls(pointer,default);
             var menu = VerifiedAction.Menu(survey,pointer,game.Steps.Count,game.Fields,true,game.TrialMemory,game.KnownControls);
             Console.WriteLine(string.Join(" ",menu.Select(m => $"{m.Id}={m.Observed?.StatusWord ?? "?"}")));
@@ -111,7 +111,7 @@ internal static class OfflineProbe
                     throw new InvalidDataException("Control memory failed to round-trip.");
             }
             finally { temp.Delete(true); }
-            return JsonSerializer.Serialize(new { anchor = game.Steps.Count, stalled, pointer, survey, menu, replays,
+            return JsonSerializer.Serialize(new { anchor = game.Steps.Count, stalled, pointer, sceneMotion, survey, menu, replays,
                 controls = game.KnownControls });
         }
         var json = Replay();

@@ -6,7 +6,7 @@ namespace CopperScreen;
 // Only the description goes to the planner. The exact tested inputs stay local.
 internal sealed record VerifiedAction(string Id, LongplayPoint Aim, LongplayPoint Target,
     int Fields, CounterEffect[] JointCounters, [property: JsonIgnore] GameLongplayAction[] Inputs,
-    ControlMemory? Observed = null)
+    ControlMemory? Observed = null, MotionTrack? Track = null)
 {
     internal static VerifiedAction[] Menu(ControlSurvey? survey, LongplayPointer? pointer,
         int anchor, int fields, bool milestones, IReadOnlyList<LongplayTrialNote> history,
@@ -26,8 +26,9 @@ internal sealed record VerifiedAction(string Id, LongplayPoint Aim, LongplayPoin
             if (fields + duration > CopperScreenGameLongplay.MaxFields) continue;
             var target = new LongplayPoint(pointer.Cursor.X + inputs.Sum(a => a.X),
                 pointer.Cursor.Y + inputs.Sum(a => a.Y));
-            menu.Add(new($"S{anchor}-{i+1}",response.Aim,target,duration,response.JointCounters,inputs.ToArray(),
-                memory?.FirstOrDefault(m => m.Matches(response.Aim,response.JointCounters[0]))));
+            var suffix = response.Track == null ? "" : "-" + response.Track.Direction;
+            menu.Add(new($"S{anchor}-{i+1}{suffix}",response.Aim,target,duration,response.JointCounters,inputs.ToArray(),
+                memory?.FirstOrDefault(m => m.Matches(response.Aim,response.JointCounters[0])),response.Track));
         }
         return menu.ToArray();
     }

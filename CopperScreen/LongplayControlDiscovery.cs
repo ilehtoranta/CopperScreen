@@ -2,7 +2,7 @@ namespace CopperScreen;
 
 internal sealed record ControlResponse(GameLongplayAction Input, LongplayPoint? Aim,
     int RepeatedPixels, LongplayPoint EffectCentre, CounterEffect[] DirectCounters, GameLongplayAction[]? Sequence,
-    CounterEffect[] JointCounters);
+    CounterEffect[] JointCounters, MotionTrack? Track = null);
 
 internal sealed record ControlSurvey(int Tested, int Fields, ControlResponse[] Responses);
 
@@ -60,7 +60,8 @@ internal sealed partial class CopperScreenGameLongplay
         if (!SupportsTrials || Faulted) return new(0,0,[]);
         if (lastSurvey is { } cached && cached.Steps == Steps.Count && cached.Fields == Fields)
             return cached.Survey;
-        const int horizon = 16, limit = 3200;
+        const int horizon = 16;
+        int limit = 3200;
         using var origin = new ExperimentOrigin(this);
         ScreenNumber[] Read(int[] pixels) => LongplayNumbers.Read(pixels,Width,Height);
         var before = Read(Picture(_machine,Width,Height));
@@ -125,11 +126,38 @@ internal sealed partial class CopperScreenGameLongplay
                 var check = LongplayCounters.Compare(before,Read(second.Mid),Read(second.End),Read(control.Mid),Read(control.End));
                 direct = direct.Intersect(check).ToArray();
             }
-            GameLongplayAction[]? sequence = null;
-            CounterEffect[] joint = [];
-            if (aim != null && input.Control == "left" && pointer?.Motion.FirstOrDefault() is { } motion)
+            var response = new ControlResponse(input,aim,repeat.Count,repeat.Centre,direct,null,[]);
+            var primary = pointer?.Tracks.FirstOrDefault(t => t.WaitFields == 0);
+            if ((primary?.Start ?? pointer?.Motion.FirstOrDefault()) is { } motion)
+                response = TestTarget(response,motion,primary) ?? response;
+            if (response.Sequence == null)
+                Remember(ControlMemory.Direct(input,aim,repeat.Count,first.End,baseline.End,second.End,control.End));
+            responses.Add(response);
+        }
+        // Preserve the full base survey before spending a separate bounded
+        // allowance on the earliest alternative heading.
+        if (pointer != null)
+        {
+            var primary = pointer.Tracks.FirstOrDefault(t => t.WaitFields == 0);
+            var alternate = pointer.Tracks.FirstOrDefault(t => t != primary);
+            if (alternate != null)
             {
-                int elapsed = moves.Sum(a => a.Frames+1)+input.Frames+1+
+                limit += 3200;
+                foreach (var item in responses.OrderByDescending(r => r.Sequence != null).ToArray())
+                    if (TestTarget(item,alternate.Start,alternate) is { } verified)
+                        responses.Add(verified);
+            }
+        }
+        ControlResponse? TestTarget(ControlResponse item,LongplayMotion motion,MotionTrack? track)
+        {
+            var input = item.Input;
+            if (item.Aim is { } aim && input.Control == "left" && pointer != null)
+            {
+                var moves = Travel(pointer.Cursor,aim);
+                if (track is { WaitFields: > 0 })
+                    moves = [new("wait","",track.WaitFields-1),..moves];
+                int delay = track?.WaitFields ?? 0;
+                int elapsed = moves.Sum(a => a.Frames+1)-delay+input.Frames+1+
                     Travel(aim,motion.At12).Sum(a => a.Frames+1)+1;
                 int Predict(int pos,int drift) => pos+(int)Math.Round(drift*(elapsed-LongplayPointer.Interval)/
                     (double)LongplayPointer.Interval);
@@ -147,18 +175,16 @@ internal sealed partial class CopperScreenGameLongplay
                     var end = Read(both.End);
                     var a = LongplayCounters.Compare(before,mid,end,Read(selectionOnly.Mid),Read(selectionOnly.End));
                     var b = LongplayCounters.Compare(before,mid,end,Read(targetOnly.Mid),Read(targetOnly.End));
-                    joint = JointEffects(a,b);
+                    var joint = JointEffects(a,b);
                     if (joint.Length > 0)
                     {
-                        sequence = pair;
                         var centre = new LongplayPoint(target.X*Width/pointer.Width,target.Y*Height/pointer.Height);
                         Remember(ControlMemory.Observe(aim,centre,joint[0],both,selectionOnly,targetOnly));
+                        return item with { Sequence=pair, JointCounters=joint, Track=track };
                     }
                 }
             }
-            if (sequence == null)
-                Remember(ControlMemory.Direct(input,aim,repeat.Count,first.End,baseline.End,second.End,control.End));
-            responses.Add(new(input,aim,repeat.Count,repeat.Centre,direct,sequence,joint));
+            return null;
         }
         var survey = new ControlSurvey(tested,origin.Fields,responses.ToArray());
         lastSurvey = (Steps.Count,Fields,survey);

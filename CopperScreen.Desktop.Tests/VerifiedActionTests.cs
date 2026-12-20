@@ -16,6 +16,36 @@ public sealed class VerifiedActionTests
         VerifiedAction.Menu(new(1,100,[Response()]),Pointer,anchor,200,true,[]);
 
     [Fact]
+    public void TracksRequireConsistentUnambiguousMotion()
+    {
+        static LongplayMotion At(int x,int y=30,int dx=4,int dy=0) => new(new(x,y),new(dx,dy));
+        var track = Assert.Single(LongplayPointer.Track([[],[At(10)],[At(14)],[At(18)]]));
+        Assert.Equal(12,track.WaitFields);
+        Assert.Equal("right",track.Direction);
+        Assert.Equal("up-left",Assert.Single(LongplayPointer.Track([
+            [At(20,30,-4,-4)],[At(16,26,-4,-4)],[At(12,22,-4,-4)]])).Direction);
+        Assert.Empty(LongplayPointer.Track([[At(10)],[At(14)],[At(10,dx:-4)]]));
+        Assert.Empty(LongplayPointer.Track([[At(10)],[At(14),At(15)],[At(18)]]));
+        Assert.Empty(LongplayPointer.Track([[At(10),At(11)],[At(14)],[At(18)]]));
+        Assert.Empty(LongplayPointer.Track([[At(10)],[At(14)],[At(40)]]));
+    }
+
+    [Fact]
+    public void DirectionSelectionPreservesVerifiedWaitAndRejectsMismatchedHeading()
+    {
+        var right = Response() with { Track=new(0,new(new(60,45),new(4,0)),new(68,45),"right") };
+        var left = Response() with { Track=new(36,new(new(80,45),new(-4,0)),new(72,45),"left"),
+            Sequence=[new("wait","",35),..Inputs] };
+        var menu = VerifiedAction.Menu(new(1,100,[right,left]),Pointer,7,200,true,[]);
+        JsonElement Pick(string id) => JsonSerializer.SerializeToElement(new[] { new { kind="sequence",control=id } });
+        var selected = menu.Single(m => m.Track?.Direction == "left");
+        Assert.Equal(62,selected.Fields);
+        Assert.Equal(left.Sequence,CopperScreenAiStartup.ResolveActions(Pick(selected.Id),menu,true).Inputs);
+        Assert.Throws<CopperScreenAiException>(() => CopperScreenAiStartup.ResolveActions(
+            Pick(selected.Id.Replace("left","right")),menu,true));
+    }
+
+    [Fact]
     public void SelectionExpandsToOriginalTimingAndMovementWithoutExposingInputs()
     {
         var menu = Menu();

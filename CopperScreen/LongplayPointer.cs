@@ -3,8 +3,40 @@ namespace CopperScreen;
 // Coordinates in the low-resolution guest raster, including the borders.
 internal sealed record LongplayPoint(int X, int Y);
 internal sealed record LongplayMotion(LongplayPoint At12, LongplayPoint DriftPer12);
+internal sealed record MotionTrack(int WaitFields, LongplayMotion Start, LongplayPoint After24, string Direction);
+internal sealed record SceneMotion(int Width, int Height, MotionTrack[] Tracks);
 internal sealed record LongplayPointer(int Width, int Height, LongplayPoint Cursor, LongplayMotion[] Motion)
 {
+    public MotionTrack[] Tracks { get; init; } = [];
+
+    // Require unique matches in both directions across three difference centres.
+    internal static IEnumerable<MotionTrack> Track(LongplayMotion[][] windows)
+    {
+        static bool Near(LongplayMotion a, LongplayMotion b) =>
+            Math.Abs(a.At12.X+a.DriftPer12.X-b.At12.X) <= 5 &&
+            Math.Abs(a.At12.Y+a.DriftPer12.Y-b.At12.Y) <= 5;
+        LongplayMotion? Next(int i, LongplayMotion a)
+        {
+            var matches = windows[i+1].Where(b => Near(a,b)).ToArray();
+            return matches.Length == 1 && windows[i].Count(p => Near(p,matches[0])) == 1 ? matches[0] : null;
+        }
+        static int Sign(int a,int b,int c) =>
+            a<b && b<c && c-a>=4 ? 1 : a>b && b>c && a-c>=4 ? -1 : 0;
+        for (int i=0; i+2<windows.Length; i++)
+        foreach (var start in windows[i])
+        {
+            if (Next(i,start) is not { } mid || Next(i+1,mid) is not { } end) continue;
+            var a = start.At12;
+            var b = mid.At12;
+            var c = end.At12;
+            int x = Sign(a.X,b.X,c.X), y = Sign(a.Y,b.Y,c.Y);
+            if (x == 0 && y == 0) continue;
+            if (new[] {start,mid,end}.Any(m => x*m.DriftPer12.X < -1 || y*m.DriftPer12.Y < -1)) continue;
+            string horizontal = x < 0 ? "left" : x > 0 ? "right" : "";
+            string vertical = y < 0 ? "up" : y > 0 ? "down" : "";
+            yield return new(i*Interval,start,c,string.Join("-",new[] {vertical,horizontal}.Where(s => s.Length > 0)));
+        }
+    }
     internal const int Offset = 20;
     internal const int Interval = 12;
 
@@ -40,7 +72,7 @@ internal sealed record LongplayPointer(int Width, int Height, LongplayPoint Curs
 
     // A compact moving shape changes two nearby sets of pixels in successive
     // intervals. Their centres give an approximate position and direction.
-    private static LongplayMotion[] FindMotion(int width, int height, int[] a, int[] b, int[] c)
+    internal static LongplayMotion[] FindMotion(int width, int height, int[] a, int[] b, int[] c)
     {
         var changed = new bool[a.Length];
         int count = 0;
@@ -128,8 +160,13 @@ internal sealed partial class CopperScreenGameLongplay
         return frames;
     }
 
-    internal LongplayPointer? MeasurePointer(CancellationToken token, GameLongplayAction[]? setup = null)
+    internal LongplayPointer? MeasurePointer(CancellationToken token, GameLongplayAction[]? setup = null) =>
+        MeasurePointer(token,out _,setup);
+
+    internal LongplayPointer? MeasurePointer(CancellationToken token, out SceneMotion? unlocated,
+        GameLongplayAction[]? setup = null)
     {
+        unlocated = null;
         if (!SupportsTrials || Faulted || Fields + (setup?.Sum(a => a.Frames+1) ?? 0) +
             2 * LongplayPointer.Interval > MaxFields) return null;
         token.ThrowIfCancellationRequested();
@@ -150,6 +187,7 @@ internal sealed partial class CopperScreenGameLongplay
             branch.SaveLongplayState(state);
             if (state.Length > MaxOriginBytes) throw new InvalidDataException("Pointer setup state too large.");
         }
+        var windows = new List<LongplayMotion[]>();
         int[] Sample(int delta, out int[]? later, bool horizontal = false)
         {
             state.Position = 0;
@@ -167,6 +205,20 @@ internal sealed partial class CopperScreenGameLongplay
             {
                 for (int i = 0; i < LongplayPointer.Interval; i++) Advance();
                 later = Picture(branch, width, height);
+                if (setup == null)
+                {
+                    windows.Add(LongplayPointer.FindMotion(width,height,current,sample,later));
+                    var previous = sample;
+                    var last = later;
+                    for (int t=3; t<=12 && Fields+t*LongplayPointer.Interval <= MaxFields; t++)
+                    {
+                        for (int i=0; i<LongplayPointer.Interval; i++) Advance();
+                        var next = Picture(branch,width,height);
+                        windows.Add(LongplayPointer.FindMotion(width,height,previous,last,next));
+                        previous = last;
+                        last = next;
+                    }
+                }
             }
             return sample;
         }
@@ -176,8 +228,11 @@ internal sealed partial class CopperScreenGameLongplay
             Sample(-LongplayPointer.Offset, out _), Sample(LongplayPointer.Offset, out _));
         // A clipped vertical displacement near a screen edge can hide the
         // translation. Require both horizontal translations in that case.
-        if (measured != null) return measured;
-        return LongplayPointer.Measure(width, height, current, idle, later,
+        measured ??= LongplayPointer.Measure(width, height, current, idle, later,
             Sample(-LongplayPointer.Offset, out _, true), Sample(LongplayPointer.Offset, out _, true), true);
+        var tracks = LongplayPointer.Track(windows.ToArray()).DistinctBy(t => t.Direction).ToArray();
+        if (measured != null) return measured with { Tracks=tracks };
+        if (tracks.Length > 0) unlocated = new(width,height,tracks);
+        return null;
     }
 }

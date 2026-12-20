@@ -301,7 +301,8 @@ tests controls in disposable copies of the current guest. It looks for
 aligned numeric labels, samples inputs from available trial history and
 tries common joystick and keyboard controls when no labelled pointer
 controls are apparent. A survey tests at most 12 candidates and simulates
-up to 3,200 fields, excluding pointer measurement. Retries reuse the result
+up to 3,200 fields for initial discovery and up to 3,200 additional fields
+for an alternate direction, excluding pointer measurement. Retries reuse the result
 until the accepted input history advances. A new accepted position incurs
 another survey, which can add noticeable local planning time.
 
@@ -312,6 +313,19 @@ match across both durations. For a responsive left click, the harness can
 also try a second click on a predicted moving object. A joint counter change
 must persist across two samples and agree against two controls, one omitting
 each press. Both controls must finish at the original counter reading.
+
+The idle pointer probe samples every 12 fields through field 144 when
+available. Three successive motion centres must match uniquely in both
+directions and move consistently along at least one axis. The first
+immediate track takes priority over an unconfirmed moving target. The
+survey can test a second heading, including an initial wait if necessary.
+The verified action ID includes the measured heading when available.
+Selecting it replays the exact tested wait and inputs. These are screen
+motion estimates. Animation can mimic movement, and a later track may
+belong to a different object. Facing and action effects remain unverified
+until assessed from the resulting frames.
+If cursor localization fails, the planner can still see tracks in the
+sceneMotion grid. Automatic pointer sequences require a located cursor.
 
 The planner receives observed responses and absolute pointer locations.
 These measurements do not
