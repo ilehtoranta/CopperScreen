@@ -8,6 +8,24 @@ namespace CopperScreen.Tests;
 public sealed class AiLongplayTrialTests
 {
     [Fact]
+    public void RepeatedStallsBackUpAcrossInteractionsOnlyOnSharedHistory()
+    {
+        GameLongplayStep wait = new(new("wait", "", 4), "w");
+        GameLongplayStep click = new(new("mouse", "left", 4), "c");
+        GameLongplayStep[] steps = [wait, click, wait, click, wait];
+        LongplayTrialNote failed = new(5, [click.Action], "advance", "failed", "unchanged");
+        GameLongplayJournal journal = new("goal", "", "", "", null, null, "origin", steps,
+            28, 3, 5, 0, TrialMemory: Enumerable.Repeat(failed, 4).ToArray());
+        var history = Enumerable.Repeat(journal, 8).ToList();
+        history.Add(journal with { Steps = steps[..3], TrialMemory = null });
+        history.Add(journal with { Steps = steps[..1], TrialMemory = null });
+        Assert.Equal(1, CopperScreenGameLongplay.SharedStallPivot(steps, history));
+        history[0] = journal with { Steps = [click, click, wait, click, wait] };
+        Assert.Null(CopperScreenGameLongplay.SharedStallPivot(steps, history));
+        Assert.Null(CopperScreenGameLongplay.SharedStallPivot(steps, history.Skip(1).ToList()));
+    }
+
+    [Fact]
     public void RecallRequiresExactPrefixAndDistinctConfirmedActions()
     {
         GameLongplayStep step = new(new("wait", "", 4), "picture");

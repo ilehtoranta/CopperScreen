@@ -55,6 +55,34 @@ internal sealed partial class CopperScreenGameLongplay
     internal string? AbandonedBranch { get; set; }
     internal IReadOnlyList<GameLongplayJournal> PriorBranches { get; set; } = [];
 
+    // Repeated stalls just beyond the same prefix can reflect a much earlier
+    // commitment. Prefer a verified checkpoint before the shared interaction,
+    // skipping intervening waits and pointer travel.
+    internal static int? SharedStallPivot(GameLongplayStep[] steps, IReadOnlyList<GameLongplayJournal> history)
+    {
+        var stalls = history.Take(10).Where(j => j.TrialMemory?.Count(n => n.Anchor == j.Steps.Length)
+            >= LongplayTrialNote.MaxAtAnchor).Take(8).ToArray();
+        if (stalls.Length < 8) return null;
+        int common = 0;
+        while (common < steps.Length && stalls.All(j => common < j.Steps.Length && steps[common] == j.Steps[common]))
+            common++;
+        if (common == 0 || stalls.Any(j => j.Steps.Length - common > 32) || steps.Length - common > 32) return null;
+        var boundaries = ReplayDecisions(steps, history).Select(n => n.Anchor)
+            .Concat(history.Where(j => j.Steps.Length < common && steps.AsSpan(0, j.Steps.Length).SequenceEqual(j.Steps))
+                .Select(j => j.Steps.Length)).Distinct().OrderDescending();
+        int end = common;
+        int interactions = 0;
+        foreach (int start in boundaries)
+        {
+            if (start >= end) continue;
+            if (start == 0 || steps.Length - start > 64) break;
+            if (steps[start..end].Any(s => s.Action.Kind != "wait" && s.Action.Control != "move") &&
+                ++interactions == 2) return start;
+            end = start;
+        }
+        return null;
+    }
+
     // Recent failures can evict an earlier decision from the bounded trial log.
     // Recover it only if the entire decision is still on the current replay.
     internal static IEnumerable<LongplayTrialNote> ReplayDecisions(GameLongplayStep[] steps,

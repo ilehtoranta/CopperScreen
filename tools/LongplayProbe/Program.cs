@@ -28,7 +28,8 @@ var revisited = new HashSet<string>();
 // Only retain journals from the autonomous parent chain within this experiment.
 var history = new List<GameLongplayJournal>();
 var eligible = past.ToHashSet(StringComparer.OrdinalIgnoreCase);
-for (string path = parent; next && history.Count < 16 && eligible.Remove(path);)
+const int historyLimit = 32;
+for (string path = parent; next && history.Count < historyLimit && eligible.Remove(path);)
 {
     var journal = path == parent ? saved.Journal : GameLongplayCheckpoint.Read(path).Journal;
     if (journal.Goal != args[2] || journal.OriginPicture != saved.Journal.OriginPicture ||
@@ -66,13 +67,17 @@ while (!stop.IsCancellationRequested)
         var choices = CopperScreenGameLongplay.ReplayDecisions(saved.Journal.Steps, history).ToArray();
         // Back up another decision if a different attempt from the same
         // accepted prefix has already stalled. Never match by step count alone.
-        var last = choices.FirstOrDefault(n => revisited.Add(n.Anchor == 0
+        var pivot = CopperScreenGameLongplay.SharedStallPivot(saved.Journal.Steps, history);
+        if (pivot != null && !revisited.Add(saved.Journal.Steps[pivot.Value - 1].Picture)) pivot = null;
+        var last = pivot != null ? choices.FirstOrDefault(n => n.Anchor == pivot) :
+            choices.FirstOrDefault(n => revisited.Add(n.Anchor == 0
             ? saved.Journal.OriginPicture : saved.Journal.Steps[n.Anchor - 1].Picture));
-        if (last == null && choices.Length > 0) break;
-        int anchor = last?.Anchor ?? saved.Journal.Steps.Length;
+        if (pivot == null && last == null && choices.Length > 0) break;
+        int anchor = pivot ?? last?.Anchor ?? saved.Journal.Steps.Length;
         deadEnd = System.Text.Json.JsonSerializer.Serialize(new
         {
-            abandonedDecision = last?.Actions,
+            abandonedDecision = last?.Actions ?? saved.Journal.Steps.Skip(anchor).Take(8).Select(s => s.Action).ToArray(),
+            repeatedDownstreamStalls = pivot != null,
             observedAfterDecision = last?.Evidence,
             failedObjective = saved.Journal.Milestones?.Active,
             failures = notes.Where(n => n.Anchor == saved.Journal.Steps.Length).Select(n => n.Evidence)
@@ -131,6 +136,6 @@ while (!stop.IsCancellationRequested)
     parent = checkpoint;
     saved = GameLongplayCheckpoint.Read(parent);
     history.Insert(0, saved.Journal);
-    if (history.Count > 16) history.RemoveAt(16);
+    if (history.Count > historyLimit) history.RemoveAt(historyLimit);
 }
 return 0;
