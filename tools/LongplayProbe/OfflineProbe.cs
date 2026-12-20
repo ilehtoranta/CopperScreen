@@ -3,6 +3,61 @@ using System.Text.Json;
 
 internal static class OfflineProbe
 {
+    internal static int Beam(string[] args)
+    {
+        if (args.Length!=5) throw new ArgumentException("--offline-beam <checkpoint> <new report.json> <ROM> <disk>");
+        var saved=GameLongplayCheckpoint.Read(args[1]);
+        var options=CopperScreenStartupOptions.Parse(["--profile","lightweight-a500-kickstart13",
+            "--kickstart",args[3],args[4]],AppContext.BaseDirectory);
+        if (options.Error!=null) throw new InvalidDataException(options.Error);
+        using var session=new CopperScreenLightweightSession(options);
+        string Replay()
+        {
+            using var game=session.CreateGameLongplay("",null,LongplayLimits.Default,saved with
+            {
+                Journal=saved.Journal with { Requests=0,EstimatedUsd=0 }
+            });
+            game.RestoreJournal(saved.Journal.Steps,default);
+            game.UseMilestones=game.UseBeamSearch=true;
+            bool stalled=game.TrialLimitReached;
+            if (stalled) game.ClearStalledProbes();
+            var before=game.Preview();
+            int fields=game.Fields,anchor=game.Steps.Count;
+            var pointer=game.MeasurePointer(default);
+            var survey=game.DiscoverControls(pointer,default);
+            var verified=VerifiedAction.Menu(survey,pointer,anchor,fields,true,game.TrialMemory,game.KnownControls);
+            var beam=game.SearchBranches(pointer,survey,default);
+            var menu=beam.Menu(anchor,game.TrialMemory,verified);
+            foreach (var b in menu)
+            {
+                var pick=JsonSerializer.SerializeToElement(new[] { new { kind="sequence",control=b.Id } });
+                var (inputs,id)=CopperScreenAiStartup.ResolveActions(pick,verified,true,menu);
+                var plan=new LongplayTrialPlan("probe","Observe a branch.",inputs,
+                    game.Milestones.Active ?? new("Test a branch.","Observe a visible change."))
+                    { SelectedSequence=id,BeamProof=b.Proof };
+                using var replay=game.BeginTrial(plan,default);
+                using var sham=game.BeginTrial(plan with { Actions=TrialVariants.Control(inputs) },default,true);
+                b.Proof.Verify(replay,sham);
+                if (!inputs.SequenceEqual(b.Inputs) || replay.EndFields-fields!=b.Fields || id!=b.Id ||
+                    b.Decisions.Length is <2 or >3) throw new InvalidDataException("Incorrect branch expansion.");
+            }
+            if (!ReferenceEquals(beam,game.SearchBranches(pointer,survey,default)) ||
+                beam.Fields>CopperScreenGameLongplay.BeamFieldLimit || beam.Transitions>24 ||
+                !game.Preview().SequenceEqual(before) || game.Fields!=fields ||
+                !game.Steps.SequenceEqual(saved.Journal.Steps) || game.Budget.Requests!=0)
+                throw new InvalidDataException("Branch search exceeded its bounds or changed the run.");
+            Console.WriteLine($"Anchor {anchor}, {beam.Transitions} edges, {beam.Fields} private fields, {menu.Length} replays.");
+            return JsonSerializer.Serialize(new { anchor,stalled,beam.Transitions,beam.Fields,game.Budget.Requests,
+                verified=verified.Length,branches=menu.Select(b => new { b.Id,b.Decisions,b.Inputs,b.Fields,
+                    b.Effect,b.Counters,b.Proof }) });
+        }
+        var first=Replay();
+        if (first!=Replay()) throw new InvalidDataException("Branch search did not reproduce.");
+        using var output=new StreamWriter(File.Open(args[2],FileMode.CreateNew));
+        output.Write(first);
+        return 0;
+    }
+
     internal static int Search(string[] args)
     {
         if (args.Length!=5) throw new ArgumentException("--offline-search <checkpoint> <new report.json> <ROM> <disk>");

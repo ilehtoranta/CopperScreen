@@ -19,6 +19,76 @@ public sealed class AiLongplayTrialTests
     }
 
     [SequenceCheckpointFact]
+    public async Task AutonomousBeamSelectionIsCheckedBeforeCommitAndReplaysExactly()
+    {
+        static string PathFor(string name) => Environment.GetEnvironmentVariable("COPPERSCREEN_SEQUENCE_"+name)!;
+        var saved=GameLongplayCheckpoint.Read(PathFor("CHECKPOINT"));
+        var options=CopperScreenStartupOptions.Parse(["--profile","lightweight-a500-kickstart13",
+            "--kickstart",PathFor("ROM"),PathFor("DISK")],AppContext.BaseDirectory);
+        using var session=new CopperScreenLightweightSession(options);
+        using var game=session.CreateGameLongplay("",null,LongplayLimits.Default,saved with
+        {
+            Journal=saved.Journal with { Requests=0,EstimatedUsd=0,TrialMemory=null,Milestones=null }
+        });
+        game.RestoreJournal(saved.Journal.Steps,default);
+        game.UseMilestones=game.UseBeamSearch=true;
+        var before=game.Preview();
+        int anchor=game.Steps.Count,fields=game.Fields;
+        var pointer=game.MeasurePointer(default);
+        var survey=game.DiscoverControls(pointer,default);
+        var verified=VerifiedAction.Menu(survey,pointer,anchor,fields,true,[],game.KnownControls);
+        var beam=game.SearchBranches(pointer,survey,default);
+        var menu=beam.Menu(anchor,[],verified);
+        Assert.InRange(beam.Fields,1,CopperScreenGameLongplay.BeamFieldLimit);
+        Assert.InRange(beam.Transitions,1,24);
+        Assert.Equal(0,game.Budget.Requests);
+        Assert.Equal(before,game.Preview());
+        var rejected=menu.Where(b => b.Effect.Immediate>0).OrderByDescending(b => b.Decisions.Length).First();
+        BeamOption? approved=null;
+        object Pick(BeamOption option) => new
+        {
+            status="probe",expected_change="Observe a change.",milestone_goal="Test the branch.",
+            milestone_proof="Visible change.",spatial=NonSpatial,
+            actions=new[] { new { kind="sequence",control=option.Id } }
+        };
+        using var transport=new ScriptedTrials(() => Pick(rejected),
+            () => new { verdict="failed",evidence="Insufficient progress.",milestone_reached=false,additional_fields=0,spatial=NonSpatial },
+            () => Pick(approved!),
+            () => new { verdict="confirmed",evidence="Scripted approval.",milestone_reached=true,additional_fields=0,spatial=NonSpatial });
+        using var client=new HttpClient(transport);
+        var planner=new CopperScreenAiStartup(client);
+        var first=await planner.RunVerifiedTrialAsync("sk-test-longplay-only",game,default);
+        Assert.Equal("retry",first.Status);
+        Assert.Equal(rejected.Id,first.SelectedSequence);
+        Assert.Equal(rejected.Inputs,Assert.Single(game.TrialMemory).Actions);
+        Assert.Equal(before,game.Preview());
+        Assert.Equal(fields,game.Fields);
+        Assert.Equal(saved.Journal.Steps,game.Steps);
+        Assert.Same(beam,game.SearchBranches(pointer,survey,default));
+        var retryMenu=beam.Menu(anchor,game.TrialMemory,verified);
+        Assert.DoesNotContain(retryMenu,b => b.Id==rejected.Id);
+        approved=retryMenu.First(b => b.Effect.Immediate>0);
+        var second=await planner.RunVerifiedTrialAsync("sk-test-longplay-only",game,default);
+        Assert.Equal("accepted",second.Status);
+        Assert.Equal(approved.Id,second.SelectedSequence);
+        Assert.Equal(approved.Inputs,game.Steps.Skip(anchor).Select(s => s.Action).ToArray());
+        Assert.Equal(approved.Proof.Result,game.Steps[^1].Picture);
+        Assert.Equal(fields+approved.Fields,game.Fields);
+        Assert.Equal(4,transport.Bodies.Count);
+        var choices=new[] { rejected,approved };
+        foreach (int i in new[]{0,2})
+        {
+            Assert.Contains("beamOptions",transport.Bodies[i]);
+            Assert.Contains(choices[i/2].Id,transport.Bodies[i]);
+            Assert.DoesNotContain("beamOptions",transport.Bodies[i+1]);
+            Assert.DoesNotContain(choices[i/2].Proof.Result,transport.Bodies[i]);
+        }
+        using var replay=session.CreateGameLongplay("",null,LongplayLimits.Default,saved);
+        replay.RestoreJournal(game.Steps,default);
+        Assert.Equal(game.Preview(),replay.Preview());
+    }
+
+    [SequenceCheckpointFact]
     public async Task LongplaySpatialVetoDiscardsDelayedConfirmationAndAllowsReplanning()
     {
         static string PathFor(string name) => Environment.GetEnvironmentVariable("COPPERSCREEN_SEQUENCE_"+name)!;
@@ -127,6 +197,27 @@ public sealed class AiLongplayTrialTests
             Assert.Equal(before,resumed.Preview());
         }
         finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public void BeamSearchChecksCancellationAndMismatchedReplayProofsBeforeCommit()
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Observe",LongplayLimits.Default)
+            { UseMilestones=true };
+        var before=game.Preview();
+        Assert.Throws<OperationCanceledException>(() => game.SearchBranches(null,new(0,0,[]),new(true)));
+        var plan=new LongplayTrialPlan("probe","Observe a change.",
+            [new("joystick","left",2),new("joystick","fire",2)],new("Move","Movement"));
+        using var trial=game.BeginTrial(plan,default);
+        using var sham=game.BeginTrial(plan with { Actions=TrialVariants.Control(plan.Actions) },default,true);
+        var proof=new BeamProof(trial.Steps[^1].Picture,sham.Steps[^1].Picture);
+        proof.Verify(trial,sham);
+        Assert.Throws<InvalidDataException>(() => (proof with { Result="wrong" }).Verify(trial,sham));
+        Assert.Throws<InvalidDataException>(() => (proof with { Control="wrong" }).Verify(trial,sham));
+        Assert.Equal(before,game.Preview());
+        Assert.Empty(game.Steps);
+        Assert.Empty(game.TrialMemory);
+        Assert.Equal(0,game.Budget.Requests);
     }
 
     [Fact]

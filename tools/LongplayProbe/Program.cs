@@ -1,5 +1,6 @@
 using CopperScreen;
 
+if (args.FirstOrDefault() == "--offline-beam") return OfflineProbe.Beam(args);
 if (args.FirstOrDefault() == "--offline-search") return OfflineProbe.Search(args);
 if (args.FirstOrDefault() == "--offline-routes") return OfflineProbe.Routes(args);
 if (args.FirstOrDefault() == "--offline-horizons") return OfflineProbe.Horizons(args);
@@ -127,6 +128,7 @@ while (!stop.IsCancellationRequested)
     if (next) run.RestoreJournal(saved.Journal.Steps, stop.Token);
     run.UseMilestones = true;
     run.EnableExperiments = true;
+    run.UseBeamSearch = true;
     run.ObserveCounters();
     run.AbandonedBranch = deadEnd;
     run.PriorBranches = history.ToArray();

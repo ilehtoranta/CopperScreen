@@ -445,10 +445,13 @@ internal sealed partial class MainWindow
             if (verifiedTrials.IsChecked == true)
             {
                 current.UseMilestones = milestoneMode.IsChecked == true;
+                current.UseBeamSearch = continuous && current.UseMilestones;
                 do
                 {
                     token.ThrowIfCancellationRequested();
-                    SetStatus("Trying a short sequence in a disposable copy. The accepted game is paused.");
+                    SetStatus(current.UseBeamSearch
+                        ? "Searching multi-step branches in private copies. The accepted game is paused."
+                        : "Trying a short sequence in a disposable copy. The accepted game is paused.");
                     var result = await Task.Run(() => planner.RunVerifiedTrialAsync(key, current, token), token);
                     SaveCheckpoint();
                     Present();

@@ -36,7 +36,7 @@ internal sealed record VerifiedAction(string Id, LongplayPoint Aim, LongplayPoin
 
 internal sealed partial class CopperScreenAiStartup
 {
-    internal static object TrialActionSchema(VerifiedAction[] menu)
+    internal static object TrialActionSchema(VerifiedAction[] menu,BeamOption[]? branches=null)
     {
         static object Primitive(string kind, string[] controls, int frames)
         {
@@ -57,13 +57,14 @@ internal sealed partial class CopperScreenAiStartup
             };
         }
         List<object> anyOf = [];
-        if (menu.Length > 0) anyOf.Add(new
+        var ids=menu.Select(m => m.Id).Concat((branches ?? []).Select(b => b.Id)).ToArray();
+        if (ids.Length > 0) anyOf.Add(new
         {
             type = "object",
             properties = new
             {
                 kind = new { type = "string", @enum = new[] { "sequence" } },
-                control = new { type = "string", @enum = menu.Select(m => m.Id).ToArray() }
+                control = new { type = "string", @enum = ids }
             },
             required = new[] { "kind", "control" },
             additionalProperties = false
@@ -76,7 +77,7 @@ internal sealed partial class CopperScreenAiStartup
     }
 
     internal static (GameLongplayAction[] Inputs, string? Selection) ResolveActions(
-        JsonElement declared, VerifiedAction[] menu, bool milestones)
+        JsonElement declared, VerifiedAction[] menu, bool milestones,BeamOption[]? branches=null)
     {
         if (declared.GetArrayLength() > (milestones ? LongplayTrialPlan.MaxMilestoneActions : LongplayTrialPlan.MaxActions))
             throw Unusable();
@@ -84,9 +85,10 @@ internal sealed partial class CopperScreenAiStartup
         {
             if (declared.GetArrayLength() != 1 || declared[0].EnumerateObject().Count() != 2) throw Unusable();
             string? id = declared[0].GetProperty("control").GetString();
-            var choice = menu.FirstOrDefault(m => m.Id == id);
-            if (choice == null || !LongplayTrialPlan.ValidActions(choice.Inputs,milestones)) throw Unusable();
-            return (choice.Inputs.ToArray(),choice.Id);
+            var inputs = menu.FirstOrDefault(m => m.Id == id)?.Inputs ??
+                (milestones ? branches?.FirstOrDefault(b => b.Id==id)?.Inputs : null);
+            if (inputs == null || !LongplayTrialPlan.ValidActions(inputs,milestones)) throw Unusable();
+            return (inputs.ToArray(),id);
         }
         return (declared.EnumerateArray().Select(a => new GameLongplayAction(
             a.GetProperty("kind").GetString() ?? "", a.GetProperty("control").GetString() ?? "", a.GetProperty("frames").GetInt32(),

@@ -142,7 +142,11 @@ internal sealed partial class CopperScreenGameLongplay
             if (start != Digest(game._machine)) throw new InvalidDataException("Experiment changed the guest.");
         }
 
-        internal (int[] Now, int[] Mid, int[] End) Simulate(GameLongplayAction[] inputs, int horizon, CancellationToken token)
+        internal (int[] Now, int[] Mid, int[] End) Simulate(GameLongplayAction[] inputs, int horizon, CancellationToken token) =>
+            Simulate(inputs,horizon,token,false,out _);
+
+        internal (int[] Now, int[] Mid, int[] End) Simulate(GameLongplayAction[] inputs, int horizon,
+            CancellationToken token,bool captureDigest,out string digest)
         {
             token.ThrowIfCancellationRequested();
             state.Position = 0;
@@ -155,6 +159,7 @@ internal sealed partial class CopperScreenGameLongplay
                 Fields++;
             }
             foreach (var input in inputs) GameLongplayAction.Apply(branch, input, Advance);
+            digest = captureDigest ? Digest(branch) : "";
             var now = Picture(branch, Width, Height);
             for (int i = 0; i < horizon / 2; i++) Advance();
             var mid = Picture(branch, Width, Height);
@@ -211,27 +216,29 @@ internal sealed partial class CopperScreenGameLongplay
         }
         int fields = origin.Fields;
         if (calibrating) return new(horizon, fields, results.ToArray(), [], null);
-        byte[]? sheet = null;
-        if (best.Count > 0)
-        {
-            var pixels = new int[960 * 200 * best.Count];
-            int row = 0;
-            foreach (var item in best)
-            {
-                int col = 0;
-                foreach (var frame in new[] { item.Now, item.End, item.Control })
-                {
-                    for (int y = 0; y < 200; y++)
-                    for (int x = 0; x < 320; x++)
-                        pixels[(row * 200 + y) * 960 + col * 320 + x] = frame[2 * y * Width + 2 * x];
-                    col++;
-                }
-                row++;
-            }
-            using var stream = new MemoryStream();
-            CopperScreenPng.Encode(stream, pixels, 960, row * 200);
-            if (stream.Length <= LongplayContext.MaxImageBytes) sheet = stream.ToArray();
-        }
+        var sheet=ExperimentSheet(best.Select(b => ExperimentRow(b.Now,b.End,b.Control)).ToArray());
         return LatestSearch = new(horizon, fields, results.ToArray(), best.Select(b => b.Option).ToArray(), sheet);
+    }
+
+    private static int[] ExperimentRow(int[] now,int[] end,int[] control)
+    {
+        var row=new int[960*200];
+        int col=0;
+        foreach (var frame in new[] { now,end,control })
+        {
+            for (int y=0;y<200;y++)
+            for (int x=0;x<320;x++)
+                row[y*960+col*320+x]=frame[2*y*Width+2*x];
+            col++;
+        }
+        return row;
+    }
+
+    internal static byte[]? ExperimentSheet(int[][] rows)
+    {
+        if (rows.Length==0) return null;
+        using var stream=new MemoryStream();
+        CopperScreenPng.Encode(stream,rows.SelectMany(r => r).ToArray(),960,rows.Length*200);
+        return stream.Length<=LongplayContext.MaxImageBytes ? stream.ToArray() : null;
     }
 }

@@ -6,6 +6,7 @@ internal sealed record LongplayTrialPlan(string Status, string Expected, GameLon
 {
     internal const int MaxActions = 4;
     internal string? SelectedSequence { get; init; }
+    internal BeamProof? BeamProof { get; init; }
     internal SpatialGoal? Spatial { get; init; }
     internal SceneRoute? Route { get; init; }
     internal GameLongplayAction[]? BeforeContinuation { get; init; }
@@ -239,6 +240,7 @@ internal sealed partial class CopperScreenGameLongplay
         if (_trialMemory.Count > LongplayTrialNote.MaxNotes) _trialMemory.RemoveAt(0);
         if (judgment.Verdict == "confirmed")
         {
+            lastBeam = null;
             _lastRejectedPicture = null;
             _lastRejectedAnchor = -1;
             var previous = _machine;

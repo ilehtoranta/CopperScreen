@@ -46,6 +46,36 @@ public sealed class VerifiedActionTests
     }
 
     [Fact]
+    public void AutonomousMenuDiversifiesSetupsAndRequiresALocalMilestoneSelection()
+    {
+        BeamOption Branch(string id,string first,int depth)
+        {
+            var inputs=Enumerable.Range(0,depth).Select(i =>
+                new GameLongplayAction("joystick",i==0 ? first : "fire",5)).ToArray();
+            return new(id,inputs.Select(a => new BeamDecision(a,null)).ToArray(),inputs,
+                new(2,2,2,0,[],[],[]),[],new("result","control"),[]);
+        }
+        var first=Branch("B7-1","left",2);
+        var longer=Branch("B7-2","left",3);
+        var second=Branch("B7-3","right",2);
+        var third=Branch("B7-4","up",3);
+        var beam=new BeamSurvey(8,160,[first,longer,second,third]);
+        var menu=beam.Menu(7,[],[]);
+        Assert.Equal([first,third,second],menu);
+        var pick=JsonSerializer.SerializeToElement(new[] { new { kind="sequence",control=first.Id } });
+        Assert.Throws<CopperScreenAiException>(() => CopperScreenAiStartup.ResolveActions(pick,[],false,menu));
+        var resolved=CopperScreenAiStartup.ResolveActions(pick,[],true,menu);
+        Assert.Equal(first.Inputs,resolved.Inputs);
+        Assert.NotSame(first.Inputs,resolved.Inputs);
+        var note=new LongplayTrialNote(7,[..first.Inputs,new("wait","",59)],"Test","failed","Unchanged",true);
+        var retry=beam.Menu(7,[note],[]);
+        Assert.DoesNotContain(first,retry);
+        Assert.Contains(longer,retry);
+        Assert.Throws<CopperScreenAiException>(() => CopperScreenAiStartup.ResolveActions(pick,[],true,retry));
+        Assert.Empty(new BeamSurvey(1,100,[first with { Inputs=Inputs[..^1] }]).Menu(7,[],Menu()));
+    }
+
+    [Fact]
     public void SelectionExpandsToOriginalTimingAndMovementWithoutExposingInputs()
     {
         var menu = Menu();

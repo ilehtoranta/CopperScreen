@@ -72,7 +72,8 @@ For a final left click, optionally followed by waits and one pointer move
 to uncover the target or stop edge scrolling, the app also runs a
 comparison with the same setup, pointer movement and elapsed time, omitting
 just that press. Milestone trials can also check delayed effects.
-After two rejections, a missed click can seed up to ten local timing and
+Outside autonomous milestone search, after two rejections a missed click
+can seed up to ten local timing and
 aim variations, limited to 2,400 fields across both sides of the search.
 This works with multi-step tool selection and aiming. Only a distinct
 visible effect goes to the checker.
@@ -299,8 +300,61 @@ the emulator execution loop are unchanged.
 [CopperPlay](../CopperPlay/README.md) contains the raster route finder and
 bounded beam search. It targets .NET 8 and runs independently of CopperScreen.
 The host supplies simulation, inputs, OCR, checkpoint ownership and model calls.
-The desktop milestone planner uses the library's route analysis. Multi-step
-search is currently an offline experiment and does not change paid runs.
+The desktop milestone planner uses the library's route analysis.
+
+### Autonomous beam search
+
+Choose **Play with AI** with both verified trials and gameplay milestones
+enabled. The autonomous runner also enables this search. **One AI move**
+keeps the existing single-proposal workflow. Pending player verification
+skips the search.
+
+The host tries up to eight initial choices from observed controls. If
+none responded it tries aligned numeric controls or basic joystick
+inputs. A branch replays its complete input prefix on a disposable guest.
+Its matched control omits the final active input while preserving timing.
+The host measures animation, persistent differences and counter effects
+over 24 additional fields. It can retarget moving objects from each
+branch's own forecast or compose a second control with the first.
+
+CopperPlay retains up to four alternatives per depth, expanding up to two
+continuations per retained setup. An intermediate decision can have zero
+effect. The local search stops at three decisions, 24 transitions or
+3,200 simulated fields including matched comparisons. The existing eight
+input, 1,400 field and whole-run limits still apply. Control discovery,
+forecasting and independent verification have separate costs.
+
+The planner receives up to three speculative `beamOptions` with local
+sequence IDs. The shortlist favors distinct setups and depths. When
+available, rows of a preview show the result, the result after 24 fields
+and its delayed control. Rejected sequences are filtered on retries.
+Search results are cached at the current position. This work adds local
+latency and can increase planner input tokens. It adds no model requests.
+
+Only the selected branch is considered for acceptance. The host checks
+the full picture digests of the replay and its control against the search
+before independent verification. Pixel and counter differences rank
+options for inspection. Only a checker-confirmed outcome that passes
+the existing spatial and milestone checks can enter the journal.
+Lookahead fields remain private unless a separate verified continuation
+is chosen.
+
+Run the production search and replay its shortlist on two disposable
+restores without model access using
+
+```text
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline-beam <checkpoint> <new report.json> <ROM> <disk>
+```
+
+The probe clears stalled attempts only on the private copies. It checks
+search limits, deterministic menu selection, exact matched replay,
+unchanged accepted steps and preview, and zero recorded requests.
+For a scripted planner rejection followed by approval, use the sequence
+checkpoint variables described below with a checkpoint showing two
+immediately distinct beam choices. Run the desktop test filtered by
+`AutonomousBeamSelectionIsCheckedBeforeCommitAndReplaysExactly`.
+
+### Isolated control pair experiment
 
 Run the integration exercise with a checkpoint showing a moving target, a
 measurable pointer and a row or column of numeric controls.
@@ -507,7 +561,7 @@ single action with `kind` set to `sequence` and `control` set to the current
 entry's `Id`. Each entry describes the aim and target in the pointer grid,
 the total fields including releases, and verified joint counter effects.
 The menu omits duplicates, previous attempts at this position, and
-sequences that exceed the input or field limits. When the menu is empty
+sequences that exceed the input or field limits. When both menus are empty
 the schema offers only ordinary inputs.
 
 The harness expands the ID locally. Mixing a selection with other actions

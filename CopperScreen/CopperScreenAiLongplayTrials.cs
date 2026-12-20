@@ -23,7 +23,8 @@ internal sealed partial class CopperScreenAiStartup
             return new("help", "Four probes at this anchor did not establish progress. The guest is unchanged.");
         if (!game.Budget.CanRequest)
             return new("help", "The AI limit was reached. The guest is unchanged.");
-        var matched = game.EnableExperiments ? null : await TryMatchedClickSearchAsync(key, game, token).ConfigureAwait(false);
+        var matched = game.EnableExperiments || game.UseBeamSearch && game.UseMilestones
+            ? null : await TryMatchedClickSearchAsync(key, game, token).ConfigureAwait(false);
         if (matched != null) return matched;
         var plan = await PlanTrialAsync(key, game, token).ConfigureAwait(false);
         if (plan.Status != "probe") return new(plan.Status, "");
@@ -42,6 +43,7 @@ internal sealed partial class CopperScreenAiStartup
         {
             var baseline = plan with { Actions=TrialVariants.Control(plan.Actions) };
             using var sham = game.BeginTrial(baseline,token,comparisonOnly:true);
+            plan.BeamProof?.Verify(trial,sham);
             return await EvaluateMatchedAsync(key,game,trial,sham,token).ConfigureAwait(false);
         }
         LongplayTrialJudgment judgment;
@@ -90,6 +92,9 @@ internal sealed partial class CopperScreenAiStartup
             ? game.DiscoverControls(pointer,token) : null;
         int anchor = game.Steps.Count;
         var menu = VerifiedAction.Menu(controls,pointer,anchor,game.Fields,game.UseMilestones,game.TrialMemory,game.KnownControls);
+        var beam=game.UseBeamSearch && game.UseMilestones && controls!=null
+            ? game.SearchBranches(pointer,controls,token) : null;
+        var branches=beam?.Menu(anchor,game.TrialMemory,menu) ?? [];
         var failed = game.TrialMemory.LastOrDefault(n => n.Anchor == game.Steps.Count && n.Verdict != "confirmed");
         var search = game.EnableExperiments && failed != null && TrialVariants.Target(failed.Actions) >= 0
             ? game.Explore(failed.Actions, 8, 90, token) : null;
@@ -136,6 +141,18 @@ internal sealed partial class CopperScreenAiStartup
             }),
             TrialImage(game.Preview())
         };
+        if (branches.Length>0)
+        {
+            var previews=CopperScreenGameLongplay.ExperimentSheet(branches.Select(b => b.Row).ToArray());
+            content.Add(TrialText(new
+            {
+                beamOptions=branches.Select(b => new { b.Id,b.Decisions,b.Fields,b.Effect.Immediate,
+                    b.Effect.Delayed,b.Effect.Persistent,b.Counters }),
+                preview=previews==null ? "No preview." :
+                    "Rows match beamOptions. Columns show the exact endpoint, 24 fields later, and the same wait without the last active input. Only the endpoint is included in the Id."
+            }));
+            if (previews!=null) content.Add(TrialImage(previews));
+        }
         if (search?.Sheet is { } sheet)
         {
             content.Add(TrialText(new {
@@ -229,6 +246,8 @@ internal sealed partial class CopperScreenAiStartup
         if (game.UseMilestones)
             strategy += " routeOptions estimate geometry from stable pixels. SampleAtFields>0 denotes a forecast origin, never a current aim. ClearPixels measures straight clearance. Surface traces support with small steps to the first At in each direction. Every transition to NextSurface requires separate evidence. Staging is the nearest point on the initial span to a proposed target. Open waypoints assume free two-dimensional movement and may require crossing unsupported space. Painted regions can be passable. " +
                 "Check these assumptions against motion and images. Choose a reachable intermediate landmark and a way to test the first obstruction. If the destination is unverified, consider exploring a new region or testing the landmark's function. A prior target may be wrong.";
+        if (branches.Length>0)
+            strategy += " beamOptions are speculative multi-step trials from this exact position. Choose one as a sole sequence by its Id only when its combined result supports the objective. Aim is absolute in the pointer grid. WaitFields precedes a decision. Changes and counters compare against omitting the last press. They can indicate costs or losses. Check the whole path for setbacks and state a visible criterion for the combined outcome.";
         // Keep the advertised controls and ranges aligned with the local input validator.
         // The aggregate field limit (including releases) is still checked locally.
         var schema = new
@@ -245,7 +264,7 @@ internal sealed partial class CopperScreenAiStartup
                 {
                     type = "array",
                     maxItems = game.UseMilestones ? LongplayTrialPlan.MaxMilestoneActions : LongplayTrialPlan.MaxActions,
-                    items = TrialActionSchema(menu)
+                    items = TrialActionSchema(menu,branches)
                 }
             },
             required = new[] { "status", "expected_change", "milestone_goal", "milestone_proof", "spatial", "actions" },
@@ -256,7 +275,7 @@ internal sealed partial class CopperScreenAiStartup
             ". Available joystick controls: " + string.Join(", ", GameLongplayAction.Directions) + "." + strategy, content, schema, token).ConfigureAwait(false);
         var e = result.RootElement;
         if (game.Steps.Count != anchor) throw Unusable();
-        var (actions,selection) = ResolveActions(e.GetProperty("actions"),menu,game.UseMilestones);
+        var (actions,selection) = ResolveActions(e.GetProperty("actions"),menu,game.UseMilestones,branches);
         string status = e.GetProperty("status").GetString() ?? "";
         LongplayMilestone? milestone = null;
         if (game.UseMilestones && status == "probe")
@@ -266,7 +285,8 @@ internal sealed partial class CopperScreenAiStartup
             if (game.Milestones.Completed.Contains(milestone)) throw Unusable();
         }
         var plan = new LongplayTrialPlan(status, e.GetProperty("expected_change").GetString() ?? "", actions, milestone)
-            { SelectedSequence = selection, Spatial = milestone == null ? null : SpatialGoal.Read(e) ?? throw Unusable() };
+            { SelectedSequence = selection, BeamProof=branches.FirstOrDefault(b => b.Id==selection)?.Proof,
+              Spatial = milestone == null ? null : SpatialGoal.Read(e) ?? throw Unusable() };
         if (!plan.IsValid() || plan.Spatial?.Valid()==false) throw Unusable();
         if (pending && plan.Status == "goal") return new("verify", "", []);
         if (!pending && plan.Status == "verify") return new("help", "", []);
