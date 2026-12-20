@@ -42,10 +42,22 @@ internal sealed class LongplayCounters
         return readings.ToArray();
     }
 
-    private static bool Compatible(ScreenNumber a, ScreenNumber b) =>
-        a.SameField(b) && Math.Abs(a.X-b.X) <= 2 && Math.Abs(a.Right-b.Right) <= 2 &&
-        a.Digits.Length == b.Digits.Length &&
-        Math.Abs(a.Width-b.Width) <= Math.Max(2,a.Height/4);
+    private static bool Compatible(ScreenNumber a, ScreenNumber b)
+    {
+        if (!a.SameField(b)) return false;
+        // A narrow one can move both edges while staying centred in its cell.
+        if (a.Digits.Length == 1 && b.Digits.Length == 1 && (a.Value == 1 || b.Value == 1))
+            return Math.Abs(a.X+a.Right-b.X-b.Right) <= 2 &&
+                Math.Abs(a.Width-b.Width) <= Math.Max(a.Height,b.Height)/3;
+        // Only accept growth across a decimal boundary with a stable left edge
+        // and room for another digit. Shrinking could be a clipped suffix.
+        if (b.Digits.Length == a.Digits.Length+1 && a.Digits[0] != '0' && b.Digits[0] == '1' &&
+            b.Value-a.Value <= 4 && Math.Abs(a.X-b.X) <= 2)
+            return b.Width-a.Width >= a.Height/3 && b.Width-a.Width <= a.Height;
+        return Math.Abs(a.X-b.X) <= 2 && Math.Abs(a.Right-b.Right) <= 2 &&
+            a.Digits.Length == b.Digits.Length &&
+            Math.Abs(a.Width-b.Width) <= Math.Max(2,a.Height/4);
+    }
 
     private static ScreenNumber? Unique(ScreenNumber target, ScreenNumber[] numbers)
     {

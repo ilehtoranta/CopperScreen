@@ -30,6 +30,54 @@ public sealed class LongplayCounterTests
     private static ScreenNumber N(string digits,int x=20) => new(x,10,12,10,digits,95);
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReadsSpacedNarrowOnes(bool inverse)
+    {
+        var pixels = new int[24*22];
+        for (int y=0;y<18;y++)
+        foreach (int left in new[] { 3, 15 })
+        for (int x=y<3 ? 0 : 2;x<5;x++)
+            pixels[(y+2)*24+left+x] = 0xffffff;
+        if (inverse) for (int i=0;i<pixels.Length;i++) pixels[i] ^= 0xffffff;
+        Assert.Equal("11",Assert.Single(LongplayNumbers.Read(pixels,24,22)).Digits);
+    }
+
+    [Fact]
+    public void ReadsTouchingDigitsWithoutCountingTheirInteriorOrBorder()
+    {
+        string[] lines = [
+            ".###.#####",
+            "##########",
+            "##..#...##",
+            "##..#...##",
+            "##..#..###",
+            "##..#..###",
+            "##..#...##",
+            "##..#...##",
+            "##########",
+            ".###.#####"];
+        int[] pixels = new int[32*20];
+        for (int y=0;y<lines.Length;y++)
+        for (int x=0;x<lines[y].Length;x++)
+            if (lines[y][x]=='#') pixels[(y+5)*32+x+2]=0xffffff;
+        for (int y=0;y<20;y++) Array.Fill(pixels,0xffffff,y*32+24,4);
+        Assert.Equal("03",Assert.Single(LongplayNumbers.Read(pixels,32,20)).Digits);
+    }
+
+    [Fact]
+    public void TracksCentredOneAndLeftAlignedDecimalGrowth()
+    {
+        var t = new LongplayCounters();
+        ScreenNumber Cell(string s,int x,int width) => new(x,6,width,18,s,95);
+        t.Update([Cell("1",22,5),Cell("99",60,20)]);
+        var changed = t.Update([Cell("2",20,10),Cell("100",61,29),Cell("1",110,5)]);
+        Assert.Equal(1, Assert.Single(changed,c => c.Number.X == 20).Delta);
+        Assert.Equal(1, Assert.Single(changed,c => c.Number.X == 61).Delta);
+        Assert.Empty(t.Update([Cell("18",110,16)]));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void UpperStrokeFringeDoesNotDropLeadingDigit(bool inverse)
