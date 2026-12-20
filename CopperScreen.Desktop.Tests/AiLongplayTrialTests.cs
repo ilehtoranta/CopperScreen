@@ -276,6 +276,17 @@ public sealed class AiLongplayTrialTests
     }
 
     [Fact]
+    public void MagnifiedDetailPreservesGuestCoordinatesAtEdges()
+    {
+        var raster = Enumerable.Range(0, 200 * 120).ToArray();
+        var detail = CopperScreenGameLongplay.Magnify(raster, new(200, 120, new(199, 119), []));
+        Assert.Equal(new LongplayPoint(72, 24), detail.Origin);
+        Assert.Equal(raster[24 * 200 + 72], detail.Pixels[3 * 512 + 3]);
+        Assert.Equal(raster[25 * 200 + 73], detail.Pixels[4 * 512 + 4]);
+        Assert.Equal(raster[^1], detail.Pixels[^1]);
+    }
+
+    [Fact]
     public void PointerMeasurementRequiresMatchingTranslationsAndTracksSmallMovingObjects()
     {
         const int width = 128, height = 96;

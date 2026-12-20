@@ -55,13 +55,14 @@ internal sealed partial class CopperScreenAiStartup
             !context.IsValid(game.Steps.Count))
             throw new InvalidDataException("Review the gameplay text before sending.");
         bool pending = game.ShareContext && context.Verify.Length > 0 && !game.VerificationConfirmed;
+        var pointer = game.UseMilestones ? game.MeasurePointer(token) : null;
         var content = new List<object>
         {
             TrialText(new
             {
                 objective = game.Goal, playerNote = game.Note, game.Fields, anchor = game.Steps.Count,
                 machine = game.IsCd32 ? "Amiga CD32" : "Amiga computer",
-                pointer = game.UseMilestones ? game.MeasurePointer(token) : null,
+                pointer,
                 recentAccepted = game.Steps.TakeLast(6).Select(s => s.Action),
                 trialObservations = game.TrialMemory.TakeLast(6),
                 abandonedBranch = game.AbandonedBranch,
@@ -78,6 +79,13 @@ internal sealed partial class CopperScreenAiStartup
             }),
             TrialImage(game.Preview())
         };
+        if (pointer is { Width: >= 128, Height: >= 96 } &&
+            game.TrialMemory.Any(n => n.Anchor == game.Steps.Count && n.Verdict != "confirmed"))
+        {
+            var detail = game.PointerDetail(pointer);
+            content.Add(TrialText(new { currentDetail = "4x crop near cursor. Each 4x4 block is one pointer unit.", topLeft = detail.Origin }));
+            content.Add(TrialImage(detail.Picture));
+        }
         if (game.UseMilestones)
         {
             foreach (var forecast in game.IdleForecast(token))

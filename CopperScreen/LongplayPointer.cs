@@ -81,6 +81,27 @@ internal sealed record LongplayPointer(int Width, int Height, LongplayPoint Curs
 
 internal sealed partial class CopperScreenGameLongplay
 {
+    // Keep the full scene for orientation. Sample the guest grid directly so a
+    // magnified detail has an exact mapping back to relative pointer units.
+    internal static (LongplayPoint Origin, int[] Pixels) Magnify(int[] raster, LongplayPointer pointer)
+    {
+        int left = Math.Clamp(pointer.Cursor.X - 64, 0, pointer.Width - 128);
+        int top = Math.Clamp(pointer.Cursor.Y - 48, 0, pointer.Height - 96);
+        var pixels = new int[512 * 384];
+        for (int y = 0; y < 384; y++)
+        for (int x = 0; x < 512; x++)
+            pixels[y * 512 + x] = raster[(top + y / 4) * pointer.Width + left + x / 4];
+        return (new(left, top), pixels);
+    }
+
+    internal (LongplayPoint Origin, byte[] Picture) PointerDetail(LongplayPointer pointer)
+    {
+        var detail = Magnify(Picture(_machine, pointer.Width, pointer.Height), pointer);
+        using var buffer = new MemoryStream();
+        CopperScreenPng.Encode(buffer, detail.Pixels, 512, 384);
+        return (detail.Origin, buffer.ToArray());
+    }
+
     internal List<(int Fields, byte[] Picture)> IdleForecast(CancellationToken token)
     {
         List<(int, byte[])> frames = [];
