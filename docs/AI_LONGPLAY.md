@@ -174,7 +174,7 @@ in CopperScreen. Each invocation with --live sends paid requests. Run it
 from the repository with a fresh A500 Kickstart 1.3 floppy checkpoint.
 
 ```powershell
-dotnet run -c Release --project tools/LongplayProbe -- --live <checkpoint> <objective> <private-output-folder> <ROM> <disk>
+dotnet run -c Release --project tools/LongplayProbe -- --live <checkpoint> <objective> <private-output-folder> <ROM> <disk> <total-USD>
 ```
 
 The runner replaces the opening journal with the supplied objective and
@@ -186,3 +186,11 @@ Milestone planning can send hypothetical idle views at 120 and 240 fields.
 After an ineffective final click the next plan can receive the picture just
 before the missed press in place of the discarded end picture. All these
 observations are from disposable guest copies.
+
+Use --next-batch in place of --live with a previous autonomous run.game-longplay
+from the same output folder and the identical objective to authorize a new
+paid batch. This replays the accepted journal and preserves trial observations.
+Each folder holds its own spending and a continuation records its parent.
+Keep all batches together. The runner sums estimated usage in this directory
+and requires room for a full batch under the supplied total before dispatch.
+These are estimates, not a provider billing cap. Desktop resume limits are unchanged.
