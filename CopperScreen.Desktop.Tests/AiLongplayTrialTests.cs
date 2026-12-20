@@ -7,6 +7,59 @@ namespace CopperScreen.Tests;
 
 public sealed class AiLongplayTrialTests
 {
+    private sealed class SequenceCheckpointFactAttribute : FactAttribute
+    {
+        public SequenceCheckpointFactAttribute()
+        {
+            if (new[] { "CHECKPOINT","ROM","DISK" }.Any(name =>
+                !File.Exists(Environment.GetEnvironmentVariable("COPPERSCREEN_SEQUENCE_"+name))))
+                Skip = "Requires a local checkpoint with selectable controls and its matching ROM and disk.";
+        }
+    }
+
+    [SequenceCheckpointFact]
+    public async Task VerifiedSequenceUsesLocalInputsAndAnIndependentCheckerCanRejectIt()
+    {
+        static string PathFor(string name) => Environment.GetEnvironmentVariable("COPPERSCREEN_SEQUENCE_"+name)!;
+        var saved = GameLongplayCheckpoint.Read(PathFor("CHECKPOINT"));
+        var options = CopperScreenStartupOptions.Parse(["--profile","lightweight-a500-kickstart13",
+            "--kickstart",PathFor("ROM"),PathFor("DISK")],AppContext.BaseDirectory);
+        Assert.Null(options.Error);
+        using var session = new CopperScreenLightweightSession(options);
+        using var game = session.CreateGameLongplay("",null,LongplayLimits.Default,saved with
+        {
+            Journal = saved.Journal with { Requests=0,EstimatedUsd=0,TrialMemory=null,Milestones=null }
+        });
+        game.RestoreJournal(saved.Journal.Steps,default);
+        game.UseMilestones = true;
+        var before = game.Preview();
+        var pointer = game.MeasurePointer(default);
+        var menu = VerifiedAction.Menu(game.DiscoverControls(pointer,default),pointer,
+            game.Steps.Count,game.Fields,true,game.TrialMemory);
+        Assert.NotEmpty(menu);
+        var choice = menu[0];
+        using var transport = new ScriptedTrials(() => new
+        {
+            status="probe",expected_change="The objective is reached.",
+            milestone_goal="Make visible progress",milestone_proof="The objective is reached.",
+            actions=new[] { new { kind="sequence",control=choice.Id } }
+        }, () => new { verdict="failed",evidence="Objective not reached.",milestone_reached=false });
+        using var client = new HttpClient(transport);
+        var outcome = await new CopperScreenAiStartup(client).RunVerifiedTrialAsync("sk-test-longplay-only",game,default);
+        Assert.Equal("retry",outcome.Status);
+        Assert.Equal(choice.Id,outcome.SelectedSequence);
+        Assert.Equal(2,transport.Bodies.Count);
+        Assert.Contains("verifiedActions",transport.Bodies[0]);
+        Assert.Contains(choice.Id,transport.Bodies[0]);
+        Assert.DoesNotContain("verifiedActions",transport.Bodies[1]);
+        Assert.Contains("matched control",transport.Bodies[1]);
+        Assert.Equal(choice.Inputs,Assert.Single(game.TrialMemory).Actions);
+        Assert.Equal(saved.Journal.Steps,game.Steps);
+        Assert.Equal(before,game.Preview());
+        Assert.DoesNotContain(VerifiedAction.Menu(game.DiscoverControls(pointer,default),pointer,
+            game.Steps.Count,game.Fields,true,game.TrialMemory),m => m.Id == choice.Id);
+    }
+
     [Fact]
     public void AlternativeOutcomesExcludeCurrentReplayAndDuplicateOrUnrelatedFailures()
     {

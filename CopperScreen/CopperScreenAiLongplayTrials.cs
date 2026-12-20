@@ -31,7 +31,7 @@ internal sealed partial class CopperScreenAiStartup
             return new("help", "The model repeated a rejected input sequence. The guest is unchanged.");
         if (!game.Budget.CanRequest)
             return new("help", "The remaining AI budget does not cover verification. The guest is unchanged.");
-        if ((game.EnableExperiments || game.UseMilestones) &&
+        if (plan.SelectedSequence == null && (game.EnableExperiments || game.UseMilestones) &&
             game.CalibrateClick(plan.Actions, token)?.Correction is { } adjusted)
         {
             var corrected = plan with { Actions = adjusted };
@@ -51,7 +51,8 @@ internal sealed partial class CopperScreenAiStartup
         else judgment = await JudgeTrialAsync(key, game, trial, token).ConfigureAwait(false);
         game.ResolveTrial(trial, judgment, token);
         return new(judgment.Verdict == "confirmed" ? "accepted" : "retry",
-            judgment.MilestoneReached ? "Milestone reached: " + judgment.Evidence : judgment.Evidence);
+            judgment.MilestoneReached ? "Milestone reached: " + judgment.Evidence : judgment.Evidence,
+            plan.SelectedSequence);
     }
 
     private async Task<LongplayTrialPlan> PlanTrialAsync(string key, CopperScreenGameLongplay game, CancellationToken token)
@@ -64,6 +65,8 @@ internal sealed partial class CopperScreenAiStartup
         var pointer = game.UseMilestones ? game.MeasurePointer(token) : null;
         var controls = !pending && (game.UseMilestones || game.EnableExperiments)
             ? game.DiscoverControls(pointer,token) : null;
+        int anchor = game.Steps.Count;
+        var menu = VerifiedAction.Menu(controls,pointer,anchor,game.Fields,game.UseMilestones,game.TrialMemory);
         var failed = game.TrialMemory.LastOrDefault(n => n.Anchor == game.Steps.Count && n.Verdict != "confirmed");
         var search = game.EnableExperiments && failed != null && TrialVariants.Target(failed.Actions) >= 0
             ? game.Explore(failed.Actions, 8, 90, token) : null;
@@ -73,7 +76,9 @@ internal sealed partial class CopperScreenAiStartup
             {
                 objective = game.Goal, playerNote = game.Note, game.Fields, anchor = game.Steps.Count,
                 hypotheses = game.Lessons,
-                controlResponses = controls?.Responses,
+                verifiedActions = menu,
+                controlResponses = controls?.Responses.Select(r => new
+                    { r.Input, r.Aim, r.RepeatedPixels, r.EffectCentre, r.DirectCounters }),
                 unconfirmedNumbers = game.VisibleNumbers.Where(n => n.Quality >= 80 &&
                     !game.CounterReadings.Any(c => c.Number == n)).Take(24)
                     .Select(n => new { n.Digits, n.X, n.Y, pointerCentre = pointer?.NumberCentre(n) }),
@@ -144,7 +149,9 @@ internal sealed partial class CopperScreenAiStartup
             "Counter candidates are fallible numeric OCR in full picture pixels. Verify against images. Delta compares consecutive accepted views. Difference compares an experiment to its control. Neither implies progress. " +
             "Unconfirmed numbers are single-frame readings. Their pointerCentre is an absolute landmark in the cursor grid, not a recommended target. " +
             "ControlResponses are discarded tests from this exact state. Aim is absolute in the pointer grid. EffectCentre is in full picture pixels. " +
-            "RepeatedPixels and DirectCounters changed against no-press controls at two press lengths. Sequence lists exact relative inputs. JointCounters changed only with both presses present, staying at baseline when either was omitted. " +
+            "RepeatedPixels and DirectCounters changed against no-press controls at two press lengths. " +
+            "Prefer a matching verifiedActions entry over guessing individual inputs. For a probe select it as the sole actions item with kind 'sequence' and control equal to its current Id. The harness executes the entire sequence including timing. " +
+            "Aim and Target are absolute pointer positions for the two presses. Fields includes releases. JointCounters changed only with both presses present. Choose based on the visible outcome you need, not the size of the change. Use ordinary inputs if no entry fits. " +
             "Infer functions from the image and evidence. A response alone proves neither the intended function nor progress. Unlisted controls may still work. " +
             "Hypotheses summarize prior tests under potentially different conditions. Seek counterexamples and prefer observable tests of disputed predictions. " +
             "If abandonedBranch is present, that path stalled and was rolled back. Learn from those observations and choose a different approach from the current image. " +
@@ -178,24 +185,6 @@ internal sealed partial class CopperScreenAiStartup
             : " Use up to four actions and 650 total fields. Leave milestone_goal and milestone_proof empty.";
         // Keep the advertised controls and ranges aligned with the local input validator.
         // The aggregate field limit (including releases) is still checked locally.
-        static object ActionSchema(string kind, string[] controls, int frames)
-        {
-            int delta = kind == "mouse" ? 100 : 0;
-            var axis = new { type = "integer", minimum = -delta, maximum = delta };
-            return new
-            {
-                type = "object",
-                properties = new
-                {
-                    kind = new { type = "string", @enum = new[] { kind } },
-                    control = new { type = "string", @enum = controls },
-                    frames = new { type = "integer", minimum = 1, maximum = frames },
-                    x = axis, y = axis
-                },
-                required = new[] { "kind", "control", "frames", "x", "y" },
-                additionalProperties = false
-            };
-        }
         var schema = new
         {
             type = "object",
@@ -209,16 +198,7 @@ internal sealed partial class CopperScreenAiStartup
                 {
                     type = "array",
                     maxItems = game.UseMilestones ? LongplayTrialPlan.MaxMilestoneActions : LongplayTrialPlan.MaxActions,
-                    items = new
-                    {
-                        anyOf = new[]
-                        {
-                            ActionSchema("wait", [""], 649),
-                            ActionSchema("mouse", ["move", "left", "right"], 120),
-                            ActionSchema("key", GameLongplayAction.Keys, 120),
-                            ActionSchema("joystick", GameLongplayAction.Directions, 240)
-                        }
-                    }
+                    items = TrialActionSchema(menu)
                 }
             },
             required = new[] { "status", "expected_change", "milestone_goal", "milestone_proof", "actions" },
@@ -228,11 +208,8 @@ internal sealed partial class CopperScreenAiStartup
             instructions + " Available keys: " + string.Join(", ", GameLongplayAction.Keys) +
             ". Available joystick controls: " + string.Join(", ", GameLongplayAction.Directions) + "." + strategy, content, schema, token).ConfigureAwait(false);
         var e = result.RootElement;
-        var declared = e.GetProperty("actions");
-        if (declared.GetArrayLength() > (game.UseMilestones ? LongplayTrialPlan.MaxMilestoneActions : LongplayTrialPlan.MaxActions)) throw Unusable();
-        var actions = declared.EnumerateArray().Select(a => new GameLongplayAction(
-            a.GetProperty("kind").GetString() ?? "", a.GetProperty("control").GetString() ?? "", a.GetProperty("frames").GetInt32(),
-            a.GetProperty("x").GetInt32(), a.GetProperty("y").GetInt32())).ToArray();
+        if (game.Steps.Count != anchor) throw Unusable();
+        var (actions,selection) = ResolveActions(e.GetProperty("actions"),menu,game.UseMilestones);
         string status = e.GetProperty("status").GetString() ?? "";
         LongplayMilestone? milestone = null;
         if (game.UseMilestones && status == "probe")
@@ -241,7 +218,8 @@ internal sealed partial class CopperScreenAiStartup
                 e.GetProperty("milestone_proof").GetString() ?? "");
             if (game.Milestones.Completed.Contains(milestone)) throw Unusable();
         }
-        var plan = new LongplayTrialPlan(status, e.GetProperty("expected_change").GetString() ?? "", actions, milestone);
+        var plan = new LongplayTrialPlan(status, e.GetProperty("expected_change").GetString() ?? "", actions, milestone)
+            { SelectedSequence = selection };
         if (!plan.IsValid()) throw Unusable();
         if (pending && plan.Status == "goal") return new("verify", "", []);
         if (!pending && plan.Status == "verify") return new("help", "", []);

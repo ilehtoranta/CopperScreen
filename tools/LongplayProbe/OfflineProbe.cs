@@ -18,14 +18,36 @@ internal static class OfflineProbe
                 Journal = saved.Journal with { EstimatedUsd = 0, Requests = 0 }
             });
             game.RestoreJournal(saved.Journal.Steps, default);
+            game.UseMilestones = true;
             var before = game.Preview();
             var pointer = game.MeasurePointer(default);
             var survey = game.DiscoverControls(pointer,default);
+            var menu = VerifiedAction.Menu(survey,pointer,game.Steps.Count,game.Fields,true,game.TrialMemory);
+            // Filter using the original history first. Only the disposable replay
+            // may start a fresh batch for a checkpoint at the failed-trial limit.
+            bool stalled = game.TrialLimitReached;
+            if (stalled) game.ClearStalledProbes();
+            var replays = new List<object>();
+            foreach (var choice in menu)
+            {
+                var selection = JsonSerializer.SerializeToElement(new[] { new { kind = "sequence", control = choice.Id } });
+                var (inputs,id) = CopperScreenAiStartup.ResolveActions(selection,menu,true);
+                var plan = new LongplayTrialPlan("probe","Observe a visible change.",inputs,
+                    game.Milestones.Active ?? new("Test a control.","The screen changes.")) { SelectedSequence = id };
+                using var trial = game.BeginTrial(plan,default);
+                using var sham = game.BeginTrial(CopperScreenAiStartup.WithoutFinalClick(plan)!,default,comparisonOnly:true);
+                if (id != choice.Id || !trial.Steps.Select(s => s.Action).SequenceEqual(choice.Inputs) ||
+                    trial.EndFields - trial.AnchorFields != choice.Fields ||
+                    !trial.VisibleChange || trial.After.SequenceEqual(sham.After))
+                    throw new InvalidDataException($"Sequence {id} did not reproduce its inputs and visible effect.");
+                replays.Add(new { id, inputs = trial.Steps.Length, choice.Fields, endPicture = trial.Steps[^1].Picture });
+            }
             if (!ReferenceEquals(survey,game.DiscoverControls(pointer,default)) ||
                 !before.SequenceEqual(game.Preview()) || !game.Steps.SequenceEqual(saved.Journal.Steps) ||
                 game.Budget.Requests != 0) throw new InvalidDataException("Control survey changed the run.");
             Console.WriteLine($"Steps {game.Steps.Count}, tested {survey.Tested}, repeated {survey.Responses.Length}, joint {survey.Responses.Count(r => r.Sequence != null)}, fields {survey.Fields}");
-            return JsonSerializer.Serialize(new { anchor = game.Steps.Count, pointer, survey });
+            Console.WriteLine($"Replayed {replays.Count} verified selections without committing.");
+            return JsonSerializer.Serialize(new { anchor = game.Steps.Count, stalled, pointer, survey, menu, replays });
         }
         var json = Replay();
         if (Replay() != json) throw new InvalidDataException("Control survey did not repeat.");

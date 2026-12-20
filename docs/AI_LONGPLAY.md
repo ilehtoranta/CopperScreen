@@ -285,8 +285,8 @@ also try a second click on a predicted moving object. A joint counter change
 must persist across two samples and agree against two controls, one omitting
 each press. Both controls must finish at the original counter reading.
 
-The planner receives observed responses, absolute pointer locations and
-reproducible relative inputs for joint effects. These measurements do not
+The planner receives observed responses and absolute pointer locations.
+These measurements do not
 assign names to controls or establish progress. A missing response can
 mean that the control was already selected, motion prediction missed, or
 the effect was outside the sampling window. Only the ordinary verified
@@ -299,7 +299,35 @@ dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --off
 ```
 
 The command checks matching survey results, cache reuse, unchanged preview
-and accepted steps, and zero recorded API calls.
+and accepted steps, and zero recorded API calls. It selects and replays
+every available sequence twice, checking exact inputs, duration, final
+picture and a different outcome without the last press. At the retry
+limit it filters the menu against the original history before clearing
+the stall on the disposable copy. The report records this as `stalled`.
+
+### Selectable verified actions
+
+The planner can choose one entry from `verifiedActions` by returning a
+single action with `kind` set to `sequence` and `control` set to the current
+entry's `Id`. Each entry describes the aim and target in the pointer grid,
+the total fields including releases, and verified joint counter effects.
+The menu omits duplicates, previous attempts at this position, and
+sequences that exceed the input or field limits. When the menu is empty
+the schema offers only ordinary inputs.
+
+The harness expands the ID locally. Mixing a selection with other actions
+or adding timing or coordinate overrides invalidates the response. A
+selected sequence bypasses aim calibration to preserve its tested timing.
+The independent visual checker still has to verify progress. Replays and
+checkpoints contain the expanded guest inputs. The live probe also writes
+the selected ID to the trial's `.sequence.txt` file for analysis.
+
+For the offline planner and checker integration test, set
+`COPPERSCREEN_SEQUENCE_CHECKPOINT`, `COPPERSCREEN_SEQUENCE_ROM` and
+`COPPERSCREEN_SEQUENCE_DISK` to a checkpoint with a selectable action
+and its matching media. Run the desktop test filtered by
+`VerifiedSequenceUsesLocalInputsAndAnIndependentCheckerCanRejectIt`.
+It uses a scripted in-process HTTP handler and a test key.
 
 ### Automatic pointer targeting and click calibration
 

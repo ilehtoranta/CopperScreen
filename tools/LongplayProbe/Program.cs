@@ -155,6 +155,8 @@ while (!stop.IsCancellationRequested)
                 System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(run.CounterReadings));
         }
         archive.Capture(folder, i, run);
+        if (outcome.SelectedSequence is { } id)
+            File.WriteAllText(Path.Combine(folder, $"{i:D3}.sequence.txt"),id);
         File.WriteAllBytes(Path.Combine(folder, $"{i:D3}-{outcome.Status}.png"), run.LastRejectedPicture ?? run.Preview());
         Console.WriteLine($"{run.Budget.Requests} calls, {run.Fields} fields, {outcome.Status} {outcome.Evidence}");
         bool replan = args[0] == "--continuous" && outcome.Status == "help" && outcome.Evidence == "" &&

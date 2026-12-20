@@ -5,6 +5,7 @@ namespace CopperScreen;
 internal sealed record LongplayTrialPlan(string Status, string Expected, GameLongplayAction[] Actions, LongplayMilestone? Milestone = null)
 {
     internal const int MaxActions = 4;
+    internal string? SelectedSequence { get; init; }
     internal const int MaxFields = 650;
     internal const int MaxMilestoneActions = 8;
     internal const int MaxMilestoneFields = 1400;
@@ -40,7 +41,7 @@ internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Action
 }
 
 internal sealed record LongplayTrialJudgment(string Verdict, string Evidence, bool MilestoneReached = false, bool NoClickEffect = false);
-internal sealed record LongplayTrialOutcome(string Status, string Evidence);
+internal sealed record LongplayTrialOutcome(string Status, string Evidence, string? SelectedSequence = null);
 
 internal sealed partial class CopperScreenGameLongplay
 {
