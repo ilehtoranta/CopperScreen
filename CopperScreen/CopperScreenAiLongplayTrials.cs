@@ -87,7 +87,7 @@ internal sealed partial class CopperScreenAiStartup
         }
         if (game.MissedAim is { } aim)
         {
-            content.Add(TrialText(new { historicalView = "Immediately BEFORE the last failed press. Compare cursor to target here. Repeat the setup, correcting the final relative delta or pre-click wait for the observed miss." }));
+            content.Add(TrialText(new { historicalView = "Immediately BEFORE the last rejected press. Compare cursor to target here. If it missed, correct the relative delta or pre-click wait. If it hit, use the checker observation to diagnose the result." }));
             content.Add(TrialImage(aim));
         }
         else if (game.LastRejectedPicture is { } rejected)

@@ -149,7 +149,9 @@ internal sealed partial class CopperScreenGameLongplay
         _trialMemory.Add(new(Steps.Count, trial.Plan.Actions, trial.Plan.Expected, judgment.Verdict, judgment.Evidence,
             trial.Plan.Milestone != null, judgment.NoClickEffect));
         Milestones = milestones;
-        _missedAim = judgment.NoClickEffect ? trial.Aim : null;
+        // A cursor animation or a small incidental change can defeat the
+        // byte comparison even when the checker sees no useful effect.
+        _missedAim = judgment.Verdict == "failed" ? trial.Aim : null;
         if (_trialMemory.Count > LongplayTrialNote.MaxNotes) _trialMemory.RemoveAt(0);
         if (judgment.Verdict == "confirmed")
         {
