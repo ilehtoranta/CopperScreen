@@ -1,0 +1,13 @@
+.mini-hero{grid-template-columns:1.15fr .85fr;gap:clamp(2rem,7vw,6rem)}
+.mini-hero h1 span{color:var(--accent)}
+.mini-board{min-width:0;padding:clamp(1.25rem,4vw,2.25rem);border:1px solid var(--line);border-radius:8px;background:radial-gradient(ellipse at 50% 35%,#2b211b 0%,#191e21 68%)}
+.mini-chip{position:relative;display:grid;justify-items:center;gap:.22rem;width:min(78%,16rem);margin:.7rem auto 1.7rem;padding:1.25rem .4rem;border:1px solid #aa7450;border-radius:6px;background:#131719;color:var(--accent);box-shadow:0 10px 24px #0007;font-family:ui-monospace,Consolas,monospace;text-align:center}
+.mini-chip::before,.mini-chip::after{content:"";position:absolute;top:14%;bottom:14%;width:13px;background:repeating-linear-gradient(to bottom,#c58a60 0 3px,transparent 3px 10px)}
+.mini-chip::before{right:100%}.mini-chip::after{left:100%}
+.mini-chip span,.mini-chip small{font-size:.72rem;letter-spacing:.13em}.mini-chip strong{font-size:clamp(1.9rem,5vw,3rem);line-height:1.14;letter-spacing:.14em}
+.mini-board dl{margin:0}.mini-board dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem .7rem;border-top:1px solid var(--line);padding:.55rem 0}.mini-board dt{color:var(--muted)}.mini-board dd{margin:0;font-weight:650}
+.mini-steps,.mini-editions{display:grid;gap:1rem;margin:1.5rem 0 0}.mini-steps{grid-template-columns:repeat(3,minmax(0,1fr));padding:0;list-style:none;counter-reset:boot}.mini-editions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mini-steps li,.mini-editions article{padding:1.15rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}.mini-steps li::before{counter-increment:boot;content:"0" counter(boot);display:block;color:var(--accent);margin-bottom:.55rem;font:600 .85rem ui-monospace,monospace}
+.mini-steps p,.mini-editions article h3+p{color:var(--muted);margin-top:.65rem}.mini-editions article a{display:inline-block;margin-top:.85rem}
+@media(max-width:760px){.mini-hero,.mini-steps,.mini-editions{grid-template-columns:1fr}.mini-hero{padding-block:3rem}.mini-page .nav{gap:.65rem 1rem}}
+@media(max-width:360px){.mini-hero h1{font-size:2.35rem}.mini-chip{width:80%}}
