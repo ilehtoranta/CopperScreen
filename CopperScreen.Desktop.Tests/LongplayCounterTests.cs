@@ -29,6 +29,28 @@ public sealed class LongplayCounterTests
 
     private static ScreenNumber N(string digits,int x=20) => new(x,10,12,10,digits,95);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UpperStrokeFringeDoesNotDropLeadingDigit(bool inverse)
+    {
+        string[] lines = [
+            ".#####...####.",
+            "#######.######",
+            "##...##.##..##",
+            "..#..##.##..##",
+            "....##..##..##",
+            "...###..##..##",
+            ".....##.##..##",
+            "##...##.##..##",
+            "#######.######",
+            ".#####...####."];
+        var pixels = string.Concat(lines).Select(c => (c == '#') != inverse ? 0xffffff : 0).ToArray();
+        var reading = Assert.Single(LongplayNumbers.Read(pixels,lines[0].Length,lines.Length));
+        Assert.Equal("30",reading.Digits);
+        Assert.True(reading.Quality >= 80);
+    }
+
     [Fact]
     public void CounterDoesNotBridgeMissesOrFollowADifferentRegion()
     {

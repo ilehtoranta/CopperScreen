@@ -96,7 +96,6 @@ internal static class LongplayNumbers
             if (longest*4 >= h && end < h*0.68) return (9,16);
             if (longest*4 >= h && start > h*0.34) return (6,16);
         }
-        // A rounded three has two right-hand lobes and an open left side.
         bool Band(int a, int b, int c, int d)
         {
             for (int y = a*h/10; y < b*h/10; y++)
@@ -108,9 +107,19 @@ internal static class LongplayNumbers
         if (w >= 4 && Band(0,2,1,5) && Band(2,4,7,10) && Band(4,7,3,7) &&
             Band(7,8,0,4) && !Band(7,8,6,10) && Band(8,10,7,10) && !Band(3,5,0,2))
             return (2,18);
+        // A rounded three has two right-hand lobes and an open left side.
+        // A bright fringe on the top stroke can fill a single sample row.
+        // Look for an opening across several rows before the middle stroke.
         if (w >= 4 && !Band(4,7,0,4) && Band(0,4,0,3) && Band(8,10,0,3) &&
-            Band(4,7,4,8) && Band(2,4,8,10) && Band(7,9,8,10) && !Band(3,4,4,6))
-            return (3,21);
+            Band(4,7,4,8) && Band(2,4,8,10) && Band(7,9,8,10))
+        {
+            for (int y = h*3/10; y < (h*4+9)/10; y++)
+            {
+                bool open = true;
+                for (int x = w*4/10; x < w*6/10; x++) open &= !ink(x,y);
+                if (open) return (3,21);
+            }
+        }
         int best = 127, next = 127, digit = -1;
         foreach (var t in Templates)
         {
@@ -214,7 +223,15 @@ internal static class LongplayNumbers
                 3*Math.Min(5,found.Count(b => b.Y == n.Y && b.Height == n.Height && b.X != n.X))))
         {
             if (result.Any(r => r.Right > n.X && n.Right > r.X && r.Y+r.Height > n.Y && n.Y+n.Height > r.Y)) continue;
-            result.Add(n);
+            // A second threshold can resolve a sharp edge digit while losing
+            // its neighbour. Use that independent match to support the full
+            // reading, without accepting the fragment as a separate field.
+            bool supported = n.Digits.Length > 1 && found.Any(b =>
+                b.Digits.Length == 1 && b.Quality >= 90 && Math.Abs(b.Y-n.Y) <= 1 &&
+                Math.Abs(b.Height-n.Height) <= 1 &&
+                ((Math.Abs(b.X-n.X) <= 1 && n.Digits[0] == b.Digits[0]) ||
+                 (Math.Abs(b.Right-n.Right) <= 1 && n.Digits[^1] == b.Digits[0])));
+            result.Add(supported ? n with { Quality = Math.Min(100,n.Quality+2) } : n);
         }
         // Different strokes can survive at different thresholds. Rejoin
         // neighbouring digits only after suppressing overlapping detections.
