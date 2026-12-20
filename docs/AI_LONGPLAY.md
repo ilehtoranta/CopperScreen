@@ -201,3 +201,11 @@ memory. It drops the abandoned suffix and milestone track and supplies
 only the prior machine-generated observations and failed decision as
 historical context. The parent stays intact. The original guest is used
 for replay and abandoned actions stay out of exports.
+
+Use `--continuous` with the same arguments as `--next-batch` to run consecutive
+paid batches immediately. The runner holds an exclusive experiment lock,
+saves each batch separately and counts earlier batches against the total.
+It stops on a goal claim, a player verification or help request that cannot
+be resolved by backtracking, cancellation, an error, or insufficient estimated
+funds for the next full batch. Press Ctrl+C to cancel. A goal claim still
+needs review against the final picture and checked replay.

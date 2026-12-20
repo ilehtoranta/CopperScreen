@@ -1,9 +1,9 @@
 using CopperScreen;
 
-if (args.Length != 7 || args[0] is not ("--live" or "--next-batch") ||
+if (args.Length != 7 || args[0] is not ("--live" or "--next-batch" or "--continuous") ||
     !decimal.TryParse(args[6], System.Globalization.CultureInfo.InvariantCulture, out var ceiling))
 {
-    Console.Error.WriteLine("Usage: --live|--next-batch <checkpoint> <objective> <output folder> <ROM> <disk> <total USD>");
+    Console.Error.WriteLine("Usage: --live|--next-batch|--continuous <checkpoint> <objective> <output folder> <ROM> <disk> <total USD>");
     return 2;
 }
 var saved = GameLongplayCheckpoint.Read(args[1]);
@@ -13,7 +13,7 @@ var past = Directory.GetDirectories(root).Select(d => Path.Combine(d, "run.game-
 decimal spent = past.Sum(p => GameLongplayCheckpoint.Read(p).Journal.EstimatedUsd);
 Console.WriteLine($"Previous batches USD {spent}");
 if (spent + saved.Journal.BudgetUsd > ceiling) throw new InvalidOperationException("Insufficient experiment budget for another batch.");
-bool next = args[0] == "--next-batch";
+bool next = args[0] != "--live";
 if (next && (!past.Contains(Path.GetFullPath(args[1])) || saved.Journal.Goal != args[2] ||
     saved.Journal.Note != "" || saved.Journal.Requests == 0 || saved.Journal.Context is { Attempts.Length: > 0 }))
     throw new InvalidDataException("Expected a prior autonomous batch with the same objective.");
@@ -23,57 +23,71 @@ var options = CopperScreenStartupOptions.Parse(["--profile", "lightweight-a500-k
     "--kickstart", args[4], args[5]], AppContext.BaseDirectory);
 if (options.Error != null) throw new InvalidDataException(options.Error);
 using var session = new CopperScreenLightweightSession(options);
-// A stalled branch can be a consequence of an earlier irreversible move.
-// Replay up to the last accepted decision and report its observed dead end.
-string? deadEnd = null;
-if (next && saved.Journal.TrialMemory is { } notes &&
-    notes.Count(n => n.Anchor == saved.Journal.Steps.Length) >= LongplayTrialNote.MaxAtAnchor)
-{
-    var last = notes.LastOrDefault(n => n.Verdict == "confirmed");
-    int anchor = last?.Anchor ?? saved.Journal.Steps.Length;
-    deadEnd = System.Text.Json.JsonSerializer.Serialize(new
-    {
-        abandonedDecision = last?.Actions,
-        observedAfterDecision = last?.Evidence,
-        failedObjective = saved.Journal.Milestones?.Active,
-        failures = notes.Where(n => n.Anchor == saved.Journal.Steps.Length).Select(n => n.Evidence)
-    });
-    saved = saved with { Journal = saved.Journal with
-    {
-        Steps = saved.Journal.Steps[..anchor],
-        TrialMemory = notes.Where(n => n.Anchor < anchor).ToArray(),
-        Milestones = null
-    }};
-}
-using var run = session.CreateGameLongplay("", null, LongplayLimits.Default, saved with
-{
-    Journal = next ? saved.Journal with { Requests = 0, EstimatedUsd = 0 } :
-        new(args[2], "", "", "", 0, 0, saved.Journal.OriginPicture, [],
-        saved.Journal.MaxRequests, saved.Journal.BudgetUsd, 0, 0)
-});
-if (next) run.RestoreJournal(saved.Journal.Steps, default);
-run.UseMilestones = true;
-run.AbandonedBranch = deadEnd;
-var key = new CopperScreenAiKeyVault("CopperScreen/OpenAI/ApiKey").Read()
-    ?? throw new InvalidOperationException("Set the key in CopperScreen first.");
-using var client = CopperScreenAiStartup.CreateClient();
-var planner = new CopperScreenAiStartup(client);
-var folder = Directory.CreateDirectory(Path.Combine(args[3], Guid.NewGuid().ToString("N"))).FullName;
-Console.WriteLine(folder);
-if (next) File.WriteAllText(Path.Combine(folder, "parent.txt"), Path.GetFullPath(args[1]));
-File.WriteAllBytes(Path.Combine(folder, "start.png"), run.Preview());
-string checkpoint = Path.Combine(folder, "run.game-longplay");
-run.Save(checkpoint, false);
-run.Budget.Changed = () => run.Save(checkpoint, true);
+string parent = Path.GetFullPath(args[1]);
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
-for (int i = 0; run.Budget.CanRequest; i++)
+while (!stop.IsCancellationRequested)
 {
-    var outcome = await planner.RunVerifiedTrialAsync(key, run, stop.Token);
-    run.Save(checkpoint, true);
-    File.WriteAllBytes(Path.Combine(folder, $"{i:D3}-{outcome.Status}.png"), run.LastRejectedPicture ?? run.Preview());
-    Console.WriteLine($"{run.Budget.Requests} calls, {run.Fields} fields, {outcome.Status} {outcome.Evidence}");
-    if (outcome.Status == "goal" && run.Steps.Count > 0) run.Export(folder, stop.Token);
-    if (outcome.Status is not ("accepted" or "retry")) break;
+    // A stalled branch can be a consequence of an earlier irreversible move.
+    // Replay up to the last accepted decision and report its observed dead end.
+    string? deadEnd = null;
+    if (next && saved.Journal.TrialMemory is { } notes &&
+        notes.Count(n => n.Anchor == saved.Journal.Steps.Length) >= LongplayTrialNote.MaxAtAnchor)
+    {
+        var last = notes.LastOrDefault(n => n.Verdict == "confirmed");
+        int anchor = last?.Anchor ?? saved.Journal.Steps.Length;
+        deadEnd = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            abandonedDecision = last?.Actions,
+            observedAfterDecision = last?.Evidence,
+            failedObjective = saved.Journal.Milestones?.Active,
+            failures = notes.Where(n => n.Anchor == saved.Journal.Steps.Length).Select(n => n.Evidence)
+        });
+        saved = saved with { Journal = saved.Journal with
+        {
+            Steps = saved.Journal.Steps[..anchor],
+            TrialMemory = notes.Where(n => n.Anchor < anchor).ToArray(),
+            Milestones = null
+        }};
+    }
+    using var run = session.CreateGameLongplay("", null, LongplayLimits.Default, saved with
+    {
+        Journal = next ? saved.Journal with { Requests = 0, EstimatedUsd = 0 } :
+            new(args[2], "", "", "", 0, 0, saved.Journal.OriginPicture, [],
+            saved.Journal.MaxRequests, saved.Journal.BudgetUsd, 0, 0)
+    });
+    if (next) run.RestoreJournal(saved.Journal.Steps, stop.Token);
+    run.UseMilestones = true;
+    run.AbandonedBranch = deadEnd;
+    var key = new CopperScreenAiKeyVault("CopperScreen/OpenAI/ApiKey").Read()
+        ?? throw new InvalidOperationException("Set the key in CopperScreen first.");
+    using var client = CopperScreenAiStartup.CreateClient();
+    var planner = new CopperScreenAiStartup(client);
+    var folder = Directory.CreateDirectory(Path.Combine(args[3], Guid.NewGuid().ToString("N"))).FullName;
+    Console.WriteLine(folder);
+    if (next) File.WriteAllText(Path.Combine(folder, "parent.txt"), parent);
+    File.WriteAllBytes(Path.Combine(folder, "start.png"), run.Preview());
+    string checkpoint = Path.Combine(folder, "run.game-longplay");
+    run.Save(checkpoint, false);
+    run.Budget.Changed = () => run.Save(checkpoint, true);
+    for (int i = 0; run.Budget.CanRequest; i++)
+    {
+        var outcome = await planner.RunVerifiedTrialAsync(key, run, stop.Token);
+        run.Save(checkpoint, true);
+        File.WriteAllBytes(Path.Combine(folder, $"{i:D3}-{outcome.Status}.png"), run.LastRejectedPicture ?? run.Preview());
+        Console.WriteLine($"{run.Budget.Requests} calls, {run.Fields} fields, {outcome.Status} {outcome.Evidence}");
+        if (outcome.Status == "goal" && run.Steps.Count > 0) run.Export(folder, stop.Token);
+        if (outcome.Status is not ("accepted" or "retry"))
+        {
+            if (outcome.Status != "help" || run.Budget.CanRequest && !run.TrialLimitReached) return 0;
+            break;
+        }
+    }
+    if (args[0] != "--continuous" || run.Budget.Requests == 0) break;
+    spent += run.Budget.EstimatedUsd;
+    Console.WriteLine($"Total estimated USD {spent}");
+    if (spent + run.Budget.Limits.BudgetUsd > ceiling) break;
+    parent = checkpoint;
+    saved = GameLongplayCheckpoint.Read(parent);
 }
 return 0;
