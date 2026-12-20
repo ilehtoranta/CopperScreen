@@ -23,7 +23,7 @@ internal sealed partial class CopperScreenAiStartup
             return new("help", "Four probes at this anchor did not establish progress. The guest is unchanged.");
         if (!game.Budget.CanRequest)
             return new("help", "The AI limit was reached. The guest is unchanged.");
-        var matched = await TryMatchedClickSearchAsync(key, game, token).ConfigureAwait(false);
+        var matched = game.EnableExperiments ? null : await TryMatchedClickSearchAsync(key, game, token).ConfigureAwait(false);
         if (matched != null) return matched;
         var plan = await PlanTrialAsync(key, game, token).ConfigureAwait(false);
         if (plan.Status != "probe") return new(plan.Status, "");
@@ -56,11 +56,15 @@ internal sealed partial class CopperScreenAiStartup
             throw new InvalidDataException("Review the gameplay text before sending.");
         bool pending = game.ShareContext && context.Verify.Length > 0 && !game.VerificationConfirmed;
         var pointer = game.UseMilestones ? game.MeasurePointer(token) : null;
+        var failed = game.TrialMemory.LastOrDefault(n => n.Anchor == game.Steps.Count && n.Verdict != "confirmed");
+        var search = game.EnableExperiments && failed != null && TrialVariants.Target(failed.Actions) >= 0
+            ? game.Explore(failed.Actions, 8, 90, token) : null;
         var content = new List<object>
         {
             TrialText(new
             {
                 objective = game.Goal, playerNote = game.Note, game.Fields, anchor = game.Steps.Count,
+                hypotheses = game.Lessons,
                 machine = game.IsCd32 ? "Amiga CD32" : "Amiga computer",
                 pointer,
                 recentAccepted = game.Steps.TakeLast(6).Select(s => s.Action),
@@ -81,6 +85,16 @@ internal sealed partial class CopperScreenAiStartup
             }),
             TrialImage(game.Preview())
         };
+        if (search?.Sheet is { } sheet)
+        {
+            content.Add(TrialText(new {
+                localExperiments = "Uncommitted alternatives from this anchor. Rows match options. Columns: immediate, later, later without final active input. Pixel change measures information, not success. Reuse a promising untried sequence or design a different one.",
+                search.Horizon,
+                options = search.Representatives.Select(r => new { r.Actions, r.Effect.Immediate, r.Effect.Delayed,
+                    r.Effect.Persistent, r.Effect.Moving, tried = game.TrialMemory.Any(n => n.Anchor == game.Steps.Count && n.Actions.SequenceEqual(r.Actions)) })
+            }));
+            content.Add(TrialImage(sheet));
+        }
         if (pointer is { Width: >= 128, Height: >= 96 } &&
             game.TrialMemory.Any(n => n.Anchor == game.Steps.Count && n.Verdict != "confirmed"))
         {
@@ -113,6 +127,7 @@ internal sealed partial class CopperScreenAiStartup
         }
         const string instructions =
             "Plan a small experiment in the paused, user-chosen Amiga game. Work toward the goal without assuming game-specific scripts. " +
+            "Hypotheses summarize prior tests under potentially different conditions. Seek counterexamples and prefer observable tests of disputed predictions. " +
             "If abandonedBranch is present, that path stalled and was rolled back. Learn from those observations and choose a different approach from the current image. " +
             "priorDecisions records your earlier experiments at this exact input history. Their immediate effects were confirmed but later progress was not guaranteed. Use them to refine timing or explore alternatives. " +
             "stalledAlternatives describes other timelines only. Compare their effects and later setbacks. If several strategies failed in the same way, question the common assumption and test a different causal mechanism. Only the current screen establishes present conditions. " +

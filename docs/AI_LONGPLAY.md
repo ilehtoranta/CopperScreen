@@ -196,12 +196,13 @@ Keep all batches together. The runner sums estimated usage in this directory
 and requires room for a full batch under the supplied total before dispatch.
 These are estimates, not a provider billing cap. Desktop resume limits are unchanged.
 
-When a continued batch ended with four ineffective probes, the runner
-automatically backs up to the last accepted decision available in trial
-memory. It drops the abandoned suffix and milestone track and supplies
-only the prior machine-generated observations and failed decision as
-historical context. The parent stays intact. The original guest is used
-for replay and abandoned actions stay out of exports.
+After four ineffective probes, the runner can backtrack within the current
+history or resume a different saved decision. It ranks confirmed prefixes
+by depth, distinct continuations and downstream stalls. A fork records
+its source in `parent.txt` and its input and picture prefix digest in
+`fork.txt`. The archive excludes previously selected forks when ranking
+alternatives. A replay checks every recorded picture before planning.
+No experiment joins the exported inputs without ordinary trial verification.
 
 Use `--continuous` with the same arguments as `--next-batch` to run consecutive
 paid batches immediately. The runner holds an exclusive experiment lock,
@@ -218,3 +219,48 @@ If repeated attempts stall after the same decision point, continuous mode
 tries an earlier decision in the retained history. Create an empty file named
 `pause.request` in the output folder to stop after the current trial is saved.
 Remove the file before starting another run.
+
+### Offline experiments
+
+Build the probe and pass a private A500 floppy checkpoint with trial history.
+Use a new report directory outside the experiment directory.
+
+```powershell
+dotnet build tools/LongplayProbe -c Release
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline <checkpoint> <report-directory> <ROM> <disk> 12 90
+```
+
+This mode returns before key lookup, HTTP client creation or budget dispatch.
+It restores the prefix preceding the latest recorded active input. It varies
+timing, duration and pointer aim, runs a matched control with that input
+removed, repeats the first pair and checks that the original guest, journal
+and request count stay unchanged. The last two arguments are the maximum
+number of pairs (1–256) and the additional observation horizon (2–600 fields).
+Search stops at 160,000 simulated fields or the existing per-run bounds.
+For a checkpoint in a probe experiment, offline mode also reads sibling
+checkpoints and replays the highest-ranked available decision prefix.
+
+* `report.json` contains each input sequence and measured pixel differences.
+  The three samples cover the input endpoint, midpoint of the continuation
+  and final field. Stable and moving regions use a 32 by 20 grid, numbered
+  from zero in row order. Small persistent patches are possible counter
+  regions. They can also be scenery or interface changes.
+* `outcomes.png` shows up to four distinct groups in representative order.
+  Columns show the immediate result, delayed result and delayed control.
+  Interest ranks differences for inspection. It cannot certify progress.
+* `strategy.json` lists the fork candidates, observed counter readings from
+  checker text, predictions, support, failures and inconclusive tests.
+  Confidence uses (confirmed + 1) / (confirmed + failed + 2). A contradiction
+  can reflect different starting conditions. Readings are heuristic English
+  text extractions, not independent numeric recognition. `fork.png` shows
+  the replayed prefix when one was available.
+
+During paid probe runs a failed active input can trigger eight local pairs
+with a 90-field horizon before the next planner request. The planner sees
+the contact sheet, alternatives and up to five hypotheses. The checker
+does not see planner history. These additions can increase input token usage.
+The runner saves trial observations alongside the checkpoint so bounded
+in-memory history can expire. Keep experiment folders private and separate
+by objective. Archive imports require matching serialized origin, opening
+picture and objective, with blank player guidance. Desktop playback and
+the emulator execution loop are unchanged.

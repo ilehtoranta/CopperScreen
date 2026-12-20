@@ -430,11 +430,13 @@ public sealed class AiLongplayTrialTests
         }
     }
 
-    [Fact]
-    public async Task AnimationWithoutClickEffectSkipsCheckerAndCannotEnterReplay()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnimationWithoutClickEffectSkipsCheckerAndCannotEnterReplay(bool explore)
     {
         using var game = new CopperScreenGameLongplay(GuestWithVisibleBoot(), "Reach the door", LongplayLimits.Default)
-        { UseMilestones = true };
+        { UseMilestones = true, EnableExperiments = explore };
         var before = game.Preview();
         Func<object> Click(int dx) => () => new
         {
@@ -449,12 +451,21 @@ public sealed class AiLongplayTrialTests
         using var transport = new ScriptedTrials(Click(1), Click(2));
         using var client = new HttpClient(transport);
         var planner = new CopperScreenAiStartup(client);
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < (explore ? 2 : 3); i++)
             Assert.Equal("retry", (await planner.RunVerifiedTrialAsync("sk-test-longplay-only", game, default)).Status);
         Assert.Equal(2, transport.Bodies.Count);
         Assert.Equal(2, game.Budget.Requests);
         Assert.All(game.TrialMemory.Take(2), n => Assert.True(n.NoClickEffect));
-        Assert.Contains("sweep", game.TrialMemory.Last().Evidence);
+        if (explore)
+        {
+            Assert.DoesNotContain("localExperiments", transport.Bodies[0]);
+            Assert.Contains("localExperiments", transport.Bodies[1]);
+            var search = Assert.IsType<TrialSearch>(game.TakeSearch());
+            Assert.Equal(8, search.Results.Length);
+            Assert.Single(search.Representatives);
+            Assert.Null(game.TakeSearch());
+        }
+        else Assert.Contains("sweep", game.TrialMemory.Last().Evidence);
         Assert.NotNull(game.MissedAim);
         Assert.Contains("Immediately BEFORE", transport.Bodies[1]);
         Assert.Null(game.MeasurePointer(default));
