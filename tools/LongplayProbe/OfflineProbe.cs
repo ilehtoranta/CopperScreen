@@ -5,7 +5,8 @@ internal static class OfflineProbe
 {
     internal static int Horizons(string[] args)
     {
-        if (args.Length != 5) throw new ArgumentException("--offline-horizons <checkpoint> <new directory> <ROM> <disk>");
+        if (args.Length is not (5 or 6)) throw new ArgumentException("--offline-horizons <checkpoint> <new directory> <ROM> <disk> [spatial observations JSON]");
+        using var observations=args.Length==6 ? JsonDocument.Parse(File.ReadAllBytes(args[5])) : null;
         var saved = GameLongplayCheckpoint.Read(args[1]);
         var options = CopperScreenStartupOptions.Parse(["--profile","lightweight-a500-kickstart13",
             "--kickstart",args[3],args[4]],AppContext.BaseDirectory);
@@ -26,7 +27,11 @@ internal static class OfflineProbe
             game.RestoreJournal(prefix,default);
             game.UseMilestones=true;
             var before=game.Preview();
-            var plan=new LongplayTrialPlan("probe",note.Expected,note.Actions,new("Verify progress.","Observe a visible change."));
+            var plan=new LongplayTrialPlan("probe",note.Expected,note.Actions,new("Verify progress.","Observe a visible change."))
+                { Spatial=note.Spatial };
+            JsonElement row=default;
+            if (observations!=null && observations.RootElement.TryGetProperty(index.ToString(),out row))
+                plan=plan with { Spatial=SpatialGoal.Read(row) };
             using var trial=game.BeginTrial(plan,default);
             using var sham=game.BeginTrial(plan with { Actions=TrialVariants.Control(plan.Actions) },default,true);
             var samples=game.Horizons(trial,sham,default);
@@ -44,7 +49,13 @@ internal static class OfflineProbe
                 using var actual=SkiaSharp.SKBitmap.Decode(s.Actual);
                 using var baseline=SkiaSharp.SKBitmap.Decode(s.Control);
                 int different=actual.Pixels.Zip(baseline.Pixels).Count(p => p.First!=p.Second);
+                LongplayTrialJudgment? assessment=null;
+                if (plan.Spatial is { } goal && row.ValueKind==JsonValueKind.Object &&
+                    row.TryGetProperty(s.ExtraFields.ToString(),out var endpoint))
+                    assessment=goal.Check(SpatialGoal.Read(endpoint),s.Changes,true,
+                        new("confirmed","Offline candidate.",true,ExtraFields:s.ExtraFields));
                 rows.Add(new { index,note.Anchor,note.Expected,s.ExtraFields,different,eligible=s.DistinctFrom(before),
+                    plan.Spatial,s.Changes,assessment,
                     replay.EndFields,s.Picture,s.ControlPicture });
                 Console.WriteLine($"{name} verified, {different} differing pixels");
             }

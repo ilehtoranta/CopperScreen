@@ -44,7 +44,7 @@ internal sealed partial class CopperScreenAiStartup
         {
             foreach (var variant in MatchedClickVariants(seed))
             {
-                var plan = variant with { Milestone = game.UseMilestones ? game.Milestones.Active : null };
+                var plan = variant with { Milestone = game.UseMilestones ? game.Milestones.Active : null, Spatial=seed.Spatial };
                 token.ThrowIfCancellationRequested();
                 int fields = plan.Actions.Sum(a => a.Frames + 1);
                 if (!plan.IsValid() || game.PreviouslyTried(plan) || game.Steps.Count + plan.Actions.Length > CopperScreenGameLongplay.MaxSteps ||

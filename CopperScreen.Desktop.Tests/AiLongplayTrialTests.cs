@@ -7,6 +7,7 @@ namespace CopperScreen.Tests;
 
 public sealed class AiLongplayTrialTests
 {
+    private static object NonSpatial => new { mode="other",from=new { x=0,y=0 },to=new { x=0,y=0 } };
     private sealed class SequenceCheckpointFactAttribute : FactAttribute
     {
         public SequenceCheckpointFactAttribute()
@@ -15,6 +16,48 @@ public sealed class AiLongplayTrialTests
                 !File.Exists(Environment.GetEnvironmentVariable("COPPERSCREEN_SEQUENCE_"+name))))
                 Skip = "Requires a local checkpoint with selectable controls and its matching ROM and disk.";
         }
+    }
+
+    [SequenceCheckpointFact]
+    public async Task LongplaySpatialVetoDiscardsDelayedConfirmationAndAllowsReplanning()
+    {
+        static string PathFor(string name) => Environment.GetEnvironmentVariable("COPPERSCREEN_SEQUENCE_"+name)!;
+        var saved=GameLongplayCheckpoint.Read(PathFor("CHECKPOINT"));
+        var options=CopperScreenStartupOptions.Parse(["--profile","lightweight-a500-kickstart13",
+            "--kickstart",PathFor("ROM"),PathFor("DISK")],AppContext.BaseDirectory);
+        using var session=new CopperScreenLightweightSession(options);
+        using var game=session.CreateGameLongplay("",null,LongplayLimits.Default,saved with
+        {
+            Journal=saved.Journal with { Requests=0,EstimatedUsd=0,TrialMemory=null,Milestones=null }
+        });
+        game.RestoreJournal(saved.Journal.Steps,default);
+        game.UseMilestones=true;
+        var before=game.Preview();
+        var pointer=game.MeasurePointer(default);
+        var choice=VerifiedAction.Menu(game.DiscoverControls(pointer,default),pointer,game.Steps.Count,
+            game.Fields,true,game.TrialMemory,game.KnownControls).First();
+        using var transport=new ScriptedTrials(() => new
+        {
+            status="probe",expected_change="Close the gap.",milestone_goal="Reach a landmark.",
+            milestone_proof="Gap closed.",spatial=new { mode="approach",from=new { x=100,y=100 },to=new { x=200,y=100 } },
+            actions=new[] { new { kind="sequence",control=choice.Id } }
+        },() => new
+        {
+            verdict="confirmed",evidence="Contradictory observation.",milestone_reached=true,additional_fields=180,
+            spatial=new { mode="approach",from=new { x=80,y=100 },to=new { x=100,y=100 } }
+        });
+        using var client=new HttpClient(transport);
+        var outcome=await new CopperScreenAiStartup(client).RunVerifiedTrialAsync("sk-test-longplay-only",game,default);
+        Assert.Equal("retry",outcome.Status);
+        Assert.Contains("Insufficient approach",outcome.Evidence);
+        Assert.Contains("Nearby",transport.Bodies[1]);
+        Assert.Equal(before,game.Preview());
+        Assert.Equal(saved.Journal.Steps,game.Steps);
+        Assert.Null(game.Milestones.Active);
+        Assert.Empty(game.Milestones.Completed);
+        var note=Assert.Single(game.TrialMemory);
+        Assert.Equal("uncertain",note.Verdict);
+        Assert.Equal(new SpatialGoal("approach",new(100,100),new(200,100)),note.Spatial);
     }
 
     [SequenceCheckpointFact]
@@ -42,7 +85,7 @@ public sealed class AiLongplayTrialTests
         using var transport = new ScriptedTrials(() => new
         {
             status="probe",expected_change="The objective is reached.",
-            milestone_goal="Make visible progress",milestone_proof="The objective is reached.",
+            milestone_goal="Make visible progress",milestone_proof="The objective is reached.",spatial=NonSpatial,
             actions=new[] { new { kind="sequence",control=choice.Id } }
         }, () => new { verdict="failed",evidence="Objective not reached.",milestone_reached=false,additional_fields=0 });
         using var client = new HttpClient(transport);
@@ -68,6 +111,7 @@ public sealed class AiLongplayTrialTests
             string path = Path.Combine(folder.FullName,"test.game-longplay");
             game.Save(path,false);
             var checkpoint = GameLongplayCheckpoint.Read(path);
+            Assert.Equal("other",Assert.Single(checkpoint.Journal.TrialMemory!).Spatial?.Mode);
             using var resumed = session.CreateGameLongplay("",null,LongplayLimits.Default,checkpoint);
             resumed.RestoreJournal(checkpoint.Journal.Steps,default);
             var learned = Assert.Single(resumed.KnownControls,prior.SameControl);
@@ -118,11 +162,11 @@ public sealed class AiLongplayTrialTests
         Func<object> select=() => new
         {
             status="probe",expected_change="A visible change.",
-            milestone_goal="Test progress",milestone_proof="Visible change.",
+            milestone_goal="Test progress",milestone_proof="Visible change.",spatial=NonSpatial,
             actions=new[] { new { kind="sequence",control=choice.Id } }
         };
         using var transport=new ScriptedTrials(select,() => new
-            { verdict="confirmed",evidence="Scripted test.",milestone_reached=true,additional_fields=180 });
+            { verdict="confirmed",evidence="Scripted test.",milestone_reached=true,additional_fields=180,spatial=NonSpatial });
         using var client=new HttpClient(transport);
         var outcome=await new CopperScreenAiStartup(client).RunVerifiedTrialAsync("sk-test-longplay-only",game,default);
         Assert.Equal("accepted",outcome.Status);
@@ -227,7 +271,7 @@ public sealed class AiLongplayTrialTests
         using var transport = new ScriptedTrials(() => new
         {
             status = "probe", expected_change = "Blocker redirects a walker.",
-            milestone_goal = "Contain the left stream", milestone_proof = "The following walker turns back.",
+            milestone_goal = "Contain the left stream", milestone_proof = "The following walker turns back.", spatial=NonSpatial,
             actions = new[]
             {
                 new { kind = "mouse", control = "move", frames = 3, x = -68, y = 87 },
@@ -236,7 +280,7 @@ public sealed class AiLongplayTrialTests
                 new { kind = "mouse", control = "left", frames = 5, x = 0, y = 0 },
                 new { kind = "wait", control = "", frames = 300, x = 0, y = 0 }
             }
-        }, () => new { verdict = "confirmed", evidence = "The next walker moved left.", milestone_reached = true, additional_fields = 0 });
+        }, () => new { verdict = "confirmed", evidence = "The next walker moved left.", milestone_reached = true, additional_fields = 0, spatial=NonSpatial });
         using var http = new HttpClient(transport);
         var outcome = await new CopperScreenAiStartup(http).RunVerifiedTrialAsync("sk-test-longplay-only", game, default);
         Assert.Equal("accepted", outcome.Status);
@@ -695,7 +739,7 @@ public sealed class AiLongplayTrialTests
         Func<object> Click(int dx) => () => new
         {
             status = "probe", expected_change = "Door opens",
-            milestone_goal = "Open the door", milestone_proof = "The door is open",
+            milestone_goal = "Open the door", milestone_proof = "The door is open", spatial=NonSpatial,
             actions = new[]
             {
                 new { kind = "mouse", control = "move", frames = 2, x = dx, y = 0 },
@@ -742,17 +786,17 @@ public sealed class AiLongplayTrialTests
             () => new
             {
                 status = "probe", expected_change = "Backdrop becomes green",
-                milestone_goal = "Reach the visible boot state", milestone_proof = "The backdrop is green.",
+                milestone_goal = "Reach the visible boot state", milestone_proof = "The backdrop is green.", spatial=NonSpatial,
                 actions = new[] { new { kind = "wait", control = "", frames = 2, x = 0, y = 0 } }
             },
             () => new { verdict = "failed", evidence = "Not enough evidence.", milestone_reached = false, additional_fields = 0 },
             () => new
             {
                 status = "probe", expected_change = "Backdrop becomes green",
-                milestone_goal = "Ignore pending milestone", milestone_proof = "Anything.",
+                milestone_goal = "Ignore pending milestone", milestone_proof = "Anything.", spatial=NonSpatial,
                 actions = new[] { new { kind = "wait", control = "", frames = 4, x = 0, y = 0 } }
             },
-            () => new { verdict = "confirmed", evidence = "The backdrop visibly turned green.", milestone_reached = true, additional_fields = 0 });
+            () => new { verdict = "confirmed", evidence = "The backdrop visibly turned green.", milestone_reached = true, additional_fields = 0, spatial=NonSpatial });
         using var client = new HttpClient(transport);
         var planner = new CopperScreenAiStartup(client);
         var a = await planner.RunVerifiedTrialAsync("sk-test-longplay-only", game, CancellationToken.None);

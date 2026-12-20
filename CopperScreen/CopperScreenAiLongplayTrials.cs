@@ -100,6 +100,14 @@ internal sealed partial class CopperScreenAiStartup
                 objective = game.Goal, playerNote = game.Note, game.Fields, anchor = game.Steps.Count,
                 hypotheses = game.Lessons,
                 verifiedActions = menu,
+                motionInScene = pointer?.Tracks.Select(t => new
+                {
+                    t.Direction,t.WaitFields,
+                    start = new LongplayPoint(t.Start.At12.X*CopperScreenGameLongplay.Width/pointer.Width,
+                        t.Start.At12.Y*CopperScreenGameLongplay.Height/pointer.Height),
+                    end = new LongplayPoint(t.After24.X*CopperScreenGameLongplay.Width/pointer.Width,
+                        t.After24.Y*CopperScreenGameLongplay.Height/pointer.Height)
+                }),
                 earlierControlEvidence = game.KnownControls.Where(m => !menu.Any(a => a.Observed == m)).TakeLast(8),
                 controlResponses = controls?.Responses.DistinctBy(r => (r.Input,r.Aim)).Select(r => new
                     { r.Input, r.Aim, r.RepeatedPixels, r.EffectCentre, r.DirectCounters }),
@@ -210,6 +218,10 @@ internal sealed partial class CopperScreenAiStartup
               "Your expected_change must be either the milestone proof or a specific world-state improvement toward it. When remainingPartialAdvances is zero, the next accepted probe must complete the milestone. You may instead try a different path inside the probe, not replace the milestone. " +
               "Compare idle forecasts to the current frame to find imminent losses, reversals or hazards. They are hypothetical futures, never aim at their coordinates or claim their progress. Prioritize preventing a forecast loss before scouting. Use your knowledge of the game's mechanics to choose a viable long-term route. For non-probe statuses leave both milestone fields empty."
             : " Use up to four actions and 650 total fields. Leave milestone_goal and milestone_proof empty.";
+        strategy += " Use spatial coordinates on the full 640 by 400 image including borders, origin top left, positive right and down. motionInScene uses this grid. " +
+            "For a milestone probe, locate the relevant entity or route frontier (from) and a visible objective or hazard (to). Compare their horizontal and vertical separation, blocking geometry and available headings before choosing an action. " +
+            "Use approach to close the gap or avoid to widen it. Distinguish the objective from a convenient nearby feature. Identify the landmarks in expected_change. " +
+            "For an indirect route use detour and specify the observable access gained or loss prevented. Use other for non-spatial goals, moving cameras without stable references, or unavailable landmarks. Never invent locations. Use zero coordinates for other and non-probes.";
         // Keep the advertised controls and ranges aligned with the local input validator.
         // The aggregate field limit (including releases) is still checked locally.
         var schema = new
@@ -221,6 +233,7 @@ internal sealed partial class CopperScreenAiStartup
                 expected_change = new { type = "string", maxLength = LongplayTrialPlan.MaxExpected },
                 milestone_goal = new { type = "string", maxLength = LongplayMilestone.MaxText },
                 milestone_proof = new { type = "string", maxLength = LongplayMilestone.MaxText },
+                spatial = SpatialGoal.Schema(false),
                 actions = new
                 {
                     type = "array",
@@ -228,7 +241,7 @@ internal sealed partial class CopperScreenAiStartup
                     items = TrialActionSchema(menu)
                 }
             },
-            required = new[] { "status", "expected_change", "milestone_goal", "milestone_proof", "actions" },
+            required = new[] { "status", "expected_change", "milestone_goal", "milestone_proof", "spatial", "actions" },
             additionalProperties = false
         };
         using var result = await SendTrialAsync(key, game.Budget, "amiga_trial_plan",
@@ -246,8 +259,8 @@ internal sealed partial class CopperScreenAiStartup
             if (game.Milestones.Completed.Contains(milestone)) throw Unusable();
         }
         var plan = new LongplayTrialPlan(status, e.GetProperty("expected_change").GetString() ?? "", actions, milestone)
-            { SelectedSequence = selection };
-        if (!plan.IsValid()) throw Unusable();
+            { SelectedSequence = selection, Spatial = milestone == null ? null : SpatialGoal.Read(e) ?? throw Unusable() };
+        if (!plan.IsValid() || plan.Spatial?.Valid()==false) throw Unusable();
         if (pending && plan.Status == "goal") return new("verify", "", []);
         if (!pending && plan.Status == "verify") return new("help", "", []);
         return plan;
@@ -264,6 +277,8 @@ internal sealed partial class CopperScreenAiStartup
             {
                 objective = game.Goal, observableCriterion = trial.Plan.Expected,
                 milestone = trial.Plan.Milestone,
+                proposedLandmarks = trial.Plan.Spatial,
+                immediateDifferences = pairs?[0].Changes,
                 mustCompleteMilestone = trial.Plan.Milestone != null &&
                     game.Milestones.PartialAdvances == LongplayMilestoneTrack.MaxPartialAdvances,
                 imageOrder = noClickPicture == null ? "Before, then after." :
@@ -282,6 +297,7 @@ internal sealed partial class CopperScreenAiStartup
             foreach (var pair in pairs.Skip(1))
             {
                 content.Add(TrialText(new { additional_fields=pair.ExtraFields,
+                    differences=pair.Changes,
                     imageOrder="Result after waiting, then matched control after the same wait." }));
                 content.Add(TrialImage(pair.Actual));
                 content.Add(TrialImage(pair.Control));
@@ -309,9 +325,10 @@ internal sealed partial class CopperScreenAiStartup
                 verdict = new { type = "string", @enum = new[] { "confirmed", "failed", "uncertain" } },
                 additional_fields = new { type="integer", @enum=offsets.Prepend(0).Distinct().ToArray() },
                 evidence = new { type = "string", maxLength = LongplayTrialNote.MaxEvidence },
+                spatial = SpatialGoal.Schema(true),
                 milestone_reached = new { type = "boolean" }
             },
-            required = new[] { "verdict", "evidence", "milestone_reached", "additional_fields" },
+            required = new[] { "verdict", "evidence", "milestone_reached", "additional_fields", "spatial" },
             additionalProperties = false
         };
         string strategy = trial.Plan.Milestone == null
@@ -322,6 +339,11 @@ internal sealed partial class CopperScreenAiStartup
         strategy += " Evaluate every labelled pair. Choose the earliest endpoint that clearly establishes lasting progress versus its own control. " +
             "Use additional_fields=0 for immediate results and all rejections. Positive values commit that exact wait. " +
             "Only credit evidence visible by the chosen endpoint. Use later pairs to detect transient effects. Explain which time supports your verdict.";
+        strategy += " Independently verify the proposed landmarks and their relevance to the final objective. Use full image 640 by 400 coordinates including borders, origin top left. " +
+            "For confirmed approach or avoid, report spatial.from as the observed entity or frontier at the chosen RESULT and spatial.to as its corresponding position in the SAME-TIME CONTROL (use Start without a control or when a new route was absent). Do not copy the planner's target. " +
+            "Require a stable reference frame and clear distance gain toward the target for approach or away for avoid versus BOTH start and control. Nearby lists changed tile centres near Start, Gain is signed distance improvement in pixels. Tiles may be incidental. " +
+            "For detour require visible access gained or danger prevented and explain how in evidence. Use other for non-spatial change or camera movement requiring independent visible proof. Use unclear for ambiguous landmarks or unsupported relevance. For these modes use zero coordinates. " +
+            "Reject movement away from an intended destination even if a local effect matches the criterion, unless a detour was proposed and its benefit is visible. Without proposedLandmarks return other.";
         using var result = await SendTrialAsync(key, game.Budget, "amiga_trial_judgment", instructions + strategy, content, schema, token).ConfigureAwait(false);
         var e = result.RootElement;
         var verdict = e.GetProperty("verdict").GetString() ?? "";
@@ -334,7 +356,9 @@ internal sealed partial class CopperScreenAiStartup
             return new("uncertain", "The current milestone was not visibly completed.");
         int extra = e.GetProperty("additional_fields").GetInt32();
         if (verdict=="confirmed" ? !offsets.Contains(extra) : extra!=0) throw Unusable();
-        return new(verdict, evidence, reached, ExtraFields:extra);
+        var judgment = new LongplayTrialJudgment(verdict, evidence, reached, ExtraFields:extra);
+        return trial.Plan.Spatial?.Check(SpatialGoal.Read(e),pairs?.Single(p => p.ExtraFields==extra).Changes,
+            pairs != null,judgment) ?? judgment;
     }
 
     internal CopperScreenAiModel TrialModel { get; init; } =

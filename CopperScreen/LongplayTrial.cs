@@ -6,6 +6,7 @@ internal sealed record LongplayTrialPlan(string Status, string Expected, GameLon
 {
     internal const int MaxActions = 4;
     internal string? SelectedSequence { get; init; }
+    internal SpatialGoal? Spatial { get; init; }
     internal GameLongplayAction[]? BeforeContinuation { get; init; }
     internal const int MaxFields = 650;
     internal const int MaxMilestoneActions = 8;
@@ -24,7 +25,7 @@ internal sealed record LongplayTrialPlan(string Status, string Expected, GameLon
 }
 
 internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Actions, string Expected, string Verdict, string Evidence,
-    bool Strategic = false, bool NoClickEffect = false)
+    bool Strategic = false, bool NoClickEffect = false, SpatialGoal? Spatial = null)
 {
     internal const int MaxNotes = 12;
     internal const int MaxEvidence = 240;
@@ -34,6 +35,7 @@ internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Action
         notes == null || notes.Length <= MaxNotes &&
         notes.All(n => n != null && n.Anchor >= 0 && n.Anchor <= steps &&
             LongplayTrialPlan.ValidActions(n.Actions, n.Strategic) &&
+            (n.Spatial == null || n.Strategic && n.Spatial.Valid()) &&
             n.Expected != null && CopperScreenGameLongplay.ValidText(n.Expected, LongplayTrialPlan.MaxExpected) &&
             n.Verdict is "confirmed" or "failed" or "uncertain" &&
             (!n.NoClickEffect || n.Verdict == "failed") &&
@@ -42,7 +44,7 @@ internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Action
 }
 
 internal sealed record LongplayTrialJudgment(string Verdict, string Evidence, bool MilestoneReached = false, bool NoClickEffect = false,
-    int ExtraFields = 0);
+    int ExtraFields = 0, bool SpatialVeto = false);
 internal sealed record LongplayTrialOutcome(string Status, string Evidence, string? SelectedSequence = null);
 
 internal sealed partial class CopperScreenGameLongplay
@@ -228,7 +230,7 @@ internal sealed partial class CopperScreenGameLongplay
         var milestones = TrackMilestone(trial.Plan.Milestone, judgment);
         RecordControlResult(trial,judgment);
         _trialMemory.Add(new(Steps.Count, trial.Plan.Actions, trial.Plan.Expected, judgment.Verdict, judgment.Evidence,
-            trial.Plan.Milestone != null, judgment.NoClickEffect));
+            trial.Plan.Milestone != null, judgment.NoClickEffect,trial.Plan.Spatial));
         Milestones = milestones;
         // A cursor animation or a small incidental change can defeat the
         // byte comparison even when the checker sees no useful effect.

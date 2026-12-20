@@ -294,6 +294,49 @@ by objective. Archive imports require matching serialized origin, opening
 picture and objective, with blank player guidance. Desktop playback and
 the emulator execution loop are unchanged.
 
+### Objective-relative progress
+
+For verified milestone probes, the planner declares a spatial relationship
+before simulation. All positions use the full 640 by 400 image including
+borders, with (0,0) at top left. The planner uses `from` for the entity
+or route frontier and `to` for the objective or hazard. The pointer grid
+remains separate. Motion tracks are also projected into the scene grid.
+
+For `approach` and `avoid` the checker verifies landmark relevance and a
+stable frame of reference. In its reply `from` is the observed result
+position and `to` is the corresponding same-time control position.
+The harness measures Euclidean distance to the declared landmark. A
+positive judgment requires at least four pixels of improvement relative
+to the start and, when matched, to the control. Avoidance reverses the
+sign. For waits without a matched control only the start is available.
+
+At each matched endpoint the harness groups pixels differing from both
+the initial and control frames into 8 by 8 tiles. At least three changed
+pixels in a tile are required. The checker sees the 12 closest changed
+centres to the starting point and their signed distance gains. The local
+check requires a changed centre within 14 pixels of the claimed result,
+using all qualifying tiles. These tolerances allow for imprecise visual
+locations. A changed tile can contain animation or interface elements.
+The checker still has to establish identity, benefit and lasting change.
+
+An indirect route uses `detour` and requires visual evidence of newly
+available access or a prevented loss. Non-spatial goals and scenes
+without stable landmarks use `other`. Both depend on visual judgment.
+The checker cannot convert a direct claim into a detour to pass the gate.
+A spatial veto discards the proposed wait and milestone completion. A
+vetoed first proposal leaves room for a different milestone. Existing
+active milestones remain in force. Trial notes retain spatial intent
+for retries, including automatic click variants at the same anchor.
+
+The offline horizons command accepts an optional final JSON file of
+observations for replaying older checkpoints. Key the outer object by
+zero-based experiment index and each inner object by `spatial` (planner)
+and additional field count (checker response containing `spatial`).
+Each spatial object contains `mode`, `from` and `to`, with integer
+`x` and `y` coordinates in each point. The report tests whether a
+scripted positive judgment survives the spatial gate. It cannot verify
+that a model would identify the landmarks correctly.
+
 ### Automatic control discovery
 
 Before planning a verified milestone or autonomous experiment, the harness
