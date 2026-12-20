@@ -95,7 +95,8 @@ toolbar selection, incidental counters and ordinary animation are not
 progress on their own. A distinct nonterminal state may count as partial
 progress, but only three such advances can be kept for a given milestone.
 After that, completion evidence is required before keeping more inputs.
-The active milestone stays fixed until its proof is seen. Milestones and
+The active milestone stays fixed except for the autonomous strategy
+reset described below. Milestones and
 trial notes stay in the private checkpoint, not the exported replay.
 
 For milestone planning the app compares disposable guest copies after
@@ -302,6 +303,33 @@ bounded beam search. It targets .NET 8 and runs independently of CopperScreen.
 The host supplies simulation, inputs, OCR, checkpoint ownership and model calls.
 The desktop milestone planner uses the library's route analysis.
 
+### Strategic exploration and candidate objectives
+
+Autonomous milestone planning uses CopperPlay to suggest up to five
+locations near the first available route origin. It checks continuous
+support limits, compact enclosed features and local maxima of free-space
+path distance. Suggestions are spread across different directions.
+The host excludes the measured pointer neighbourhood. All suggestions
+are hypotheses. An isolated feature can be decoration and a reachable
+grid cell can require unavailable movement mechanics.
+
+At the same accepted input prefix, two failed or uncertain attempts with
+the same spatial method and targets within 24 pixels on each axis flag a
+repeated strategy. The most recent such region is excluded from discovery.
+When no partial progress was accepted, an autonomous failure repeating that
+strategy releases the uncompleted milestone. The next planner schema and
+local validator exclude that method inside that region. An indirect route
+can still target the same landmark if it has separate evidence. Non-spatial
+goals do not trigger this rule. This is a temporary exploration policy,
+not evidence that the underlying objective was wrong. The final goal,
+accepted inputs, completion history, trial limit and budget stay intact.
+
+The offline routes report includes an exploration entry for each prefix
+of current-position trial history. The wouldBlockNext field compares the
+next recorded proposal with the repeated strategy using only the preceding
+notes. It tests the rule on historical data, without generating alternative
+model decisions.
+
 ### Autonomous beam search
 
 Choose **Play with AI** with both verified trials and gameplay milestones
@@ -456,7 +484,7 @@ without stable landmarks use `other`. Both depend on visual judgment.
 The checker cannot convert a direct claim into a detour to pass the gate.
 A spatial veto discards the proposed wait and milestone completion. A
 vetoed first proposal leaves room for a different milestone. Existing
-active milestones remain in force. Trial notes retain spatial intent
+milestones remain subject to the autonomous strategy reset. Trial notes retain spatial intent
 for retries, including automatic click variants at the same anchor.
 
 The offline horizons command accepts an optional final JSON file of

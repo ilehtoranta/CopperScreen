@@ -233,6 +233,10 @@ internal sealed partial class CopperScreenGameLongplay
         RecordControlResult(trial,judgment);
         _trialMemory.Add(new(Steps.Count, trial.Plan.Actions, trial.Plan.Expected, judgment.Verdict, judgment.Evidence,
             trial.Plan.Milestone != null, judgment.NoClickEffect,trial.Plan.Spatial));
+        if (UseBeamSearch && UseMilestones && judgment.Verdict!="confirmed" && milestones.PartialAdvances==0 &&
+            StrategyReview.Matches(CopperPlay.Exploration.Stalled(
+                StrategyReview.Attempts(Steps.Count,_trialMemory),StrategyReview.Radius),trial.Plan.Spatial))
+            milestones=milestones with { Active=null };
         Milestones = milestones;
         // A cursor animation or a small incidental change can defeat the
         // byte comparison even when the checker sees no useful effect.

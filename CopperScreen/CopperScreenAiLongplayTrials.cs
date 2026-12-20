@@ -91,6 +91,9 @@ internal sealed partial class CopperScreenAiStartup
         var controls = !pending && (game.UseMilestones || game.EnableExperiments)
             ? game.DiscoverControls(pointer,token) : null;
         int anchor = game.Steps.Count;
+        bool exploreGoals=game.UseBeamSearch && game.UseMilestones && !pending;
+        var attempts=exploreGoals ? StrategyReview.Attempts(anchor,game.TrialMemory) : [];
+        var stalled=game.Milestones.PartialAdvances==0 ? CopperPlay.Exploration.Stalled(attempts,StrategyReview.Radius) : null;
         var menu = VerifiedAction.Menu(controls,pointer,anchor,game.Fields,game.UseMilestones,game.TrialMemory,game.KnownControls);
         var beam=game.UseBeamSearch && game.UseMilestones && controls!=null
             ? game.SearchBranches(pointer,controls,token) : null;
@@ -104,6 +107,7 @@ internal sealed partial class CopperScreenAiStartup
             {
                 objective = game.Goal, playerNote = game.Note, game.Fields, anchor = game.Steps.Count,
                 hypotheses = game.Lessons,
+                stalledStrategy=stalled,
                 verifiedActions = menu,
                 motionInScene = pointer?.Tracks.Select(t => new
                 {
@@ -175,7 +179,8 @@ internal sealed partial class CopperScreenAiStartup
         {
             var forecasts=game.IdleForecast(token,out routes);
             if (routes?.Options(anchor,game.TrialMemory,pointer,sceneMotion) is { Length: > 0 } options)
-                content.Add(TrialText(new { routeOptions=options }));
+                content.Add(TrialText(new { routeOptions=options,
+                    objectiveCandidates=exploreGoals ? routes.Discover(options,attempts,pointer) : null }));
             foreach (var forecast in forecasts)
             {
                 content.Add(TrialText(new { idleForecastFieldsAhead = forecast.Fields }));
@@ -246,6 +251,8 @@ internal sealed partial class CopperScreenAiStartup
         if (game.UseMilestones)
             strategy += " routeOptions estimate geometry from stable pixels. SampleAtFields>0 denotes a forecast origin, never a current aim. ClearPixels measures straight clearance. Surface traces support with small steps to the first At in each direction. Every transition to NextSurface requires separate evidence. Staging is the nearest point on the initial span to a proposed target. Open waypoints assume free two-dimensional movement and may require crossing unsupported space. Painted regions can be passable. " +
                 "Check these assumptions against motion and images. Choose a reachable intermediate landmark and a way to test the first obstruction. If the destination is unverified, consider exploring a new region or testing the landmark's function. A prior target may be wrong.";
+        if (exploreGoals)
+            strategy += " objectiveCandidates are unverified places to investigate, including possible decorations or interface elements. Approach and GridSteps describe open image cells only. Compare competing explanations of the final objective. Seek observable evidence that distinguishes them. If stalledStrategy is present, change the route or mechanism and propose a different proof. Do not relabel the same attempt. Keep the final objective fixed.";
         if (branches.Length>0)
             strategy += " beamOptions are speculative multi-step trials from this exact position. Choose one as a sole sequence by its Id only when its combined result supports the objective. Aim is absolute in the pointer grid. WaitFields precedes a decision. Changes and counters compare against omitting the last press. They can indicate costs or losses. Check the whole path for setbacks and state a visible criterion for the combined outcome.";
         // Keep the advertised controls and ranges aligned with the local input validator.
@@ -259,7 +266,7 @@ internal sealed partial class CopperScreenAiStartup
                 expected_change = new { type = "string", maxLength = LongplayTrialPlan.MaxExpected },
                 milestone_goal = new { type = "string", maxLength = LongplayMilestone.MaxText },
                 milestone_proof = new { type = "string", maxLength = LongplayMilestone.MaxText },
-                spatial = SpatialGoal.Schema(false),
+                spatial = SpatialGoal.Schema(false,stalled),
                 actions = new
                 {
                     type = "array",
@@ -287,7 +294,7 @@ internal sealed partial class CopperScreenAiStartup
         var plan = new LongplayTrialPlan(status, e.GetProperty("expected_change").GetString() ?? "", actions, milestone)
             { SelectedSequence = selection, BeamProof=branches.FirstOrDefault(b => b.Id==selection)?.Proof,
               Spatial = milestone == null ? null : SpatialGoal.Read(e) ?? throw Unusable() };
-        if (!plan.IsValid() || plan.Spatial?.Valid()==false) throw Unusable();
+        if (!plan.IsValid() || plan.Spatial?.Valid()==false || StrategyReview.Matches(stalled,plan.Spatial)) throw Unusable();
         if (pending && plan.Status == "goal") return new("verify", "", []);
         if (!pending && plan.Status == "verify") return new("help", "", []);
         return plan with { Route=routes?.Plan(plan.Spatial) };

@@ -8,6 +8,15 @@ internal sealed record SceneRoute(PixelPoint Origin, PixelPoint? Target, Clearan
 
 internal sealed class RouteMap(CopperPlay.RouteMap map)
 {
+    internal ObjectiveCandidate[] Discover(SceneRoute[] routes,StrategyAttempt[] attempts,LongplayPointer? pointer)
+    {
+        if (routes.Length==0) return [];
+        var cursor=pointer==null ? null : new PixelPoint(pointer.Cursor.X*map.Width/pointer.Width,
+            pointer.Cursor.Y*map.Height/pointer.Height);
+        return map.Discover(routes[0].Origin,attempts,StrategyReview.Radius,
+            p => cursor!=null && Exploration.Nearby(p,cursor,StrategyReview.Radius));
+    }
+
     internal static RouteMap? Observe(int[] now,int[] middle,int[] later) =>
         CopperPlay.RouteMap.Observe(CopperScreenGameLongplay.Width,CopperScreenGameLongplay.Height,
             now,middle,later) is { } result ? new(result) : null;
@@ -44,4 +53,20 @@ internal sealed class RouteMap(CopperPlay.RouteMap map)
         }
         return options.ToArray();
     }
+}
+
+internal static class StrategyReview
+{
+    internal const int Radius=24;
+
+    internal static StrategyAttempt[] Attempts(int anchor,IEnumerable<LongplayTrialNote> history) =>
+        history.Where(n => n.Anchor==anchor && n.Verdict!="confirmed" &&
+            n.Spatial is { Mode:"approach" or "avoid" or "detour" } s && s.Start!=s.Target)
+            .Select(n => Attempt(n.Spatial!)).ToArray();
+
+    internal static StrategyAttempt Attempt(SpatialGoal goal) => new(goal.Mode,new(goal.Target.X,goal.Target.Y));
+
+    internal static bool Matches(StrategyAttempt? stalled,SpatialGoal? goal) =>
+        stalled!=null && goal!=null && goal.Mode==stalled.Method &&
+        Exploration.Nearby(stalled.Target,Attempt(goal).Target,Radius);
 }

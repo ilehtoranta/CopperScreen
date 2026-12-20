@@ -127,13 +127,26 @@ internal static class OfflineProbe
             var pointer=game.MeasurePointer(default,out var scene);
             var forecasts=game.IdleForecast(default,out var map);
             var routes=map?.Options(anchor,game.TrialMemory,pointer,scene);
+            var history=game.TrialMemory.Where(n => n.Anchor==anchor).ToArray();
+            var exploration=Enumerable.Range(0,history.Length+1).Select(count =>
+            {
+                var prefix=history.Take(count).ToArray();
+                var attempts=StrategyReview.Attempts(anchor,prefix);
+                var stalled=CopperPlay.Exploration.Stalled(attempts,StrategyReview.Radius);
+                var origins=map?.Options(anchor,prefix,pointer,scene) ?? [];
+                var objectives=map?.Discover(origins,attempts,pointer) ?? [];
+                if (stalled!=null && objectives.Any(o => CopperPlay.Exploration.Nearby(
+                    o.Position,stalled.Target,StrategyReview.Radius))) throw new InvalidDataException("Stalled target resurfaced.");
+                return new { count,stalled,objectives,
+                    wouldBlockNext=count<history.Length && StrategyReview.Matches(stalled,history[count].Spatial) };
+            }).ToArray();
             var proposals=game.TrialMemory.Where(n => n.Anchor==anchor && n.Spatial!=null)
                 .Select(n => new { n.Spatial,route=map?.Plan(n.Spatial) }).ToArray();
             if (!game.Preview().SequenceEqual(before) || game.Fields!=fields ||
                 !game.Steps.SequenceEqual(saved.Journal.Steps) || game.Budget.Requests!=0)
                 throw new InvalidDataException("Route analysis changed the run.");
             return (JsonSerializer.Serialize(new { anchor,fields,forecasts=forecasts.Count,
-                tracks=pointer?.Tracks ?? scene?.Tracks,mapAvailable=map!=null,routes,proposals }),before);
+                tracks=pointer?.Tracks ?? scene?.Tracks,mapAvailable=map!=null,routes,proposals,exploration }),before);
         }
         var first=Replay();
         var second=Replay();

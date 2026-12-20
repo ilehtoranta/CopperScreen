@@ -11,22 +11,38 @@ internal sealed record SpatialGoal(string Mode, LongplayPoint Start, LongplayPoi
     private static bool InBounds(LongplayPoint? point) =>
         point is { X: >= 0 and < CopperScreenGameLongplay.Width, Y: >= 0 and < CopperScreenGameLongplay.Height };
 
-    private static object PointSchema()
+    private static object PointSchema(int left=0,int top=0,int right=CopperScreenGameLongplay.Width-1,
+        int bottom=CopperScreenGameLongplay.Height-1)
     {
-        static object Axis(int size) => new { type="integer",minimum=0,maximum=size-1 };
-        return new { type="object",properties=new { x=Axis(CopperScreenGameLongplay.Width),
-            y=Axis(CopperScreenGameLongplay.Height) },required=new[] { "x","y" },additionalProperties=false };
+        static object Axis(int minimum,int maximum) => new { type="integer",minimum,maximum };
+        return new { type="object",properties=new { x=Axis(left,right),
+            y=Axis(top,bottom) },required=new[] { "x","y" },additionalProperties=false };
     }
 
-    internal static object Schema(bool checking) => new
+    internal static object Schema(bool checking,CopperPlay.StrategyAttempt? stalled=null)
+    {
+        string[] modes=["approach","avoid","detour","other"];
+        if (checking) return Shape([..modes,"unclear"],PointSchema());
+        if (stalled==null) return Shape(modes,PointSchema());
+        // Keep alternative methods and all targets outside the stalled region.
+        const int radius=StrategyReview.Radius;
+        var (x,y)=stalled.Target;
+        var choices=new List<object> { Shape(modes.Where(m => m!=stalled.Method).ToArray(),PointSchema()) };
+        void Add(object point) => choices.Add(Shape([stalled.Method],point));
+        if (x>radius) Add(PointSchema(right:x-radius-1));
+        if (y>radius) Add(PointSchema(bottom:y-radius-1));
+        if (x+radius+1<CopperScreenGameLongplay.Width) Add(PointSchema(left:x+radius+1));
+        if (y+radius+1<CopperScreenGameLongplay.Height) Add(PointSchema(top:y+radius+1));
+        return new { anyOf=choices };
+    }
+
+    private static object Shape(string[] modes,object target) => new
     {
         type="object",
         properties=new
         {
-            mode=new { type="string",@enum=checking
-                ? new[] { "approach","avoid","detour","other","unclear" }
-                : new[] { "approach","avoid","detour","other" } },
-            from=PointSchema(), to=PointSchema()
+            mode=new { type="string",@enum=modes },
+            from=PointSchema(), to=target
         },
         required=new[] { "mode","from","to" }, additionalProperties=false
     };

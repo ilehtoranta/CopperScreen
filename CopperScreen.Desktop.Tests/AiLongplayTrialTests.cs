@@ -79,6 +79,7 @@ public sealed class AiLongplayTrialTests
         foreach (int i in new[]{0,2})
         {
             Assert.Contains("beamOptions",transport.Bodies[i]);
+            Assert.Contains("objectiveCandidates",transport.Bodies[i]);
             Assert.Contains(choices[i/2].Id,transport.Bodies[i]);
             Assert.DoesNotContain("beamOptions",transport.Bodies[i+1]);
             Assert.DoesNotContain(choices[i/2].Proof.Result,transport.Bodies[i]);
@@ -197,6 +198,34 @@ public sealed class AiLongplayTrialTests
             Assert.Equal(before,resumed.Preview());
         }
         finally { folder.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(true,false)]
+    [InlineData(false,false)]
+    [InlineData(true,true)]
+    public void StrategyResetRequiresRepeatedFailureWithoutAcceptedProgress(bool automatic,bool progress)
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Observe",LongplayLimits.Default)
+            { UseMilestones=true, UseBeamSearch=automatic };
+        var stage=new LongplayMilestone("Investigate","Visible result");
+        void Probe(int delay,bool accept)
+        {
+            var plan=new LongplayTrialPlan("probe","Observe a change.",[new("wait","",delay)],stage)
+                { Spatial=new("approach",new(20,20),new(100+delay,120)) };
+            using var trial=game.BeginTrial(plan,default);
+            game.ResolveTrial(trial,new(accept ? "confirmed" : "failed","Observation."),default);
+        }
+        if (progress) Probe(4,true);
+        var before=game.Preview();
+        Probe(6,false);
+        Assert.Equal(stage,game.Milestones.Active);
+        Probe(8,false);
+        Assert.Equal(automatic && !progress ? null : stage,game.Milestones.Active);
+        Assert.Equal(progress ? 1 : 0,game.Milestones.PartialAdvances);
+        Assert.Empty(game.Milestones.Completed);
+        Assert.Equal(before,game.Preview());
+        Assert.Equal(0,game.Budget.Requests);
     }
 
     [Fact]
