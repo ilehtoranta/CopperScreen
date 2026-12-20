@@ -178,13 +178,104 @@ public sealed class AiGameLongplayTests
         Assert.StartsWith("data:image/png;base64,", input[1].GetProperty("image_url").GetString());
     }
 
-    private sealed class MockPlanner : HttpMessageHandler
+    [Fact]
+    public async Task ExtraContextIsOptInAndVerificationCannotReturnAMove()
+    {
+        using var machine = new LightweightA500Machine(new());
+        using var state = new MemoryStream();
+        machine.SaveState(state);
+        state.Position = 0;
+        using var run = new CopperScreenGameLongplay(machine.CreateStateCandidate(state), "Finish the workshop", LongplayLimits.Default);
+        run.RememberView("Unopened gate");
+        run.Apply(new("key", "Space", 3));
+        run.Apply(new("wait", "", 4));
+        run.UpdateContext("First attempt: the switch opened the wrong gate.", "See the preview counter reach one.");
+        using var handler = new MockPlanner("goal");
+        using var http = new HttpClient(handler);
+        var planner = new CopperScreenAiStartup(http);
+        var off = await planner.PlanGameLongplayAsync("sk-test-longplay-only", run, "", "", CancellationToken.None);
+        Assert.Equal("goal", off.Status);
+        Assert.DoesNotContain("wrong gate", handler.Request);
+        using (var json = JsonDocument.Parse(handler.Request))
+            Assert.Equal(2, json.RootElement.GetProperty("input")[0].GetProperty("content").GetArrayLength());
+
+        run.ShareContext = true;
+        var pending = await planner.PlanGameLongplayAsync("sk-test-longplay-only", run, "", "", CancellationToken.None);
+        Assert.Equal("verify", pending.Status);
+        Assert.Null(pending.Action);
+        Assert.Equal(2, run.Steps.Count);
+        using (var json = JsonDocument.Parse(handler.Request))
+        {
+            var content = json.RootElement.GetProperty("input")[0].GetProperty("content");
+            Assert.Equal(6, content.GetArrayLength());
+            Assert.Contains("wrong gate", content[0].GetProperty("text").GetString());
+            Assert.Contains("preview counter", content[0].GetProperty("text").GetString());
+            Assert.Contains("Unopened gate", content[2].GetProperty("text").GetString());
+            Assert.Contains("Immediately before", content[4].GetProperty("text").GetString());
+        }
+        run.VerificationConfirmed = true;
+        Assert.Equal("goal", (await planner.PlanGameLongplayAsync("sk-test-longplay-only", run, "", "", CancellationToken.None)).Status);
+        run.UpdateContext("", "See the preview counter reach two.");
+        Assert.False(run.VerificationConfirmed);
+    }
+
+    [Fact]
+    public void CheckpointRestoresOnlyBoundedGuestViewsFromTheJournal()
+    {
+        using var directory = new TemporaryContextDirectory();
+        string path = Path.Combine(directory.Path, "context.game-longplay");
+        using var machine = new LightweightA500Machine(new());
+        using var state = new MemoryStream();
+        machine.SaveState(state);
+        state.Position = 0;
+        using var run = new CopperScreenGameLongplay(machine.CreateStateCandidate(state), "Explore", LongplayLimits.Default);
+        run.UpdateContext("Attempt one: missed the target.", "Confirm the target moved.");
+        run.RememberView("Starting view");
+        for (int i = 1; i <= 5; i++)
+        {
+            run.Apply(new("wait", "", 1));
+            run.RememberView("View " + i);
+        }
+        run.Apply(new("wait", "", 1));
+        run.ShareContext = true;
+        run.VerificationConfirmed = true;
+        Assert.Equal(new[] { 2, 3, 4, 5 }, run.GetContextImages().Select(i => i.Step));
+        run.Save(path, replace: false);
+
+        var saved = GameLongplayCheckpoint.Read(path);
+        using var origin = new MemoryStream(saved.Origin);
+        using var restored = CopperScreenGameLongplay.Resume(machine.CreateStateCandidate(origin), saved);
+        restored.RestoreJournal(saved.Journal.Steps, CancellationToken.None);
+        Assert.Equal(run.Context.Attempts, restored.Context.Attempts);
+        Assert.Empty(restored.GetContextImages());
+        Assert.False(restored.VerificationConfirmed);
+        restored.ShareContext = true;
+        var expected = run.GetContextImages();
+        var actual = restored.GetContextImages();
+        Assert.Equal(expected.Select(i => i.Label), actual.Select(i => i.Label));
+        for (int i = 0; i < expected.Count; i++) Assert.Equal(expected[i].Png, actual[i].Png);
+        restored.ClearViews();
+        Assert.Equal("Immediately before the last move", Assert.Single(restored.GetContextImages()).Label);
+        Assert.Throws<InvalidDataException>(() => restored.UpdateContext("sk-proj-0123456789abcdef", ""));
+    }
+
+    private sealed class TemporaryContextDirectory : IDisposable
+    {
+        internal string Path { get; } = Directory.CreateTempSubdirectory("longplay-context-").FullName;
+        public void Dispose() => Directory.Delete(Path, recursive: true);
+    }
+
+    private sealed class MockPlanner(string status = "move") : HttpMessageHandler
     {
         internal string Request { get; private set; } = "";
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken token)
         {
             Request = await message.Content!.ReadAsStringAsync(token);
-            const string response = """{"status":"move","kind":"joystick","control":"right-fire","frames":12,"x":0,"y":0,"video":false,"guide":false}""";
+            string response = JsonSerializer.Serialize(new
+            {
+                status, kind = status == "move" ? "joystick" : "wait", control = status == "move" ? "right-fire" : "",
+                frames = status == "move" ? 12 : 1, x = 0, y = 0, video = false, guide = false
+            });
             return new(System.Net.HttpStatusCode.OK)
             {
                 Content = new StringContent(JsonSerializer.Serialize(new

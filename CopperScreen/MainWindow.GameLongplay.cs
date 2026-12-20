@@ -43,6 +43,15 @@ internal sealed partial class MainWindow
         var clearVideo = Button("No video");
         var clearGuide = Button("No guide");
         var close = Button("Close");
+        var shareContext = new CheckBox { Content = "Include extra gameplay context in AI requests" };
+        var attemptNotes = Box("Previous attempt notes", "What did you try, what happened, and what should change?", LongplayContext.MaxAttempts);
+        var verification = Box("Verification criterion", "Optional: visible evidence to check before proceeding", LongplayContext.MaxVerify);
+        var labelView = Box("Guest view label", "e.g. Left route, inventory, or the result of an earlier move", LongplayContext.MaxLabel);
+        var remember = Button("Remember current view");
+        var clearViews = Button("Clear saved views");
+        var confirmVerification = Button("I verified the criterion");
+        var savedViews = SettingsNote("");
+        bool waitingForVerification = false;
         var cap = _recentSession.AiLongplayLimits;
         CopperScreenAdfImage? disk = null;
         string? directory = null, selectedCheckpoint = null, cd = null, floppyPath = null, hardSource = null;
@@ -73,7 +82,17 @@ internal sealed partial class MainWindow
         controls.Children.Add(videoCue);
         controls.Children.Add(guideCue);
         controls.Children.Add(Row(markVideo, clearVideo, markGuide, clearGuide));
-        controls.Children.Add(SettingsNote($"AI receives your objective, optional notes/cues, recent controls and one guest image per request. No ROMs, disks or state files. New-run limits: {cap.MaxRequests} calls, estimated USD {cap.BudgetUsd:F2}. Watch the preview; AI cannot certify that a game is complete."));
+        var contextPanel = new StackPanel { Spacing = 6 };
+        contextPanel.Children.Add(SettingsNote("Pan or navigate with manual controls and remember up to four named views. Record previous failures as notes you can copy to a retry. Only the live guest image is current; no automatic map stitching."));
+        contextPanel.Children.Add(labelView);
+        contextPanel.Children.Add(Row(remember, clearViews));
+        contextPanel.Children.Add(savedViews);
+        contextPanel.Children.Add(attemptNotes);
+        contextPanel.Children.Add(verification);
+        contextPanel.Children.Add(confirmVerification);
+        contextPanel.Children.Add(shareContext);
+        controls.Children.Add(new Expander { Header = "Gameplay context and verification", Content = contextPanel });
+        controls.Children.Add(SettingsNote($"AI receives your objective, optional notes/cues, recent controls and the current guest image. If enabled above, it also receives attempt notes, the verification criterion, up to four saved views and the view before the last move. No ROMs, disks or state files. New-run limits: {cap.MaxRequests} calls, estimated USD {cap.BudgetUsd:F2}. AI cannot certify that a game is complete."));
         controls.Children.Add(consent);
         controls.Children.Add(Row(auto, one, stop));
         controls.Children.Add(new Expander { Header = "Manual guest controls", Content = Row(kind, control, frames, x, y, apply, swap) });
@@ -95,7 +114,17 @@ internal sealed partial class MainWindow
             controls.IsVisible = game != null;
             bool ready = active == null && game is { Faulted: false } && !savedAndStopped;
             bool canMove = ready && game!.Fields < CopperScreenGameLongplay.MaxFields && game.Steps.Count < CopperScreenGameLongplay.MaxSteps;
-            auto.IsEnabled = one.IsEnabled = canMove && consent.IsChecked == true && game!.Budget.CanRequest;
+            bool verificationBlocked = waitingForVerification && shareContext.IsChecked == true &&
+                verification.Text?.Trim() == game?.Context.Verify;
+            auto.IsEnabled = one.IsEnabled = canMove && !verificationBlocked && consent.IsChecked == true && game!.Budget.CanRequest;
+            shareContext.IsEnabled = attemptNotes.IsEnabled = verification.IsEnabled = labelView.IsEnabled = ready;
+            remember.IsEnabled = ready && CopperScreenGameLongplay.ValidText(labelView.Text?.Trim() ?? "", LongplayContext.MaxLabel);
+            clearViews.IsEnabled = ready && game!.Context.Views.Length > 0;
+            confirmVerification.IsEnabled = ready && shareContext.IsChecked == true &&
+                !string.IsNullOrWhiteSpace(verification.Text) &&
+                (game!.Context.Verify != verification.Text.Trim() || !game.VerificationConfirmed);
+            savedViews.Text = game?.Context.Views is { Length: > 0 } views
+                ? string.Join("\n", views.Select(v => $"After move {v.Step}: {v.Label}")) : "No saved views.";
             consent.IsEnabled = ready;
             stop.IsEnabled = active != null;
             export.IsEnabled = ready && (game!.VideoStart < game.Steps.Count || game.GuideStart < game.Steps.Count);
@@ -155,6 +184,39 @@ internal sealed partial class MainWindow
         assumedGoal.TextChanged += (_, _) => Refresh();
         fresh.IsCheckedChanged += (_, _) => Refresh();
         consent.IsCheckedChanged += (_, _) => Refresh();
+        shareContext.IsCheckedChanged += (_, _) => Refresh();
+        labelView.TextChanged += (_, _) => Refresh();
+        verification.TextChanged += (_, _) => Refresh();
+        remember.Click += async (_, _) => await Work(_ =>
+        {
+            if (game is not { } current) return Task.CompletedTask;
+            ReadGuidance(current);
+            current.RememberView(Read(labelView, LongplayContext.MaxLabel, false));
+            labelView.Text = "";
+            SaveCheckpoint();
+            SetStatus("Saved this guest view and its label in the private checkpoint.");
+            return Task.CompletedTask;
+        });
+        clearViews.Click += async (_, _) => await Work(_ =>
+        {
+            if (game is not { } current) return Task.CompletedTask;
+            ReadGuidance(current);
+            current.ClearViews();
+            SaveCheckpoint();
+            SetStatus("Cleared saved views.");
+            return Task.CompletedTask;
+        });
+        confirmVerification.Click += async (_, _) => await Work(_ =>
+        {
+            if (game is not { } current) return Task.CompletedTask;
+            ReadGuidance(current);
+            if (current.Context.Verify.Length == 0) return Task.CompletedTask;
+            current.VerificationConfirmed = true;
+            waitingForVerification = false;
+            SaveCheckpoint();
+            SetStatus("Criterion confirmed by the player. AI remains paused until you continue.");
+            return Task.CompletedTask;
+        });
         pick.Click += async (_, _) => await Work(async _ =>
         {
             if (await Pick("Amiga game media",
@@ -261,6 +323,8 @@ internal sealed partial class MainWindow
             note.Text = game.Note;
             videoCue.Text = game.VideoCue;
             guideCue.Text = game.GuideCue;
+            attemptNotes.Text = game.Context.Attempts;
+            verification.Text = game.Context.Verify;
             Present();
             SetStatus(resume == null ? "Private run ready." : "Restored and paused. No AI request was sent.");
         });
@@ -355,6 +419,12 @@ internal sealed partial class MainWindow
                 SetStatus("Waiting for one AI move. The private game is paused.");
                 var result = await Task.Run(() => planner.PlanGameLongplayAsync(key, current,
                     cuesOffered ? "" : vc, cuesOffered ? "" : gc, token), token);
+                if (result.Status == "verify")
+                {
+                    waitingForVerification = true;
+                    SetStatus("AI paused for verification. Check the current picture before you confirm the criterion.");
+                    return;
+                }
                 if (!cuesOffered && (result.Video && current.VideoStart is null && vc.Length != 0 ||
                     result.Guide && current.GuideStart is null && gc.Length != 0))
                 {
@@ -381,6 +451,11 @@ internal sealed partial class MainWindow
             var nextVideo = Read(videoCue, 160, true);
             var nextGuide = Read(guideCue, 160, true);
             if (nextVideo != current.VideoCue || nextGuide != current.GuideCue) cuesOffered = false;
+            var nextAttempts = Read(attemptNotes, LongplayContext.MaxAttempts, true);
+            var nextVerification = Read(verification, LongplayContext.MaxVerify, true);
+            if (nextVerification != current.Context.Verify) waitingForVerification = false;
+            current.UpdateContext(nextAttempts, nextVerification);
+            current.ShareContext = shareContext.IsChecked == true;
             (current.Note, current.VideoCue, current.GuideCue) = (nextNote, nextVideo, nextGuide);
         }
 

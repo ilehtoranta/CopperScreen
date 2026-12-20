@@ -33,6 +33,24 @@ fixed levels. The Lemmings qualification example is a separate test workflow.
    The guide lists confirmed control inputs and waits, not unstated puzzle
    solutions. Video is a local MKV with guest audio and no inference pauses.
 
+## Gameplay context and verification
+
+- Pause and pan or navigate with **Manual guest controls**. Use **Remember
+  current view** to label a visible area or an important result. The four most
+  recent saved views survive save/resume. These are views of the guest at named
+  points, not an automatically stitched map.
+- Record what happened in **Previous attempt notes**. Write observed outcomes,
+  not just the intended moves. The notes stay in this checkpoint; copy them
+  into a separate retry if you want to carry them over. CopperScreen does not
+  read other runs automatically.
+- If the next phase depends on something you can see, set a **Verification
+  criterion**, such as "the counter is at least one." With extra context
+  enabled, the model can stop for review. Check the actual guest picture and
+  choose **I verified the criterion** before continuing. This is a supervised
+  check, not an automatic assertion about the game. It does not prevent manual
+  inputs. Confirmation is cleared when the criterion changes or a run is
+  reopened.
+
 ## Scope and privacy
 
 - Supported sources are floppy, CD32, raw HDF and installed WHDLoad games. HDF
@@ -52,7 +70,11 @@ fixed levels. The Lemmings qualification example is a separate test workflow.
   budget limits and also has a fixed limit of 256 moves and 30,000 fields.
 - After opt-in, each API request includes the paused guest picture, free-form
   goal, current note, active output cues, and a short history of controls. It
-  does not send ROMs, mounted files, host paths, state files, or credentials as
+  includes the extra text and reference images only if **Include extra
+  gameplay context in AI requests** is checked for this session. A request
+  includes at most four remembered views and one before-move image in
+  addition to the current view. Additional images may use more API quota.
+  It does not send ROMs, mounted files, host paths, state files, or credentials as
   prompt text. Never put private information in the free-text fields.
 - The local checkpoint, origin and .media folder contain guest state or local media, and the checkpoint also
   contains any explicitly swapped ADF copies. Keep those files private. The

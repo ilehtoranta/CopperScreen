@@ -74,7 +74,7 @@ internal sealed record GameLongplayExport(string Replay, string? Guide, string? 
 
 // The isolated machine and journal are operated by one caller at a time. No production runtime
 // or media paths are exposed here. Every new action is validated and every export is replayed.
-internal sealed class CopperScreenGameLongplay : IDisposable
+internal sealed partial class CopperScreenGameLongplay : IDisposable
 {
     internal const int Width = 640, Height = 400, MaxFields = 30_000, MaxSteps = 256;
     internal const int MaxOriginBytes = 96 * 1024 * 1024;
@@ -117,6 +117,7 @@ internal sealed class CopperScreenGameLongplay : IDisposable
         Note = journal.Note;
         VideoCue = journal.VideoCue;
         GuideCue = journal.GuideCue;
+        Context = journal.Context ?? LongplayContext.Empty;
         foreach (var image in saved.Swaps) _swapImages.Add(image.Key, image.Value);
         VideoStart = journal.VideoStart;
         GuideStart = journal.GuideStart;
@@ -130,21 +131,30 @@ internal sealed class CopperScreenGameLongplay : IDisposable
 
     internal void RestoreJournal(IReadOnlyList<GameLongplayStep> steps, CancellationToken token)
     {
-        foreach (var recorded in steps)
+        _restoring = true;
+        try
         {
-            token.ThrowIfCancellationRequested();
-            if (recorded.Swap is { } digest)
-                ApplySwap(_swapImages[digest], digest);
-            else Apply(recorded.Action);
-            if (_steps[^1] != recorded) throw new InvalidDataException("The saved gameplay does not match this configuration.");
+            RestoreContextView();
+            for (int i = 0; i < steps.Count; i++)
+            {
+                var recorded = steps[i];
+                token.ThrowIfCancellationRequested();
+                if (i == steps.Count - 1) _beforeMove = ContextPreview();
+                if (recorded.Swap is { } digest)
+                    ApplySwap(_swapImages[digest], digest);
+                else Apply(recorded.Action);
+                if (_steps[^1] != recorded) throw new InvalidDataException("The saved gameplay does not match this configuration.");
+                RestoreContextView();
+            }
         }
+        finally { _restoring = false; }
     }
 
     internal void Save(string path, bool replace)
     {
         if (Faulted) throw new InvalidOperationException("Keep the last valid checkpoint and reopen it.");
         GameLongplayCheckpoint.Write(path, _origin, new(Goal, Note, VideoCue, GuideCue, VideoStart, GuideStart, _originPicture,
-            _steps.ToArray(), Budget.Limits.MaxRequests, Budget.Limits.BudgetUsd, Budget.Requests, Budget.EstimatedUsd), _swapImages, replace);
+            _steps.ToArray(), Budget.Limits.MaxRequests, Budget.Limits.BudgetUsd, Budget.Requests, Budget.EstimatedUsd, Context), _swapImages, replace);
     }
 
     internal static bool ValidText(string value, int limit, bool empty = false) =>
@@ -169,6 +179,7 @@ internal sealed class CopperScreenGameLongplay : IDisposable
     {
         if (Faulted || !GameLongplayAction.Valid(action) || _steps.Count >= MaxSteps || Fields + action.Frames + 1 > MaxFields)
             throw new InvalidDataException("This input would exceed the move or run limit.");
+        if (!_restoring) _beforeMove = ContextPreview();
         GameLongplayAction.Apply(_machine, action, () => { Step(_machine); Fields++; });
         _steps.Add(new(action, Digest(_machine)));
     }
@@ -182,6 +193,7 @@ internal sealed class CopperScreenGameLongplay : IDisposable
         string digest = Convert.ToHexString(SHA256.HashData(disk.Data));
         if (!_swapImages.ContainsKey(digest) && _swapImages.Count >= GameLongplayCheckpoint.MaxSwaps)
             throw new InvalidOperationException("This session has reached the distinct disk limit.");
+        _beforeMove = ContextPreview();
         ApplySwap(disk.Data, digest);
         _swapImages.TryAdd(digest, disk.Data);
     }
