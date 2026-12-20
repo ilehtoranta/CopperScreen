@@ -53,6 +53,22 @@ internal sealed partial class CopperScreenGameLongplay
     internal IReadOnlyList<LongplayTrialNote> TrialMemory => _trialMemory;
     internal bool SupportsTrials => !_machine.LongplayHasPrivateMedia;
     internal string? AbandonedBranch { get; set; }
+    internal IReadOnlyList<GameLongplayJournal> PriorBranches { get; set; } = [];
+
+    internal static LongplayTrialNote[] RecallDecisions(IReadOnlyList<GameLongplayStep> steps,
+        IReadOnlyList<GameLongplayJournal> branches)
+    {
+        var matches = new List<LongplayTrialNote>();
+        foreach (var branch in branches)
+        {
+            if (branch.Steps.Length <= steps.Count || !steps.SequenceEqual(branch.Steps.Take(steps.Count))) continue;
+            var decision = branch.TrialMemory?.LastOrDefault(n => n.Anchor == steps.Count && n.Verdict == "confirmed");
+            if (decision == null || matches.Any(n => n.Actions.SequenceEqual(decision.Actions))) continue;
+            matches.Add(decision);
+            if (matches.Count == 3) break;
+        }
+        return matches.ToArray();
+    }
     internal bool TrialLimitReached => _trialMemory.Count(n => n.Anchor == Steps.Count) >= LongplayTrialNote.MaxAtAnchor;
 
     internal bool PreviouslyTried(LongplayTrialPlan plan) =>

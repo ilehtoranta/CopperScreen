@@ -7,6 +7,19 @@ namespace CopperScreen.Tests;
 
 public sealed class AiLongplayTrialTests
 {
+    [Fact]
+    public void RecallRequiresExactPrefixAndDistinctConfirmedActions()
+    {
+        GameLongplayStep step = new(new("wait", "", 4), "picture");
+        LongplayTrialNote note = new(1, [step.Action], "advance", "confirmed", "advanced");
+        GameLongplayJournal journal = new("goal", "", "", "", null, null, "origin",
+            [step, step], 28, 3, 2, 0, TrialMemory: [note]);
+        Assert.Empty(CopperScreenGameLongplay.RecallDecisions([step with { Picture = "different" }], [journal]));
+        Assert.Empty(CopperScreenGameLongplay.RecallDecisions([step with { Action = new("wait", "", 5) }], [journal]));
+        Assert.Empty(CopperScreenGameLongplay.RecallDecisions([step], [journal with { TrialMemory = [note with { Verdict = "failed" }] }]));
+        Assert.Same(note, Assert.Single(CopperScreenGameLongplay.RecallDecisions([step], [journal, journal])));
+    }
+
     [AiLongplayPlanTests.OriginMediaFact]
     public async Task Mayhem30OpeningReplaysTheVerifiedBlockerAndOnlyTheAcceptedInputs()
     {

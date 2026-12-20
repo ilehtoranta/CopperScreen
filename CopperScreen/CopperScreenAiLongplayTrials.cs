@@ -65,6 +65,7 @@ internal sealed partial class CopperScreenAiStartup
                 recentAccepted = game.Steps.TakeLast(6).Select(s => s.Action),
                 trialObservations = game.TrialMemory.TakeLast(6),
                 abandonedBranch = game.AbandonedBranch,
+                priorDecisions = CopperScreenGameLongplay.RecallDecisions(game.Steps, game.PriorBranches),
                 milestoneMode = game.UseMilestones,
                 activeMilestone = game.UseMilestones ? game.Milestones.Active : null,
                 completedMilestones = game.UseMilestones ? game.Milestones.Completed : [],
@@ -103,6 +104,7 @@ internal sealed partial class CopperScreenAiStartup
         const string instructions =
             "Plan a small experiment in the paused, user-chosen Amiga game. Work toward the goal without assuming game-specific scripts. " +
             "If abandonedBranch is present, that path stalled and was rolled back. Learn from those observations and choose a different approach from the current image. " +
+            "priorDecisions records your earlier experiments at this exact input history. Their immediate effects were confirmed but later progress was not guaranteed. Use them to refine timing or explore alternatives. " +
             "State one concrete visible expected change for the trial. A second checker will compare the before and after pictures without seeing your actions. " +
             "Use visible gameplay facts like a skill count, the controlled entity, a door or terrain, not cursor motion, time passing, or incidental animation. " +
             "Keep a visibly suitable current tool selection; do not guess keyboard shortcuts. For pointer actions, aim first, then click separately. If the cursor is already at the target, test leaving it there. " +

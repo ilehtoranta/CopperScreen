@@ -25,6 +25,19 @@ if (options.Error != null) throw new InvalidDataException(options.Error);
 using var session = new CopperScreenLightweightSession(options);
 string parent = Path.GetFullPath(args[1]);
 var revisited = new HashSet<string>();
+// Only retain journals from the autonomous parent chain within this experiment.
+var history = new List<GameLongplayJournal>();
+var eligible = past.ToHashSet(StringComparer.OrdinalIgnoreCase);
+for (string path = parent; next && history.Count < 16 && eligible.Remove(path);)
+{
+    var journal = path == parent ? saved.Journal : GameLongplayCheckpoint.Read(path).Journal;
+    if (journal.Goal != args[2] || journal.OriginPicture != saved.Journal.OriginPicture ||
+        journal.Note != "" || journal.Context is { Attempts.Length: > 0 } || journal.Requests == 0) break;
+    history.Add(journal);
+    var link = Path.Combine(Path.GetDirectoryName(path)!, "parent.txt");
+    if (!File.Exists(link)) break;
+    path = File.ReadAllText(link).Trim();
+}
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 while (!stop.IsCancellationRequested)
@@ -65,6 +78,7 @@ while (!stop.IsCancellationRequested)
     if (next) run.RestoreJournal(saved.Journal.Steps, stop.Token);
     run.UseMilestones = true;
     run.AbandonedBranch = deadEnd;
+    run.PriorBranches = history;
     var key = new CopperScreenAiKeyVault("CopperScreen/OpenAI/ApiKey").Read()
         ?? throw new InvalidOperationException("Set the key in CopperScreen first.");
     using var client = CopperScreenAiStartup.CreateClient();
@@ -96,5 +110,7 @@ while (!stop.IsCancellationRequested)
     if (spent + run.Budget.Limits.BudgetUsd > ceiling) break;
     parent = checkpoint;
     saved = GameLongplayCheckpoint.Read(parent);
+    history.Insert(0, saved.Journal);
+    if (history.Count > 16) history.RemoveAt(16);
 }
 return 0;
