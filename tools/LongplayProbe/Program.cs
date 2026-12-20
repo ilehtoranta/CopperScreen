@@ -1,5 +1,6 @@
 using CopperScreen;
 
+if (args.FirstOrDefault() == "--offline-controls") return OfflineProbe.Controls(args);
 if (args.FirstOrDefault() == "--offline-aim") return OfflineProbe.Aim(args);
 if (args.FirstOrDefault() == "--offline-ocr") return OfflineNumbers.Run(args);
 if (args.FirstOrDefault() == "--offline") return OfflineProbe.Run(args);

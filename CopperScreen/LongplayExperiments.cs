@@ -121,28 +121,38 @@ internal sealed partial class CopperScreenGameLongplay
     internal TrialSearch Explore(GameLongplayAction[] seed, int count, int horizon, CancellationToken token) =>
         Explore(seed, count, horizon, token, TrialVariants.Generate(seed), false);
 
-    private TrialSearch Explore(GameLongplayAction[] seed, int count, int horizon, CancellationToken token,
-        IEnumerable<GameLongplayAction[]> variants, bool calibrating)
+    private sealed class ExperimentOrigin : IDisposable
     {
-        if (!SupportsTrials || Faulted || count is < 1 or > 256 || horizon is < 2 or > 600 ||
-            !LongplayTrialPlan.ValidActions(seed, true) || TrialVariants.Target(seed) < 0)
-            throw new ArgumentException("Expected a bounded experiment with an active input.");
-        using var state = new MemoryStream();
-        _machine.SaveLongplayState(state);
-        if (state.Length > MaxOriginBytes) throw new InvalidDataException("Experiment state too large.");
-        var start = Digest(_machine);
-        int fields = 0;
-        (int[] Now, int[] Mid, int[] End) Simulate(GameLongplayAction[] inputs)
+        private readonly MemoryStream state = new();
+        private readonly CopperScreenGameLongplay game;
+        private readonly string start;
+        internal int Fields { get; private set; }
+
+        internal ExperimentOrigin(CopperScreenGameLongplay game)
+        {
+            this.game = game;
+            game._machine.SaveLongplayState(state);
+            if (state.Length > MaxOriginBytes) throw new InvalidDataException("Experiment state too large.");
+            start = Digest(game._machine);
+        }
+
+        public void Dispose()
+        {
+            state.Dispose();
+            if (start != Digest(game._machine)) throw new InvalidDataException("Experiment changed the guest.");
+        }
+
+        internal (int[] Now, int[] Mid, int[] End) Simulate(GameLongplayAction[] inputs, int horizon, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             state.Position = 0;
-            using var branch = _machine.CreateStateCandidate(state);
+            using var branch = game._machine.CreateStateCandidate(state);
             if (Digest(branch) != start) throw new InvalidDataException("Experiment origin mismatch.");
             void Advance()
             {
                 token.ThrowIfCancellationRequested();
                 Step(branch);
-                fields++;
+                Fields++;
             }
             foreach (var input in inputs) GameLongplayAction.Apply(branch, input, Advance);
             var now = Picture(branch, Width, Height);
@@ -151,6 +161,15 @@ internal sealed partial class CopperScreenGameLongplay
             for (int i = horizon / 2; i < horizon; i++) Advance();
             return (now, mid, Picture(branch, Width, Height));
         }
+    }
+
+    private TrialSearch Explore(GameLongplayAction[] seed, int count, int horizon, CancellationToken token,
+        IEnumerable<GameLongplayAction[]> variants, bool calibrating)
+    {
+        if (!SupportsTrials || Faulted || count is < 1 or > 256 || horizon is < 2 or > 600 ||
+            !LongplayTrialPlan.ValidActions(seed, true) || TrialVariants.Target(seed) < 0)
+            throw new ArgumentException("Expected a bounded experiment with an active input.");
+        using var origin = new ExperimentOrigin(this);
 
         ScreenNumber[] Read(int[] pixels) => LongplayNumbers.Read(pixels, Width, Height);
         var before = Read(Picture(_machine, Width, Height));
@@ -161,9 +180,9 @@ internal sealed partial class CopperScreenGameLongplay
         {
             int length = actions.Sum(a => a.Frames + 1);
             if (Steps.Count + actions.Length > MaxSteps || Fields + length + horizon > MaxFields) continue;
-            if (fields + 2 * (length + horizon) > (calibrating ? 2400 : 160000)) break;
-            var actual = Simulate(actions);
-            var sham = Simulate(TrialVariants.Control(actions));
+            if (origin.Fields + 2 * (length + horizon) > (calibrating ? 2400 : 160000)) break;
+            var actual = origin.Simulate(actions,horizon,token);
+            var sham = origin.Simulate(TrialVariants.Control(actions),horizon,token);
             var effect = TrialEffect.Compare(actual.Now, sham.Now, actual.Mid, sham.Mid, actual.End, sham.End);
             CounterEffect[] differences = effect.Delayed == 0 ? [] : LongplayCounters.Compare(before,
                 Read(actual.Mid), Read(actual.End), Read(sham.Mid), Read(sham.End));
@@ -190,7 +209,7 @@ internal sealed partial class CopperScreenGameLongplay
             }
             if (results.Count == count) break;
         }
-        if (start != Digest(_machine)) throw new InvalidDataException("Experiment changed the guest.");
+        int fields = origin.Fields;
         if (calibrating) return new(horizon, fields, results.ToArray(), [], null);
         byte[]? sheet = null;
         if (best.Count > 0)

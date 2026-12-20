@@ -176,7 +176,7 @@ internal sealed partial class CopperScreenGameLongplay
             Sample(-LongplayPointer.Offset, out _), Sample(LongplayPointer.Offset, out _));
         // A clipped vertical displacement near a screen edge can hide the
         // translation. Require both horizontal translations in that case.
-        if (measured != null || setup == null) return measured;
+        if (measured != null) return measured;
         return LongplayPointer.Measure(width, height, current, idle, later,
             Sample(-LongplayPointer.Offset, out _, true), Sample(LongplayPointer.Offset, out _, true), true);
     }

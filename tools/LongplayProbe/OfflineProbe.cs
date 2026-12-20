@@ -3,6 +3,37 @@ using System.Text.Json;
 
 internal static class OfflineProbe
 {
+    internal static int Controls(string[] args)
+    {
+        if (args.Length != 5) throw new ArgumentException("--offline-controls <checkpoint> <new report.json> <ROM> <disk>");
+        var saved = GameLongplayCheckpoint.Read(args[1]);
+        var options = CopperScreenStartupOptions.Parse(["--profile", "lightweight-a500-kickstart13",
+            "--kickstart", args[3], args[4]], AppContext.BaseDirectory);
+        if (options.Error != null) throw new InvalidDataException(options.Error);
+        using var session = new CopperScreenLightweightSession(options);
+        string Replay()
+        {
+            using var game = session.CreateGameLongplay("", null, LongplayLimits.Default, saved with
+            {
+                Journal = saved.Journal with { EstimatedUsd = 0, Requests = 0 }
+            });
+            game.RestoreJournal(saved.Journal.Steps, default);
+            var before = game.Preview();
+            var pointer = game.MeasurePointer(default);
+            var survey = game.DiscoverControls(pointer,default);
+            if (!ReferenceEquals(survey,game.DiscoverControls(pointer,default)) ||
+                !before.SequenceEqual(game.Preview()) || !game.Steps.SequenceEqual(saved.Journal.Steps) ||
+                game.Budget.Requests != 0) throw new InvalidDataException("Control survey changed the run.");
+            Console.WriteLine($"Steps {game.Steps.Count}, tested {survey.Tested}, repeated {survey.Responses.Length}, joint {survey.Responses.Count(r => r.Sequence != null)}, fields {survey.Fields}");
+            return JsonSerializer.Serialize(new { anchor = game.Steps.Count, pointer, survey });
+        }
+        var json = Replay();
+        if (Replay() != json) throw new InvalidDataException("Control survey did not repeat.");
+        using var output = new StreamWriter(File.Open(args[2],FileMode.CreateNew));
+        output.Write(json);
+        return 0;
+    }
+
     internal static int Aim(string[] args)
     {
         if (args.Length != 5) throw new ArgumentException("--offline-aim <checkpoint> <new report.json> <ROM> <disk>");

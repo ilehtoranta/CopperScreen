@@ -62,6 +62,8 @@ internal sealed partial class CopperScreenAiStartup
             throw new InvalidDataException("Review the gameplay text before sending.");
         bool pending = game.ShareContext && context.Verify.Length > 0 && !game.VerificationConfirmed;
         var pointer = game.UseMilestones ? game.MeasurePointer(token) : null;
+        var controls = !pending && (game.UseMilestones || game.EnableExperiments)
+            ? game.DiscoverControls(pointer,token) : null;
         var failed = game.TrialMemory.LastOrDefault(n => n.Anchor == game.Steps.Count && n.Verdict != "confirmed");
         var search = game.EnableExperiments && failed != null && TrialVariants.Target(failed.Actions) >= 0
             ? game.Explore(failed.Actions, 8, 90, token) : null;
@@ -71,6 +73,7 @@ internal sealed partial class CopperScreenAiStartup
             {
                 objective = game.Goal, playerNote = game.Note, game.Fields, anchor = game.Steps.Count,
                 hypotheses = game.Lessons,
+                controlResponses = controls?.Responses,
                 unconfirmedNumbers = game.VisibleNumbers.Where(n => n.Quality >= 80 &&
                     !game.CounterReadings.Any(c => c.Number == n)).Take(24)
                     .Select(n => new { n.Digits, n.X, n.Y, pointerCentre = pointer?.NumberCentre(n) }),
@@ -140,6 +143,9 @@ internal sealed partial class CopperScreenAiStartup
             "Plan a small experiment in the paused, user-chosen Amiga game. Work toward the goal without assuming game-specific scripts. " +
             "Counter candidates are fallible numeric OCR in full picture pixels. Verify against images. Delta compares consecutive accepted views. Difference compares an experiment to its control. Neither implies progress. " +
             "Unconfirmed numbers are single-frame readings. Their pointerCentre is an absolute landmark in the cursor grid, not a recommended target. " +
+            "ControlResponses are discarded tests from this exact state. Aim is absolute in the pointer grid. EffectCentre is in full picture pixels. " +
+            "RepeatedPixels and DirectCounters changed against no-press controls at two press lengths. Sequence lists exact relative inputs. JointCounters changed only with both presses present, staying at baseline when either was omitted. " +
+            "Infer functions from the image and evidence. A response alone proves neither the intended function nor progress. Unlisted controls may still work. " +
             "Hypotheses summarize prior tests under potentially different conditions. Seek counterexamples and prefer observable tests of disputed predictions. " +
             "If abandonedBranch is present, that path stalled and was rolled back. Learn from those observations and choose a different approach from the current image. " +
             "priorDecisions records your earlier experiments at this exact input history. Their immediate effects were confirmed but later progress was not guaranteed. Use them to refine timing or explore alternatives. " +

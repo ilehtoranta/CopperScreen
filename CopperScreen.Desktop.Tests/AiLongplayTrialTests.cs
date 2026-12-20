@@ -369,6 +369,62 @@ public sealed class AiLongplayTrialTests
     }
 
     [Fact]
+    public void DiscoveryRejectsSharedAnimationAndOneOffChanges()
+    {
+        int[] first = [1,2,3,4,5], baseline = [1,0,0,0,0];
+        int[] second = [2,3,3,4,5], control = [2,0,1,0,0];
+        var repeat = CopperScreenGameLongplay.RepeatedResponse(first,baseline,second,control);
+        Assert.Equal(2,repeat.Count);
+        Assert.Equal(new LongplayPoint(3,0),repeat.Centre);
+        Assert.Null(CopperScreenGameLongplay.RepeatedResponse(first,first,second,control).Centre);
+    }
+
+    [Fact]
+    public void JointCounterRequiresBothOmissionsToPreserveBaseline()
+    {
+        var effect = new CounterEffect(32,42,"12","11","12");
+        Assert.Equal(effect,Assert.Single(CopperScreenGameLongplay.JointEffects([effect],[effect])));
+        Assert.Empty(CopperScreenGameLongplay.JointEffects([effect],[]));
+        Assert.Empty(CopperScreenGameLongplay.JointEffects([effect],[effect with { X=12 }]));
+        var drifting = effect with { Control="13" };
+        Assert.Empty(CopperScreenGameLongplay.JointEffects([drifting],[drifting]));
+    }
+
+    [Fact]
+    public void DiscoveryUsesAlignedLabelsAndBoundedPointerTravel()
+    {
+        var pointer = new LongplayPointer(320,200,new(310,180),[]);
+        ScreenNumber Label(int x,int y,int quality=94) => new(x,y,12,10,"07",quality);
+        var aims = CopperScreenGameLongplay.ControlLocations(pointer,
+            [Label(20,10),Label(60,11),Label(85,10),Label(15,10,57),Label(222,108)]).ToArray();
+        Assert.Equal(3,aims.Length);
+        Assert.Equal(new LongplayPoint(13,7),aims[0]);
+        var travel = CopperScreenGameLongplay.Travel(pointer.Cursor,aims[0]);
+        Assert.True(LongplayTrialPlan.ValidActions(travel));
+        Assert.Equal(aims[0].X,pointer.Cursor.X+travel.Sum(a => a.X));
+        Assert.Equal(aims[0].Y,pointer.Cursor.Y+travel.Sum(a => a.Y));
+    }
+
+    [Fact]
+    public void SurveyIsBoundedCachedAndCannotAdvanceTheGuest()
+    {
+        using var game = new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Observe the game",LongplayLimits.Default);
+        var before = game.Preview();
+        Assert.Throws<OperationCanceledException>(() => game.DiscoverControls(null,new(true)));
+        var survey = game.DiscoverControls(null,default);
+        Assert.Equal(10,survey.Tested);
+        Assert.Empty(survey.Responses);
+        Assert.InRange(survey.Fields,1,3200);
+        Assert.Same(survey,game.DiscoverControls(null,default));
+        Assert.Equal(before,game.Preview());
+        Assert.Empty(game.Steps);
+        Assert.Empty(game.TrialMemory);
+        Assert.Equal(0,game.Budget.Requests);
+        game.Apply(new("wait","",2));
+        Assert.NotSame(survey,game.DiscoverControls(null,default));
+    }
+
+    [Fact]
     public void ClickCalibrationStaysPrivateAndSkipsUnsupportedInputs()
     {
         using var machine = GuestWithVisibleBoot();
@@ -522,6 +578,7 @@ public sealed class AiLongplayTrialTests
         for (int i = 0; i < (explore ? 2 : 3); i++)
             Assert.Equal("retry", (await planner.RunVerifiedTrialAsync("sk-test-longplay-only", game, default)).Status);
         Assert.Equal(2, transport.Bodies.Count);
+        Assert.All(transport.Bodies,b => Assert.Contains("controlResponses",b));
         Assert.Equal(2, game.Budget.Requests);
         Assert.All(game.TrialMemory.Take(2), n => Assert.True(n.NoClickEffect));
         if (explore)

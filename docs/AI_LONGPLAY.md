@@ -266,6 +266,41 @@ by objective. Archive imports require matching serialized origin, opening
 picture and objective, with blank player guidance. Desktop playback and
 the emulator execution loop are unchanged.
 
+### Automatic control discovery
+
+Before planning a verified milestone or autonomous experiment, the harness
+tests controls in disposable copies of the current guest. It looks for
+aligned numeric labels, samples inputs from available trial history and
+tries common joystick and keyboard controls when no labelled pointer
+controls are apparent. A survey tests at most 12 candidates and simulates
+up to 3,200 fields, excluding pointer measurement. Retries reuse the result
+until the accepted input history advances. A new accepted position incurs
+another survey, which can add noticeable local planning time.
+
+Each press of five or nine fields has a paired replay with the same timing
+and pointer movement but no press. A response requires at least four pixels
+with the same transition against both controls. Direct counter effects must
+match across both durations. For a responsive left click, the harness can
+also try a second click on a predicted moving object. A joint counter change
+must persist across two samples and agree against two controls, one omitting
+each press. Both controls must finish at the original counter reading.
+
+The planner receives observed responses, absolute pointer locations and
+reproducible relative inputs for joint effects. These measurements do not
+assign names to controls or establish progress. A missing response can
+mean that the control was already selected, motion prediction missed, or
+the effect was outside the sampling window. Only the ordinary verified
+trial path can accept inputs into the replay.
+
+To compare two independent offline restores without an API key, run
+
+```text
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline-controls <checkpoint> <new report.json> <ROM> <disk>
+```
+
+The command checks matching survey results, cache reuse, unchanged preview
+and accepted steps, and zero recorded API calls.
+
 ### Automatic pointer targeting and click calibration
 
 Verified milestone trials and the autonomous probe calibrate the final left
