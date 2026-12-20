@@ -294,6 +294,33 @@ by objective. Archive imports require matching serialized origin, opening
 picture and objective, with blank player guidance. Desktop playback and
 the emulator execution loop are unchanged.
 
+### Reusable planning library
+
+[CopperPlay](../CopperPlay/README.md) contains the raster route finder and
+bounded beam search. It targets .NET 8 and runs independently of CopperScreen.
+The host supplies simulation, inputs, OCR, checkpoint ownership and model calls.
+The desktop milestone planner uses the library's route analysis. Multi-step
+search is currently an offline experiment and does not change paid runs.
+
+Run the integration exercise with a checkpoint showing a moving target, a
+measurable pointer and a row or column of numeric controls.
+
+```text
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline-search <checkpoint> <new report.json> <ROM> <disk>
+```
+
+The adapter tries up to ten candidate selections and up to two motion
+targets per surviving selection. The first press must have no measured
+counter effect. The second must show a stable change relative to both
+matched replays, one omitting each press. The 30-transition limit counts
+search edges. The host separately limits candidate and control rollouts
+to 3,200 fields per search, excluding pointer measurement and replay.
+
+Two independent restores must agree on the result, including the final
+picture digest for a successful sequence. The report's Found field
+describes the joint counter test only. The command can return a reproducible
+negative result. Accepted inputs and the guest remain unchanged.
+
 ### Route planning and obstacle analysis
 
 Verified milestone trials use the current 640 × 400 picture and samples

@@ -3,6 +3,53 @@ using System.Text.Json;
 
 internal static class OfflineProbe
 {
+    internal static int Search(string[] args)
+    {
+        if (args.Length!=5) throw new ArgumentException("--offline-search <checkpoint> <new report.json> <ROM> <disk>");
+        var saved=GameLongplayCheckpoint.Read(args[1]);
+        var options=CopperScreenStartupOptions.Parse(["--profile","lightweight-a500-kickstart13",
+            "--kickstart",args[3],args[4]],AppContext.BaseDirectory);
+        if (options.Error!=null) throw new InvalidDataException(options.Error);
+        using var session=new CopperScreenLightweightSession(options);
+        string Replay()
+        {
+            using var game=session.CreateGameLongplay("",null,LongplayLimits.Default,saved with
+            {
+                Journal=saved.Journal with { Requests=0,EstimatedUsd=0,TrialMemory=null,Milestones=null }
+            });
+            game.RestoreJournal(saved.Journal.Steps,default);
+            game.UseMilestones=true;
+            var before=game.Preview();
+            int fields=game.Fields;
+            var pointer=game.MeasurePointer(default) ?? throw new InvalidDataException("A measurable pointer is required.");
+            var result=game.SearchControlPairs(pointer,default);
+            string? endPicture=null;
+            if (result.Found)
+            {
+                var path=result.Candidate!;
+                if (path.Actions.Count!=2 || path.State.Counters.Length==0)
+                    throw new InvalidDataException("Expected a joint effect from two decisions.");
+                var plan=new LongplayTrialPlan("probe","Observe a joint counter effect.",path.State.Inputs,
+                    new("Test the combination.","The counter changes with both presses."));
+                using var replay=game.BeginTrial(plan,default);
+                using var control=game.BeginTrial(plan with { Actions=TrialVariants.Control(plan.Actions) },default,true);
+                if (replay.After.SequenceEqual(control.After)) throw new InvalidDataException("No distinct replay effect.");
+                endPicture=replay.Steps[^1].Picture;
+            }
+            if (!game.Preview().SequenceEqual(before) || game.Fields!=fields ||
+                !game.Steps.SequenceEqual(saved.Journal.Steps) || game.Budget.Requests!=0)
+                throw new InvalidDataException("Search changed the accepted run.");
+            return JsonSerializer.Serialize(new { result.Found,stop=result.Stop.ToString(),
+                result.Simulations,result.Candidate,endPicture,game.Budget.Requests });
+        }
+        var first=Replay();
+        if (first!=Replay()) throw new InvalidDataException("Search result did not reproduce.");
+        using var output=new StreamWriter(File.Open(args[2],FileMode.CreateNew));
+        output.Write(first);
+        Console.WriteLine(first);
+        return 0;
+    }
+
     internal static int Routes(string[] args)
     {
         if (args.Length!=5) throw new ArgumentException("--offline-routes <checkpoint> <new directory> <ROM> <disk>");

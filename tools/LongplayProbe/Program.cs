@@ -1,5 +1,6 @@
 using CopperScreen;
 
+if (args.FirstOrDefault() == "--offline-search") return OfflineProbe.Search(args);
 if (args.FirstOrDefault() == "--offline-routes") return OfflineProbe.Routes(args);
 if (args.FirstOrDefault() == "--offline-horizons") return OfflineProbe.Horizons(args);
 if (args.FirstOrDefault() == "--offline-labels") return OfflineNumbers.Labels(args);

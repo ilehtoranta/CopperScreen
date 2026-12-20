@@ -54,6 +54,26 @@ internal sealed partial class CopperScreenGameLongplay
     internal static CounterEffect[] JointEffects(CounterEffect[] withoutTarget, CounterEffect[] withoutSelection) =>
         withoutTarget.Intersect(withoutSelection).Where(c => c.Before == c.Control).ToArray();
 
+    private static LongplayPoint PredictPress(LongplayPoint aim, LongplayMotion motion, int setupFields)
+    {
+        int elapsed=setupFields+Travel(aim,motion.At12).Sum(a => a.Frames+1)+1;
+        int Predict(int pos,int drift) => pos+(int)Math.Round(drift*(elapsed-LongplayPointer.Interval)/
+            (double)LongplayPointer.Interval);
+        return new(Predict(motion.At12.X,motion.DriftPer12.X),Predict(motion.At12.Y,motion.DriftPer12.Y));
+    }
+
+    private static CounterEffect[] ComparePair(ScreenNumber[] before,
+        (int[] Now,int[] Mid,int[] End) both, (int[] Now,int[] Mid,int[] End) selectionOnly,
+        (int[] Now,int[] Mid,int[] End) targetOnly)
+    {
+        static ScreenNumber[] Read(int[] pixels) => LongplayNumbers.Read(pixels,Width,Height);
+        var mid = Read(both.Mid);
+        var end = Read(both.End);
+        var a = LongplayCounters.Compare(before,mid,end,Read(selectionOnly.Mid),Read(selectionOnly.End));
+        var b = LongplayCounters.Compare(before,mid,end,Read(targetOnly.Mid),Read(targetOnly.End));
+        return JointEffects(a,b);
+    }
+
     internal ControlSurvey DiscoverControls(LongplayPointer? pointer, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -157,12 +177,7 @@ internal sealed partial class CopperScreenGameLongplay
                 if (track is { WaitFields: > 0 })
                     moves = [new("wait","",track.WaitFields-1),..moves];
                 int delay = track?.WaitFields ?? 0;
-                int elapsed = moves.Sum(a => a.Frames+1)-delay+input.Frames+1+
-                    Travel(aim,motion.At12).Sum(a => a.Frames+1)+1;
-                int Predict(int pos,int drift) => pos+(int)Math.Round(drift*(elapsed-LongplayPointer.Interval)/
-                    (double)LongplayPointer.Interval);
-                var target = new LongplayPoint(Predict(motion.At12.X,motion.DriftPer12.X),
-                    Predict(motion.At12.Y,motion.DriftPer12.Y));
+                var target=PredictPress(aim,motion,moves.Sum(a => a.Frames+1)-delay+input.Frames+1);
                 GameLongplayAction[] pair = [..moves,input,..Travel(aim,target),input,new("wait","",24)];
                 if (target.X >= 0 && target.Y >= 0 && target.X < pointer.Width && target.Y < pointer.Height && Fits(pair,3))
                 {
@@ -171,11 +186,7 @@ internal sealed partial class CopperScreenGameLongplay
                     var both = origin.Simulate(pair,horizon,token);
                     var selectionOnly = origin.Simulate(TrialVariants.Control(pair),horizon,token);
                     var targetOnly = origin.Simulate(omitSelection,horizon,token);
-                    var mid = Read(both.Mid);
-                    var end = Read(both.End);
-                    var a = LongplayCounters.Compare(before,mid,end,Read(selectionOnly.Mid),Read(selectionOnly.End));
-                    var b = LongplayCounters.Compare(before,mid,end,Read(targetOnly.Mid),Read(targetOnly.End));
-                    var joint = JointEffects(a,b);
+                    var joint = ComparePair(before,both,selectionOnly,targetOnly);
                     if (joint.Length > 0)
                     {
                         var centre = new LongplayPoint(target.X*Width/pointer.Width,target.Y*Height/pointer.Height);
