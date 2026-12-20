@@ -6,6 +6,7 @@ internal sealed record LongplayTrialPlan(string Status, string Expected, GameLon
 {
     internal const int MaxActions = 4;
     internal string? SelectedSequence { get; init; }
+    internal GameLongplayAction[]? BeforeContinuation { get; init; }
     internal const int MaxFields = 650;
     internal const int MaxMilestoneActions = 8;
     internal const int MaxMilestoneFields = 1400;
@@ -40,7 +41,8 @@ internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Action
         notes.GroupBy(n => n.Anchor).All(g => g.Count() <= MaxAtAnchor);
 }
 
-internal sealed record LongplayTrialJudgment(string Verdict, string Evidence, bool MilestoneReached = false, bool NoClickEffect = false);
+internal sealed record LongplayTrialJudgment(string Verdict, string Evidence, bool MilestoneReached = false, bool NoClickEffect = false,
+    int ExtraFields = 0);
 internal sealed record LongplayTrialOutcome(string Status, string Evidence, string? SelectedSequence = null);
 
 internal sealed partial class CopperScreenGameLongplay

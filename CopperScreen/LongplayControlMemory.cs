@@ -93,7 +93,7 @@ internal sealed partial class CopperScreenGameLongplay
         if (lastSurvey is not { } current || current.Steps!=trial.AnchorSteps ||
             current.Fields!=trial.AnchorFields || judgment.Verdict=="uncertain") return;
         var response = current.Survey.Responses.FirstOrDefault(r =>
-            r.Sequence != null && r.Sequence.SequenceEqual(trial.Plan.Actions));
+            r.Sequence != null && r.Sequence.SequenceEqual(trial.Plan.BeforeContinuation ?? trial.Plan.Actions));
         if (response?.Aim == null || response.JointCounters.Length == 0) return;
         int i = controlMemory.FindIndex(m => m.Matches(response.Aim,response.JointCounters[0]));
         if (i<0) return;

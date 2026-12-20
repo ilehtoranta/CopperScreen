@@ -3,6 +3,59 @@ using System.Text.Json;
 
 internal static class OfflineProbe
 {
+    internal static int Horizons(string[] args)
+    {
+        if (args.Length != 5) throw new ArgumentException("--offline-horizons <checkpoint> <new directory> <ROM> <disk>");
+        var saved = GameLongplayCheckpoint.Read(args[1]);
+        var options = CopperScreenStartupOptions.Parse(["--profile","lightweight-a500-kickstart13",
+            "--kickstart",args[3],args[4]],AppContext.BaseDirectory);
+        if (options.Error != null) throw new InvalidDataException(options.Error);
+        if (Directory.Exists(args[2])) throw new IOException("Use a new report directory.");
+        var folder = Directory.CreateDirectory(args[2]).FullName;
+        using var session = new CopperScreenLightweightSession(options);
+        var rows = new List<object>();
+        int index=0;
+        foreach (var note in saved.Journal.TrialMemory ?? [])
+        {
+            if (TrialVariants.Target(note.Actions)<0) continue;
+            var prefix = saved.Journal.Steps[..note.Anchor];
+            using var game = session.CreateGameLongplay("",null,LongplayLimits.Default,saved with
+            {
+                Journal=saved.Journal with { Steps=prefix,TrialMemory=null,Milestones=null,EstimatedUsd=0,Requests=0 }
+            });
+            game.RestoreJournal(prefix,default);
+            game.UseMilestones=true;
+            var before=game.Preview();
+            var plan=new LongplayTrialPlan("probe",note.Expected,note.Actions,new("Verify progress.","Observe a visible change."));
+            using var trial=game.BeginTrial(plan,default);
+            using var sham=game.BeginTrial(plan with { Actions=TrialVariants.Control(plan.Actions) },default,true);
+            var samples=game.Horizons(trial,sham,default);
+            foreach (var s in samples)
+            {
+                using var replay=game.ReplayHorizon(s,default);
+                var control=s.Plan with { Actions=TrialVariants.Control(s.Plan.Actions) };
+                using var check=game.BeginTrial(control,default,true);
+                if (check.Steps[^1].Picture!=s.ControlPicture || !check.After.SequenceEqual(s.Control) ||
+                    replay.EndFields!=trial.EndFields+s.ExtraFields || check.EndFields!=replay.EndFields)
+                    throw new InvalidDataException("Matched replay mismatch.");
+                var name=$"{index:D2}-{s.ExtraFields:D3}";
+                File.WriteAllBytes(Path.Combine(folder,name+"-actual.png"),s.Actual);
+                File.WriteAllBytes(Path.Combine(folder,name+"-control.png"),s.Control);
+                using var actual=SkiaSharp.SKBitmap.Decode(s.Actual);
+                using var baseline=SkiaSharp.SKBitmap.Decode(s.Control);
+                int different=actual.Pixels.Zip(baseline.Pixels).Count(p => p.First!=p.Second);
+                rows.Add(new { index,note.Anchor,note.Expected,s.ExtraFields,different,eligible=s.DistinctFrom(before),
+                    replay.EndFields,s.Picture,s.ControlPicture });
+                Console.WriteLine($"{name} verified, {different} differing pixels");
+            }
+            if (!game.Preview().SequenceEqual(before) || !game.Steps.SequenceEqual(prefix) || game.Budget.Requests!=0)
+                throw new InvalidDataException("Offline evaluation changed the run.");
+            index++;
+        }
+        File.WriteAllText(Path.Combine(folder,"report.json"),JsonSerializer.Serialize(rows));
+        return 0;
+    }
+
     internal static int Controls(string[] args)
     {
         if (args.Length != 5) throw new ArgumentException("--offline-controls <checkpoint> <new report.json> <ROM> <disk>");

@@ -44,7 +44,7 @@ public sealed class AiLongplayTrialTests
             status="probe",expected_change="The objective is reached.",
             milestone_goal="Make visible progress",milestone_proof="The objective is reached.",
             actions=new[] { new { kind="sequence",control=choice.Id } }
-        }, () => new { verdict="failed",evidence="Objective not reached.",milestone_reached=false });
+        }, () => new { verdict="failed",evidence="Objective not reached.",milestone_reached=false,additional_fields=0 });
         using var client = new HttpClient(transport);
         var outcome = await new CopperScreenAiStartup(client).RunVerifiedTrialAsync("sk-test-longplay-only",game,default);
         Assert.Equal("retry",outcome.Status);
@@ -56,6 +56,7 @@ public sealed class AiLongplayTrialTests
         Assert.DoesNotContain("StatusWord",transport.Bodies[1]);
         Assert.DoesNotContain("verifiedActions",transport.Bodies[1]);
         Assert.Contains("matched control",transport.Bodies[1]);
+        Assert.Contains("additional_fields",transport.Bodies[1]);
         Assert.Equal(choice.Inputs,Assert.Single(game.TrialMemory).Actions);
         Assert.Equal(saved.Journal.Steps,game.Steps);
         Assert.Equal(before,game.Preview());
@@ -76,6 +77,64 @@ public sealed class AiLongplayTrialTests
             Assert.Equal(before,resumed.Preview());
         }
         finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public void HorizonWaitCountsReleaseAndRespectsInputAndFieldLimits()
+    {
+        var plan = new LongplayTrialPlan("probe","Observe a change.",
+            [new("mouse","left",5),new("wait","",24)],new("Move","Movement"));
+        var extended = CopperScreenGameLongplay.ExtendTrial(plan,60,0,0)!;
+        Assert.Equal(new GameLongplayAction("wait","",59),extended.Actions[^1]);
+        Assert.Equal(91,extended.Actions.Sum(a => a.Frames+1));
+        Assert.Equal(24,plan.Actions[^1].Frames);
+        var merged = CopperScreenGameLongplay.ExtendTrial(plan,180,CopperScreenGameLongplay.MaxSteps-2,0)!;
+        Assert.Equal(2,merged.Actions.Length);
+        Assert.Equal(204,merged.Actions[^1].Frames);
+        Assert.Null(CopperScreenGameLongplay.ExtendTrial(plan,360,0,CopperScreenGameLongplay.MaxFields-390));
+        Assert.Null(CopperScreenGameLongplay.ExtendTrial(plan,360,CopperScreenGameLongplay.MaxSteps-1,0));
+        Assert.Null(CopperScreenGameLongplay.ExtendTrial(plan with { Actions=[new("wait","",5)] },60,0,0));
+        Assert.Null(CopperScreenGameLongplay.ExtendTrial(plan with { Milestone=null },60,0,0));
+    }
+
+    [SequenceCheckpointFact]
+    public async Task ScriptedDelayedApprovalCommitsExactlyTheReplayedWait()
+    {
+        static string PathFor(string name) => Environment.GetEnvironmentVariable("COPPERSCREEN_SEQUENCE_"+name)!;
+        var saved=GameLongplayCheckpoint.Read(PathFor("CHECKPOINT"));
+        var options=CopperScreenStartupOptions.Parse(["--profile","lightweight-a500-kickstart13",
+            "--kickstart",PathFor("ROM"),PathFor("DISK")],AppContext.BaseDirectory);
+        using var session=new CopperScreenLightweightSession(options);
+        using var game=session.CreateGameLongplay("",null,LongplayLimits.Default,saved with
+        {
+            Journal=saved.Journal with { Requests=0,EstimatedUsd=0,TrialMemory=null,Milestones=null }
+        });
+        game.RestoreJournal(saved.Journal.Steps,default);
+        game.UseMilestones=true;
+        var pointer=game.MeasurePointer(default);
+        var choice=VerifiedAction.Menu(game.DiscoverControls(pointer,default),pointer,game.Steps.Count,
+            game.Fields,true,game.TrialMemory,game.KnownControls).First();
+        int start=game.Fields;
+        Func<object> select=() => new
+        {
+            status="probe",expected_change="A visible change.",
+            milestone_goal="Test progress",milestone_proof="Visible change.",
+            actions=new[] { new { kind="sequence",control=choice.Id } }
+        };
+        using var transport=new ScriptedTrials(select,() => new
+            { verdict="confirmed",evidence="Scripted test.",milestone_reached=true,additional_fields=180 });
+        using var client=new HttpClient(transport);
+        var outcome=await new CopperScreenAiStartup(client).RunVerifiedTrialAsync("sk-test-longplay-only",game,default);
+        Assert.Equal("accepted",outcome.Status);
+        Assert.Equal(2,transport.Bodies.Count);
+        Assert.Equal(9,transport.Bodies[1].Split("data:image/png;base64,").Length-1);
+        Assert.Equal(start+choice.Fields+180,game.Fields);
+        Assert.Equal(new GameLongplayAction("wait","",179),game.Steps[^1].Action);
+        Assert.Equal(choice.Inputs,game.TrialMemory.Single().Actions[..^1]);
+        Assert.Equal(choice.Observed!.Confirmed+1,Assert.Single(game.KnownControls,choice.Observed.SameControl).Confirmed);
+        using var replay=session.CreateGameLongplay("",null,LongplayLimits.Default,saved);
+        replay.RestoreJournal(game.Steps,default);
+        Assert.Equal(game.Preview(),replay.Preview());
     }
 
     [Fact]
@@ -177,7 +236,7 @@ public sealed class AiLongplayTrialTests
                 new { kind = "mouse", control = "left", frames = 5, x = 0, y = 0 },
                 new { kind = "wait", control = "", frames = 300, x = 0, y = 0 }
             }
-        }, () => new { verdict = "confirmed", evidence = "The next walker moved left.", milestone_reached = true });
+        }, () => new { verdict = "confirmed", evidence = "The next walker moved left.", milestone_reached = true, additional_fields = 0 });
         using var http = new HttpClient(transport);
         var outcome = await new CopperScreenAiStartup(http).RunVerifiedTrialAsync("sk-test-longplay-only", game, default);
         Assert.Equal("accepted", outcome.Status);
@@ -186,8 +245,8 @@ public sealed class AiLongplayTrialTests
         Assert.DoesNotContain("idleForecastFieldsAhead", transport.Bodies[1]);
         Assert.DoesNotContain("DriftPer12", transport.Bodies[1]);
         Assert.Contains("motionReference", transport.Bodies[1]);
-        Assert.Contains("hypotheticalFuture", transport.Bodies[1]);
-        Assert.Equal(5, transport.Bodies[1].Split("data:image/png;base64,").Length - 1);
+        Assert.Contains("additional_fields", transport.Bodies[1]);
+        Assert.Equal(10, transport.Bodies[1].Split("data:image/png;base64,").Length - 1);
         Assert.Equal(321, game.Fields);
         Assert.Equal(5, game.Steps.Count);
         Assert.Equal("2B1EBC0072295913EB57DDB8E34B775602B1697DAD04CA2AA692EFA3700C9F8D", game.Steps[^1].Picture);
@@ -686,14 +745,14 @@ public sealed class AiLongplayTrialTests
                 milestone_goal = "Reach the visible boot state", milestone_proof = "The backdrop is green.",
                 actions = new[] { new { kind = "wait", control = "", frames = 2, x = 0, y = 0 } }
             },
-            () => new { verdict = "failed", evidence = "Not enough evidence.", milestone_reached = false },
+            () => new { verdict = "failed", evidence = "Not enough evidence.", milestone_reached = false, additional_fields = 0 },
             () => new
             {
                 status = "probe", expected_change = "Backdrop becomes green",
                 milestone_goal = "Ignore pending milestone", milestone_proof = "Anything.",
                 actions = new[] { new { kind = "wait", control = "", frames = 4, x = 0, y = 0 } }
             },
-            () => new { verdict = "confirmed", evidence = "The backdrop visibly turned green.", milestone_reached = true });
+            () => new { verdict = "confirmed", evidence = "The backdrop visibly turned green.", milestone_reached = true, additional_fields = 0 });
         using var client = new HttpClient(transport);
         var planner = new CopperScreenAiStartup(client);
         var a = await planner.RunVerifiedTrialAsync("sk-test-longplay-only", game, CancellationToken.None);
@@ -742,7 +801,7 @@ public sealed class AiLongplayTrialTests
         actions = new[] { new { kind = "wait", control = "", frames = fields, x = 0, y = 0 } }
     };
 
-    private static Func<object> Judge(string verdict, string evidence) => () => new { verdict, evidence };
+    private static Func<object> Judge(string verdict, string evidence) => () => new { verdict, evidence, additional_fields = 0 };
 
     private static LightweightA500Machine GuestWithVisibleBoot()
     {

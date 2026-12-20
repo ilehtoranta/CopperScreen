@@ -67,11 +67,11 @@ accepted game. Only accepted controls are recorded for export. The planner can a
 marked as historical and kept only in memory. The private checkpoint stores
 bounded trial observations so the next planning request can
 change its approach; they are not included in the exported guide or input
-journal. An unchanged picture is rejected locally, no checker call required.
+journal. If no eligible picture changes, the app skips the checker.
 For a final left click, optionally followed by waits and one pointer move
 to uncover the target or stop edge scrolling, the app also runs a
 comparison with the same setup, pointer movement and elapsed time, omitting
-just that press. If the end pictures match, the app skips the checker.
+just that press. Milestone trials can also check delayed effects.
 After two rejections, a missed click can seed up to ten local timing and
 aim variations, limited to 2,400 fields across both sides of the search.
 This works with multi-step tool selection and aiming. Only a distinct
@@ -212,15 +212,43 @@ be resolved by backtracking, cancellation, an error, or insufficient estimated
 funds for the next full batch. Press Ctrl+C to cancel. A goal claim still
 needs review against the final picture and checked replay.
 
-For milestone verification the checker may receive one more image from a
-disposable continuation 60 fields after the proposed end. It can disprove a
-claim of stability or survival. Later progress does not count toward acceptance.
+For milestone trials with an active button, key or joystick input, the app
+samples the immediate result and up to three later results after 60, 180 and
+360 additional idle fields. Each has a control with the same timing and
+pointer path, omitting only the last active input. Both continuations run
+in private copies. The checker receives all sampled pairs in one request,
+which can increase image token use. A result identical to the initial
+picture or its matched control cannot be accepted. If every pair fails this
+test the app skips the checker. A bare wait or pointer movement can still
+have a 60-field stability preview that cannot be selected.
+
+The checker selects the earliest visible proof of meaningful progress.
+Choosing a later result requires room for an explicit wait, including
+release time, or for extending the final wait within the existing input
+and field limits. The app replays the extended trial from the original
+position and compares both the native raster digest and the preview with
+the selected sample before accepting it. Only that elapsed time enters
+the journal. Later samples are discarded. A rejection leaves the guest
+at the original position.
+
 If repeated attempts stall after the same decision point, continuous mode
 tries an earlier decision in the retained history. Create an empty file named
 `pause.request` in the output folder to stop after the current trial is saved.
 Remove the file before starting another run.
 
 ### Offline experiments
+
+To check the time samples in saved trials, run
+
+```text
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline-horizons <checkpoint> <new directory> <ROM> <disk>
+```
+
+Each recorded active trial starts from its original accepted input prefix.
+The probe replays the action and control independently at every sampled
+time, checks both pictures, elapsed fields and isolation, and writes PNG
+pairs and `report.json`. The `eligible` flag only means a visual difference
+could be evaluated. It does not certify progress or invoke a model.
 
 Build the probe and pass a private A500 floppy checkpoint with trial history.
 Use a new report directory outside the experiment directory.

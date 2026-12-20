@@ -58,6 +58,8 @@ internal sealed partial class CopperScreenAiStartup
                         using var sham = game.BeginTrial(WithoutFinalClick(plan)!, token, comparisonOnly: true);
                         if (!trial.After.AsSpan().SequenceEqual(sham.After))
                         {
+                            if (plan.Milestone != null)
+                                return await EvaluateMatchedAsync(key,game,trial,sham,token).ConfigureAwait(false);
                             var judgment = await JudgeTrialAsync(key, game, trial, token, sham.After).ConfigureAwait(false);
                             game.ResolveTrial(trial, judgment, token);
                             return new(judgment.Verdict == "confirmed" ? "accepted" : "retry", judgment.Evidence);
