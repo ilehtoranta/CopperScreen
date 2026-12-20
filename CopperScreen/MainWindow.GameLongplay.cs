@@ -46,6 +46,7 @@ internal sealed partial class MainWindow
         var shareContext = new CheckBox { Content = "Include extra gameplay context in AI requests" };
         var verifiedTrials = new CheckBox { Content = "Try actions privately and keep only visually verified progress" };
         var trialNotes = SettingsNote("");
+        var clearProbes = Button("Clear failed probes at this position");
         var milestoneMode = new CheckBox { Content = "Work toward visible gameplay milestones", IsChecked = true };
         var attemptNotes = Box("Previous attempt notes", "What did you try, what happened, and what should change?", LongplayContext.MaxAttempts);
         var verification = Box("Verification criterion", "Optional: visible evidence to check before proceeding", LongplayContext.MaxVerify);
@@ -99,8 +100,9 @@ internal sealed partial class MainWindow
         controls.Children.Add(consent);
         controls.Children.Add(verifiedTrials);
         controls.Children.Add(milestoneMode);
-        controls.Children.Add(SettingsNote("Verified trials share recent trial observations and before/after guest pictures for checking. Planning and checking use the same request and cost limits. Available for floppy and CD32; mark output starts manually in this mode."));
+        controls.Children.Add(SettingsNote("Verified trials share recent observations and guest pictures, including a comparison without the final click. Milestones can also share measured pointer and motion estimates and one picture during a wait. Planning and checking share the same limits. Available for floppy and CD32. Mark output starts manually."));
         controls.Children.Add(trialNotes);
+        controls.Children.Add(clearProbes);
         controls.Children.Add(Row(auto, one, stop));
         controls.Children.Add(new Expander { Header = "Manual guest controls", Content = Row(kind, control, frames, x, y, apply, swap) });
         controls.Children.Add(Row(save, export));
@@ -137,6 +139,8 @@ internal sealed partial class MainWindow
             milestoneMode.IsVisible = verifiedTrials.IsChecked == true;
             milestoneMode.IsEnabled = ready;
             trialNotes.IsVisible = verifiedTrials.IsChecked == true;
+            clearProbes.IsVisible = trialNotes.IsVisible && game?.TrialLimitReached == true;
+            clearProbes.IsEnabled = ready;
             trialNotes.Text = game?.TrialMemory is { Count: > 0 } trials
                 ? string.Join("\n", trials.TakeLast(3).Select(t => $"{t.Verdict}: {t.Evidence}")) : "No trials yet.";
             stop.IsEnabled = active != null;
@@ -204,6 +208,15 @@ internal sealed partial class MainWindow
         shareContext.IsCheckedChanged += (_, _) => Refresh();
         labelView.TextChanged += (_, _) => Refresh();
         verification.TextChanged += (_, _) => Refresh();
+        clearProbes.Click += async (_, _) => await Work(_ =>
+        {
+            if (game is not { TrialLimitReached: true } current) return Task.CompletedTask;
+            ReadGuidance(current);
+            current.ClearStalledProbes();
+            SaveCheckpoint();
+            SetStatus("Cleared failed probes. Update the gameplay note before trying again. The guest, milestone and AI budget are unchanged.");
+            return Task.CompletedTask;
+        });
         remember.Click += async (_, _) => await Work(_ =>
         {
             if (game is not { } current) return Task.CompletedTask;

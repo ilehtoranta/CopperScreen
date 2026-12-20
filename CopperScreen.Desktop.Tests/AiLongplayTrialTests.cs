@@ -7,6 +7,72 @@ namespace CopperScreen.Tests;
 
 public sealed class AiLongplayTrialTests
 {
+    [AiLongplayPlanTests.OriginMediaFact]
+    public async Task Mayhem30OpeningReplaysTheVerifiedBlockerAndOnlyTheAcceptedInputs()
+    {
+        // Use the normal level code screen on the qualified disks. No live API or guest memory reads.
+        using var guest = AiLongplayPlanTests.NewGuest();
+        AiLongplayPlanTests.Boot(guest, AiLongplayPlanTests.ReadMedia(), 11600);
+        void Input(GameLongplayAction action) => GameLongplayAction.Apply(guest, action, () => guest.ExecuteFrame());
+        for (int i = 0; i < 5; i++) Input(new("mouse", "move", 3, -100, -100));
+        for (int i = 0; i < 2; i++) Input(new("mouse", "move", 3, 80, 75));
+        Input(new("mouse", "left", 5));
+        Input(new("wait", "", 120));
+        foreach (char letter in "GINLNNIIJL")
+        {
+            Input(new("key", letter.ToString(), 5));
+            Input(new("wait", "", 4));
+        }
+        Input(new("wait", "", 25));
+        Input(new("key", "Return", 6));
+        Input(new("wait", "", 160));
+        Input(new("mouse", "move", 3, -65, 0));
+        Input(new("mouse", "move", 3, -60, 0));
+        Input(new("mouse", "left", 5));
+        for (int i = 0; i < 3; i++) Input(new("wait", "", 645));
+        Input(new("mouse", "left", 5));
+        Input(new("wait", "", 200));
+        Input(new("wait", "", 175));
+
+        using var origin = new MemoryStream();
+        guest.SaveState(origin);
+        origin.Position = 0;
+        using var game = new CopperScreenGameLongplay(guest.CreateStateCandidate(origin), "Contain the left stream.", LongplayLimits.Default)
+        { UseMilestones = true, GuideStart = 0 };
+        var before = game.Preview();
+        var hints = game.MeasurePointer(default);
+        Assert.NotNull(hints);
+        Assert.Equal(new LongplayPoint(288, 143), hints.Cursor);
+        Assert.Contains(hints.Motion, m => m.At12 == new LongplayPoint(216, 184) && m.DriftPer12.X > 0);
+        Assert.Equal(before, game.Preview());
+        using var transport = new ScriptedTrials(() => new
+        {
+            status = "probe", expected_change = "Blocker redirects a walker.",
+            milestone_goal = "Contain the left stream", milestone_proof = "The following walker turns back.",
+            actions = new[]
+            {
+                new { kind = "mouse", control = "move", frames = 3, x = -68, y = 87 },
+                new { kind = "mouse", control = "left", frames = 5, x = 0, y = 0 },
+                new { kind = "mouse", control = "move", frames = 3, x = -3, y = -46 },
+                new { kind = "mouse", control = "left", frames = 5, x = 0, y = 0 },
+                new { kind = "wait", control = "", frames = 300, x = 0, y = 0 }
+            }
+        }, () => new { verdict = "confirmed", evidence = "The next walker moved left.", milestone_reached = true });
+        using var http = new HttpClient(transport);
+        var outcome = await new CopperScreenAiStartup(http).RunVerifiedTrialAsync("sk-test-longplay-only", game, default);
+        Assert.Equal("accepted", outcome.Status);
+        Assert.Contains("DriftPer12", transport.Bodies[0]);
+        Assert.DoesNotContain("DriftPer12", transport.Bodies[1]);
+        Assert.Contains("motionReference", transport.Bodies[1]);
+        Assert.Equal(4, transport.Bodies[1].Split("data:image/png;base64,").Length - 1);
+        Assert.Equal(321, game.Fields);
+        Assert.Equal(5, game.Steps.Count);
+        Assert.Equal("2B1EBC0072295913EB57DDB8E34B775602B1697DAD04CA2AA692EFA3700C9F8D", game.Steps[^1].Picture);
+        var directory = Directory.CreateTempSubdirectory("mayhem-replay-");
+        try { Assert.True(File.Exists(game.Export(directory.FullName, default).Guide)); }
+        finally { directory.Delete(recursive: true); }
+    }
+
     [Fact]
     public async Task RejectedProbeRollsBackAndOnlySuccessAppearsInCheckedReplay()
     {
@@ -54,6 +120,23 @@ public sealed class AiLongplayTrialTests
             Assert.DoesNotContain("not confirmed", File.ReadAllText(exported.Replay));
         }
         finally { folder.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public async Task VerifiedTrialsAllowLargeResponseMetadataButStillBoundTheEnvelope()
+    {
+        using var game = new CopperScreenGameLongplay(GuestWithVisibleBoot(), "Observe the game", LongplayLimits.Default);
+        using var transport = new ScriptedTrials(Plan(2), Judge("confirmed", "Green background")) { MetadataBytes = 70 * 1024 };
+        using var client = new HttpClient(transport);
+        var planner = new CopperScreenAiStartup(client);
+        var result = await planner.RunVerifiedTrialAsync("sk-test-longplay-only", game, default);
+        Assert.Equal("accepted", result.Status);
+        using var large = new ScriptedTrials(Plan(4)) { MetadataBytes = 256 * 1024 };
+        using var other = new HttpClient(large);
+        await Assert.ThrowsAsync<CopperScreenAiException>(() =>
+            new CopperScreenAiStartup(other).RunVerifiedTrialAsync("sk-test-longplay-only", game, default));
+        Assert.Equal(3, game.Budget.Requests);
+        Assert.Single(game.Steps);
     }
 
     [Fact]
@@ -126,6 +209,15 @@ public sealed class AiLongplayTrialTests
         }
         Assert.True(game.TrialLimitReached);
         Assert.Throws<InvalidOperationException>(() => game.BeginTrial(new("probe", "See a change", [new("wait", "", 5)]), CancellationToken.None));
+        game.Budget.Begin();
+        var before = game.Preview();
+        game.ClearStalledProbes();
+        Assert.False(game.TrialLimitReached);
+        Assert.Empty(game.TrialMemory);
+        Assert.Null(game.LastRejectedPicture);
+        Assert.Equal(before, game.Preview());
+        Assert.Equal(1, game.Budget.Requests);
+        Assert.Throws<InvalidOperationException>(() => game.ClearStalledProbes());
         Assert.Empty(game.Steps);
         Assert.Equal(0, game.Fields);
     }
@@ -149,6 +241,91 @@ public sealed class AiLongplayTrialTests
         using var control = game.BeginTrial(plans[0] with { Actions = controlActions }, CancellationToken.None, comparisonOnly: true);
         Assert.Throws<InvalidOperationException>(() => game.ResolveTrial(control, new("confirmed", "Backdrop changed."), CancellationToken.None));
         Assert.Empty(game.Steps);
+    }
+
+    [Fact]
+    public void PointerMeasurementRequiresMatchingTranslationsAndTracksSmallMovingObjects()
+    {
+        const int width = 128, height = 96;
+        static int[] Frame(int pointer, int actor)
+        {
+            var image = new int[width * height];
+            for (int y = -2; y <= 2; y++)
+            for (int x = -2; x <= 2; x++)
+            {
+                image[(40 + pointer + y) * width + 60 + pointer + x] = 1;
+                image[(80 + y) * width + actor + x] = 2;
+            }
+            return image;
+        }
+        var current = Frame(0, 20);
+        var idle = Frame(0, 25);
+        var later = Frame(0, 30);
+        var minus = Frame(-LongplayPointer.Offset, 25);
+        var plus = Frame(LongplayPointer.Offset, 25);
+        var hints = LongplayPointer.Measure(width, height, current, idle, later, minus, plus);
+        Assert.NotNull(hints);
+        Assert.Equal(new LongplayPoint(60, 40), hints.Cursor);
+        Assert.Equal(new LongplayMotion(new(25, 80), new(5, 0)), Assert.Single(hints.Motion));
+        Assert.Null(LongplayPointer.Measure(width, height, current, idle, later, minus, idle));
+        Assert.Null(LongplayPointer.Measure(width, height, current, idle, later, minus, Frame(10, 25)));
+    }
+
+    [Fact]
+    public void FullBatchSweepPreservesSetupAndMatchedControlRemovesOnlyTheLastPress()
+    {
+        GameLongplayAction[] actions =
+        [
+            new("key", "F1", 4), new("mouse", "move", 3, 10, 60), new("mouse", "left", 5),
+            new("wait", "", 4), new("mouse", "move", 3, 100, -30), new("mouse", "move", 3, 98, 1),
+            new("mouse", "left", 6, 2, -3), new("wait", "", 95)
+        ];
+        var note = new LongplayTrialNote(0, actions, "A bridge appears", "failed", "Missed", true, true);
+        var variants = CopperScreenAiStartup.MatchedClickVariants(note).ToArray();
+        Assert.InRange(variants.Length, 1, 10);
+        foreach (var variant in variants)
+        {
+            Assert.True(LongplayTrialPlan.ValidActions(variant.Actions, true));
+            Assert.Equal(actions[..5], variant.Actions[..5]);
+            Assert.NotEqual(actions[5], variant.Actions[5]);
+            Assert.Equal(actions[6..], variant.Actions[6..]);
+            var control = CopperScreenAiStartup.WithoutFinalClick(variant)!;
+            Assert.Equal(variant.Actions[..6], control.Actions[..6]);
+            Assert.Equal(new GameLongplayAction("mouse", "move", 6, 2, -3), control.Actions[6]);
+            Assert.Equal(actions[7], control.Actions[7]);
+            Assert.Null(CopperScreenAiStartup.WithoutFinalClick(control));
+        }
+    }
+
+    [Fact]
+    public async Task AnimationWithoutClickEffectSkipsCheckerAndCannotEnterReplay()
+    {
+        using var game = new CopperScreenGameLongplay(GuestWithVisibleBoot(), "Reach the door", LongplayLimits.Default)
+        { UseMilestones = true };
+        var before = game.Preview();
+        Func<object> Click(int dx) => () => new
+        {
+            status = "probe", expected_change = "Door opens",
+            milestone_goal = "Open the door", milestone_proof = "The door is open",
+            actions = new[]
+            {
+                new { kind = "mouse", control = "move", frames = 2, x = dx, y = 0 },
+                new { kind = "mouse", control = "left", frames = 2, x = 0, y = 0 }
+            }
+        };
+        using var transport = new ScriptedTrials(Click(1), Click(2));
+        using var client = new HttpClient(transport);
+        var planner = new CopperScreenAiStartup(client);
+        for (int i = 0; i < 3; i++)
+            Assert.Equal("retry", (await planner.RunVerifiedTrialAsync("sk-test-longplay-only", game, default)).Status);
+        Assert.Equal(2, transport.Bodies.Count);
+        Assert.Equal(2, game.Budget.Requests);
+        Assert.All(game.TrialMemory.Take(2), n => Assert.True(n.NoClickEffect));
+        Assert.Contains("sweep", game.TrialMemory.Last().Evidence);
+        Assert.Null(game.MeasurePointer(default));
+        Assert.Equal(before, game.Preview());
+        Assert.Empty(game.Steps);
+        Assert.Equal(0, game.Fields);
     }
 
     [Fact]
@@ -240,6 +417,7 @@ public sealed class AiLongplayTrialTests
 
     private sealed class ScriptedTrials(params Func<object>[] replies) : HttpMessageHandler
     {
+        internal int MetadataBytes { get; init; }
         internal List<string> Bodies { get; } = [];
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
@@ -250,6 +428,7 @@ public sealed class AiLongplayTrialTests
                 Content = new StringContent(JsonSerializer.Serialize(new
                 {
                     status = "completed",
+                    metadata = new string('x', MetadataBytes),
                     output = new[] { new { type = "message", content = new[] { new { type = "output_text", text } } } },
                     usage = new { input_tokens = 20, output_tokens = 15 }
                 }))

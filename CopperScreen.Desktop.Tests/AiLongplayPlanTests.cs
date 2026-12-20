@@ -31,19 +31,8 @@ public sealed class AiLongplayPlanTests
     public void RejectsUnsupportedOrAmbiguousRequests(string text)
         => Assert.False(LongplayPlan.TryParse(text, out _, out _));
 
-    [OriginMediaFact]
-    public void PlaysFromACopyWithoutResettingTheActiveGuestAndExportsOnlyTheGuide()
+    internal static void Boot(LightweightA500Machine machine, LongplayMedia media, int fields)
     {
-        var media = LongplayMedia.Load(
-            Environment.GetEnvironmentVariable("COPPERSCREEN_LONGPLAY_DISK1")!,
-            Environment.GetEnvironmentVariable("COPPERSCREEN_LONGPLAY_DISK2")!,
-            Environment.GetEnvironmentVariable("COPPERSCREEN_LONGPLAY_ROM"));
-        using var machine = new LightweightA500Machine(new()
-        {
-            FramebufferWidth = 908, AgnusModel = LightweightAgnusModel.Mos8371,
-            DeniseModel = LightweightDeniseModel.Mos8362, ChipRamBytes = 524288, SlowRamBytes = 524288,
-            FloppyDriveCount = 1, RtcEnabled = false, ClearChipRamOnPowerUp = true
-        });
         machine.LoadKickstart(media.Rom.AsSpan(524288));
         machine.LoadExtensionRom(media.Rom.AsSpan(0, 524288));
         machine.Reset();
@@ -52,7 +41,7 @@ public sealed class AiLongplayPlanTests
             .GetMethod("BootInputs", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
             .Invoke(null, null)!;
         int next = 0;
-        for (int field = 0; field < 13850; field++)
+        for (int field = 0; field < fields; field++)
         {
             if (next < boot.Length && boot[next].Frame == field)
             {
@@ -64,7 +53,27 @@ public sealed class AiLongplayPlanTests
             }
             machine.ExecuteFrame();
         }
-        Assert.Equal(boot.Length, next);
+        Assert.Equal(fields == 13850 ? boot.Length : boot.Count(e => e.Frame < fields), next);
+    }
+
+    internal static LightweightA500Machine NewGuest() => new(new()
+    {
+        FramebufferWidth = 908, AgnusModel = LightweightAgnusModel.Mos8371,
+        DeniseModel = LightweightDeniseModel.Mos8362, ChipRamBytes = 524288, SlowRamBytes = 524288,
+        FloppyDriveCount = 1, RtcEnabled = false, ClearChipRamOnPowerUp = true
+    });
+
+    internal static LongplayMedia ReadMedia() => LongplayMedia.Load(
+        Environment.GetEnvironmentVariable("COPPERSCREEN_LONGPLAY_DISK1")!,
+        Environment.GetEnvironmentVariable("COPPERSCREEN_LONGPLAY_DISK2")!,
+        Environment.GetEnvironmentVariable("COPPERSCREEN_LONGPLAY_ROM"));
+
+    [OriginMediaFact]
+    public void PlaysFromACopyWithoutResettingTheActiveGuestAndExportsOnlyTheGuide()
+    {
+        var media = ReadMedia();
+        using var machine = NewGuest();
+        Boot(machine, media, 13850);
         var capture = CopperScreenLemmingsLongplay.CaptureOrigin(machine);
         var origin = new LongplayOrigin(capture.State, 160, 100);
         var folder = Directory.CreateTempSubdirectory("copperscreen-plan-test-");
@@ -111,7 +120,7 @@ public sealed class AiLongplayPlanTests
         finally { folder.Delete(recursive: true); }
     }
 
-    private sealed class OriginMediaFactAttribute : FactAttribute
+    internal sealed class OriginMediaFactAttribute : FactAttribute
     {
         public OriginMediaFactAttribute()
         {

@@ -21,7 +21,8 @@ internal sealed record LongplayTrialPlan(string Status, string Expected, GameLon
         : Status is "help" or "goal" or "verify" && Actions.Length == 0 && Expected.Length == 0 && Milestone == null;
 }
 
-internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Actions, string Expected, string Verdict, string Evidence, bool Strategic = false)
+internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Actions, string Expected, string Verdict, string Evidence,
+    bool Strategic = false, bool NoClickEffect = false)
 {
     internal const int MaxNotes = 12;
     internal const int MaxEvidence = 240;
@@ -33,11 +34,12 @@ internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Action
             LongplayTrialPlan.ValidActions(n.Actions, n.Strategic) &&
             n.Expected != null && CopperScreenGameLongplay.ValidText(n.Expected, LongplayTrialPlan.MaxExpected) &&
             n.Verdict is "confirmed" or "failed" or "uncertain" &&
+            (!n.NoClickEffect || n.Verdict == "failed") &&
             n.Evidence != null && CopperScreenGameLongplay.ValidText(n.Evidence, MaxEvidence)) &&
         notes.GroupBy(n => n.Anchor).All(g => g.Count() <= MaxAtAnchor);
 }
 
-internal sealed record LongplayTrialJudgment(string Verdict, string Evidence, bool MilestoneReached = false);
+internal sealed record LongplayTrialJudgment(string Verdict, string Evidence, bool MilestoneReached = false, bool NoClickEffect = false);
 internal sealed record LongplayTrialOutcome(string Status, string Evidence);
 
 internal sealed partial class CopperScreenGameLongplay
@@ -52,6 +54,16 @@ internal sealed partial class CopperScreenGameLongplay
 
     internal bool PreviouslyTried(LongplayTrialPlan plan) =>
         _trialMemory.Any(n => n.Anchor == Steps.Count && n.Actions.SequenceEqual(plan.Actions));
+
+    // Explicit player intervention only. A new hint must not cost a field of
+    // guest time, undo an accepted move, release a milestone or refund calls.
+    internal void ClearStalledProbes()
+    {
+        if (!TrialLimitReached || Faulted) throw new InvalidOperationException("There is no stalled trial to clear.");
+        _trialMemory.RemoveAll(n => n.Anchor == Steps.Count && n.Verdict != "confirmed");
+        _lastRejectedPicture = null;
+        _lastRejectedAnchor = -1;
+    }
 
     internal LongplayTrial BeginTrial(LongplayTrialPlan plan, CancellationToken token, bool comparisonOnly = false)
     {
@@ -71,10 +83,14 @@ internal sealed partial class CopperScreenGameLongplay
             var before = Preview(_machine);
             var expectedOrigin = Digest(_machine);
             if (Digest(candidate) != expectedOrigin) throw new InvalidDataException("The trial start did not match.");
-            // Preserve a bounded pair of views. The candidate owns only cloned guest state.
+            // The candidate owns only cloned guest state. Sample motion within
+            // the planned wait so the evidence never advances the accepted game.
             var steps = new List<GameLongplayStep>(plan.Actions.Length);
             int fields = Fields;
             byte[] beforeLast = before;
+            byte[]? preceding = null;
+            int sampleAt = !comparisonOnly && plan.Milestone != null && plan.Actions[^1] is { Kind: "wait", Frames: >= 48 }
+                ? Fields + plan.Actions.Sum(a => a.Frames + 1) - LongplayTrial.MotionFields : -1;
             foreach (var action in plan.Actions)
             {
                 if (steps.Count == plan.Actions.Length - 1 && steps.Count > 0) beforeLast = Preview(candidate);
@@ -83,10 +99,11 @@ internal sealed partial class CopperScreenGameLongplay
                     token.ThrowIfCancellationRequested();
                     Step(candidate);
                     fields++;
+                    if (fields == sampleAt) preceding = Preview(candidate);
                 });
                 steps.Add(new(action, Digest(candidate)));
             }
-            return new(this, candidate, plan, Fields, Steps.Count, expectedOrigin, fields, steps.ToArray(), before, Preview(candidate), beforeLast, comparisonOnly);
+            return new(this, candidate, plan, Fields, Steps.Count, expectedOrigin, fields, steps.ToArray(), before, Preview(candidate), beforeLast, preceding, comparisonOnly);
         }
         catch { candidate.Dispose(); throw; }
     }
@@ -98,13 +115,15 @@ internal sealed partial class CopperScreenGameLongplay
             trial.AnchorPicture != Digest(_machine) || TrialLimitReached || PreviouslyTried(trial.Plan))
             throw new InvalidOperationException("The trial no longer matches the current anchor.");
         if (judgment.Verdict is not ("failed" or "uncertain" or "confirmed") ||
+            judgment.NoClickEffect && judgment.Verdict != "failed" ||
             !ValidText(judgment.Evidence, LongplayTrialNote.MaxEvidence))
             throw new InvalidDataException("The trial verdict has no usable observation.");
         if (judgment.Verdict == "confirmed" && !trial.VisibleChange)
             throw new InvalidDataException("An unchanged picture cannot verify a trial.");
 
         var milestones = TrackMilestone(trial.Plan.Milestone, judgment);
-        _trialMemory.Add(new(Steps.Count, trial.Plan.Actions, trial.Plan.Expected, judgment.Verdict, judgment.Evidence, trial.Plan.Milestone != null));
+        _trialMemory.Add(new(Steps.Count, trial.Plan.Actions, trial.Plan.Expected, judgment.Verdict, judgment.Evidence,
+            trial.Plan.Milestone != null, judgment.NoClickEffect));
         Milestones = milestones;
         if (_trialMemory.Count > LongplayTrialNote.MaxNotes) _trialMemory.RemoveAt(0);
         if (judgment.Verdict == "confirmed")
@@ -129,8 +148,10 @@ internal sealed partial class CopperScreenGameLongplay
 
 internal sealed class LongplayTrial(CopperScreenGameLongplay owner, LightweightA500Machine candidate,
     LongplayTrialPlan plan, int anchorFields, int anchorSteps, string anchorPicture, int endFields,
-    GameLongplayStep[] steps, byte[] before, byte[] after, byte[] beforeLast, bool comparisonOnly) : IDisposable
+    GameLongplayStep[] steps, byte[] before, byte[] after, byte[] beforeLast, byte[]? preceding, bool comparisonOnly) : IDisposable
 {
+    internal const int MotionFields = 24;
+    internal byte[]? Preceding { get; } = preceding;
     private LightweightA500Machine? _candidate = candidate;
     internal CopperScreenGameLongplay Owner { get; } = owner;
     internal LongplayTrialPlan Plan { get; } = plan;

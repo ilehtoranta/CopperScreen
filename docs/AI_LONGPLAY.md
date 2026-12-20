@@ -58,8 +58,8 @@ This mode is currently available for floppy and CD32 sessions, not HDF,
 WHDLoad or shared folders. It uses a fresh guest-state copy for each short
 probe: at most four guest inputs, 650 emulated fields including releases.
 The planner states one observable expected change. A separate model request
-compares only the before and after guest screenshots against that criterion;
-it does not see or execute the actions. A visual judgment can be mistaken, so
+compares guest screenshots against that criterion without seeing or executing
+the actions. A visual judgment can be mistaken, so
 review the actual result before declaring a game complete.
 
 The app discards failed, uncertain and canceled trials instead of modifying the
@@ -68,12 +68,19 @@ marked as historical and kept only in memory. The private checkpoint stores
 bounded trial observations so the next planning request can
 change its approach; they are not included in the exported guide or input
 journal. An unchanged picture is rejected locally, no checker call required.
-After two rejected probes, a suitable single-click plan can seed a bounded
-local sweep of click timing and nearby pointer positions. Each candidate is
-compared with an otherwise identical non-click branch; only a separate visible
-effect is sent for checking. The sweep does not use a game-specific script.
+For a final left click, optionally followed by waits, the app also runs a
+comparison with the same setup, pointer movement and elapsed time, omitting
+just that press. If the end pictures match, the app skips the checker.
+After two rejections, a missed click can seed up to ten local timing and
+aim variations, limited to 2,400 fields across both sides of the search.
+This works with multi-step tool selection and aiming. Only a distinct
+visible effect goes to the checker.
 A repeated input sequence or four inconclusive probes at the same anchor stops
-automatic playback. Planning and checking share the existing request and
+automatic playback. After four failures, you can revise the gameplay note
+and choose **Clear failed probes at this position**. This removes those
+observations and their last discarded picture. The guest stays paused,
+the milestone stays fixed, and no calls are sent or refunded.
+Planning and checking share the existing request and
 estimated cost limits. Mark video and guide starts manually in this mode.
 
 ## Gameplay milestones
@@ -88,6 +95,46 @@ progress, but only three such advances can be kept for a given milestone.
 After that, completion evidence is required before keeping more inputs.
 The active milestone stays fixed until its proof is seen. Milestones and
 trial notes stay in the private checkpoint, not the exported replay.
+
+For milestone planning the app compares disposable guest copies after
+12 fields of idle play and two opposite mouse movements. A matching
+translation supplies an estimated cursor location. Compact changes over
+two 12-field intervals supply estimates of moving positions and directions.
+Only coordinates and estimates from this measurement go to the planner.
+The app omits the hints if it cannot identify the cursor. Overlapping objects,
+animation, scrolling and changing direction can mislead these estimates.
+For a final wait of at least 48 fields, the checker can also see a picture
+24 fields before the end to judge movement. This adds no time to the replay.
+
+## Reproducing the Mayhem 30 opening
+
+The general workflow can start from a running game. On the qualified Amiga
+disks, choose **New Level**, enter `GINLNNIIJL` and select **1 Player**.
+The [Amiga codes](https://www.deveria.com/alexis/lemmings/lemmings/amigacodes.html)
+and the guest briefing identify *Rendezvous at the Mountain*. Pause when the
+first walker is on the left valley floor, then create a private run with
+verified trials and milestones enabled. One useful opening note is
+
+> First contain the stream from the left entrance. Select the blocker (fourth
+> skill after the two rate controls) and assign it to the leading walker on
+> level ground before it falls. Allow about 300 fields to see the next walker
+> turn back at the blocker.
+
+To reproduce the opening offline, set `COPPERSCREEN_LONGPLAY_DISK1` and
+`COPPERSCREEN_LONGPLAY_DISK2` to the qualified local ADF files and
+`COPPERSCREEN_LONGPLAY_ROM` to the qualified CopperStart Full ROM, or use
+a build with that ROM bundled. Run
+
+```powershell
+dotnet test CopperScreen.Desktop.Tests/CopperScreen.Desktop.Tests.csproj -c Release --filter FullyQualifiedName~Mayhem30Opening
+```
+
+The test boots the real guest and supplies recorded planner and checker
+responses locally. It checks the measured target, comparison pictures,
+five accepted inputs, final native picture and guide replay. It uses no
+API key. This covers the opening blocker only. Full-level victory and
+autonomous strategy remain unverified. The separate Fun 1–3 workflow is
+unchanged.
 
 ## Scope and privacy
 
