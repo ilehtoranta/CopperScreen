@@ -18,6 +18,10 @@ public sealed class AiLongplayTrialTests
         Assert.Empty(CopperScreenGameLongplay.RecallDecisions([step with { Action = new("wait", "", 5) }], [journal]));
         Assert.Empty(CopperScreenGameLongplay.RecallDecisions([step], [journal with { TrialMemory = [note with { Verdict = "failed" }] }]));
         Assert.Same(note, Assert.Single(CopperScreenGameLongplay.RecallDecisions([step], [journal, journal])));
+        Assert.Same(note, Assert.Single(CopperScreenGameLongplay.ReplayDecisions([step, step], [journal, journal])));
+        Assert.Empty(CopperScreenGameLongplay.ReplayDecisions([step], [journal]));
+        Assert.Empty(CopperScreenGameLongplay.ReplayDecisions([step, step with { Picture = "fork" }], [journal]));
+        Assert.Empty(CopperScreenGameLongplay.ReplayDecisions([step with { Picture = "fork" }, step], [journal]));
     }
 
     [AiLongplayPlanTests.OriginMediaFact]

@@ -63,7 +63,7 @@ while (!stop.IsCancellationRequested)
     else if (next && saved.Journal.TrialMemory is { } notes &&
         notes.Count(n => n.Anchor == saved.Journal.Steps.Length) >= LongplayTrialNote.MaxAtAnchor)
     {
-        var choices = notes.Reverse().Where(n => n.Verdict == "confirmed").ToArray();
+        var choices = CopperScreenGameLongplay.ReplayDecisions(saved.Journal.Steps, history).ToArray();
         // Back up another decision if a different attempt from the same
         // accepted prefix has already stalled. Never match by step count alone.
         var last = choices.FirstOrDefault(n => revisited.Add(n.Anchor == 0

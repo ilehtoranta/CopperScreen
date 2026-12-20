@@ -55,6 +55,18 @@ internal sealed partial class CopperScreenGameLongplay
     internal string? AbandonedBranch { get; set; }
     internal IReadOnlyList<GameLongplayJournal> PriorBranches { get; set; } = [];
 
+    // Recent failures can evict an earlier decision from the bounded trial log.
+    // Recover it only if the entire decision is still on the current replay.
+    internal static IEnumerable<LongplayTrialNote> ReplayDecisions(GameLongplayStep[] steps,
+        IEnumerable<GameLongplayJournal> history) =>
+        history.SelectMany(j => (j.TrialMemory ?? []).Where(n =>
+        {
+            int end = n.Anchor + n.Actions.Length;
+            return n.Verdict == "confirmed" && end <= steps.Length && end <= j.Steps.Length &&
+                steps.AsSpan(0, end).SequenceEqual(j.Steps.AsSpan(0, end)) &&
+                n.Actions.SequenceEqual(steps.Skip(n.Anchor).Take(n.Actions.Length).Select(s => s.Action));
+        })).DistinctBy(n => n.Anchor).OrderByDescending(n => n.Anchor);
+
     internal static LongplayTrialNote[] RecallDecisions(IReadOnlyList<GameLongplayStep> steps,
         IReadOnlyList<GameLongplayJournal> branches)
     {
