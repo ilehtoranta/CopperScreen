@@ -11,3 +11,11 @@
 .mini-steps p,.mini-editions article h3+p{color:var(--muted);margin-top:.65rem}.mini-editions article a{display:inline-block;margin-top:.85rem}
 @media(max-width:760px){.mini-hero,.mini-steps,.mini-editions{grid-template-columns:1fr}.mini-hero{padding-block:3rem}.mini-page .nav{gap:.65rem 1rem}}
 @media(max-width:360px){.mini-hero h1{font-size:2.35rem}.mini-chip{width:80%}}
+
+.mini-table-wrap{overflow-x:auto;margin-top:1.35rem}
+.mini-table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.mini-table{width:100%;min-width:36rem;text-align:left;border-collapse:collapse;font-size:.95rem;background:var(--panel)}
+.mini-table caption{text-align:left;color:var(--muted);padding:0 0 .6rem;background:var(--bg)}
+.mini-table th,.mini-table td{border-bottom:1px solid var(--line);padding:.8rem;vertical-align:top}
+.mini-table thead th{color:var(--accent);background:#222729}
+.mini-table tbody th{width:25%;font-weight:650}.mini-table tbody th small{display:block;color:var(--muted);font-weight:400}.mini-table tbody td:last-child{width:25%;color:var(--muted)}
