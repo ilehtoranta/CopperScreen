@@ -8,6 +8,10 @@ internal sealed record LongplayPointer(int Width, int Height, LongplayPoint Curs
     internal const int Offset = 20;
     internal const int Interval = 12;
 
+    internal LongplayPoint NumberCentre(ScreenNumber n) => new(
+        (2*n.X+n.Width)*Width/(2*CopperScreenGameLongplay.Width),
+        (2*n.Y+n.Height)*Height/(2*CopperScreenGameLongplay.Height));
+
     // At the same future field, look for a small pattern that moved by exactly
     // the requested distance in BOTH directions. Omit hints on ambiguous screens.
     internal static LongplayPointer? Measure(int width, int height, int[] current, int[] idle, int[] later,

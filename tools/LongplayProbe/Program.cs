@@ -3,10 +3,11 @@ using CopperScreen;
 if (args.FirstOrDefault() == "--offline-ocr") return OfflineNumbers.Run(args);
 if (args.FirstOrDefault() == "--offline") return OfflineProbe.Run(args);
 
-if (args.Length != 7 || args[0] is not ("--live" or "--next-batch" or "--continuous") ||
+if (args.Length is not (7 or 8) || args.Length == 8 && args[7] != "gpt-6-luna" ||
+    args[0] is not ("--live" or "--next-batch" or "--continuous") ||
     !decimal.TryParse(args[6], System.Globalization.CultureInfo.InvariantCulture, out var ceiling))
 {
-    Console.Error.WriteLine("Usage: --live|--next-batch|--continuous <checkpoint> <objective> <output folder> <ROM> <disk> <total USD>");
+    Console.Error.WriteLine("Usage: --live|--next-batch|--continuous <checkpoint> <objective> <output folder> <ROM> <disk> <total USD> [gpt-6-luna]");
     return 2;
 }
 var saved = GameLongplayCheckpoint.Read(args[1]);
@@ -126,7 +127,10 @@ while (!stop.IsCancellationRequested)
     var key = new CopperScreenAiKeyVault("CopperScreen/OpenAI/ApiKey").Read()
         ?? throw new InvalidOperationException("Set the key in CopperScreen first.");
     using var client = CopperScreenAiStartup.CreateClient();
-    var planner = new CopperScreenAiStartup(client);
+    var planner = args.Length == 8
+        ? new CopperScreenAiStartup(client) { TrialModel = CopperScreenAiModels.GameHintOptions.Single(m => m.Id == args[7]) }
+        : new CopperScreenAiStartup(client);
+    Console.WriteLine($"Trial model {planner.TrialModel.Id}");
     var folder = Directory.CreateDirectory(Path.Combine(args[3], Guid.NewGuid().ToString("N"))).FullName;
     Console.WriteLine(folder);
     if (next) File.WriteAllText(Path.Combine(folder, "parent.txt"), parent);

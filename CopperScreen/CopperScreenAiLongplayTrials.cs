@@ -65,6 +65,9 @@ internal sealed partial class CopperScreenAiStartup
             {
                 objective = game.Goal, playerNote = game.Note, game.Fields, anchor = game.Steps.Count,
                 hypotheses = game.Lessons,
+                unconfirmedNumbers = game.VisibleNumbers.Where(n => n.Quality >= 80 &&
+                    !game.CounterReadings.Any(c => c.Number == n)).Take(24)
+                    .Select(n => new { n.Digits, n.X, n.Y, pointerCentre = pointer?.NumberCentre(n) }),
                 possibleCounters = game.CounterReadings.OrderByDescending(c => c.Delta is not null and not 0)
                     .ThenByDescending(c => c.Samples).Take(12),
                 machine = game.IsCd32 ? "Amiga CD32" : "Amiga computer",
@@ -130,6 +133,7 @@ internal sealed partial class CopperScreenAiStartup
         const string instructions =
             "Plan a small experiment in the paused, user-chosen Amiga game. Work toward the goal without assuming game-specific scripts. " +
             "Counter candidates are fallible numeric OCR in full picture pixels. Verify against images. Delta compares consecutive accepted views. Difference compares an experiment to its control. Neither implies progress. " +
+            "Unconfirmed numbers are single-frame readings. Their pointerCentre is an absolute landmark in the cursor grid, not a recommended target. " +
             "Hypotheses summarize prior tests under potentially different conditions. Seek counterexamples and prefer observable tests of disputed predictions. " +
             "If abandonedBranch is present, that path stalled and was rolled back. Learn from those observations and choose a different approach from the current image. " +
             "priorDecisions records your earlier experiments at this exact input history. Their immediate effects were confirmed but later progress was not guaranteed. Use them to refine timing or explore alternatives. " +
@@ -299,13 +303,16 @@ internal sealed partial class CopperScreenAiStartup
         return new(verdict, evidence, reached);
     }
 
+    internal CopperScreenAiModel TrialModel { get; init; } =
+        new(LongplayModel, "GPT-6.3 Astra", "GPT-6.3 Astra");
+
     private async Task<JsonDocument> SendTrialAsync(string key, LongplayBudget budget, string name, string instructions,
         List<object> content, object schema, CancellationToken token)
     {
         if (!IsValidKey(key)) throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
         using var request = JsonContent.Create(new
         {
-            model = LongplayModel, instructions, input = new[] { new { role = "user", content } },
+            model = TrialModel.Id, instructions, input = new[] { new { role = "user", content } },
             store = false, max_output_tokens = 1800, reasoning = new { effort = "low" },
             text = new { format = new { type = "json_schema", name, strict = true, schema } }
         });
@@ -314,7 +321,7 @@ internal sealed partial class CopperScreenAiStartup
         // The Responses envelope includes the input schema and can contain reasoning
         // metadata in addition to the bounded structured answer.
         using var response = await SendAsync(key, request, token,
-            new(LongplayModel, "GPT-6.3 Astra", "GPT-6.3 Astra"), modelCanBeChanged: false,
+            TrialModel, modelCanBeChanged: false,
             maxResponseBytes: 256 * 1024).ConfigureAwait(false);
         budget.Complete(response.RootElement);
         token.ThrowIfCancellationRequested();

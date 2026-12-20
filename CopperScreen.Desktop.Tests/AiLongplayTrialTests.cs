@@ -125,8 +125,10 @@ public sealed class AiLongplayTrialTests
         finally { directory.Delete(recursive: true); }
     }
 
-    [Fact]
-    public async Task RejectedProbeRollsBackAndOnlySuccessAppearsInCheckedReplay()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("gpt-6-luna")]
+    public async Task RejectedProbeRollsBackAndOnlySuccessAppearsInCheckedReplay(string? model)
     {
         using var machine = GuestWithVisibleBoot();
         using var state = new MemoryStream();
@@ -138,7 +140,8 @@ public sealed class AiLongplayTrialTests
         using var transport = new ScriptedTrials(Plan(2), Judge("failed", "The requested change was not confirmed."),
             Plan(4), Judge("confirmed", "The guest backdrop changed to green."));
         using var http = new HttpClient(transport);
-        var planner = new CopperScreenAiStartup(http);
+        var planner = model == null ? new CopperScreenAiStartup(http) :
+            new CopperScreenAiStartup(http) { TrialModel = new CopperScreenAiModels(model).GameHint };
 
         var failed = await planner.RunVerifiedTrialAsync("sk-test-longplay-only", game, CancellationToken.None);
         Assert.Equal("retry", failed.Status);
@@ -154,6 +157,8 @@ public sealed class AiLongplayTrialTests
         Assert.False(before.AsSpan().SequenceEqual(game.Preview()));
         Assert.Equal(0, machine.CompletedFrames);
         Assert.Equal(4, game.Budget.Requests);
+        Assert.All(transport.Bodies, b => Assert.Contains(
+            $"\"model\":\"{model ?? CopperScreenAiStartup.LongplayModel}\"", b));
         Assert.Contains("The requested change was not confirmed", transport.Bodies[2]);
         Assert.DoesNotContain("The requested change was not confirmed", transport.Bodies[3]);
         Assert.All(transport.Bodies, b => Assert.Contains("\"store\":false", b));

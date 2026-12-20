@@ -90,10 +90,12 @@ internal sealed partial class CopperScreenGameLongplay
 {
     private LongplayCounters? counters;
     internal CounterReading[] CounterReadings { get; private set; } = [];
+    internal ScreenNumber[] VisibleNumbers { get; private set; } = [];
 
     internal void ObserveCounters()
     {
         counters ??= new();
-        CounterReadings = counters.Update(LongplayNumbers.Read(Picture(_machine, Width, Height), Width, Height));
+        VisibleNumbers = LongplayNumbers.Read(Picture(_machine, Width, Height), Width, Height);
+        CounterReadings = counters.Update(VisibleNumbers);
     }
 }

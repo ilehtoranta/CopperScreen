@@ -4,6 +4,13 @@ namespace CopperScreen.Tests;
 
 public sealed class LongplayCounterTests
 {
+    [Fact]
+    public void NumberLandmarksUseAbsolutePointerCoordinates()
+    {
+        var pointer = new LongplayPointer(454,312,new(50,90),[]);
+        Assert.Equal(new LongplayPoint(227,156),pointer.NumberCentre(new(310,194,20,12,"42",93)));
+    }
+
     [Theory]
     [InlineData(1,false)]
     [InlineData(2,true)]
