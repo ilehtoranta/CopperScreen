@@ -68,7 +68,8 @@ marked as historical and kept only in memory. The private checkpoint stores
 bounded trial observations so the next planning request can
 change its approach; they are not included in the exported guide or input
 journal. An unchanged picture is rejected locally, no checker call required.
-For a final left click, optionally followed by waits, the app also runs a
+For a final left click, optionally followed by waits and one pointer move
+to uncover the target or stop edge scrolling, the app also runs a
 comparison with the same setup, pointer movement and elapsed time, omitting
 just that press. If the end pictures match, the app skips the checker.
 After two rejections, a missed click can seed up to ten local timing and

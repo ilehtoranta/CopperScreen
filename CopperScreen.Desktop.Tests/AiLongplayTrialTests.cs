@@ -291,6 +291,25 @@ public sealed class AiLongplayTrialTests
     }
 
     [Fact]
+    public void MatchedClickKeepsPointerWithdrawalAndElapsedTime()
+    {
+        GameLongplayAction[] actions = [new("mouse", "move", 3, 70, -30),
+            new("mouse", "left", 5), new("wait", "", 4), new("mouse", "move", 3, -35, -20),
+            new("wait", "", 75)];
+        var plan = new LongplayTrialPlan("probe", "The door opens", actions, new("Open door", "Open doorway"));
+        var control = CopperScreenAiStartup.WithoutFinalClick(plan);
+        Assert.NotNull(control);
+        Assert.Equal(actions[0], control.Actions[0]);
+        Assert.Equal(new GameLongplayAction("mouse", "move", 5), control.Actions[1]);
+        Assert.Equal(actions[2..], control.Actions[2..]);
+        Assert.Null(CopperScreenAiStartup.WithoutFinalClick(control));
+        var variants = CopperScreenAiStartup.MatchedClickVariants(
+            new(0, actions, plan.Expected, "failed", "Missed", true, true)).ToArray();
+        Assert.NotEmpty(variants);
+        Assert.All(variants, v => Assert.Equal(actions[1..], v.Actions[1..]));
+    }
+
+    [Fact]
     public void DelayedAimPreservesPressTimeAndEarlyClickRemovesOnlyInterveningWaits()
     {
         GameLongplayAction[] actions = [new("key", "F1", 4), new("mouse", "move", 3, 26, -11),

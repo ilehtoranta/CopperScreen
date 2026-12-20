@@ -17,6 +17,13 @@ internal sealed partial class CopperScreenAiStartup
     {
         int i = actions.Length - 1;
         while (i >= 0 && actions[i].Kind == "wait") i--;
+        // A single withdrawal after a press can uncover the target or stop
+        // edge scrolling. Keep it in both branches of the comparison.
+        if (i >= 0 && actions[i] is { Kind: "mouse", Control: "move" })
+        {
+            i--;
+            while (i >= 0 && actions[i].Kind == "wait") i--;
+        }
         return i >= 0 && actions[i] is { Kind: "mouse", Control: "left" } ? i : -1;
     }
 
