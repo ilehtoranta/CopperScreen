@@ -35,9 +35,10 @@ public sealed class AiLongplayTrialTests
         var before = game.Preview();
         var pointer = game.MeasurePointer(default);
         var menu = VerifiedAction.Menu(game.DiscoverControls(pointer,default),pointer,
-            game.Steps.Count,game.Fields,true,game.TrialMemory);
+            game.Steps.Count,game.Fields,true,game.TrialMemory,game.KnownControls);
         Assert.NotEmpty(menu);
-        var choice = menu[0];
+        var choice = menu.FirstOrDefault(m => m.Observed?.StatusWord != null) ?? menu[0];
+        var prior = Assert.IsType<ControlMemory>(choice.Observed);
         using var transport = new ScriptedTrials(() => new
         {
             status="probe",expected_change="The objective is reached.",
@@ -51,6 +52,8 @@ public sealed class AiLongplayTrialTests
         Assert.Equal(2,transport.Bodies.Count);
         Assert.Contains("verifiedActions",transport.Bodies[0]);
         Assert.Contains(choice.Id,transport.Bodies[0]);
+        Assert.Contains("StatusWord",transport.Bodies[0]);
+        Assert.DoesNotContain("StatusWord",transport.Bodies[1]);
         Assert.DoesNotContain("verifiedActions",transport.Bodies[1]);
         Assert.Contains("matched control",transport.Bodies[1]);
         Assert.Equal(choice.Inputs,Assert.Single(game.TrialMemory).Actions);
@@ -58,6 +61,21 @@ public sealed class AiLongplayTrialTests
         Assert.Equal(before,game.Preview());
         Assert.DoesNotContain(VerifiedAction.Menu(game.DiscoverControls(pointer,default),pointer,
             game.Steps.Count,game.Fields,true,game.TrialMemory),m => m.Id == choice.Id);
+        var folder = Directory.CreateTempSubdirectory("control-memory-");
+        try
+        {
+            string path = Path.Combine(folder.FullName,"test.game-longplay");
+            game.Save(path,false);
+            var checkpoint = GameLongplayCheckpoint.Read(path);
+            using var resumed = session.CreateGameLongplay("",null,LongplayLimits.Default,checkpoint);
+            resumed.RestoreJournal(checkpoint.Journal.Steps,default);
+            var learned = Assert.Single(resumed.KnownControls,prior.SameControl);
+            Assert.Equal(prior.StatusWord,learned.StatusWord);
+            Assert.Equal(prior.Rejected+1,learned.Rejected);
+            Assert.Equal("Objective not reached.",learned.LastObservation);
+            Assert.Equal(before,resumed.Preview());
+        }
+        finally { folder.Delete(true); }
     }
 
     [Fact]

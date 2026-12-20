@@ -22,7 +22,8 @@ internal static class OfflineProbe
             var before = game.Preview();
             var pointer = game.MeasurePointer(default);
             var survey = game.DiscoverControls(pointer,default);
-            var menu = VerifiedAction.Menu(survey,pointer,game.Steps.Count,game.Fields,true,game.TrialMemory);
+            var menu = VerifiedAction.Menu(survey,pointer,game.Steps.Count,game.Fields,true,game.TrialMemory,game.KnownControls);
+            Console.WriteLine(string.Join(" ",menu.Select(m => $"{m.Id}={m.Observed?.StatusWord ?? "?"}")));
             // Filter using the original history first. Only the disposable replay
             // may start a fresh batch for a checkpoint at the failed-trial limit.
             bool stalled = game.TrialLimitReached;
@@ -47,7 +48,18 @@ internal static class OfflineProbe
                 game.Budget.Requests != 0) throw new InvalidDataException("Control survey changed the run.");
             Console.WriteLine($"Steps {game.Steps.Count}, tested {survey.Tested}, repeated {survey.Responses.Length}, joint {survey.Responses.Count(r => r.Sequence != null)}, fields {survey.Fields}");
             Console.WriteLine($"Replayed {replays.Count} verified selections without committing.");
-            return JsonSerializer.Serialize(new { anchor = game.Steps.Count, stalled, pointer, survey, menu, replays });
+            var temp = Directory.CreateTempSubdirectory("control-survey-");
+            try
+            {
+                var path = Path.Combine(temp.FullName,"survey.game-longplay");
+                game.Save(path,false);
+                var restored = GameLongplayCheckpoint.Read(path);
+                if (!game.KnownControls.SequenceEqual(restored.Journal.Controls ?? []))
+                    throw new InvalidDataException("Control memory failed to round-trip.");
+            }
+            finally { temp.Delete(true); }
+            return JsonSerializer.Serialize(new { anchor = game.Steps.Count, stalled, pointer, survey, menu, replays,
+                controls = game.KnownControls });
         }
         var json = Replay();
         if (Replay() != json) throw new InvalidDataException("Control survey did not repeat.");

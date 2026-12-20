@@ -305,6 +305,39 @@ picture and a different outcome without the last press. At the retry
 limit it filters the menu against the original history before clearing
 the stall on the disposable copy. The report records this as `stalled`.
 
+### Persistent control evidence
+
+The private checkpoint holds up to 24 control records. Old checkpoints
+start with an empty collection. Pointer positions, button or key, and the
+affected counter identify the control within a checkpoint lineage. A new
+opening starts fresh. A rollback in the same journal can retain earlier
+observations even when its failed input history is cleared.
+
+The OCR reader looks for changed, bright uppercase bitmap words of 3 to
+16 letters. It has no word list. Direct controls need the same word against
+matched controls at two press lengths. For a two-press sequence the word
+must agree at two sample times against both single-press replays. An
+ambiguous result supplies no new label. Conflicting readings suppress the
+label. A status may refer to an object under the cursor. Font, animation,
+and timing can all affect recognition.
+
+For joint effects the planner sees the counter delta, stable and changing
+pixel counts around the target, and past progress verdicts and the latest
+checker observation for the tested inputs. For direct responses the stable
+count describes the repeated screen change. These measurements do not
+establish what the control does in every situation. They never authorize
+an input, replace visual verification or count as progress. The checker
+does not receive the planner's control memory.
+
+The offline control report includes the records and checks checkpoint
+serialization. To inspect raw OCR candidates separately, use
+
+```text
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline-labels <baseline.png> <picture.png> ...
+```
+
+This image comparison alone does not establish a causal association.
+
 ### Selectable verified actions
 
 The planner can choose one entry from `verifiedActions` by returning a

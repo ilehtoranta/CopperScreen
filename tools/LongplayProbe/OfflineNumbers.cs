@@ -4,6 +4,22 @@ using System.Text.Json;
 
 internal static class OfflineNumbers
 {
+    internal static int Labels(string[] args)
+    {
+        if (args.Length < 3) throw new ArgumentException("--offline-labels <baseline.png> <picture.png> ...");
+        static int[] Load(string path)
+        {
+            using var image = SKBitmap.Decode(path) ?? throw new InvalidDataException("Unreadable picture.");
+            if (image.Width != CopperScreenGameLongplay.Width || image.Height != CopperScreenGameLongplay.Height)
+                throw new InvalidDataException("Expected full longplay pictures.");
+            return image.Pixels.Select(c => unchecked((int)(uint)c)).ToArray();
+        }
+        var baseline = Load(args[1]);
+        foreach (var path in args.Skip(2))
+            Console.WriteLine($"{Path.GetFileName(path)} {string.Join(" ",LongplayWords.Changed(Load(path),baseline,CopperScreenGameLongplay.Width,CopperScreenGameLongplay.Height))}");
+        return 0;
+    }
+
     internal static int Run(string[] args)
     {
         if (args.Length != 3) throw new ArgumentException("--offline-ocr <checkpoint> <new report file>");

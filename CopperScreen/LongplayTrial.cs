@@ -224,6 +224,7 @@ internal sealed partial class CopperScreenGameLongplay
             throw new InvalidDataException("An unchanged picture cannot verify a trial.");
 
         var milestones = TrackMilestone(trial.Plan.Milestone, judgment);
+        RecordControlResult(trial,judgment);
         _trialMemory.Add(new(Steps.Count, trial.Plan.Actions, trial.Plan.Expected, judgment.Verdict, judgment.Evidence,
             trial.Plan.Milestone != null, judgment.NoClickEffect));
         Milestones = milestones;

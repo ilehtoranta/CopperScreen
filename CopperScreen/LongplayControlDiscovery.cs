@@ -148,9 +148,16 @@ internal sealed partial class CopperScreenGameLongplay
                     var a = LongplayCounters.Compare(before,mid,end,Read(selectionOnly.Mid),Read(selectionOnly.End));
                     var b = LongplayCounters.Compare(before,mid,end,Read(targetOnly.Mid),Read(targetOnly.End));
                     joint = JointEffects(a,b);
-                    if (joint.Length > 0) sequence = pair;
+                    if (joint.Length > 0)
+                    {
+                        sequence = pair;
+                        var centre = new LongplayPoint(target.X*Width/pointer.Width,target.Y*Height/pointer.Height);
+                        Remember(ControlMemory.Observe(aim,centre,joint[0],both,selectionOnly,targetOnly));
+                    }
                 }
             }
+            if (sequence == null)
+                Remember(ControlMemory.Direct(input,aim,repeat.Count,first.End,baseline.End,second.End,control.End));
             responses.Add(new(input,aim,repeat.Count,repeat.Centre,direct,sequence,joint));
         }
         var survey = new ControlSurvey(tested,origin.Fields,responses.ToArray());
