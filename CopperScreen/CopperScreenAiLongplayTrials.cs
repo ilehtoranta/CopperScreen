@@ -153,9 +153,13 @@ internal sealed partial class CopperScreenAiStartup
             content.Add(TrialText(new { currentDetail = "4x crop near cursor. Each 4x4 block is one pointer unit.", topLeft = detail.Origin }));
             content.Add(TrialImage(detail.Picture));
         }
+        RouteMap? routes=null;
         if (game.UseMilestones)
         {
-            foreach (var forecast in game.IdleForecast(token))
+            var forecasts=game.IdleForecast(token,out routes);
+            if (routes?.Options(anchor,game.TrialMemory,pointer,sceneMotion) is { Length: > 0 } options)
+                content.Add(TrialText(new { routeOptions=options }));
+            foreach (var forecast in forecasts)
             {
                 content.Add(TrialText(new { idleForecastFieldsAhead = forecast.Fields }));
                 content.Add(TrialImage(forecast.Picture));
@@ -222,6 +226,9 @@ internal sealed partial class CopperScreenAiStartup
             "For a milestone probe, locate the relevant entity or route frontier (from) and a visible objective or hazard (to). Compare their horizontal and vertical separation, blocking geometry and available headings before choosing an action. " +
             "Use approach to close the gap or avoid to widen it. Distinguish the objective from a convenient nearby feature. Identify the landmarks in expected_change. " +
             "For an indirect route use detour and specify the observable access gained or loss prevented. Use other for non-spatial goals, moving cameras without stable references, or unavailable landmarks. Never invent locations. Use zero coordinates for other and non-probes.";
+        if (game.UseMilestones)
+            strategy += " routeOptions estimate geometry from stable pixels. SampleAtFields>0 denotes a forecast origin, never a current aim. ClearPixels measures straight clearance. Surface traces support with small steps to the first At in each direction. Every transition to NextSurface requires separate evidence. Staging is the nearest point on the initial span to a proposed target. Open waypoints assume free two-dimensional movement and may require crossing unsupported space. Painted regions can be passable. " +
+                "Check these assumptions against motion and images. Choose a reachable intermediate landmark and a way to test the first obstruction. If the destination is unverified, consider exploring a new region or testing the landmark's function. A prior target may be wrong.";
         // Keep the advertised controls and ranges aligned with the local input validator.
         // The aggregate field limit (including releases) is still checked locally.
         var schema = new
@@ -263,7 +270,7 @@ internal sealed partial class CopperScreenAiStartup
         if (!plan.IsValid() || plan.Spatial?.Valid()==false) throw Unusable();
         if (pending && plan.Status == "goal") return new("verify", "", []);
         if (!pending && plan.Status == "verify") return new("help", "", []);
-        return plan;
+        return plan with { Route=routes?.Plan(plan.Spatial) };
     }
 
     private async Task<LongplayTrialJudgment> JudgeTrialAsync(string key, CopperScreenGameLongplay game, LongplayTrial trial,
@@ -278,6 +285,7 @@ internal sealed partial class CopperScreenAiStartup
                 objective = game.Goal, observableCriterion = trial.Plan.Expected,
                 milestone = trial.Plan.Milestone,
                 proposedLandmarks = trial.Plan.Spatial,
+                initialGeometry = trial.Plan.Route,
                 immediateDifferences = pairs?[0].Changes,
                 mustCompleteMilestone = trial.Plan.Milestone != null &&
                     game.Milestones.PartialAdvances == LongplayMilestoneTrack.MaxPartialAdvances,
@@ -344,6 +352,8 @@ internal sealed partial class CopperScreenAiStartup
             "Require a stable reference frame and clear distance gain toward the target for approach or away for avoid versus BOTH start and control. Nearby lists changed tile centres near Start, Gain is signed distance improvement in pixels. Tiles may be incidental. " +
             "For detour require visible access gained or danger prevented and explain how in evidence. Use other for non-spatial change or camera movement requiring independent visible proof. Use unclear for ambiguous landmarks or unsupported relevance. For these modes use zero coordinates. " +
             "Reject movement away from an intended destination even if a local effect matches the criterion, unless a detour was proposed and its benefit is visible. Without proposedLandmarks return other.";
+        if (trial.Plan.Route!=null)
+            strategy += " initialGeometry estimates support and free-space paths from stable pixels before input. It cannot prove reachability, collision rules or landmark identity. Check whether the result actually crosses a barrier, improves access or reaches a decision point.";
         using var result = await SendTrialAsync(key, game.Budget, "amiga_trial_judgment", instructions + strategy, content, schema, token).ConfigureAwait(false);
         var e = result.RootElement;
         var verdict = e.GetProperty("verdict").GetString() ?? "";

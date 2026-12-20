@@ -3,6 +3,47 @@ using System.Text.Json;
 
 internal static class OfflineProbe
 {
+    internal static int Routes(string[] args)
+    {
+        if (args.Length!=5) throw new ArgumentException("--offline-routes <checkpoint> <new directory> <ROM> <disk>");
+        var saved=GameLongplayCheckpoint.Read(args[1]);
+        var options=CopperScreenStartupOptions.Parse(["--profile","lightweight-a500-kickstart13",
+            "--kickstart",args[3],args[4]],AppContext.BaseDirectory);
+        if (options.Error!=null) throw new InvalidDataException(options.Error);
+        if (Directory.Exists(args[2])) throw new IOException("Use a new report directory.");
+        using var session=new CopperScreenLightweightSession(options);
+        (string Report,byte[] Before) Replay()
+        {
+            using var game=session.CreateGameLongplay("",null,LongplayLimits.Default,saved with
+            {
+                Journal=saved.Journal with { Requests=0,EstimatedUsd=0 }
+            });
+            game.RestoreJournal(saved.Journal.Steps,default);
+            game.UseMilestones=true;
+            int anchor=game.Steps.Count, fields=game.Fields;
+            var before=game.Preview();
+            var pointer=game.MeasurePointer(default,out var scene);
+            var forecasts=game.IdleForecast(default,out var map);
+            var routes=map?.Options(anchor,game.TrialMemory,pointer,scene);
+            var proposals=game.TrialMemory.Where(n => n.Anchor==anchor && n.Spatial!=null)
+                .Select(n => new { n.Spatial,route=map?.Plan(n.Spatial) }).ToArray();
+            if (!game.Preview().SequenceEqual(before) || game.Fields!=fields ||
+                !game.Steps.SequenceEqual(saved.Journal.Steps) || game.Budget.Requests!=0)
+                throw new InvalidDataException("Route analysis changed the run.");
+            return (JsonSerializer.Serialize(new { anchor,fields,forecasts=forecasts.Count,
+                tracks=pointer?.Tracks ?? scene?.Tracks,mapAvailable=map!=null,routes,proposals }),before);
+        }
+        var first=Replay();
+        var second=Replay();
+        if (first.Report!=second.Report || !first.Before.SequenceEqual(second.Before))
+            throw new InvalidDataException("Route analysis did not reproduce.");
+        Directory.CreateDirectory(args[2]);
+        File.WriteAllBytes(Path.Combine(args[2],"before.png"),first.Before);
+        File.WriteAllText(Path.Combine(args[2],"report.json"),first.Report);
+        Console.WriteLine($"Verified routes from {saved.Journal.Steps.Length} steps twice, zero API requests.");
+        return 0;
+    }
+
     internal static int Horizons(string[] args)
     {
         if (args.Length is not (5 or 6)) throw new ArgumentException("--offline-horizons <checkpoint> <new directory> <ROM> <disk> [spatial observations JSON]");

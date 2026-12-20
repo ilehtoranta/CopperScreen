@@ -294,6 +294,56 @@ by objective. Archive imports require matching serialized origin, opening
 picture and objective, with blank player guidance. Desktop playback and
 the emulator execution loop are unchanged.
 
+### Route planning and obstacle analysis
+
+Verified milestone trials use the current 640 × 400 picture and samples
+at 60 and 120 fields from the existing private idle forecast. No extra
+model request or emulation pass is needed. A pixel must agree in at least
+two frames. The map abstains when more than a tenth of pixels change.
+At each origin it estimates the local background from the most frequent
+stable colour in a 41 × 41 neighbourhood. This requires at least one third
+of the neighbourhood and enough matching tiles across the scene (4%).
+A 4 × 4 tile is open if 11 or more pixels match. These are conservative
+image heuristics. Textures, decorations, interface regions and moving
+cameras can obscure geometry or create false obstacles.
+
+The planner gets local route options near up to two motion samples.
+SampleAtFields locates each sample in the idle forecast. It also gets
+a route for the last approach or detour proposal at this exact input
+anchor, if available. The checker gets geometry for the newly proposed
+landmarks without the chosen actions. A coordinate from an earlier
+camera view is never reused as a current destination. An avoidance
+target is not a destination.
+
+- ClearPixels measures unobstructed distances along the four axes.
+- Surface follows continuous support to each side, allowing a one-tile
+  step up or down. Staging is the closest supported point to the target
+  on the initial span. A rise or a break in support ends that span.
+  Up to four successive transitions are reported on each side. Each
+  further ledge depends on crossing the previous obstacle. A possible
+  landing requires a clear approach under the grid model.
+- Open checks a straight segment, then uses a four-neighbour breadth-first
+  search around obstructions. It simplifies the path using line-of-sight
+  checks that include both sides of corners. At most eight waypoints are
+  reported. If disconnected it reports the closest connected cell and
+  sets TargetCellReached to false.
+
+These are alternate movement assumptions. Neither tests actual collision
+rules, avatar dimensions, input feasibility or the role of a landmark.
+Only trial evidence can establish progress. The route map cannot commit
+a move or override a spatial veto.
+
+Run two independent offline restores with
+
+```text
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline-routes <checkpoint> <new directory> <ROM> <disk>
+```
+
+The command writes the original picture and a JSON report. It checks
+repeatability, accepted inputs, elapsed fields, unchanged preview and
+zero recorded API requests. Old checkpoints without spatial proposals
+can still provide local options from motion.
+
 ### Objective-relative progress
 
 For verified milestone probes, the planner declares a spatial relationship

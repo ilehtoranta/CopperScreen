@@ -139,8 +139,12 @@ internal sealed partial class CopperScreenGameLongplay
         return (detail.Origin, buffer.ToArray());
     }
 
-    internal List<(int Fields, byte[] Picture)> IdleForecast(CancellationToken token)
+    internal List<(int Fields, byte[] Picture)> IdleForecast(CancellationToken token) =>
+        IdleForecast(token,out _);
+
+    internal List<(int Fields, byte[] Picture)> IdleForecast(CancellationToken token,out RouteMap? routes)
     {
+        routes=null;
         List<(int, byte[])> frames = [];
         if (!SupportsTrials || Faulted || Fields + 120 > MaxFields) return frames;
         token.ThrowIfCancellationRequested();
@@ -150,11 +154,14 @@ internal sealed partial class CopperScreenGameLongplay
         state.Position = 0;
         using var branch = _machine.CreateStateCandidate(state);
         branch.SubmitInput(default);
+        int[]? middle=null;
         for (int i = 1; i <= 240 && Fields + i <= MaxFields; i++)
         {
             token.ThrowIfCancellationRequested();
             branch.ExecuteFrame();
             if (branch.UnsupportedActiveFeature != null) break;
+            if (i==60) middle=Picture(branch,Width,Height);
+            if (i==120) routes=RouteMap.Observe(Picture(_machine,Width,Height),middle!,Picture(branch,Width,Height));
             if (i % 120 == 0) frames.Add((i, Preview(branch)));
         }
         return frames;

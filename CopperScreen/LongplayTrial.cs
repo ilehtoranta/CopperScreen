@@ -7,6 +7,7 @@ internal sealed record LongplayTrialPlan(string Status, string Expected, GameLon
     internal const int MaxActions = 4;
     internal string? SelectedSequence { get; init; }
     internal SpatialGoal? Spatial { get; init; }
+    internal SceneRoute? Route { get; init; }
     internal GameLongplayAction[]? BeforeContinuation { get; init; }
     internal const int MaxFields = 650;
     internal const int MaxMilestoneActions = 8;

@@ -51,6 +51,12 @@ public sealed class AiLongplayTrialTests
         Assert.Equal("retry",outcome.Status);
         Assert.Contains("Insufficient approach",outcome.Evidence);
         Assert.Contains("Nearby",transport.Bodies[1]);
+        game.IdleForecast(default,out var map);
+        if (map?.Options(game.Steps.Count,[],pointer,null) is { Length: >0 })
+            Assert.Contains("ClearPixels",transport.Bodies[0]);
+        if (map?.Plan(new(100,100),new(200,100))!=null)
+            Assert.Contains("DirectObstruction",transport.Bodies[1]);
+        Assert.DoesNotContain("verifiedActions",transport.Bodies[1]);
         Assert.Equal(before,game.Preview());
         Assert.Equal(saved.Journal.Steps,game.Steps);
         Assert.Null(game.Milestones.Active);
