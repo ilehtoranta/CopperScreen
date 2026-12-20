@@ -100,7 +100,7 @@ internal sealed partial class MainWindow
         controls.Children.Add(consent);
         controls.Children.Add(verifiedTrials);
         controls.Children.Add(milestoneMode);
-        controls.Children.Add(SettingsNote("Verified trials share recent observations and guest pictures, including a comparison without the final click. Milestones can also share measured pointer and motion estimates, two idle forecasts and one picture during a wait. Planning and checking share the same limits. Available for floppy and CD32. Mark output starts manually."));
+        controls.Children.Add(SettingsNote("Verified trials share recent observations and guest pictures, including a comparison without the final click. Milestones can also share measured pointer and motion estimates, two idle forecasts, one picture during a wait and a follow-up picture for checking stability. Planning and checking share the same limits. Available for floppy and CD32. Mark output starts manually."));
         controls.Children.Add(trialNotes);
         controls.Children.Add(clearProbes);
         controls.Children.Add(Row(auto, one, stop));

@@ -209,3 +209,11 @@ It stops on a goal claim, a player verification or help request that cannot
 be resolved by backtracking, cancellation, an error, or insufficient estimated
 funds for the next full batch. Press Ctrl+C to cancel. A goal claim still
 needs review against the final picture and checked replay.
+
+For milestone verification the checker may receive one more image from a
+disposable continuation 60 fields after the proposed end. It can disprove a
+claim of stability or survival. Later progress does not count toward acceptance.
+If repeated attempts stall after the same decision point, continuous mode
+tries an earlier decision in the retained history. Create an empty file named
+`pause.request` in the output folder to stop after the current trial is saved.
+Remove the file before starting another run.

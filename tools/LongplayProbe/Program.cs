@@ -24,6 +24,7 @@ var options = CopperScreenStartupOptions.Parse(["--profile", "lightweight-a500-k
 if (options.Error != null) throw new InvalidDataException(options.Error);
 using var session = new CopperScreenLightweightSession(options);
 string parent = Path.GetFullPath(args[1]);
+var revisited = new HashSet<string>();
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 while (!stop.IsCancellationRequested)
@@ -34,7 +35,12 @@ while (!stop.IsCancellationRequested)
     if (next && saved.Journal.TrialMemory is { } notes &&
         notes.Count(n => n.Anchor == saved.Journal.Steps.Length) >= LongplayTrialNote.MaxAtAnchor)
     {
-        var last = notes.LastOrDefault(n => n.Verdict == "confirmed");
+        var choices = notes.Reverse().Where(n => n.Verdict == "confirmed").ToArray();
+        // Back up another decision if a different attempt from the same
+        // accepted prefix has already stalled. Never match by step count alone.
+        var last = choices.FirstOrDefault(n => revisited.Add(n.Anchor == 0
+            ? saved.Journal.OriginPicture : saved.Journal.Steps[n.Anchor - 1].Picture));
+        if (last == null && choices.Length > 0) break;
         int anchor = last?.Anchor ?? saved.Journal.Steps.Length;
         deadEnd = System.Text.Json.JsonSerializer.Serialize(new
         {
@@ -76,6 +82,7 @@ while (!stop.IsCancellationRequested)
         run.Save(checkpoint, true);
         File.WriteAllBytes(Path.Combine(folder, $"{i:D3}-{outcome.Status}.png"), run.LastRejectedPicture ?? run.Preview());
         Console.WriteLine($"{run.Budget.Requests} calls, {run.Fields} fields, {outcome.Status} {outcome.Evidence}");
+        if (File.Exists(Path.Combine(root, "pause.request"))) return 0;
         if (outcome.Status == "goal" && run.Steps.Count > 0) run.Export(folder, stop.Token);
         if (outcome.Status is not ("accepted" or "retry"))
         {

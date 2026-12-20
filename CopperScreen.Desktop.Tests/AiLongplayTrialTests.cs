@@ -66,7 +66,8 @@ public sealed class AiLongplayTrialTests
         Assert.DoesNotContain("idleForecastFieldsAhead", transport.Bodies[1]);
         Assert.DoesNotContain("DriftPer12", transport.Bodies[1]);
         Assert.Contains("motionReference", transport.Bodies[1]);
-        Assert.Equal(4, transport.Bodies[1].Split("data:image/png;base64,").Length - 1);
+        Assert.Contains("hypotheticalFuture", transport.Bodies[1]);
+        Assert.Equal(5, transport.Bodies[1].Split("data:image/png;base64,").Length - 1);
         Assert.Equal(321, game.Fields);
         Assert.Equal(5, game.Steps.Count);
         Assert.Equal("2B1EBC0072295913EB57DDB8E34B775602B1697DAD04CA2AA692EFA3700C9F8D", game.Steps[^1].Picture);

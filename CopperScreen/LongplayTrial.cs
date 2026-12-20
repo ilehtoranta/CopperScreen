@@ -58,6 +58,24 @@ internal sealed partial class CopperScreenGameLongplay
     internal bool PreviouslyTried(LongplayTrialPlan plan) =>
         _trialMemory.Any(n => n.Anchor == Steps.Count && n.Actions.SequenceEqual(plan.Actions));
 
+    internal static byte[]? PreviewContinuation(LongplayTrial trial, CancellationToken token)
+    {
+        if (trial.Plan.Milestone == null || trial.EndFields + 60 > MaxFields) return null;
+        token.ThrowIfCancellationRequested();
+        using var state = new MemoryStream();
+        trial.Candidate.SaveLongplayState(state);
+        if (state.Length > MaxOriginBytes) return null;
+        state.Position = 0;
+        using var future = trial.Candidate.CreateStateCandidate(state);
+        for (int i = 0; i < 60; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            future.ExecuteFrame();
+            if (future.UnsupportedActiveFeature != null) return null;
+        }
+        return Preview(future);
+    }
+
     // Explicit player intervention only. A new hint must not cost a field of
     // guest time, undo an accepted move, release a milestone or refund calls.
     internal void ClearStalledProbes()
@@ -174,6 +192,7 @@ internal sealed class LongplayTrial(CopperScreenGameLongplay owner, LightweightA
     internal bool ComparisonOnly { get; } = comparisonOnly;
     internal bool VisibleChange => !Before.AsSpan().SequenceEqual(After);
     internal bool IsOpen => _candidate != null;
+    internal LightweightA500Machine Candidate => _candidate ?? throw new ObjectDisposedException(nameof(LongplayTrial));
     internal LightweightA500Machine TakeMachine() =>
         Interlocked.Exchange(ref _candidate, null) ?? throw new InvalidOperationException("The trial has already ended.");
     public void Dispose() => Interlocked.Exchange(ref _candidate, null)?.Dispose();
