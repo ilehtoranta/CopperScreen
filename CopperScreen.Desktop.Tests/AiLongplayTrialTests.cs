@@ -151,6 +151,66 @@ public sealed class AiLongplayTrialTests
         Assert.Empty(game.Steps);
     }
 
+    [Fact]
+    public async Task MilestoneSurvivesRejectionAndCompletesOnlyWithIndependentProof()
+    {
+        using var machine = GuestWithVisibleBoot();
+        using var origin = new MemoryStream();
+        machine.SaveState(origin);
+        origin.Position = 0;
+        using var game = new CopperScreenGameLongplay(machine.CreateStateCandidate(origin), "Start the guest and display green.", LongplayLimits.Default)
+        { UseMilestones = true, GuideStart = 0 };
+        using var transport = new ScriptedTrials(
+            () => new
+            {
+                status = "probe", expected_change = "Backdrop becomes green",
+                milestone_goal = "Reach the visible boot state", milestone_proof = "The backdrop is green.",
+                actions = new[] { new { kind = "wait", control = "", frames = 2, x = 0, y = 0 } }
+            },
+            () => new { verdict = "failed", evidence = "Not enough evidence.", milestone_reached = false },
+            () => new
+            {
+                status = "probe", expected_change = "Backdrop becomes green",
+                milestone_goal = "Ignore pending milestone", milestone_proof = "Anything.",
+                actions = new[] { new { kind = "wait", control = "", frames = 4, x = 0, y = 0 } }
+            },
+            () => new { verdict = "confirmed", evidence = "The backdrop visibly turned green.", milestone_reached = true });
+        using var client = new HttpClient(transport);
+        var planner = new CopperScreenAiStartup(client);
+        var a = await planner.RunVerifiedTrialAsync("sk-test-longplay-only", game, CancellationToken.None);
+        Assert.Equal("retry", a.Status);
+        Assert.Equal("Reach the visible boot state", game.Milestones.Active?.Goal);
+        Assert.Empty(game.Steps);
+        var b = await planner.RunVerifiedTrialAsync("sk-test-longplay-only", game, CancellationToken.None);
+        Assert.Equal("accepted", b.Status);
+        Assert.Contains("Milestone reached:", b.Evidence);
+        Assert.Null(game.Milestones.Active);
+        Assert.Equal("Reach the visible boot state", Assert.Single(game.Milestones.Completed).Goal);
+        Assert.All(transport.Bodies.Skip(1), request => Assert.Contains("Reach the visible boot state", request));
+        Assert.DoesNotContain("Ignore pending milestone", transport.Bodies[3]);
+
+        var folder = Directory.CreateTempSubdirectory("milestone-track-");
+        try
+        {
+            string path = Path.Combine(folder.FullName, "private.game-longplay");
+            game.Save(path, false);
+            var saved = GameLongplayCheckpoint.Read(path);
+            Assert.Equal(game.Milestones.Completed, saved.Journal.Milestones!.Completed);
+            Assert.All(saved.Journal.TrialMemory!, note => Assert.True(note.Strategic));
+            Assert.DoesNotContain("visible boot state", File.ReadAllText(game.Export(folder.FullName, CancellationToken.None).Replay));
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void LongerMilestoneBatchIsBoundedAndNotAdmittedToSingleProbeMode()
+    {
+        GameLongplayAction[] actions = [new("wait", "", 649), new("wait", "", 649), new("wait", "", 99)];
+        Assert.False(LongplayTrialPlan.ValidActions(actions));
+        Assert.True(LongplayTrialPlan.ValidActions(actions, milestone: true));
+        Assert.False(LongplayTrialPlan.ValidActions([..actions, new("wait", "", 1)], milestone: true));
+    }
+
     [Theory]
     [InlineData(650, false)]
     [InlineData(649, true)]

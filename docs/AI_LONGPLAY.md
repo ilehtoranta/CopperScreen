@@ -76,6 +76,19 @@ A repeated input sequence or four inconclusive probes at the same anchor stops
 automatic playback. Planning and checking share the existing request and
 estimated cost limits. Mark video and guide starts manually in this mode.
 
+## Gameplay milestones
+
+With **Work toward visible gameplay milestones**, the planner derives the next
+intermediate objective and its visible proof from the current guest and the
+player's overall goal. It can group up to eight inputs in one disposable test
+(up to 1,400 emulated fields). The checker evaluates the whole sequence:
+toolbar selection, incidental counters and ordinary animation are not
+progress on their own. A distinct nonterminal state may count as partial
+progress, but only three such advances can be kept for a given milestone.
+After that, completion evidence is required before keeping more inputs.
+The active milestone stays fixed until its proof is seen. Milestones and
+trial notes stay in the private checkpoint, not the exported replay.
+
 ## Scope and privacy
 
 - Supported sources are floppy, CD32, raw HDF and installed WHDLoad games. HDF

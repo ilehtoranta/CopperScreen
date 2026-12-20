@@ -119,6 +119,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         GuideCue = journal.GuideCue;
         Context = journal.Context ?? LongplayContext.Empty;
         _trialMemory.AddRange(journal.TrialMemory ?? []);
+        Milestones = journal.Milestones ?? LongplayMilestoneTrack.Empty;
         foreach (var image in saved.Swaps) _swapImages.Add(image.Key, image.Value);
         VideoStart = journal.VideoStart;
         GuideStart = journal.GuideStart;
@@ -155,7 +156,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
     {
         if (Faulted) throw new InvalidOperationException("Keep the last valid checkpoint and reopen it.");
         GameLongplayCheckpoint.Write(path, _origin, new(Goal, Note, VideoCue, GuideCue, VideoStart, GuideStart, _originPicture,
-            _steps.ToArray(), Budget.Limits.MaxRequests, Budget.Limits.BudgetUsd, Budget.Requests, Budget.EstimatedUsd, Context, _trialMemory.ToArray()), _swapImages, replace);
+            _steps.ToArray(), Budget.Limits.MaxRequests, Budget.Limits.BudgetUsd, Budget.Requests, Budget.EstimatedUsd, Context, _trialMemory.ToArray(), Milestones), _swapImages, replace);
     }
 
     internal static bool ValidText(string value, int limit, bool empty = false) =>

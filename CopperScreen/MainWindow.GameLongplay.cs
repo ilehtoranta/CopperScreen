@@ -46,6 +46,7 @@ internal sealed partial class MainWindow
         var shareContext = new CheckBox { Content = "Include extra gameplay context in AI requests" };
         var verifiedTrials = new CheckBox { Content = "Try actions privately and keep only visually verified progress" };
         var trialNotes = SettingsNote("");
+        var milestoneMode = new CheckBox { Content = "Work toward visible gameplay milestones", IsChecked = true };
         var attemptNotes = Box("Previous attempt notes", "What did you try, what happened, and what should change?", LongplayContext.MaxAttempts);
         var verification = Box("Verification criterion", "Optional: visible evidence to check before proceeding", LongplayContext.MaxVerify);
         var labelView = Box("Guest view label", "e.g. Left route, inventory, or the result of an earlier move", LongplayContext.MaxLabel);
@@ -97,6 +98,7 @@ internal sealed partial class MainWindow
         controls.Children.Add(SettingsNote($"AI receives your objective, optional notes/cues, recent controls and the current guest image. If enabled above, it also receives attempt notes, the verification criterion, up to four saved views and the view before the last move. No ROMs, disks or state files. New-run limits: {cap.MaxRequests} calls, estimated USD {cap.BudgetUsd:F2}. AI cannot certify that a game is complete."));
         controls.Children.Add(consent);
         controls.Children.Add(verifiedTrials);
+        controls.Children.Add(milestoneMode);
         controls.Children.Add(SettingsNote("Verified trials share recent trial observations and before/after guest pictures for checking. Planning and checking use the same request and cost limits. Available for floppy and CD32; mark output starts manually in this mode."));
         controls.Children.Add(trialNotes);
         controls.Children.Add(Row(auto, one, stop));
@@ -132,11 +134,15 @@ internal sealed partial class MainWindow
                 ? string.Join("\n", views.Select(v => $"After move {v.Step}: {v.Label}")) : "No saved views.";
             consent.IsEnabled = ready;
             verifiedTrials.IsEnabled = ready && game!.SupportsTrials;
+            milestoneMode.IsVisible = verifiedTrials.IsChecked == true;
+            milestoneMode.IsEnabled = ready;
             trialNotes.IsVisible = verifiedTrials.IsChecked == true;
             trialNotes.Text = game?.TrialMemory is { Count: > 0 } trials
                 ? string.Join("\n", trials.TakeLast(3).Select(t => $"{t.Verdict}: {t.Evidence}")) : "No trials yet.";
             stop.IsEnabled = active != null;
             export.IsEnabled = ready && (game!.VideoStart < game.Steps.Count || game.GuideStart < game.Steps.Count);
+            if (milestoneMode.IsChecked == true && game?.Milestones.Active is { } stage)
+                trialNotes.Text = $"Milestone: {stage.Goal}\nEvidence needed: {stage.Proof}\n" + trialNotes.Text;
             save.IsEnabled = ready || savedAndStopped;
             save.Content = savedAndStopped ? "Resume paused run" : "Save and stop";
             markVideo.IsEnabled = clearVideo.IsEnabled = markGuide.IsEnabled = clearGuide.IsEnabled =
@@ -194,6 +200,7 @@ internal sealed partial class MainWindow
         fresh.IsCheckedChanged += (_, _) => Refresh();
         consent.IsCheckedChanged += (_, _) => Refresh();
         verifiedTrials.IsCheckedChanged += (_, _) => Refresh();
+        milestoneMode.IsCheckedChanged += (_, _) => Refresh();
         shareContext.IsCheckedChanged += (_, _) => Refresh();
         labelView.TextChanged += (_, _) => Refresh();
         verification.TextChanged += (_, _) => Refresh();
@@ -424,6 +431,7 @@ internal sealed partial class MainWindow
             var planner = new CopperScreenAiStartup(AiHttp.Value);
             if (verifiedTrials.IsChecked == true)
             {
+                current.UseMilestones = milestoneMode.IsChecked == true;
                 do
                 {
                     token.ThrowIfCancellationRequested();

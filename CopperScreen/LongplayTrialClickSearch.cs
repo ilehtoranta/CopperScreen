@@ -8,7 +8,7 @@ internal sealed partial class CopperScreenAiStartup
         CancellationToken token)
     {
         var sameAnchor = game.TrialMemory.Where(n => n.Anchor == game.Steps.Count).ToArray();
-        if (sameAnchor.Length != 2 || !game.Budget.CanRequest) return null;
+        if (sameAnchor.Length != 2 || !game.Budget.CanRequest || game.UseMilestones && game.Milestones.Active == null) return null;
         var seed = sameAnchor.FirstOrDefault(n => n.Actions is
             [{ Kind: "mouse", Control: "left" }, { Kind: "wait" }]);
         if (seed is null) return null;
@@ -16,8 +16,9 @@ internal sealed partial class CopperScreenAiStartup
         LongplayTrial? nullResult = null;
         try
         {
-            foreach (var plan in MatchedClickVariants(seed))
+            foreach (var variant in MatchedClickVariants(seed))
             {
+                var plan = variant with { Milestone = game.UseMilestones ? game.Milestones.Active : null };
                 token.ThrowIfCancellationRequested();
                 if (game.PreviouslyTried(plan) || game.Steps.Count + plan.Actions.Length > CopperScreenGameLongplay.MaxSteps ||
                     game.Fields + plan.Actions.Sum(a => a.Frames + 1) > CopperScreenGameLongplay.MaxFields) continue;

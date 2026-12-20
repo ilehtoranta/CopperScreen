@@ -2,23 +2,26 @@ using CopperMod.Amiga.Lightweight;
 
 namespace CopperScreen;
 
-internal sealed record LongplayTrialPlan(string Status, string Expected, GameLongplayAction[] Actions)
+internal sealed record LongplayTrialPlan(string Status, string Expected, GameLongplayAction[] Actions, LongplayMilestone? Milestone = null)
 {
     internal const int MaxActions = 4;
     internal const int MaxFields = 650;
+    internal const int MaxMilestoneActions = 8;
+    internal const int MaxMilestoneFields = 1400;
     internal const int MaxExpected = 180;
 
-    internal static bool ValidActions(GameLongplayAction[]? actions) =>
-        actions is { Length: > 0 and <= MaxActions } &&
+    internal static bool ValidActions(GameLongplayAction[]? actions, bool milestone = false) =>
+        actions is { Length: > 0 } && actions.Length <= (milestone ? MaxMilestoneActions : MaxActions) &&
         actions.All(a => a != null && GameLongplayAction.Valid(a)) &&
-        actions.Sum(a => a.Frames + 1) <= MaxFields;
+        actions.Sum(a => a.Frames + 1) <= (milestone ? MaxMilestoneFields : MaxFields);
 
     internal bool IsValid() => Status == "probe"
-        ? ValidActions(Actions) && CopperScreenGameLongplay.ValidText(Expected, MaxExpected)
-        : Status is "help" or "goal" or "verify" && Actions.Length == 0 && Expected.Length == 0;
+        ? ValidActions(Actions, Milestone != null) && CopperScreenGameLongplay.ValidText(Expected, MaxExpected) &&
+            (Milestone == null || Milestone.IsValid())
+        : Status is "help" or "goal" or "verify" && Actions.Length == 0 && Expected.Length == 0 && Milestone == null;
 }
 
-internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Actions, string Expected, string Verdict, string Evidence)
+internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Actions, string Expected, string Verdict, string Evidence, bool Strategic = false)
 {
     internal const int MaxNotes = 12;
     internal const int MaxEvidence = 240;
@@ -27,14 +30,14 @@ internal sealed record LongplayTrialNote(int Anchor, GameLongplayAction[] Action
     internal static bool ValidAll(LongplayTrialNote[]? notes, int steps) =>
         notes == null || notes.Length <= MaxNotes &&
         notes.All(n => n != null && n.Anchor >= 0 && n.Anchor <= steps &&
-            LongplayTrialPlan.ValidActions(n.Actions) &&
+            LongplayTrialPlan.ValidActions(n.Actions, n.Strategic) &&
             n.Expected != null && CopperScreenGameLongplay.ValidText(n.Expected, LongplayTrialPlan.MaxExpected) &&
             n.Verdict is "confirmed" or "failed" or "uncertain" &&
             n.Evidence != null && CopperScreenGameLongplay.ValidText(n.Evidence, MaxEvidence)) &&
         notes.GroupBy(n => n.Anchor).All(g => g.Count() <= MaxAtAnchor);
 }
 
-internal sealed record LongplayTrialJudgment(string Verdict, string Evidence);
+internal sealed record LongplayTrialJudgment(string Verdict, string Evidence, bool MilestoneReached = false);
 internal sealed record LongplayTrialOutcome(string Status, string Evidence);
 
 internal sealed partial class CopperScreenGameLongplay
@@ -56,6 +59,7 @@ internal sealed partial class CopperScreenGameLongplay
         if (Faulted || !plan.IsValid() || plan.Status != "probe" || TrialLimitReached || !comparisonOnly && PreviouslyTried(plan) ||
             Steps.Count + plan.Actions.Length > MaxSteps || Fields + plan.Actions.Sum(a => a.Frames + 1) > MaxFields)
             throw new InvalidOperationException("The trial repeats an input or exceeds the run limits.");
+        ValidateMilestone(plan.Milestone);
         token.ThrowIfCancellationRequested();
         using var state = new MemoryStream();
         _machine.SaveLongplayState(state);
@@ -99,7 +103,9 @@ internal sealed partial class CopperScreenGameLongplay
         if (judgment.Verdict == "confirmed" && !trial.VisibleChange)
             throw new InvalidDataException("An unchanged picture cannot verify a trial.");
 
-        _trialMemory.Add(new(Steps.Count, trial.Plan.Actions, trial.Plan.Expected, judgment.Verdict, judgment.Evidence));
+        var milestones = TrackMilestone(trial.Plan.Milestone, judgment);
+        _trialMemory.Add(new(Steps.Count, trial.Plan.Actions, trial.Plan.Expected, judgment.Verdict, judgment.Evidence, trial.Plan.Milestone != null));
+        Milestones = milestones;
         if (_trialMemory.Count > LongplayTrialNote.MaxNotes) _trialMemory.RemoveAt(0);
         if (judgment.Verdict == "confirmed")
         {
