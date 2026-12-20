@@ -46,6 +46,8 @@ internal sealed partial class CopperScreenGameLongplay
 {
     private readonly List<LongplayTrialNote> _trialMemory = [];
     private byte[]? _lastRejectedPicture;
+    private byte[]? _missedAim;
+    internal byte[]? MissedAim => _lastRejectedAnchor == Steps.Count ? _missedAim : null;
     private int _lastRejectedAnchor = -1;
     internal byte[]? LastRejectedPicture => _lastRejectedAnchor == Steps.Count ? _lastRejectedPicture : null;
     internal IReadOnlyList<LongplayTrialNote> TrialMemory => _trialMemory;
@@ -89,10 +91,13 @@ internal sealed partial class CopperScreenGameLongplay
             int fields = Fields;
             byte[] beforeLast = before;
             byte[]? preceding = null;
+            byte[]? aim = null;
+            int click = comparisonOnly ? -1 : CopperScreenAiStartup.FinalClick(plan.Actions);
             int sampleAt = !comparisonOnly && plan.Milestone != null && plan.Actions[^1] is { Kind: "wait", Frames: >= 48 }
                 ? Fields + plan.Actions.Sum(a => a.Frames + 1) - LongplayTrial.MotionFields : -1;
             foreach (var action in plan.Actions)
             {
+                if (steps.Count == click && click > 0) aim = Preview(candidate);
                 if (steps.Count == plan.Actions.Length - 1 && steps.Count > 0) beforeLast = Preview(candidate);
                 GameLongplayAction.Apply(candidate, action, () =>
                 {
@@ -103,7 +108,7 @@ internal sealed partial class CopperScreenGameLongplay
                 });
                 steps.Add(new(action, Digest(candidate)));
             }
-            return new(this, candidate, plan, Fields, Steps.Count, expectedOrigin, fields, steps.ToArray(), before, Preview(candidate), beforeLast, preceding, comparisonOnly);
+            return new(this, candidate, plan, Fields, Steps.Count, expectedOrigin, fields, steps.ToArray(), before, Preview(candidate), beforeLast, preceding, comparisonOnly) { Aim = aim };
         }
         catch { candidate.Dispose(); throw; }
     }
@@ -125,6 +130,7 @@ internal sealed partial class CopperScreenGameLongplay
         _trialMemory.Add(new(Steps.Count, trial.Plan.Actions, trial.Plan.Expected, judgment.Verdict, judgment.Evidence,
             trial.Plan.Milestone != null, judgment.NoClickEffect));
         Milestones = milestones;
+        _missedAim = judgment.NoClickEffect ? trial.Aim : null;
         if (_trialMemory.Count > LongplayTrialNote.MaxNotes) _trialMemory.RemoveAt(0);
         if (judgment.Verdict == "confirmed")
         {
@@ -150,6 +156,7 @@ internal sealed class LongplayTrial(CopperScreenGameLongplay owner, LightweightA
     LongplayTrialPlan plan, int anchorFields, int anchorSteps, string anchorPicture, int endFields,
     GameLongplayStep[] steps, byte[] before, byte[] after, byte[] beforeLast, byte[]? preceding, bool comparisonOnly) : IDisposable
 {
+    internal byte[]? Aim { get; init; }
     internal const int MotionFields = 24;
     internal byte[]? Preceding { get; } = preceding;
     private LightweightA500Machine? _candidate = candidate;

@@ -166,3 +166,23 @@ unchanged.
   input JSON is a relative input journal, not a standalone boot script; a
   saved run uses its corresponding checkpoint and matching original media.
   The Markdown and MKV contain only the selected replay output.
+
+## Autonomous live experiments
+
+The optional LongplayProbe console uses the Windows credential configured
+in CopperScreen. Each invocation with --live sends paid requests. Run it
+from the repository with a fresh A500 Kickstart 1.3 floppy checkpoint.
+
+```powershell
+dotnet run -c Release --project tools/LongplayProbe -- --live <checkpoint> <objective> <private-output-folder> <ROM> <disk>
+```
+
+The runner replaces the opening journal with the supplied objective and
+blank guidance. It retains the original request and cost caps. It saves each
+trial picture and the private checkpoint under a new folder. Check the actual
+end screen as well as replay verification before declaring a win.
+
+Milestone planning can send hypothetical idle views at 120 and 240 fields.
+After an ineffective final click the next plan can receive the picture just
+before the missed press in place of the discarded end picture. All these
+observations are from disposable guest copies.

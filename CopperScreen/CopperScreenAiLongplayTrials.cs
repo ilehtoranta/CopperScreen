@@ -72,11 +72,24 @@ internal sealed partial class CopperScreenAiStartup
                 optionalPreviousAttempts = game.ShareContext ? context.Attempts : "",
                 pendingVerification = pending ? context.Verify : "",
                 verificationConfirmedByPlayer = game.ShareContext && game.VerificationConfirmed,
-                imageOrder = "First picture is current. Later pictures are historical only."
+                imageOrder = "First picture is current. Later pictures are labelled disposable forecasts or history."
             }),
             TrialImage(game.Preview())
         };
-        if (game.LastRejectedPicture is { } rejected)
+        if (game.UseMilestones)
+        {
+            foreach (var forecast in game.IdleForecast(token))
+            {
+                content.Add(TrialText(new { idleForecastFieldsAhead = forecast.Fields }));
+                content.Add(TrialImage(forecast.Picture));
+            }
+        }
+        if (game.MissedAim is { } aim)
+        {
+            content.Add(TrialText(new { historicalView = "Immediately BEFORE the last failed press. Compare cursor to target here. Repeat the setup, correcting the final relative delta or pre-click wait for the observed miss." }));
+            content.Add(TrialImage(aim));
+        }
+        else if (game.LastRejectedPicture is { } rejected)
         {
             content.Add(TrialText(new { historicalView = "Last discarded end picture at this anchor. These inputs were rolled back." }));
             content.Add(TrialImage(rejected));
@@ -112,7 +125,7 @@ internal sealed partial class CopperScreenAiStartup
               "Prefer intervening before a hazard. Wait only to reach a specific new decision point or finish an action already underway. Ordinary forward motion is insufficient. " +
               "Estimate follow-through from visible speed and distance. If the intended action succeeded but its consequence was too early to see, repeat the setup exactly with a longer final wait. " +
               "Your expected_change must be either the milestone proof or a specific world-state improvement toward it. When remainingPartialAdvances is zero, the next accepted probe must complete the milestone. You may instead try a different path inside the probe, not replace the milestone. " +
-              "If there is not enough view of the upcoming route, gather a useful new gameplay view, not a cosmetic change. For non-probe statuses leave both milestone fields empty."
+              "Compare idle forecasts to the current frame to find imminent losses, reversals or hazards. They are hypothetical futures, never aim at their coordinates or claim their progress. Prioritize preventing a forecast loss before scouting. Use your knowledge of the game's mechanics to choose a viable long-term route. For non-probe statuses leave both milestone fields empty."
             : " Use up to four actions and 650 total fields. Leave milestone_goal and milestone_proof empty.";
         // Keep the advertised controls and ranges aligned with the local input validator.
         // The aggregate field limit (including releases) is still checked locally.

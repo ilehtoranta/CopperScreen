@@ -62,6 +62,8 @@ public sealed class AiLongplayTrialTests
         var outcome = await new CopperScreenAiStartup(http).RunVerifiedTrialAsync("sk-test-longplay-only", game, default);
         Assert.Equal("accepted", outcome.Status);
         Assert.Contains("DriftPer12", transport.Bodies[0]);
+        Assert.Contains("idleForecastFieldsAhead", transport.Bodies[0]);
+        Assert.DoesNotContain("idleForecastFieldsAhead", transport.Bodies[1]);
         Assert.DoesNotContain("DriftPer12", transport.Bodies[1]);
         Assert.Contains("motionReference", transport.Bodies[1]);
         Assert.Equal(4, transport.Bodies[1].Split("data:image/png;base64,").Length - 1);
@@ -244,6 +246,22 @@ public sealed class AiLongplayTrialTests
     }
 
     [Fact]
+    public void IdleForecastUsesPrivateTimeAndHonorsCancellation()
+    {
+        using var guest = GuestWithVisibleBoot();
+        using var game = new CopperScreenGameLongplay(guest, "Reach the door", LongplayLimits.Default);
+        var before = game.Preview();
+        var forecast = game.IdleForecast(default);
+        Assert.Equal(new[] { 120, 240 }, forecast.Select(f => f.Fields));
+        Assert.NotEqual(before, forecast[0].Picture);
+        Assert.Throws<OperationCanceledException>(() => game.IdleForecast(new CancellationToken(true)));
+        Assert.Equal(before, game.Preview());
+        Assert.Equal(0, guest.CompletedFrames);
+        Assert.Empty(game.Steps);
+        Assert.Equal(0, game.Budget.Requests);
+    }
+
+    [Fact]
     public void PointerMeasurementRequiresMatchingTranslationsAndTracksSmallMovingObjects()
     {
         const int width = 128, height = 96;
@@ -322,6 +340,8 @@ public sealed class AiLongplayTrialTests
         Assert.Equal(2, game.Budget.Requests);
         Assert.All(game.TrialMemory.Take(2), n => Assert.True(n.NoClickEffect));
         Assert.Contains("sweep", game.TrialMemory.Last().Evidence);
+        Assert.NotNull(game.MissedAim);
+        Assert.Contains("Immediately BEFORE", transport.Bodies[1]);
         Assert.Null(game.MeasurePointer(default));
         Assert.Equal(before, game.Preview());
         Assert.Empty(game.Steps);

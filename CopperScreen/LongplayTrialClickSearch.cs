@@ -13,7 +13,7 @@ internal sealed partial class CopperScreenAiStartup
         return plan with { Actions = actions };
     }
 
-    private static int FinalClick(GameLongplayAction[] actions)
+    internal static int FinalClick(GameLongplayAction[] actions)
     {
         int i = actions.Length - 1;
         while (i >= 0 && actions[i].Kind == "wait") i--;
@@ -64,7 +64,7 @@ internal sealed partial class CopperScreenAiStartup
 
             if (nullResult != null)
             {
-                var judgment = new LongplayTrialJudgment("failed", "A bounded timing and aim sweep found no visible effect beyond the matched non-click branches.");
+                var judgment = new LongplayTrialJudgment("failed", "A bounded timing and aim sweep found no visible effect beyond the matched non-click branches.", NoClickEffect: true);
                 game.ResolveTrial(nullResult, judgment, token);
                 return new("retry", judgment.Evidence);
             }

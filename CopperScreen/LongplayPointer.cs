@@ -81,6 +81,27 @@ internal sealed record LongplayPointer(int Width, int Height, LongplayPoint Curs
 
 internal sealed partial class CopperScreenGameLongplay
 {
+    internal List<(int Fields, byte[] Picture)> IdleForecast(CancellationToken token)
+    {
+        List<(int, byte[])> frames = [];
+        if (!SupportsTrials || Faulted || Fields + 120 > MaxFields) return frames;
+        token.ThrowIfCancellationRequested();
+        using var state = new MemoryStream();
+        _machine.SaveLongplayState(state);
+        if (state.Length > MaxOriginBytes) return frames;
+        state.Position = 0;
+        using var branch = _machine.CreateStateCandidate(state);
+        branch.SubmitInput(default);
+        for (int i = 1; i <= 240 && Fields + i <= MaxFields; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            branch.ExecuteFrame();
+            if (branch.UnsupportedActiveFeature != null) break;
+            if (i % 120 == 0) frames.Add((i, Preview(branch)));
+        }
+        return frames;
+    }
+
     internal LongplayPointer? MeasurePointer(CancellationToken token)
     {
         if (!SupportsTrials || Faulted || Fields + 2 * LongplayPointer.Interval > MaxFields) return null;
