@@ -82,11 +82,25 @@ internal sealed partial class CopperScreenAiStartup
         while (aimIndex >= 0 && seed.Actions[aimIndex].Kind == "wait") aimIndex--;
         if (aimIndex >= 0 && seed.Actions[aimIndex] is { Kind: "mouse", Control: "move" } aim)
         {
+            // A wait at a scrolling edge moves the target out from under the pointer.
+            // Try the same press time with the delay before aiming, and an earlier
+            // press with no intervening wait. Both preserve the setup and follow-through.
+            bool waited = aimIndex + 1 < index;
+            if (waited)
+            {
+                var delayedAim = seed.Actions.ToArray();
+                Array.Copy(delayedAim, aimIndex + 1, delayedAim, aimIndex, index - aimIndex - 1);
+                delayedAim[index - 1] = aim;
+                yield return new("probe", seed.Expected, delayedAim);
+                yield return new("probe", seed.Expected,
+                    [..seed.Actions[..(aimIndex + 1)], ..seed.Actions[index..]]);
+            }
             // Adjust the last aim in place so even a full eight-action batch fits.
             foreach (var (dx, dy, delay) in new (int, int, int)[]
                 { (-4, 0, 0), (4, 0, 0), (0, -4, 0), (0, 4, 0), (0, 0, -6), (0, 0, 6),
                   (-8, 0, 0), (8, 0, 0), (0, -8, 0), (0, 8, 0) })
             {
+                if (waited && Math.Abs(dy) == 8) continue; // At most ten variants.
                 var actions = seed.Actions.ToArray();
                 actions[aimIndex] = aim with { X = aim.X + dx, Y = aim.Y + dy, Frames = aim.Frames + delay };
                 if (LongplayTrialPlan.ValidActions(actions, seed.Strategic))
