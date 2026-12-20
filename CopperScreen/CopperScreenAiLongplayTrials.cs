@@ -31,6 +31,12 @@ internal sealed partial class CopperScreenAiStartup
             return new("help", "The model repeated a rejected input sequence. The guest is unchanged.");
         if (!game.Budget.CanRequest)
             return new("help", "The remaining AI budget does not cover verification. The guest is unchanged.");
+        if ((game.EnableExperiments || game.UseMilestones) &&
+            game.CalibrateClick(plan.Actions, token)?.Correction is { } adjusted)
+        {
+            var corrected = plan with { Actions = adjusted };
+            if (corrected.IsValid() && !game.PreviouslyTried(corrected)) plan = corrected;
+        }
         using var trial = game.BeginTrial(plan, token);
         LongplayTrialJudgment judgment;
         if (!trial.VisibleChange)

@@ -266,6 +266,36 @@ by objective. Archive imports require matching serialized origin, opening
 picture and objective, with blank player guidance. Desktop playback and
 the emulator execution loop are unchanged.
 
+### Automatic pointer targeting and click calibration
+
+Verified milestone trials and the autonomous probe calibrate the final left
+press when movement and pressing are separate. A disposable guest replays
+the setup before the last aim. The harness measures cursor translation in
+both directions and retries horizontally if vertical clipping prevents a
+match. It projects nearby moving objects to press time, then tests bounded
+changes to aim, settling time and press duration. Without a measured cursor
+it can still test timing, but leaves the requested coordinates alone.
+
+Each candidate has a control with the same mouse path and timing, omitting
+only the final button press. An effect at any of the three sample times
+preserves the original input. A replacement needs a difference at both
+the end of the sequence and 16 fields later. The sweep tests at most nine
+pairs including the original, with a combined cap of 2,400 simulated fields
+for those pairs. Setup and cursor measurement are separate. The normal
+visual verifier must still confirm progress before accepting any input.
+
+Replay the recorded click attempts without API access using
+
+```text
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline-aim <checkpoint> <new-report.json> <ROM> <disk>
+```
+
+Each attempt starts at its saved input prefix with an empty trial history.
+The tool runs calibration twice, checks deterministic results, unchanged
+preview and steps, and zero requests. The report includes the original
+inputs, cursor and motion measurements, matched effects and any correction.
+It contains no verdict about whether that correction helps the player.
+
 ### Numeric OCR and tracking
 
 Run the probe against an existing checkpoint and its recorded images without

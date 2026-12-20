@@ -328,6 +328,69 @@ public sealed class AiLongplayTrialTests
     }
 
     [Fact]
+    public void AimUsesMeasuredMotionAndPreservesSetupAndWithdrawal()
+    {
+        GameLongplayAction[] seed = [new("mouse","left",3), new("mouse","move",4,18,8),
+            new("wait","",5), new("mouse","left",4), new("mouse","move",2,-12,1)];
+        var pointer = new LongplayPointer(320,200,new(60,40),
+            [new(new(84,46),new(6,0)),new(new(212,45),new(0,4))]);
+        var choices = CopperScreenGameLongplay.AimVariants(seed,1,3,pointer).ToArray();
+        Assert.Equal(new GameLongplayAction("mouse","move",4,24,6),choices[0][1]);
+        Assert.All(choices, a =>
+        {
+            Assert.True(LongplayTrialPlan.ValidActions(a,true));
+            Assert.Equal(seed[0],a[0]);
+            Assert.Equal("wait",a[2].Kind);
+            Assert.InRange(a[2].Frames,1,11);
+            Assert.Equal(seed[4],a[4]);
+            Assert.InRange(a[1].X,16,24);
+            Assert.Equal(a[3] with { Control="move" },TrialVariants.Control(a)[3]);
+        });
+        Assert.Equal(18,seed[1].X);
+        Assert.Contains(choices,a => a[2].Frames == 11 && a[3] == seed[3]);
+        Assert.Contains(choices,a => a[2].Frames == 1 && a[3] == seed[3]);
+        var early = CopperScreenGameLongplay.AimVariants([seed[1],seed[3]],0,1,pointer).First();
+        Assert.Equal(21,early[0].X);
+    }
+
+    [Fact]
+    public void HorizontalCalibrationNeedsBothTranslationsNearEdge()
+    {
+        static int[] Frame(int offset)
+        {
+            var pixels = new int[128*96];
+            for (int y=91;y<95;y++) Array.Fill(pixels,1,y*128+60+offset,5);
+            return pixels;
+        }
+        var still = Frame(0);
+        Assert.Null(LongplayPointer.Measure(128,96,still,still,still,Frame(-20),still,true));
+        var measured = LongplayPointer.Measure(128,96,still,still,still,Frame(-20),Frame(20),true);
+        Assert.Equal(new LongplayPoint(62,92),measured?.Cursor);
+    }
+
+    [Fact]
+    public void ClickCalibrationStaysPrivateAndSkipsUnsupportedInputs()
+    {
+        using var machine = GuestWithVisibleBoot();
+        using var state = new MemoryStream();
+        machine.SaveState(state);
+        state.Position = 0;
+        using var game = new CopperScreenGameLongplay(machine.CreateStateCandidate(state), "Observe the game", LongplayLimits.Default);
+        var before = game.Preview();
+        GameLongplayAction[] seed = [new("mouse","move",2,4,0),new("mouse","left",3),new("wait","",4)];
+        Assert.Null(game.CalibrateClick([new("wait","",4)],default));
+        Assert.Null(game.CalibrateClick([new("mouse","left",3,1,1)],default));
+        Assert.Throws<OperationCanceledException>(() => game.CalibrateClick(seed,new(true)));
+        var result = Assert.IsType<ClickCalibration>(game.CalibrateClick(seed,default));
+        Assert.Null(result.Correction);
+        Assert.InRange(result.Search.FieldsSimulated,1,2400);
+        Assert.Equal(before,game.Preview());
+        Assert.Empty(game.Steps);
+        Assert.Empty(game.TrialMemory);
+        Assert.Equal(0,game.Budget.Requests);
+    }
+
+    [Fact]
     public void PointerMeasurementRequiresMatchingTranslationsAndTracksSmallMovingObjects()
     {
         const int width = 128, height = 96;

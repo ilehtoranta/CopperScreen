@@ -15,11 +15,12 @@ internal sealed record LongplayPointer(int Width, int Height, LongplayPoint Curs
     // At the same future field, look for a small pattern that moved by exactly
     // the requested distance in BOTH directions. Omit hints on ambiguous screens.
     internal static LongplayPointer? Measure(int width, int height, int[] current, int[] idle, int[] later,
-        int[] negative, int[] positive)
+        int[] negative, int[] positive, bool horizontal = false)
     {
         int left = width, right = -1, top = height, bottom = -1, matches = 0;
-        int shift = Offset * (width + 1);
-        for (int y = Offset; y < height - Offset; y++)
+        int margin = horizontal ? 0 : Offset;
+        int shift = margin * width + Offset;
+        for (int y = margin; y < height - margin; y++)
         for (int x = Offset; x < width - Offset; x++)
         {
             int i = y * width + x;
@@ -127,16 +128,29 @@ internal sealed partial class CopperScreenGameLongplay
         return frames;
     }
 
-    internal LongplayPointer? MeasurePointer(CancellationToken token)
+    internal LongplayPointer? MeasurePointer(CancellationToken token, GameLongplayAction[]? setup = null)
     {
-        if (!SupportsTrials || Faulted || Fields + 2 * LongplayPointer.Interval > MaxFields) return null;
+        if (!SupportsTrials || Faulted || Fields + (setup?.Sum(a => a.Frames+1) ?? 0) +
+            2 * LongplayPointer.Interval > MaxFields) return null;
         token.ThrowIfCancellationRequested();
         using var state = new MemoryStream();
         _machine.SaveLongplayState(state);
         if (state.Length > MaxOriginBytes) throw new InvalidDataException("The pointer probe exceeds the private memory limit.");
         const int width = 454;
         int height = _machine.FramebufferHeight;
-        int[] Sample(int delta, out int[]? later)
+        var current = Picture(_machine, width, height);
+        if (setup is { Length: > 0 })
+        {
+            state.Position = 0;
+            using var branch = _machine.CreateStateCandidate(state);
+            foreach (var input in setup)
+                GameLongplayAction.Apply(branch, input, () => { token.ThrowIfCancellationRequested(); Step(branch); });
+            current = Picture(branch, width, height);
+            state.SetLength(0);
+            branch.SaveLongplayState(state);
+            if (state.Length > MaxOriginBytes) throw new InvalidDataException("Pointer setup state too large.");
+        }
+        int[] Sample(int delta, out int[]? later, bool horizontal = false)
         {
             state.Position = 0;
             using var branch = _machine.CreateStateCandidate(state);
@@ -145,7 +159,8 @@ internal sealed partial class CopperScreenGameLongplay
                 token.ThrowIfCancellationRequested();
                 Step(branch);
             }
-            GameLongplayAction.Apply(branch, new("mouse", "move", LongplayPointer.Interval - 1, delta, delta), Advance);
+            GameLongplayAction.Apply(branch, new("mouse", "move", LongplayPointer.Interval - 1,
+                delta, horizontal ? 0 : delta), Advance);
             var sample = Picture(branch, width, height);
             later = null;
             if (delta == 0)
@@ -157,7 +172,12 @@ internal sealed partial class CopperScreenGameLongplay
         }
         var idle = Sample(0, out var later);
         if (later == null) return null;
-        return LongplayPointer.Measure(width, height, Picture(_machine, width, height), idle, later,
+        var measured = LongplayPointer.Measure(width, height, current, idle, later,
             Sample(-LongplayPointer.Offset, out _), Sample(LongplayPointer.Offset, out _));
+        // A clipped vertical displacement near a screen edge can hide the
+        // translation. Require both horizontal translations in that case.
+        if (measured != null || setup == null) return measured;
+        return LongplayPointer.Measure(width, height, current, idle, later,
+            Sample(-LongplayPointer.Offset, out _, true), Sample(LongplayPointer.Offset, out _, true), true);
     }
 }

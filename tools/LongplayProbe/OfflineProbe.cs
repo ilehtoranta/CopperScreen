@@ -3,6 +3,39 @@ using System.Text.Json;
 
 internal static class OfflineProbe
 {
+    internal static int Aim(string[] args)
+    {
+        if (args.Length != 5) throw new ArgumentException("--offline-aim <checkpoint> <new report.json> <ROM> <disk>");
+        var saved = GameLongplayCheckpoint.Read(args[1]);
+        var options = CopperScreenStartupOptions.Parse(["--profile", "lightweight-a500-kickstart13",
+            "--kickstart", args[3], args[4]], AppContext.BaseDirectory);
+        if (options.Error != null) throw new InvalidDataException(options.Error);
+        using var session = new CopperScreenLightweightSession(options);
+        var reports = new List<object>();
+        foreach (var note in saved.Journal.TrialMemory ?? [])
+        {
+            if (CopperScreenAiStartup.FinalClick(note.Actions) < 0) continue;
+            var prefix = saved.Journal.Steps[..note.Anchor];
+            using var game = session.CreateGameLongplay("", null, LongplayLimits.Default, saved with
+            {
+                Journal = saved.Journal with { Steps = prefix, TrialMemory = null, Milestones = null,
+                    EstimatedUsd = 0, Requests = 0 }
+            });
+            game.RestoreJournal(prefix, default);
+            var before = game.Preview();
+            var result = game.CalibrateClick(note.Actions, default);
+            var repeat = game.CalibrateClick(note.Actions, default);
+            if (JsonSerializer.Serialize(result) != JsonSerializer.Serialize(repeat) ||
+                !before.SequenceEqual(game.Preview()) || !game.Steps.SequenceEqual(prefix) || game.Budget.Requests != 0)
+                throw new InvalidDataException("Calibration changed the run or did not repeat.");
+            reports.Add(new { note.Anchor, note.NoClickEffect, note.Actions, result });
+            Console.WriteLine($"Anchor {note.Anchor}, cursor {result?.Pointer?.Cursor}, candidates {result?.Search.Results.Length}, corrected {result?.Correction != null}");
+        }
+        using var output = File.Open(args[2], FileMode.CreateNew);
+        JsonSerializer.Serialize(output,reports);
+        return 0;
+    }
+
     internal static int Run(string[] args)
     {
         if (args.Length != 7 || !int.TryParse(args[5], out int count) || !int.TryParse(args[6], out int horizon))

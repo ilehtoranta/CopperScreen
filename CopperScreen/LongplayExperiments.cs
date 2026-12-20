@@ -118,7 +118,11 @@ internal sealed partial class CopperScreenGameLongplay
         return result;
     }
 
-    internal TrialSearch Explore(GameLongplayAction[] seed, int count, int horizon, CancellationToken token)
+    internal TrialSearch Explore(GameLongplayAction[] seed, int count, int horizon, CancellationToken token) =>
+        Explore(seed, count, horizon, token, TrialVariants.Generate(seed), false);
+
+    private TrialSearch Explore(GameLongplayAction[] seed, int count, int horizon, CancellationToken token,
+        IEnumerable<GameLongplayAction[]> variants, bool calibrating)
     {
         if (!SupportsTrials || Faulted || count is < 1 or > 256 || horizon is < 2 or > 600 ||
             !LongplayTrialPlan.ValidActions(seed, true) || TrialVariants.Target(seed) < 0)
@@ -153,11 +157,11 @@ internal sealed partial class CopperScreenGameLongplay
         List<TrialOption> results = [];
         List<TrialOption> groups = [];
         var best = new List<(TrialOption Option, int[] Now, int[] End, int[] Control)>();
-        foreach (var actions in TrialVariants.Generate(seed))
+        foreach (var actions in variants)
         {
             int length = actions.Sum(a => a.Frames + 1);
             if (Steps.Count + actions.Length > MaxSteps || Fields + length + horizon > MaxFields) continue;
-            if (fields + 2 * (length + horizon) > 160000) break;
+            if (fields + 2 * (length + horizon) > (calibrating ? 2400 : 160000)) break;
             var actual = Simulate(actions);
             var sham = Simulate(TrialVariants.Control(actions));
             var effect = TrialEffect.Compare(actual.Now, sham.Now, actual.Mid, sham.Mid, actual.End, sham.End);
@@ -166,6 +170,15 @@ internal sealed partial class CopperScreenGameLongplay
             int group = groups.FindIndex(g => effect.Similar(g.Effect) && differences.SequenceEqual(g.Counters));
             var option = new TrialOption(actions, effect, group < 0 ? groups.Count : group, differences);
             results.Add(option);
+            if (calibrating)
+            {
+                // Never replace a seed with any evidence of an effect. For
+                // alternatives require a difference both now and later.
+                if (results.Count == 1 && (effect.Immediate > 0 || effect.Delayed > 0 ||
+                    !actual.Mid.AsSpan().SequenceEqual(sham.Mid)) ||
+                    effect.Immediate > 0 && effect.Delayed > 0 || results.Count == count) break;
+                continue;
+            }
             if (group < 0) groups.Add(option);
             if (group < 0 || option.Interest > groups[group].Interest)
             {
@@ -178,6 +191,7 @@ internal sealed partial class CopperScreenGameLongplay
             if (results.Count == count) break;
         }
         if (start != Digest(_machine)) throw new InvalidDataException("Experiment changed the guest.");
+        if (calibrating) return new(horizon, fields, results.ToArray(), [], null);
         byte[]? sheet = null;
         if (best.Count > 0)
         {
