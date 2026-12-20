@@ -310,6 +310,28 @@ public sealed class AiLongplayTrialTests
     }
 
     [Fact]
+    public void LongWaitSweepVariesActualPressTimeWithoutChangingAimOrFollowThrough()
+    {
+        GameLongplayAction aim = new("mouse", "move", 3, -9, -3);
+        GameLongplayAction wait = new("wait", "", 205);
+        foreach (bool waitFirst in new[] { true, false })
+        {
+            GameLongplayAction[] actions = [waitFirst ? wait : aim, waitFirst ? aim : wait,
+                new("mouse", "left", 5), new("wait", "", 430)];
+            var plans = CopperScreenAiStartup.MatchedClickVariants(
+                new(0, actions, "Switch opens", "failed", "Missed", true, true)).ToArray();
+            Assert.InRange(plans.Length, 2, 10);
+            Assert.Equal(new[] { 175, 235 }, plans.Take(2).Select(p => p.Actions[waitFirst ? 0 : 1].Frames));
+            Assert.All(plans.Take(2), p =>
+            {
+                Assert.Equal(aim, p.Actions[waitFirst ? 1 : 0]);
+                Assert.Equal(actions[2..], p.Actions[2..]);
+                Assert.True(LongplayTrialPlan.ValidActions(p.Actions, true));
+            });
+        }
+    }
+
+    [Fact]
     public void DelayedAimPreservesPressTimeAndEarlyClickRemovesOnlyInterveningWaits()
     {
         GameLongplayAction[] actions = [new("key", "F1", 4), new("mouse", "move", 3, 26, -11),

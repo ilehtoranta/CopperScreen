@@ -93,7 +93,23 @@ internal sealed partial class CopperScreenAiStartup
             // Try the same press time with the delay before aiming, and an earlier
             // press with no intervening wait. Both preserve the setup and follow-through.
             bool waited = aimIndex + 1 < index;
-            if (waited)
+            int timing = waited ? index - 1 : aimIndex - 1;
+            bool longWait = timing >= 0 && seed.Actions[timing] is { Kind: "wait", Frames: >= 60 };
+            if (longWait)
+            {
+                // Long follow-through can leave room for only one or two matched
+                // pairs. Vary the actual wait before trying small aim corrections.
+                var wait = seed.Actions[timing];
+                int shift = Math.Min(30, wait.Frames / 5);
+                foreach (int change in new[] { -shift, shift })
+                {
+                    var timed = seed.Actions.ToArray();
+                    timed[timing] = wait with { Frames = wait.Frames + change };
+                    if (LongplayTrialPlan.ValidActions(timed, seed.Strategic))
+                        yield return new("probe", seed.Expected, timed);
+                }
+            }
+            else if (waited)
             {
                 var delayedAim = seed.Actions.ToArray();
                 Array.Copy(delayedAim, aimIndex + 1, delayedAim, aimIndex, index - aimIndex - 1);
@@ -107,7 +123,7 @@ internal sealed partial class CopperScreenAiStartup
                 { (-4, 0, 0), (4, 0, 0), (0, -4, 0), (0, 4, 0), (0, 0, -6), (0, 0, 6),
                   (-8, 0, 0), (8, 0, 0), (0, -8, 0), (0, 8, 0) })
             {
-                if (waited && Math.Abs(dy) == 8) continue; // At most ten variants.
+                if ((waited || longWait) && Math.Abs(dy) == 8) continue; // At most ten variants.
                 var actions = seed.Actions.ToArray();
                 actions[aimIndex] = aim with { X = aim.X + dx, Y = aim.Y + dy, Frames = aim.Frames + delay };
                 if (LongplayTrialPlan.ValidActions(actions, seed.Strategic))
