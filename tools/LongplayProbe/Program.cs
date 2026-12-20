@@ -45,7 +45,22 @@ while (!stop.IsCancellationRequested)
     // A stalled branch can be a consequence of an earlier irreversible move.
     // Replay up to the last accepted decision and report its observed dead end.
     string? deadEnd = null;
-    if (next && saved.Journal.TrialMemory is { } notes &&
+    // A compound proof may become impossible to show in a single frame.
+    // Retire that plan once at this prefix without granting success or changing inputs.
+    if (next && saved.Journal.Milestones is { Active: not null } track &&
+        File.Exists(Path.Combine(Path.GetDirectoryName(parent)!, "planner-help.txt")))
+    {
+        deadEnd = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            retiredUnverifiedObjective = track.Active,
+            reason = "Planner requested help. Inputs retained. Reassess the current screen and choose a new observable subgoal."
+        });
+        saved = saved with { Journal = saved.Journal with
+        {
+            Milestones = track with { Active = null, PartialAdvances = 0 }
+        }};
+    }
+    else if (next && saved.Journal.TrialMemory is { } notes &&
         notes.Count(n => n.Anchor == saved.Journal.Steps.Length) >= LongplayTrialNote.MaxAtAnchor)
     {
         var choices = notes.Reverse().Where(n => n.Verdict == "confirmed").ToArray();
@@ -96,7 +111,12 @@ while (!stop.IsCancellationRequested)
         run.Save(checkpoint, true);
         File.WriteAllBytes(Path.Combine(folder, $"{i:D3}-{outcome.Status}.png"), run.LastRejectedPicture ?? run.Preview());
         Console.WriteLine($"{run.Budget.Requests} calls, {run.Fields} fields, {outcome.Status} {outcome.Evidence}");
+        bool replan = args[0] == "--continuous" && outcome.Status == "help" && outcome.Evidence == "" &&
+            run.Milestones.Active != null && !run.TrialLimitReached &&
+            !history.Any(h => h.Steps.SequenceEqual(run.Steps));
+        if (replan) File.WriteAllText(Path.Combine(folder, "planner-help.txt"), "Reassess active milestone");
         if (File.Exists(Path.Combine(root, "pause.request"))) return 0;
+        if (replan) break;
         if (outcome.Status == "goal" && run.Steps.Count > 0) run.Export(folder, stop.Token);
         if (outcome.Status is not ("accepted" or "retry"))
         {
