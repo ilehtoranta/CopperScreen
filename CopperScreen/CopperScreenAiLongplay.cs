@@ -17,8 +17,83 @@ internal readonly record struct LongplayLimits(int MaxRequests, decimal BudgetUs
         decimal.Round(Math.Clamp(usd ?? MaximumUsd, RequestReserve, MaximumUsd), 2, MidpointRounding.ToZero));
 }
 
+internal sealed record ReasoningState(int PreviousRequests = 0, decimal PreviousUsd = 0,
+    string? Outstanding = null, string? Pending = null, string? ResponseId = null, bool Uncertain = false,
+    Guid Experiment = default, long Revision = 0, decimal RequiredUsd = 0, decimal? SpendingUsd = null);
+
 internal sealed class LongplayBudget(LongplayLimits? selected = null)
 {
+    internal ReasoningState? State { get; set; }
+    private ReasoningLedger? ledger;
+    internal bool StorageFailed {get;private set;}
+    internal void FreezeStorage()=>StorageFailed=true;
+    internal void AttachLedger(string? folder=null)
+    {
+        ledger=new(folder??Path.Combine(CopperScreenUserData.DefaultDirectory,"LongplayLedgers"));
+        State??=new();
+        if(State.Experiment==Guid.Empty) State=State with {Experiment=Guid.NewGuid()};
+        ledger.Validate(State,Requests,EstimatedUsd);
+    }
+
+    internal bool SpendingOnly => State?.SpendingUsd!=null;
+    internal decimal Ceiling => State?.SpendingUsd??Limits.BudgetUsd;
+    internal void StartNavigationBudget(decimal? initialUsd=null)
+    {
+        if(initialUsd is {} amount && (amount<2*LongplayLimits.RequestReserve ||
+            decimal.Round(amount,2)!=amount || Requests!=0 || EstimatedUsd!=0 ||
+            State is not {SpendingUsd:null, Revision:0, PreviousRequests:0, PreviousUsd:0, Outstanding:null} || Paused))
+            throw new InvalidOperationException("An initial allocation requires a fresh navigation session.");
+        if(State is { SpendingUsd:null } s && !Paused)
+        {
+            State=s with { SpendingUsd=initialUsd??Limits.BudgetUsd };
+            Persist();
+        }
+    }
+
+    internal bool DeferConsumption {get;set;}
+    internal void AcceptResponse()
+    {
+        if(Paused) throw new InvalidOperationException("Paused response must remain unapplied.");
+        if(State is {Pending:not null} s)
+        {
+            State=s with {Pending=null,Outstanding=null};
+            Persist();
+        }
+        else Changed?.Invoke();
+    }
+    internal void Persist()
+    {
+        try
+        {
+            if(ledger!=null && State!=null) State=ledger.Publish(State,Requests,EstimatedUsd);
+            Changed?.Invoke();
+        }
+        catch { StorageFailed=true; throw; }
+    }
+    // Account for the entire serialized payload, including base64 image bytes,
+    // plus framing headroom and the full output cap. Unknown sizes use the
+    // full supported envelope. This remains an estimate until usage arrives.
+    internal static decimal Estimate(int bytes) =>
+        Math.Min(272000L,bytes<=0 ? 272000L : bytes+2048L)*.000008m+1800*.00004m;
+    private decimal reserved=LongplayLimits.RequestReserve;
+    private decimal Reservation => State is {RequiredUsd:>0} s ? s.RequiredUsd : LongplayLimits.RequestReserve;
+    internal bool Paused => StorageFailed || State is { } s && (s.Uncertain || s.Outstanding != null && s.Pending == null ||
+        (!SpendingOnly && Requests + 2 > Limits.MaxRequests) || EstimatedUsd + Reservation + LongplayLimits.RequestReserve > Ceiling);
+
+    internal void Authorize(LongplayLimits limits, decimal? navigationUsd=null)
+    {
+        if(navigationUsd is decimal usd && (usd<2*LongplayLimits.RequestReserve || decimal.Round(usd,2)!=usd))
+            throw new ArgumentOutOfRangeException(nameof(navigationUsd));
+        if (StorageFailed || !Paused || State is not { Uncertain:false } s || s.Outstanding != null && s.Pending == null)
+            throw new InvalidOperationException("Reconcile outstanding usage before renewal.");
+        State = s with { PreviousRequests = checked(s.PreviousRequests + Requests), PreviousUsd = s.PreviousUsd + EstimatedUsd, RequiredUsd=0,
+            SpendingUsd=navigationUsd??(SpendingOnly ? limits.BudgetUsd : null) };
+        Limits = LongplayLimits.Normalize(limits.MaxRequests, limits.BudgetUsd);
+        Requests = 0;
+        EstimatedUsd = 0;
+        Persist();
+    }
+
     internal LongplayBudget(LongplaySave saved) : this(saved.Limits) =>
         (Requests, EstimatedUsd) = (saved.Requests, saved.EstimatedUsd);
 
@@ -27,34 +102,53 @@ internal sealed class LongplayBudget(LongplayLimits? selected = null)
 
     // Called before dispatch, so a crash cannot reset the cost of an outstanding request.
     internal Action? Changed { get; set; }
-    internal bool CanRequest => Requests < Limits.MaxRequests &&
-        EstimatedUsd + LongplayLimits.RequestReserve <= Limits.BudgetUsd;
-    internal LongplayLimits Limits { get; } = selected is { } configured
+    internal bool CanRequest => !Paused && (SpendingOnly || Requests < Limits.MaxRequests) &&
+        EstimatedUsd + Reservation <= Ceiling;
+    internal LongplayLimits Limits { get; private set; } = selected is { } configured
         ? LongplayLimits.Normalize(configured.MaxRequests, configured.BudgetUsd) : LongplayLimits.Default;
     internal decimal EstimatedUsd { get; private set; }
     internal int Requests { get; private set; }
 
-    internal void Begin()
+    internal void Begin() => Begin(null);
+    internal void Begin(string? fingerprint,int payloadBytes=0)
     {
-        if (Requests >= Limits.MaxRequests)
+        if (Paused || State?.Outstanding != null)
+            throw new InvalidOperationException("Reasoning paused. Preserve the current checkpoint.");
+        reserved=State!=null && State.Experiment!=Guid.Empty ? Estimate(payloadBytes) : LongplayLimits.RequestReserve;
+        if(State!=null && EstimatedUsd+reserved+LongplayLimits.RequestReserve>Ceiling)
+        {
+            State=State with {RequiredUsd=reserved};
+            Persist();
+            throw new CopperScreenAiException("Reasoning paused before dispatch. The request would consume the review reserve.");
+        }
+        if (!SpendingOnly && Requests >= Limits.MaxRequests)
             throw new CopperScreenAiException("The longplay request limit was reached. No further request was sent.");
-        if (EstimatedUsd + LongplayLimits.RequestReserve > Limits.BudgetUsd)
+        if (EstimatedUsd + reserved > Ceiling)
             throw new CopperScreenAiException("The estimated longplay budget does not cover another request. No further request was sent.");
-        Requests++;
-        EstimatedUsd += LongplayLimits.RequestReserve;
-        Changed?.Invoke();
+        if (State != null && fingerprint != null) State = State with { Outstanding = fingerprint, ResponseId=null };
+        Requests=checked(Requests+1);
+        EstimatedUsd += reserved;
+        Persist();
     }
 
-    internal void Complete(JsonElement root)
+    internal void Complete(JsonElement root, string? reply = null)
     {
+        if (State?.Outstanding != null)
+            State = State with { Pending = reply, ResponseId = root.TryGetProperty("id",out var id) &&
+                id.ValueKind == JsonValueKind.String ? id.GetString() : null, Uncertain = true };
         // Leave the reservation in place if usage data is missing or invalid.
         if (!root.TryGetProperty("usage", out var usage) || usage.ValueKind != JsonValueKind.Object ||
             !usage.TryGetProperty("input_tokens", out var i) || !usage.TryGetProperty("output_tokens", out var o) ||
             i.ValueKind != JsonValueKind.Number || o.ValueKind != JsonValueKind.Number ||
             !i.TryGetInt32(out int input) || !o.TryGetInt32(out int output) ||
-            input is < 0 or > 272000 || output is < 0 or > 1800) return;
-        EstimatedUsd += input * .000008m + output * .00004m - LongplayLimits.RequestReserve;
-        Changed?.Invoke();
+            input is < 0 or > 272000 || output is < 0 or > 1800)
+        {
+            if (State != null) Persist();
+            return;
+        }
+        if (State != null) State = State with { Uncertain = false };
+        EstimatedUsd += input * .000008m + output * .00004m - reserved;
+        Persist();
     }
 }
 

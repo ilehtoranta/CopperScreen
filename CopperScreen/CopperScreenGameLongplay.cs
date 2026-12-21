@@ -91,6 +91,8 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
     internal int? VideoStart { get; set; }
     internal int? GuideStart { get; set; }
     internal LongplayBudget Budget { get; }
+    internal string? Learning { get; set; }
+    internal bool Practice { get; set; }
     internal string Goal { get; }
     internal string Note { get; set; } = "";
     internal string VideoCue { get; set; } = "";
@@ -119,24 +121,29 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         GuideCue = journal.GuideCue;
         Context = journal.Context ?? LongplayContext.Empty;
         _trialMemory.AddRange(journal.TrialMemory ?? []);
+        controlMemory.AddRange(journal.Controls ?? []);
         Milestones = journal.Milestones ?? LongplayMilestoneTrack.Empty;
         foreach (var image in saved.Swaps) _swapImages.Add(image.Key, image.Value);
         VideoStart = journal.VideoStart;
         GuideStart = journal.GuideStart;
         _originPicture = journal.OriginPicture;
         Budget = new(new LongplayLimits(journal.MaxRequests, journal.BudgetUsd), journal.Requests, journal.EstimatedUsd);
+        Budget.State = journal.Reasoning;
+        Learning = journal.Learning;
+        Practice = journal.Practice;
         if (Digest(machine) != _originPicture) throw new InvalidDataException("The private starting point does not match.");
     }
 
     internal static CopperScreenGameLongplay Resume(LightweightA500Machine machine, GameLongplayCheckpoint saved)
         => new(machine, saved);
 
-    internal void RestoreJournal(IReadOnlyList<GameLongplayStep> steps, CancellationToken token)
+    internal void RestoreJournal(IReadOnlyList<GameLongplayStep> steps, CancellationToken token,bool trackCourse=false)
     {
         _restoring = true;
         try
         {
             RestoreContextView();
+            if(trackCourse) TrackRecording(null);
             for (int i = 0; i < steps.Count; i++)
             {
                 var recorded = steps[i];
@@ -146,6 +153,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
                     ApplySwap(_swapImages[digest], digest);
                 else Apply(recorded.Action);
                 if (_steps[^1] != recorded) throw new InvalidDataException("The saved gameplay does not match this configuration.");
+                if(trackCourse) TrackRecording(recorded.Action);
                 RestoreContextView();
             }
         }
@@ -156,7 +164,8 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
     {
         if (Faulted) throw new InvalidOperationException("Keep the last valid checkpoint and reopen it.");
         GameLongplayCheckpoint.Write(path, _origin, new(Goal, Note, VideoCue, GuideCue, VideoStart, GuideStart, _originPicture,
-            _steps.ToArray(), Budget.Limits.MaxRequests, Budget.Limits.BudgetUsd, Budget.Requests, Budget.EstimatedUsd, Context, _trialMemory.ToArray(), Milestones), _swapImages, replace);
+            _steps.ToArray(), Budget.Limits.MaxRequests, Budget.Limits.BudgetUsd, Budget.Requests, Budget.EstimatedUsd,
+            Context, _trialMemory.ToArray(), Milestones, controlMemory.ToArray(), Budget.State, Learning, Practice), _swapImages, replace);
     }
 
     internal static bool ValidText(string value, int limit, bool empty = false) =>
@@ -181,6 +190,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
 
     internal void Apply(GameLongplayAction action)
     {
+        if (!_restoring && Budget.Paused) throw new InvalidOperationException("Reasoning budget paused.");
         if (Faulted || !GameLongplayAction.Valid(action) || _steps.Count >= MaxSteps || Fields + action.Frames + 1 > MaxFields)
             throw new InvalidDataException("This input would exceed the move or run limit.");
         if (!_restoring) _beforeMove = ContextPreview();

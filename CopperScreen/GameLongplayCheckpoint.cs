@@ -6,19 +6,20 @@ namespace CopperScreen;
 internal sealed record GameLongplayJournal(string Goal, string Note, string VideoCue, string GuideCue,
     int? VideoStart, int? GuideStart, string OriginPicture, GameLongplayStep[] Steps, int MaxRequests, decimal BudgetUsd,
     int Requests, decimal EstimatedUsd, LongplayContext? Context = null, LongplayTrialNote[]? TrialMemory = null,
-    LongplayMilestoneTrack? Milestones = null);
+    LongplayMilestoneTrack? Milestones = null, ControlMemory[]? Controls = null, ReasoningState? Reasoning = null,
+    string? Learning = null, bool Practice = false);
 
 internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal Journal, Dictionary<string, byte[]> Swaps)
 {
     internal const int MaxSwaps = 4;
-    private const int Version = 1, MaxJournalBytes = 256 * 1024;
+    private const int Version = 2, MaxJournalBytes = 256 * 1024;
 
     internal static GameLongplayCheckpoint Read(string path)
     {
         CopperScreenAtomicFile.ValidateDestination(path);
         using var stream = File.OpenRead(path);
         using var reader = new BinaryReader(stream);
-        if (reader.ReadInt32() != Version) throw new InvalidDataException("This is not a supported longplay checkpoint.");
+        if (reader.ReadInt32() is not (1 or Version)) throw new InvalidDataException("This is not a supported longplay checkpoint.");
         int n = reader.ReadInt32(), length = reader.ReadInt32(), count = reader.ReadInt32();
         if (n is <= 0 or > CopperScreenGameLongplay.MaxOriginBytes || length is <= 0 or > MaxJournalBytes ||
             count is < 0 or > MaxSwaps || stream.Length < 16L + n + length ||
@@ -39,11 +40,14 @@ internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal
         }
         if (stream.Position != stream.Length ||
             journal.Goal is null || journal.Note is null || journal.VideoCue is null || journal.GuideCue is null || journal.Steps is null ||
-            !CopperScreenGameLongplay.ValidText(journal.Goal, 700) || !CopperScreenGameLongplay.ValidText(journal.Note, 300, true) ||
+            journal.Learning != null && !Digest(journal.Learning) ||
+            journal.Reasoning is {PreviousUsd:<0} or {PreviousRequests:<0} ||
+            !CopperScreenGameLongplay.ValidText(journal.Goal, 700, true) || !CopperScreenGameLongplay.ValidText(journal.Note, 300, true) ||
             !CopperScreenGameLongplay.ValidText(journal.VideoCue, 160, true) || !CopperScreenGameLongplay.ValidText(journal.GuideCue, 160, true) ||
             journal.Steps.Length > CopperScreenGameLongplay.MaxSteps ||
             journal.Context is { } context && !context.IsValid(journal.Steps.Length) ||
             !LongplayTrialNote.ValidAll(journal.TrialMemory, journal.Steps.Length) ||
+            !ControlMemory.Valid(journal.Controls) ||
             journal.Milestones is { } milestones && !milestones.IsValid() ||
             !ValidMark(journal.VideoStart, journal.Steps.Length) || !ValidMark(journal.GuideStart, journal.Steps.Length) ||
             journal.Steps.Any(s => s?.Action == null || !GameLongplayAction.Valid(s.Action) || !Digest(s.Picture) ||
@@ -51,7 +55,9 @@ internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal
             journal.Steps.Sum(s => s.Action.Frames + 1) > CopperScreenGameLongplay.MaxFields ||
             !Digest(journal.OriginPicture) || new LongplayLimits(journal.MaxRequests, journal.BudgetUsd) !=
             LongplayLimits.Normalize(journal.MaxRequests, journal.BudgetUsd) ||
-            journal.Requests < 0 || journal.Requests > journal.MaxRequests || journal.EstimatedUsd < 0 ||
+            journal.Requests < 0 || journal.Reasoning?.SpendingUsd==null && journal.Requests > journal.MaxRequests ||
+            journal.Reasoning?.SpendingUsd is {} grant && (grant<LongplayLimits.RequestReserve || journal.Learning==null) ||
+            journal.EstimatedUsd < 0 ||
             journal.EstimatedUsd > journal.Requests * 3m)
             throw new InvalidDataException("Invalid checkpoint data.");
         return new(state, journal, swaps);

@@ -319,6 +319,9 @@
           "SharpCompress": "[0.50.12, 0.50.12]"
         }
       },
+      "copperplay": {
+        "type": "Project"
+      },
       "copperscreen.filesystems": {
         "type": "Project",
         "dependencies": {

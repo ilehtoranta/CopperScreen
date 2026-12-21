@@ -48,6 +48,9 @@ internal sealed partial class CopperScreenGameLongplay
         }
         if (judgment.MilestoneReached && judgment.Verdict != "confirmed")
             throw new InvalidDataException("An unconfirmed trial cannot complete a milestone.");
+        // A contradicted first proposal must not lock retries to its route.
+        if (judgment.SpatialVeto && judgment.Verdict=="uncertain" && Milestones.Active==null)
+            return Milestones;
         if (judgment.MilestoneReached)
             return new(null, 0, Milestones.Completed.Append(milestone).TakeLast(LongplayMilestoneTrack.MaxCompleted).ToArray());
         var advances = Milestones.PartialAdvances + (judgment.Verdict == "confirmed" ? 1 : 0);

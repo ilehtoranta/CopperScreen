@@ -237,7 +237,7 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http, CopperScree
     }
 
     private async Task<JsonDocument> SendAsync(string key, JsonContent body, CancellationToken cancellationToken,
-        CopperScreenAiModel? model = null, bool modelCanBeChanged = true)
+        CopperScreenAiModel? model = null, bool modelCanBeChanged = true, int maxResponseBytes = MaxResponseBytes)
     {
         if (!IsValidKey(key))
             throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
@@ -260,10 +260,10 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http, CopperScree
             });
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        var buffer = new byte[MaxResponseBytes + 1];
+        var buffer = new byte[maxResponseBytes + 1];
         var size = await stream.ReadAtLeastAsync(buffer.AsMemory(), buffer.Length, false, cancellationToken)
             .ConfigureAwait(false);
-        if (size > MaxResponseBytes) throw Unusable();
+        if (size > maxResponseBytes) throw Unusable();
         try { return JsonDocument.Parse(buffer.AsMemory(0, size)); }
         catch (JsonException) { throw Unusable(); }
     }
