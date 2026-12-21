@@ -318,16 +318,26 @@ internal sealed partial class CopperScreenGameLongplay
                 var n=Search.Positions[parent];
                 if(request==null)
                 {
-                    if(limits.Fields-Search.Fields<(parent==0 ? 10032 : SurveyReserve)) return "survey budget";
-                    var choices=Choices(parent);
+                    if(n.PendingChoices==null)
+                    {
+                        int reserve=parent==0 ? RootSurveyReserve : SurveyReserve;
+                        if(limits.Fields-Search.Fields<reserve || n.SurveyFields+reserve>MaxSurveyFields)
+                            return "survey budget";
+                        var menu=Choices(parent);
+                        if(!menu.Any(a=>a.RestoresControl)) PreviewControls(parent,menu,limits);
+                        n.PendingChoices=menu;
+                    }
+                    var choices=n.PendingChoices;
                     var repair=choices.FirstOrDefault(a=>a.RestoresControl);
-                    if(repair==null) PreviewControls(parent,choices,limits);
                     if(repair==null && advisor!=null && choices.Length>0 && !n.Consulted &&
                         (parent==0 || parent-Search.Positions.FindLastIndex(p=>p.Consulted)>=6))
                     {
                         if(game.Budget.Requests+2>game.Budget.Limits.MaxRequests ||
                             game.Budget.EstimatedUsd+2*LongplayLimits.RequestReserve>game.Budget.Limits.BudgetUsd)
+                        {
+                            Save();
                             return "advice budget";
+                        }
                         using var at=Copy(Snapshot(parent));
                         var recent=Search.Route(parent).TakeLast(8).Select(p=>new
                         {
@@ -368,6 +378,7 @@ internal sealed partial class CopperScreenGameLongplay
                         n.Consulted=true;
                     }
                     n.Choices=choices;
+                    n.PendingChoices=null;
                     if(repair==null)
                     {
                         Save();

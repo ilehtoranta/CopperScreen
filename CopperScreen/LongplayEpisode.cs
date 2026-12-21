@@ -80,7 +80,9 @@ internal sealed partial class CopperScreenGameLongplay
                     n.Routes is null or { Length:>3 } || n.Routes.Any(r=>r==null || r.Map==null ||
                         r.Target==null || r.Offset==null || r.Origin==null || r.Goal==null || r.Drift==null ||
                         r.Stages is not {Length:>0 and <=9} || r.Stages.Any(p=>p==null)) ||
-                    n.SurveyFields is <0 or >15000 || n.Result.Simulated is <0 or >500000 || n.Time is <0 or >MaxFields ||
+                    n.SurveyFields is <0 or >MaxSurveyFields || n.Result.Simulated is <0 or >500000 || n.Time is <0 or >MaxFields ||
+                    n.PendingChoices!=null && (n.Choices!=null || n.PendingChoices.Length>96 ||
+                        n.PendingChoices.Any(a=>a==null || !LongplayTrialPlan.ValidActions(a.Inputs,true))) ||
                     n.Choices?.Any(a=>a==null || !LongplayTrialPlan.ValidActions(a.Inputs,true))==true) return false;
                 if(i==0)
                 {
@@ -182,6 +184,9 @@ internal sealed partial class CopperScreenGameLongplay
                 yield return new("mouse","move",frames,x,y);
         }
 
+        // A legacy archive can already contain a charged survey without its menu.
+        private const int RootSurveyReserve=10032;
+        private const int MaxSurveyFields=15000+RootSurveyReserve;
         private const int ProbeFields=6*LongplayPointer.Interval;
         private const int SurveyReserve=ProbeFields+5*(ProbeFields+LongplayPointer.Interval);
 
@@ -192,7 +197,7 @@ internal sealed partial class CopperScreenGameLongplay
             n.Routes=[];
             var pointer=local.MeasurePointer(cancel,index==0 ? null : []);
             // Reserve the worst case for the two-axis pointer probe and idle views.
-            n.SurveyFields=(index==0?192:ProbeFields)+(pointer==null ? 0 : 240);
+            n.SurveyFields+=(index==0?192:ProbeFields)+(pointer==null ? 0 : 240);
             var numbers=LongplayNumbers.Read(Picture(local._machine,Width,Height),Width,Height);
             var options=new List<Experiment<GameLongplayAction>>();
             var count=game.Steps.Count+Search.Route(index).Sum(x=>x.Action!.Inputs.Length);

@@ -7,6 +7,43 @@ namespace CopperScreen.Tests;
 
 public sealed class AiLongplayTrialTests
 {
+    private sealed class InterruptedAdvice : IEpisodeAdvisor
+    {
+        public Task<EpisodeAnswer> Advise(string goal,byte[] picture,CopperPlay.Experiment<GameLongplayAction>[] options,
+            object evidence,CancellationToken cancel) => throw new OperationCanceledException();
+
+        public Task<EpisodeReview> Check(string goal,byte[][] images,CancellationToken cancel) =>
+            throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task InterruptedAdviceReusesSurveyAndPreservesEarlierCharges()
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Observe",LongplayLimits.Default);
+        var folder=Directory.CreateTempSubdirectory("episode-advice-");
+        try
+        {
+            string path=Path.Combine(folder.FullName,"test.episode");
+            var run=new CopperScreenGameLongplay.Episode(game,path,default);
+            var limits=CopperScreenGameLongplay.Episode.DefaultLimits;
+            // Older checkpoints charged a survey but did not retain the menu.
+            run.Search.Positions[0].SurveyFields=192;
+            run.Save();
+            run=new CopperScreenGameLongplay.Episode(game,path,default);
+            await Assert.ThrowsAsync<OperationCanceledException>(()=>run.Run(new InterruptedAdvice(),limits));
+            int charged=run.Search.Fields;
+            Assert.True(charged>=384);
+            var resumed=new CopperScreenGameLongplay.Episode(game,path,default);
+            var tight=limits with {Fields=charged+1};
+            await Assert.ThrowsAsync<OperationCanceledException>(()=>resumed.Run(new InterruptedAdvice(),tight));
+            Assert.Equal(charged,resumed.Search.Fields);
+            Assert.Equal("simulation budget",await resumed.Run(null,tight));
+            Assert.NotEmpty(resumed.Search.Positions[0].Choices!);
+            Assert.Equal(charged,resumed.Search.Fields);
+        }
+        finally {folder.Delete(true);}
+    }
+
     private static object NonSpatial => new { mode="other",from=new { x=0,y=0 },to=new { x=0,y=0 } };
     private sealed class SequenceCheckpointFactAttribute : FactAttribute
     {
