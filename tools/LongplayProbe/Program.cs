@@ -1,5 +1,17 @@
 using CopperScreen;
 
+if(args.FirstOrDefault()=="--offline-section") return OfflineSection.Run(args);
+
+if(args.FirstOrDefault() is "--direct" or "--direct-practice" or "--direct-recall") return await DirectCommand.Run(args);
+
+if (args.FirstOrDefault() is "--navigation-practice" or "--navigation-performance")
+    return await NavigationCommand.Run(args);
+if (args.FirstOrDefault()=="--offline-verified-performance") return OfflinePerformance.Run(args);
+if (args.FirstOrDefault()=="--offline-comparison") return OfflineSemantic.CompareRecording(args);
+if (args.FirstOrDefault()=="--offline-recovery") return OfflineRecovery.Run(args);
+if (args.FirstOrDefault() is "--offline-direct" or "--offline-promotion" or "--offline-learning" or "--offline-learning-restore") return await OfflineLearning.Run(args);
+
+if (args.FirstOrDefault() is "--offline-episode" or "--offline-resume" or "--offline-recheck") return await OfflineEpisode.Run(args);
 if (args.FirstOrDefault() == "--offline-beam") return OfflineProbe.Beam(args);
 if (args.FirstOrDefault() == "--offline-search") return OfflineProbe.Search(args);
 if (args.FirstOrDefault() == "--offline-routes") return OfflineProbe.Routes(args);
@@ -18,6 +30,10 @@ if (args.Length is not (7 or 8) || args.Length == 8 && args[7] != "gpt-6-luna" |
     return 2;
 }
 var saved = GameLongplayCheckpoint.Read(args[1]);
+if (saved.Journal.Learning != null || saved.Journal.Reasoning is {Outstanding:not null})
+    throw new InvalidOperationException("Restore this run in its original mode before continuing.");
+if (saved.Journal.Reasoning!=null)
+    throw new InvalidOperationException("Resume the original reasoning session. Starting a new batch cannot renew its budget.");
 var root = Directory.CreateDirectory(args[3]).FullName;
 using var lease = new FileStream(Path.Combine(root, "experiment.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 var past = Directory.GetDirectories(root).Select(d => Path.Combine(d, "run.game-longplay")).Where(File.Exists).ToArray();
@@ -55,6 +71,7 @@ using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 while (!stop.IsCancellationRequested)
 {
+    if (File.Exists(Path.Combine(root,"pause.request"))) return 0;
     // A stalled branch can be a consequence of an earlier irreversible move.
     // Replay up to the last accepted decision and report its observed dead end.
     string? deadEnd = null;
@@ -138,7 +155,8 @@ while (!stop.IsCancellationRequested)
     var planner = args.Length == 8
         ? new CopperScreenAiStartup(client) { TrialModel = CopperScreenAiModels.GameHintOptions.Single(m => m.Id == args[7]) }
         : new CopperScreenAiStartup(client);
-    Console.WriteLine($"Trial model {planner.TrialModel.Id}");
+    bool useEpisodes=args[0]!="--next-batch" || File.Exists(parent+".episode");
+    if (!useEpisodes) Console.WriteLine($"Trial model {planner.TrialModel.Id}");
     var folder = Directory.CreateDirectory(Path.Combine(args[3], Guid.NewGuid().ToString("N"))).FullName;
     Console.WriteLine(folder);
     if (next) File.WriteAllText(Path.Combine(folder, "parent.txt"), parent);
@@ -148,7 +166,29 @@ while (!stop.IsCancellationRequested)
     string checkpoint = Path.Combine(folder, "run.game-longplay");
     run.Save(checkpoint, false);
     run.Budget.Changed = () => run.Save(checkpoint, true);
-    for (int i = 0; run.Budget.CanRequest; i++)
+    if (useEpisodes)
+    {
+        run.Budget.AttachLedger();
+        run.Save(checkpoint,true);
+        if (args.Length==7)
+            planner=new CopperScreenAiStartup(client) { TrialModel=CopperScreenAiModels.GameHintOptions.Single(m=>m.Id=="gpt-6-luna") };
+        Console.WriteLine($"Episode adviser and independent review model {planner.TrialModel.Id}");
+        if (next && File.Exists(parent + ".episode"))
+            File.Copy(parent + ".episode",checkpoint + ".episode");
+        var episode = new CopperScreenGameLongplay.Episode(run,checkpoint + ".episode",stop.Token);
+        var progress = new Progress<EpisodeProgress>(p =>
+        {
+            Console.WriteLine($"Attempt {p.Attempts}, {p.Time} route fields. {p.Reason}");
+            if (File.Exists(Path.Combine(root,"pause.request"))) stop.Cancel();
+        });
+        var result = await episode.Run(planner.EpisodeAdvisor(key,run.Budget),
+            CopperScreenGameLongplay.Episode.DefaultLimits,progress);
+        run.Save(checkpoint,true);
+        Console.WriteLine($"{result}, {run.Budget.Requests} calls, total allocated USD {spent+run.Budget.EstimatedUsd}. {run.Budget.Summary}");
+        if (result=="verified" && (run.GuideStart!=null || run.VideoStart!=null)) run.Export(folder,stop.Token);
+        return 0;
+    }
+    else for (int i = 0; run.Budget.CanRequest; i++)
     {
         run.Lessons = archive.Lessons.Reverse().OrderByDescending(h => h.Confirmed > 0 && h.Failed > 0)
             .ThenByDescending(h => h.Confirmed + h.Failed).Take(5).ToArray();
@@ -171,14 +211,14 @@ while (!stop.IsCancellationRequested)
         if (replan) File.WriteAllText(Path.Combine(folder, "planner-help.txt"), "Reassess active milestone");
         if (File.Exists(Path.Combine(root, "pause.request"))) return 0;
         if (replan) break;
-        if (outcome.Status == "goal" && run.Steps.Count > 0) run.Export(folder, stop.Token);
+        if (outcome.Status == "goal") Console.WriteLine("Unverified planner claim. No automatic export.");
         if (outcome.Status is not ("accepted" or "retry"))
         {
             if (outcome.Status != "help" || run.Budget.CanRequest && !run.TrialLimitReached) return 0;
             break;
         }
     }
-    if (args[0] != "--continuous" || run.Budget.Requests == 0) break;
+    if (!run.Budget.CanRequest || args[0] != "--continuous" || run.Budget.Requests == 0) break;
     spent += run.Budget.EstimatedUsd;
     Console.WriteLine($"Total estimated USD {spent}");
     if (spent + run.Budget.Limits.BudgetUsd > ceiling) break;

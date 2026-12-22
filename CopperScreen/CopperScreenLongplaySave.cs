@@ -10,7 +10,7 @@ internal sealed record LongplaySave(
     int X, int Y, string? SelectedSkill, int[] Used, string Prior,
     LongplayLimits Limits, int Requests, decimal EstimatedUsd, LongplayGuidance? Guidance = null,
     LongplayPlan? Plan = null, string? OriginDigest = null, int OriginX = 0, int OriginY = 0,
-    LongplayGuideStep[]? GuideSteps = null)
+    LongplayGuideStep[]? GuideSteps = null, LongplayUsage? Usage=null)
 {
     internal const int CurrentVersion = 1;
     private const int MaxBytes = 2 * 1024 * 1024;

@@ -8,6 +8,7 @@ internal sealed record SceneRoute(PixelPoint Origin, PixelPoint? Target, Clearan
 
 internal sealed class RouteMap(CopperPlay.RouteMap map)
 {
+    internal CopperPlay.RouteMap Raster => map;
     internal ObjectiveCandidate[] Discover(SceneRoute[] routes,StrategyAttempt[] attempts,LongplayPointer? pointer)
     {
         if (routes.Length==0) return [];

@@ -5,6 +5,35 @@ namespace CopperScreen.Tests;
 public sealed class LongplayCounterTests
 {
     [Fact]
+    public void EpisodeRecordsDelayedCounterChangeAsActivationOnly()
+    {
+        const int width=CopperScreenGameLongplay.Width;
+        static int[] Display(string[] glyph)
+        {
+            var pixels=new int[width*CopperScreenGameLongplay.Height];
+            for(int y=0;y<15;y++)
+            for(int x=0;x<9;x++)
+                if(glyph[y/3][x/3]=='1') pixels[(y+60)*width+120+x]=0xffffff;
+            return pixels;
+        }
+        var before=Display(["111","101","101","101","111"]);
+        var changed=Display(["111","001","111","100","111"]);
+        var labels=new HashSet<string>();
+        var effects=CopperScreenGameLongplay.Episode.Measure(before,
+            [before,changed,changed],[before,before,before],labels);
+        Assert.Contains(labels,s=>s.StartsWith("counter ") && s.EndsWith("+2"));
+        Assert.Empty(effects);
+
+        // A shape resembling a digit in only one sample must not mask
+        // a persistent change underneath it.
+        var empty=new int[before.Length];
+        var block=new int[before.Length];
+        for(int y=60;y<63;y++) Array.Fill(block,0xffffff,y*width+120,9);
+        Assert.Contains("structure",CopperScreenGameLongplay.Episode.Measure(empty,
+            [empty,changed,block],[empty,empty,empty],[]));
+    }
+
+    [Fact]
     public void NumberLandmarksUseAbsolutePointerCoordinates()
     {
         var pointer = new LongplayPointer(454,312,new(50,90),[]);

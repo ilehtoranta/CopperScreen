@@ -6,18 +6,22 @@ using CopperMod.Amiga.Lightweight;
 
 namespace CopperScreen;
 
-internal sealed record GameLongplayAction(string Kind, string Control, int Frames, int X = 0, int Y = 0)
+internal sealed partial record GameLongplayAction(string Kind, string Control, int Frames, int X = 0, int Y = 0)
 {
     internal static readonly string[] Keys = Enum.GetNames<AmigaRawKey>().Where(k =>
         k is not ("LeftAmiga" or "RightAmiga" or "CapsLock")).ToArray();
-    internal static readonly string[] Directions = ["up", "down", "left", "right", "up-left", "up-right",
-        "down-left", "down-right", "fire", "second-fire", "left-fire", "right-fire", "up-fire", "down-fire",
-        "green", "yellow", "play", "reverse", "forward"];
+    private static readonly string[] Stick = ["up", "down", "left", "right", "up-left", "up-right",
+        "down-left", "down-right", "fire", "second-fire", "left-fire", "right-fire", "up-fire", "down-fire"];
+    private static readonly string[] Pad = [..Stick, "green", "yellow", "play", "reverse", "forward"];
+    // Structural validation accepts both historical formats. New decisions
+    // must also fit the current device, including remembered actions.
+    internal static string[] DirectionsFor(bool cd32)=>cd32 ? Pad : Stick;
+    internal bool Supported(bool cd32)=>Kind!="joystick" || DirectionsFor(cd32).Contains(Control);
     internal static bool Valid(GameLongplayAction a) => a.Frames > 0 && (a.Kind switch
     {
         "wait" => a.Control == "" && a.Frames <= 650 && a.X == 0 && a.Y == 0,
         "key" => Keys.Contains(a.Control) && a.Frames <= 120 && a.X == 0 && a.Y == 0,
-        "joystick" => Directions.Contains(a.Control) && a.Frames <= 240 && a.X == 0 && a.Y == 0,
+        "joystick" => Pad.Contains(a.Control) && a.Frames <= 240 && a.X == 0 && a.Y == 0,
         "mouse" => a.Control is "move" or "left" or "right" && a.Frames <= 120 &&
             a.X is >= -100 and <= 100 && a.Y is >= -100 and <= 100,
         _ => false
@@ -25,6 +29,7 @@ internal sealed record GameLongplayAction(string Kind, string Control, int Frame
 
     internal static void Apply(LightweightA500Machine m, GameLongplayAction a, Action field)
     {
+        if(a.Kind=="hold") { ApplyHeld(m,a,field); return; }
         if (!Valid(a)) throw new InvalidDataException("Invalid guest input.");
         byte joystick = 0, mouse = 0;
         AmigaRawKey? key = null;
@@ -62,6 +67,7 @@ internal sealed record GameLongplayAction(string Kind, string Control, int Frame
 
     internal string Describe() => Kind switch
     {
+        "hold" => $"Held [{Control}], mouse delta ({X}, {Y}), {Frames} fields.",
         "key" => $"Hold {Control} for {Frames} fields.",
         "joystick" => $"Hold joystick {Control} for {Frames} fields.",
         "mouse" => $"Move mouse by ({X}, {Y}), {Control}, for {Frames} fields.",
@@ -91,7 +97,9 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
     internal int? VideoStart { get; set; }
     internal int? GuideStart { get; set; }
     internal LongplayBudget Budget { get; }
-    internal string Goal { get; }
+    internal string? Learning { get; set; }
+    internal bool Practice { get; set; }
+    internal string Goal { get; private set; }
     internal string Note { get; set; } = "";
     internal string VideoCue { get; set; } = "";
     internal string GuideCue { get; set; } = "";
@@ -126,27 +134,36 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         GuideStart = journal.GuideStart;
         _originPicture = journal.OriginPicture;
         Budget = new(new LongplayLimits(journal.MaxRequests, journal.BudgetUsd), journal.Requests, journal.EstimatedUsd);
+        Budget.State = journal.Reasoning;
+        Budget.Usage=journal.Requests==0 && journal.Reasoning==null ? null : journal.Usage;
+        Direct=journal.Direct;
+        Knowledge=journal.Knowledge;
+        Learning = journal.Learning;
+        Practice = journal.Practice;
         if (Digest(machine) != _originPicture) throw new InvalidDataException("The private starting point does not match.");
     }
 
     internal static CopperScreenGameLongplay Resume(LightweightA500Machine machine, GameLongplayCheckpoint saved)
         => new(machine, saved);
 
-    internal void RestoreJournal(IReadOnlyList<GameLongplayStep> steps, CancellationToken token)
+    internal void RestoreJournal(IReadOnlyList<GameLongplayStep> steps, CancellationToken token,bool trackCourse=false)
     {
         _restoring = true;
         try
         {
             RestoreContextView();
+            if(trackCourse) TrackRecording(null);
             for (int i = 0; i < steps.Count; i++)
             {
                 var recorded = steps[i];
                 token.ThrowIfCancellationRequested();
-                if (i == steps.Count - 1) _beforeMove = ContextPreview();
+                if (i == steps.Count - 1 || Knowledge?.Section?.Boundary==i+1) _beforeMove = ContextPreview();
                 if (recorded.Swap is { } digest)
                     ApplySwap(_swapImages[digest], digest);
                 else Apply(recorded.Action);
                 if (_steps[^1] != recorded) throw new InvalidDataException("The saved gameplay does not match this configuration.");
+                if(Knowledge?.Section?.Boundary==i+1) CaptureBoundary();
+                if(trackCourse) TrackRecording(recorded.Action);
                 RestoreContextView();
             }
         }
@@ -158,7 +175,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         if (Faulted) throw new InvalidOperationException("Keep the last valid checkpoint and reopen it.");
         GameLongplayCheckpoint.Write(path, _origin, new(Goal, Note, VideoCue, GuideCue, VideoStart, GuideStart, _originPicture,
             _steps.ToArray(), Budget.Limits.MaxRequests, Budget.Limits.BudgetUsd, Budget.Requests, Budget.EstimatedUsd,
-            Context, _trialMemory.ToArray(), Milestones, controlMemory.ToArray()), _swapImages, replace);
+            Context, _trialMemory.ToArray(), Milestones, controlMemory.ToArray(), Budget.State, Learning, Practice, Direct, Knowledge, Budget.Usage), _swapImages, replace);
     }
 
     internal static bool ValidText(string value, int limit, bool empty = false) =>
@@ -183,7 +200,13 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
 
     internal void Apply(GameLongplayAction action)
     {
-        if (Faulted || !GameLongplayAction.Valid(action) || _steps.Count >= MaxSteps || Fields + action.Frames + 1 > MaxFields)
+        if (!_restoring && Budget.Paused) throw new InvalidOperationException("Reasoning budget paused.");
+        if(action.Kind=="hold" && _restoring && Direct!=null)
+        {
+            AdvanceHeld(action,default);
+            return;
+        }
+        if (Faulted || (!_restoring && (Direct!=null || !action.Supported(IsCd32))) || !GameLongplayAction.Valid(action) || _steps.Count >= MaxSteps || Fields + action.Frames + 1 > MaxFields)
             throw new InvalidDataException("This input would exceed the move or run limit.");
         if (!_restoring) _beforeMove = ContextPreview();
         GameLongplayAction.Apply(_machine, action, () => { Step(_machine); Fields++; });

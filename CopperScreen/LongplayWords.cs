@@ -52,7 +52,12 @@ internal static class LongplayWords
         return ((char)('A'+index),best/35 + Math.Max(0,100-(next-best))/15);
     }
 
-    internal static string[] Changed(int[] pixels,int[] baseline,int width,int height)
+    internal readonly record struct Bounds(int Left,int Top,int Right,int Bottom)
+    {
+        internal bool Contains(int x,int y) => x>=Left && x<=Right && y>=Top && y<=Bottom;
+    }
+
+    internal static string[] Changed(int[] pixels,int[] baseline,int width,int height,List<Bounds>? boxes=null)
     {
         if (pixels.Length != checked(width*height) || baseline.Length != pixels.Length)
             throw new ArgumentException("Expected matched pictures.");
@@ -81,13 +86,16 @@ internal static class LongplayWords
             for (int j=y;j<=bottom;j++)
             for (int i=0;i<width;i++)
                 if (Value(pixels[j*width+i])>=threshold) columns[i]++;
-            int edge=0, error=0, changed=0;
+            int edge=0, error=0, changed=0, start=0, last=0;
             string word="";
             void Flush()
             {
                 if (word.Length is >= 3 and <= 16 && changed >= word.Length*h &&
                     error <= word.Length*33 && readings.Count < 64)
+                {
                     readings.Add((word,error/word.Length));
+                    boxes?.Add(new(start-2,y-2,last+2,bottom+2));
+                }
                 word=""; error=changed=0;
             }
             for (int x=0;x<width;x++)
@@ -101,6 +109,8 @@ internal static class LongplayWords
                 if (w>h || w<Math.Max(1,h/8) || w<5 && w*4>h) { Flush(); continue; }
                 var glyph=Match(ink,width,left,y,w,h);
                 if (glyph.Error>52) { Flush(); continue; }
+                if(word.Length==0) start=left;
+                last=x;
                 word+=glyph.Letter;
                 error+=glyph.Error;
                 for (int j=y;j<=bottom;j++)

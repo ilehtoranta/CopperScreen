@@ -36,7 +36,7 @@ internal sealed record VerifiedAction(string Id, LongplayPoint Aim, LongplayPoin
 
 internal sealed partial class CopperScreenAiStartup
 {
-    internal static object TrialActionSchema(VerifiedAction[] menu,BeamOption[]? branches=null)
+    internal static object TrialActionSchema(VerifiedAction[] menu,BeamOption[]? branches=null,bool cd32=false)
     {
         static object Primitive(string kind, string[] controls, int frames)
         {
@@ -72,7 +72,7 @@ internal sealed partial class CopperScreenAiStartup
         anyOf.Add(Primitive("wait", [""], 649));
         anyOf.Add(Primitive("mouse", ["move", "left", "right"], 120));
         anyOf.Add(Primitive("key", GameLongplayAction.Keys, 120));
-        anyOf.Add(Primitive("joystick", GameLongplayAction.Directions, 240));
+        anyOf.Add(Primitive("joystick", GameLongplayAction.DirectionsFor(cd32), 240));
         return new { anyOf };
     }
 

@@ -233,7 +233,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                         progress(new(level, budget.Requests + 1,
                             $"Planning Fun {level} (request {budget.Requests + 1}/{budget.Limits.MaxRequests}). The guest is paused.", picture));
                         var position = Capture();
-                        budget.Changed = () => (position with { Requests = budget.Requests, EstimatedUsd = budget.EstimatedUsd }).Write(checkpointPath);
+                        budget.Changed = () => (position with { Requests = budget.Requests, EstimatedUsd = budget.EstimatedUsd, Usage=budget.Usage }).Write(checkpointPath);
                         try
                         {
                             actions = decide!(observation, token).GetAwaiter().GetResult();
@@ -292,7 +292,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                 LongplaySave Capture() => new(LongplaySave.CurrentVersion, level, Field, FrameDigest(_machine),
                     _events.ToArray(), _checks.ToArray(), attempts, origin.X, origin.Y, origin.Skill,
                     _x, _y, _selectedSkill, used.ToArray(), prior, budget.Limits, budget.Requests, budget.EstimatedUsd, notes,
-                    _plan, _origin?.Digest, _origin?.X ?? 0, _origin?.Y ?? 0, _guide.ToArray());
+                    _plan, _origin?.Digest, _origin?.X ?? 0, _origin?.Y ?? 0, _guide.ToArray(),budget.Usage);
 
                 void Save() => Capture().Write(checkpointPath);
 

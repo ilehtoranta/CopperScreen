@@ -170,6 +170,165 @@ unchanged.
   saved run uses its corresponding checkpoint and matching original media.
   The Markdown and MKV contain only the selected replay output.
 
+## Whole-level exploration
+
+In **Help → AI longplay**, enable verified trials and **Explore the whole
+level privately with Luna during Play with AI**, then use **Play with AI**.
+The checkbox is optional. **One AI move** still uses the short trial path.
+This mode uses the existing planning consent and private floppy or CD32
+guest. Clear or complete any supervised verification first. The desktop
+pauses the accepted game and shows the attempt and route duration.
+
+CopperPlay proposes experiments from measured controls, short beam paths,
+aligned numeric labels, moving targets, landmarks, waits and input variants.
+The host can ask Luna for competing objective and control predictions using
+the current picture, available options, and recent evidence. The solver
+chooses the next branch, including when a prediction proves unreliable.
+It keeps exact input histories so that an experiment with no immediate
+reward can be followed by another action. A branch can also be abandoned
+and another earlier position expanded. A wall clock pause does not consume
+emulated time. Every recorded action includes its release field.
+
+When cursor detection fails after recent mouse input, the host privately
+tests a short wait and up to four diagonal moves. Each test starts from
+the same snapshot and checks the cursor again using opposing translations.
+The host runs one successful setup locally before requesting advice and
+surveys the resulting position. If the cursor is still missing, fallback
+inputs remain available without chaining more repairs. The setup consumes
+route time and the usual trial budget. Recovery motion
+and counter changes are excluded from control effects. A large scene
+change still requires independent review. Working keyboard and joystick
+actions on the route can remain available when the cursor returns.
+
+CopperPlay compares repeated failures by control, target, timing and
+observed conditions. Every third ordinary action favors an untested
+control if one is available. The host groups button experiments by
+starting coordinate, and keys and joystick inputs by name. Direct
+targeting, waits and camera moves remain ordinary choices. Coordinates
+can shift or change meaning as the view changes. The adviser receives
+per-control attempt counts, activation-only counts and observed effects.
+Four ordinary decisions without a new effect favor an earlier fork.
+
+Selection, OCR labels and counter changes are activation evidence. Local
+experiments omit each of the last two active inputs separately at matched
+timing. The host samples immediate and delayed differences and supplies
+candidate structure and motion effects. It filters changed OCR labels
+and number fields corroborated by the earlier view or a paired branch.
+It looks for differences outside the initial selection at both later
+samples. A fading highlight alone earns no motion credit. An actual
+change that is very brief or overlaps a label may also be missed.
+These are visual heuristics.
+Animation, cursor changes and a scrolling interface can confuse them.
+A scene change or an adviser claim only nominates a candidate. The host
+replays from the original guest, checks every input's native picture, then
+asks a fresh reviewer for a verdict supported by replay frames. The review
+includes a later stability view outside the recording. Only verified
+completion replaces the accepted guest. The usual output markers apply.
+
+The private `.game-longplay.episode` file accompanies the checkpoint. It
+holds proposed strategies, observations, option menus, input paths and
+picture digests. Treat it as sensitive. The host matches origin, goal and
+accepted input prefix and can reconstruct private positions on resume.
+Keep the original media available. Old checkpoints work without a sidecar.
+If the archive is unreadable, inconsistent or from a different origin, a
+fresh search can start from the accepted game. No failed branch is added to
+the guide or video.
+
+The search stops at 512 positions, 2,048 trial copies, 500,000 budgeted
+fields or 256 decisions. The field count covers trials, matched omissions
+and menu surveys. Restoring prefixes and checking a final replay take
+additional work. Six recent snapshots accelerate rewinds. Archive writes
+stop at 8 MiB. The existing journal still limits the selected route to
+256 inputs and 30,000 fields, including any accepted prefix. A bounded
+search can stop without finding a solution.
+
+### Planning and camera movement
+
+The adviser receives the selected route's recent actions, its current
+subgoal, the most recent measured milestone and detected camera shifts.
+The original episode archive contains the facts needed to reconstruct
+these plans. Archived effects keep their original interpretation. A new
+trial can extend a sequence even if several intermediate actions show no
+visible change. Selection, text and camera position alone do not count
+as milestones.
+
+For matched trials CopperPlay checks for broad translation of textured
+patches and compensates each sampled view independently. Newly exposed
+strips are excluded. Small initial difference regions on movement-only
+trials are masked to reduce false changes from cursor animation. This
+can also hide a real change near the pointer. The host checks a large
+frame change for translation before nominating a scene transition.
+The reviewer still receives the original replay images.
+
+### Offline episode validation
+
+Build the probe and pass a new report path, the original ROM and the
+matching media. Use an optional final count of 1–511 private experiments.
+
+```powershell
+dotnet build tools/LongplayProbe/LongplayProbe.csproj -c Release
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline-episode <checkpoint> <new-report.json> <ROM> <disk> 6
+```
+
+This dispatches before credential or HTTP setup. Each of two independent
+restores strips old notes, milestones, context and recorded control advice.
+The solver tries fresh branches before a separate comparison replays
+historical active trials at the opening. The command checks identical
+reports, unchanged accepted steps, picture, time and output markers, and
+zero model requests. An identical report establishes repeatability.
+Inspect the effects independently. The offline mode cannot validate a live
+model's ability to recognize victory.
+
+To inspect an existing search, keep its matching `.episode` beside the
+checkpoint and run the offline resume probe.
+
+```powershell
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline-resume <checkpoint> <new-report.json> <ROM> <disk> 6
+```
+
+This mode retains the archived observations, menus and earlier adviser
+predictions. It never requests more advice. An optional position number
+after the experiment count truncates the private history in memory and
+clears that position's menu and predictions for a fresh survey. All
+retained forks remain eligible. The report lists new experiments, the
+menu available at each parent and cumulative search costs. Both restores
+must agree. Missing or incompatible sidecars fail the probe. Neither
+input file is rewritten.
+
+Append `--audit-advice` to either offline command to exercise the
+consultation schedule with a local recorder. It returns no predictions,
+marks reviews uncertain, and fails if a menu still contains a measured
+recovery when advice is requested. The report lists each mock menu's
+size and click count, plus the available control identities for each
+experiment. No key or network service is used. Archived observations
+retain their original classifications. Only new trials are remeasured.
+
+To remeasure one recorded experiment, use the position number in the
+private search. The probe reconstructs its parent, repeats the original
+inputs and horizon and checks the input picture digests on two restores.
+It reports the old and new effects, camera translation, scene flag,
+localized change, spatial plans and waypoint score. For older positions
+without routes it surveys the parent on the private copy before the trial.
+Ordinary episode reports include pre-trial forecasts. Only actions aimed
+at a mapped motion track receive spatial forecasts. Unmatched actions
+remain available through the normal search. A positive waypoint score
+does not identify the level objective or authorize publication.
+
+```powershell
+dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --offline-recheck <checkpoint> <new-report.json> <ROM> <disk> <position>
+```
+
+## Adaptive control windows
+
+Without a measured pointer or a pending recovery, episode search offers
+simultaneous joystick directions and button combinations alongside single
+inputs. CopperPlay chooses an additional hold duration from the current
+route's observations. The menu retains 12-field joystick and 8-field
+keyboard probes. The respective limits are 240 and 120 fields. Each
+recorded input still has one release field. This is feedback between
+bounded holds, with no mid-hold interrupts or changes to emulator timing.
+The offline episode report records the selected action's Hold and Window.
+
 ## Autonomous live experiments
 
 The optional LongplayProbe console uses the Windows credential configured
@@ -181,9 +340,7 @@ dotnet run -c Release --project tools/LongplayProbe -- --live <checkpoint> <obje
 ```
 
 The runner replaces the opening journal with the supplied objective and
-blank guidance. It retains the original request and cost caps. It saves each
-trial picture and the private checkpoint under a new folder. Check the actual
-end screen as well as replay verification before declaring a win.
+blank guidance. It retains the original request and cost caps. It saves the opening picture, search archive and private checkpoint in a new folder. Whole-level runs use GPT-6 Luna for advice and review. Planning and checking share the same request and estimated cost limits.
 
 Milestone planning can send hypothetical idle views at 120 and 240 fields.
 After an ineffective final click the next plan can receive the picture just
@@ -198,7 +355,7 @@ Keep all batches together. The runner sums estimated usage in this directory
 and requires room for a full batch under the supplied total before dispatch.
 These are estimates, not a provider billing cap. Desktop resume limits are unchanged.
 
-After four ineffective probes, the runner can backtrack within the current
+When resuming a legacy checkpoint with `--next-batch` and no episode archive, the short trial path remains available. After four ineffective probes, the runner can backtrack within the current
 history or resume a different saved decision. It ranks confirmed prefixes
 by depth, distinct continuations and downstream stalls. A fork records
 its source in `parent.txt` and its input and picture prefix digest in
@@ -209,10 +366,7 @@ No experiment joins the exported inputs without ordinary trial verification.
 Use `--continuous` with the same arguments as `--next-batch` to run consecutive
 paid batches immediately. The runner holds an exclusive experiment lock,
 saves each batch separately and counts earlier batches against the total.
-It stops on a goal claim, a player verification or help request that cannot
-be resolved by backtracking, cancellation, an error, or insufficient estimated
-funds for the next full batch. Press Ctrl+C to cancel. A goal claim still
-needs review against the final picture and checked replay.
+It resumes an episode that runs out of advice or review budget when another full batch fits. It stops on verified success, search limits, cancellation, errors or insufficient funds. Press Ctrl+C to cancel. Legacy planner claims no longer trigger automatic export. Spending in a different output folder must be accounted for separately.
 
 For milestone trials with an active button, key or joystick input, the app
 samples the immediate result and up to three later results after 60, 180 and
@@ -233,8 +387,7 @@ the selected sample before accepting it. Only that elapsed time enters
 the journal. Later samples are discarded. A rejection leaves the guest
 at the original position.
 
-If repeated attempts stall after the same decision point, continuous mode
-tries an earlier decision in the retained history. Create an empty file named
+The episode solver can revisit earlier decisions. Create an empty file named
 `pause.request` in the output folder to stop after the current trial is saved.
 Remove the file before starting another run.
 
@@ -671,3 +824,65 @@ the midpoint and end of the continuation. These measurements help rank
 distinct experiments and inform planning. They never authorize a move
 or certify a win. The text-derived readings in `strategy.json` remain
 separate from the pixel measurements.
+
+### Predictive input comparison
+
+The episode planner caps newly generated adaptive holds at 36 fields.
+After an effect-bearing hold, it can simulate four available controls
+and an idle baseline from the same private snapshot. It compares 320 by
+200 samples at fields 28, 32 and 36. Each preview includes a release
+field in the budget. The adviser and offline episode reports receive the
+preview metrics. A recommendation for feedback at 12 fields favors the
+shorter menu entries. The simulator still executes and verifies the
+actual selected sequence separately. Exploration and predictions may
+select other controls. No probe runs during pointer recovery or across
+a recognized scene transition.
+
+Episode control previews expose Matched, ForwardGain, Drift and Assessment.
+They measure common visual tracks after broad shift removal. The planner
+withholds positive motion scores for unmatched samples and broad scenery
+flow, and suppresses the sustained hold bonus for unstable or background
+motion. An input may still be explored. The independent completion check
+is unchanged.
+
+### Visual memory in autonomous episodes
+
+Each search position retains CopperPlay visual memory on its own branch.
+Older positions initialize from their restored image. The host supplies
+640 by 400 frames, numeric OCR and estimated camera displacement. Scene
+cuts reset the observations. Sampling occurs at action endpoints, so
+brief events between observations may be missed.
+
+The private 36-field control and idle probes compare gauges, numbers and
+tracked displacements from a common parent. The adviser receives measured
+differences and recurring visual evidence. Unclassified changes grant no
+automatic progress or completion credit. The offline episode probe includes
+visual snapshots for review. See CopperPlay/README.md for units and limits.
+
+### Listening during private trials
+
+CopperPlay observes stereo output on the same fields as the action,
+matched omissions, delayed probes and continuous-control previews.
+No additional emulation fields or model requests are required for
+capture. Shared events and unexplained transients receive a follow-up
+pixel count and numeric readings from an already sampled frame. These
+observations are temporal correlations. They may include scrolling or
+timer changes and cannot establish attribution. The adviser receives
+recent cues, follow-ups and summaries of recurring sounds. The model
+receives no audio samples.
+
+The episode sidecar retains sound fingerprints. Older saves start with
+empty audio evidence. Offline episode reports expose each trial's Sounds,
+preview cues and aggregate soundHistory. Independent verification still
+requires exact replay and visual evidence.
+
+### Consequence learning and recovery
+
+Episode search relates observed setbacks to earlier actions on the same
+route. It can revisit an exact private snapshot when controls become
+unresponsive, repairs repeatedly fail to change the world or a route
+regresses. A retry is recorded as `recover at earlier fork`. This is a
+new experiment and does not roll back the accepted recording. Advisory
+evidence includes the suspected control, observed sign and delay in
+fields. Offline reports expose the inferred consequences and each
+trial's parent. See CopperPlay/README.md for thresholds and limitations.

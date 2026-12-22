@@ -7,6 +7,43 @@ namespace CopperScreen.Tests;
 
 public sealed class AiLongplayTrialTests
 {
+    private sealed class InterruptedAdvice : IEpisodeAdvisor
+    {
+        public Task<EpisodeAnswer> Advise(string goal,byte[] picture,CopperPlay.Experiment<GameLongplayAction>[] options,
+            object evidence,CancellationToken cancel) => throw new OperationCanceledException();
+
+        public Task<EpisodeReview> Check(string goal,byte[][] images,CancellationToken cancel) =>
+            throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task InterruptedAdviceReusesSurveyAndPreservesEarlierCharges()
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Observe",LongplayLimits.Default);
+        var folder=Directory.CreateTempSubdirectory("episode-advice-");
+        try
+        {
+            string path=Path.Combine(folder.FullName,"test.episode");
+            var run=new CopperScreenGameLongplay.Episode(game,path,default);
+            var limits=CopperScreenGameLongplay.Episode.DefaultLimits;
+            // Older checkpoints charged a survey but did not retain the menu.
+            run.Search.Positions[0].SurveyFields=192;
+            run.Save();
+            run=new CopperScreenGameLongplay.Episode(game,path,default);
+            await Assert.ThrowsAsync<OperationCanceledException>(()=>run.Run(new InterruptedAdvice(),limits));
+            int charged=run.Search.Fields;
+            Assert.True(charged>=384);
+            var resumed=new CopperScreenGameLongplay.Episode(game,path,default);
+            var tight=limits with {Fields=charged+1};
+            await Assert.ThrowsAsync<OperationCanceledException>(()=>resumed.Run(new InterruptedAdvice(),tight));
+            Assert.Equal(charged,resumed.Search.Fields);
+            Assert.Equal("simulation budget",await resumed.Run(null,tight));
+            Assert.NotEmpty(resumed.Search.Positions[0].Choices!);
+            Assert.Equal(charged,resumed.Search.Fields);
+        }
+        finally {folder.Delete(true);}
+    }
+
     private static object NonSpatial => new { mode="other",from=new { x=0,y=0 },to=new { x=0,y=0 } };
     private sealed class SequenceCheckpointFactAttribute : FactAttribute
     {
@@ -965,6 +1002,163 @@ public sealed class AiLongplayTrialTests
     public void LimitCountsReleaseField(int frames, bool expected) =>
         Assert.Equal(expected, LongplayTrialPlan.ValidActions([new("wait", "", frames)]));
 
+    [Theory]
+    [InlineData("complete",true)]
+    [InlineData("incomplete",false)]
+    [InlineData("uncertain",false)]
+    public async Task WholeEpisodeChecksReplayWithoutPlannerContext(string verdict,bool success)
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Reach green",LongplayLimits.Default)
+            { GuideStart=0,VideoStart=0 };
+        var before=game.Preview();
+        var folder=Directory.CreateTempSubdirectory("private-episode-");
+        try
+        {
+            string path=Path.Combine(folder.FullName,"test.episode");
+            var run=new CopperScreenGameLongplay.Episode(game,path,default);
+            var limits=CopperScreenGameLongplay.Episode.DefaultLimits with { Nodes=2 };
+            int index=run.Try(new(0,new("test","location","now",[new("wait","",4)]),"hidden planner claim"),limits);
+            Assert.True(run.Search.Candidate(index));
+            run.Save();
+            using var transport=new ScriptedTrials(()=>new {verdict,frames=new[]{1,2},evidence="Visible green screen"});
+            using var http=new HttpClient(transport);
+            var advisor=new CopperScreenAiStartup(http).EpisodeAdvisor("sk-test-longplay-only",game.Budget);
+            var resumed=new CopperScreenGameLongplay.Episode(game,path,default);
+            Assert.Equal(2,resumed.Search.Positions.Count);
+            var result=await resumed.Run(advisor,limits);
+            Assert.Equal(success,result=="verified");
+            Assert.DoesNotContain("hidden planner claim",Assert.Single(transport.Bodies));
+            Assert.Equal(1,game.Budget.Requests);
+            if(success)
+            {
+                Assert.Single(game.Steps);
+                var files=game.Export(folder.FullName,default);
+                Assert.Contains("Wait 4",File.ReadAllText(files.Guide!));
+                Assert.True(File.Exists(files.Video));
+                Assert.DoesNotContain("planner",File.ReadAllText(files.Replay));
+            }
+            else
+            {
+                Assert.Equal(before,game.Preview());
+                Assert.Empty(game.Steps);
+            }
+            File.WriteAllText(path,"{");
+            Assert.Throws<InvalidDataException>(()=>new CopperScreenGameLongplay.Episode(game,path,default));
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public async Task EpisodeCancellationAndReplayDivergenceDoNotAlterGuest()
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Observe",LongplayLimits.Default);
+        using var token=new CancellationTokenSource();
+        var run=new CopperScreenGameLongplay.Episode(game,null,token.Token);
+        var before=game.Preview();
+        var limits=CopperScreenGameLongplay.Episode.DefaultLimits;
+        int index=run.Try(new(0,new("wait","location","now",[new("wait","",4)]),"observe"),limits);
+        run.Search.Positions[index].Result.Pictures[0]="wrong";
+        using var transport=new ScriptedTrials();
+        using var http=new HttpClient(transport);
+        var advisor=new CopperScreenAiStartup(http).EpisodeAdvisor("sk-test-longplay-only",game.Budget);
+        await Assert.ThrowsAsync<InvalidDataException>(()=>run.Run(advisor,limits));
+        token.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>run.Run(advisor,limits));
+        Assert.Empty(transport.Bodies);
+        Assert.Empty(game.Steps);
+        Assert.Equal(before,game.Preview());
+    }
+
+    [Fact]
+    public void CoverageKeepsControlIdentityAcrossAimAndTimingChanges()
+    {
+        var button=new CopperPlay.Experiment<GameLongplayAction>("click:18,40","moving","early",[]);
+        Assert.Equal("click:18,40",CopperScreenGameLongplay.Episode.ControlId(button));
+        Assert.Equal(CopperScreenGameLongplay.Episode.ControlId(button),
+            CopperScreenGameLongplay.Episode.ControlId(button with { Target="other", Timing="late" }));
+        var pad=button with { Control="joystick", Target="fire" };
+        Assert.NotEqual(CopperScreenGameLongplay.Episode.ControlId(pad),
+            CopperScreenGameLongplay.Episode.ControlId(pad with { Target="right" }));
+        Assert.Null(CopperScreenGameLongplay.Episode.ControlId(button with { RestoresControl=true }));
+        Assert.Null(CopperScreenGameLongplay.Episode.ControlId(button with { Control="wait" }));
+    }
+
+    [Fact]
+    public void EpisodeRemovesScrollingButKeepsMotionIndependentOfTheCamera()
+    {
+        const int w=CopperScreenGameLongplay.Width,h=CopperScreenGameLongplay.Height;
+        var rng=new Random(13);
+        var original=Enumerable.Range(0,w*h).Select(_=>rng.Next(0x101010,0x444444)).ToArray();
+        int[] Scroll(int dx)
+        {
+            var image=new int[original.Length];
+            for(int y=0;y<h;y++) Array.Copy(original,y*w,image,y*w+dx,w-dx);
+            return image;
+        }
+        var mid=Scroll(9);
+        var end=Scroll(18);
+        int[][] controls=[original,original,original];
+        Assert.Empty(CopperScreenGameLongplay.Episode.Measure(original,[original,mid,end],controls,[]));
+        for(int y=40;y<48;y++)
+        {
+            Array.Fill(mid,0,y*w+100+9,10);
+            Array.Fill(end,0,y*w+130+18,10);
+        }
+        Assert.Equal("motion",Assert.Single(CopperScreenGameLongplay.Episode.Measure(original,
+            [original,mid,end],controls,[])));
+    }
+
+    [Fact]
+    public void EpisodeSeparatesFadingSelectionFromDelayedMotionAndStructure()
+    {
+        const int width=CopperScreenGameLongplay.Width;
+        int[] blank=new int[width*CopperScreenGameLongplay.Height];
+        int[] Blob(int x)
+        {
+            var pixels=new int[blank.Length];
+            for(int y=40;y<46;y++) Array.Fill(pixels,0x444444,y*width+x,12);
+            return pixels;
+        }
+        var highlight=Blob(60);
+        var middle=Blob(112);
+        var later=Blob(145);
+        int[][] baseline=[blank,blank,blank];
+        var labels=new HashSet<string>();
+        Assert.Empty(CopperScreenGameLongplay.Episode.Measure(blank,[highlight,blank,blank],baseline,labels));
+        Assert.Contains("response",labels);
+        Assert.Empty(CopperScreenGameLongplay.Episode.Measure(blank,[blank,blank,later],baseline,[]));
+        Assert.Empty(CopperScreenGameLongplay.Episode.Measure(blank,[highlight,middle,later],
+            [blank,middle,later],[]));
+        Assert.Equal("motion",Assert.Single(CopperScreenGameLongplay.Episode.Measure(blank,
+            [highlight,middle,later],baseline,[])));
+        Assert.Equal("structure",Assert.Single(CopperScreenGameLongplay.Episode.Measure(blank,
+            [highlight,later,later],baseline,[])));
+    }
+
+    [Fact]
+    public async Task EpisodeAdvisorBindsOnlyToAvailableChoicesAndReservesReview()
+    {
+        using var transport=new ScriptedTrials(()=>new
+        {
+            possible_finish=false,
+            predictions=new[] {
+                new {option=0,effect="motion",reason="change course",objective="approach landmark"},
+                new {option=7,effect="scene",reason="unavailable",objective="unobserved"}
+            }
+        });
+        using var http=new HttpClient(transport);
+        var budget=new LongplayBudget(new LongplayLimits(2,1));
+        var adviser=new CopperScreenAiStartup(http).EpisodeAdvisor("sk-test-longplay-only",budget);
+        CopperPlay.Experiment<GameLongplayAction>[] options=[new("button","t","delay",[new("wait","",4)])];
+        var answer=await adviser.Advise("Reach landmark",[1],options,new {},default);
+        var prediction=Assert.Single(answer.Predictions);
+        Assert.Equal("t",prediction.Target);
+        Assert.Equal("delay",prediction.Timing);
+        Assert.Empty((await adviser.Advise("Reach landmark",[1],options,new {},default)).Predictions);
+        Assert.Single(transport.Bodies);
+        Assert.Equal(1,budget.Requests);
+    }
+
     private static Func<object> Plan(int fields) => () => new
     {
         status = "probe", expected_change = "Backdrop becomes green",
@@ -984,6 +1178,383 @@ public sealed class AiLongplayTrialTests
         machine.LoadKickstart(rom);
         machine.Reset();
         return machine;
+    }
+
+    [Fact]
+    public async Task NavigationPausesAfterReplyAndConsumesItExactlyOnceAfterExplicitRenewal()
+    {
+        var folder=Directory.CreateTempSubdirectory("navigation-pause-");
+        try
+        {
+            string path=Path.Combine(folder.FullName,"pause.game-longplay");
+            using var transport=new ScriptedTrials(()=>new {aim="Explore",prediction="Change",
+                reconsider="No change",example=-1,finish=false});
+            using var http=new HttpClient(transport);
+            var api=new CopperScreenAiStartup(http);
+            using(var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"",new LongplayLimits(2,1m)))
+            {
+                var run=new CopperScreenGameLongplay.LearningRun(game,path,true);
+                var coach=api.Coach("sk-test-longplay-only",game.Budget);
+                Assert.Equal("budget paused",await run.Run(coach,2,default));
+                Assert.Equal("budget paused",await run.Run(coach,2,default));
+                Assert.Empty(game.Steps);
+                Assert.Equal(0,run.State.Agent.Memory.Updates);
+                Assert.Equal(0,run.State.SimulationFields);
+                Assert.Null(run.State.Agent.Aim);
+                Assert.NotNull(game.Budget.State!.Pending);
+            }
+            var saved=GameLongplayCheckpoint.Read(path);
+            using var seed=GuestWithVisibleBoot();
+            using var stream=new MemoryStream(saved.Origin);
+            using var restored=CopperScreenGameLongplay.Resume(seed.CreateStateCandidate(stream),saved);
+            var continued=new CopperScreenGameLongplay.LearningRun(restored,path,true);
+            Assert.True(restored.Budget.Paused);
+            restored.Budget.Authorize(LongplayLimits.Default);
+            Assert.Equal("step limit",await continued.Run(api.Coach("sk-test-longplay-only",restored.Budget),1,default));
+            Assert.Single(restored.Steps);
+            Assert.True(continued.State.SimulationFields>0);
+            Assert.Single(transport.Bodies);
+            Assert.Equal(1,restored.Budget.State!.PreviousRequests);
+            Assert.Null(restored.Budget.State.Outstanding);
+            File.WriteAllText(path+"."+restored.Learning+".skill","bad");
+            Assert.Throws<InvalidDataException>(()=>new CopperScreenGameLongplay.LearningRun(restored,path,true));
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public void MissingUsageAndInterruptedDispatchCannotBeRetried()
+    {
+        var budget=new LongplayBudget {State=new()};
+        budget.Begin("decision");
+        Assert.True(budget.Paused);
+        Assert.Throws<InvalidOperationException>(()=>budget.Begin("decision"));
+        budget.Complete(JsonSerializer.SerializeToElement(new {id="r1"}),"{}");
+        Assert.True(budget.Paused);
+        Assert.Equal(.2m,budget.EstimatedUsd);
+        Assert.Throws<InvalidOperationException>(()=>budget.Authorize(LongplayLimits.Default));
+        Assert.Equal("r1",budget.State!.ResponseId);
+    }
+
+    [Fact]
+    public void CopiedReasoningGrantCannotDispatchTwiceAndWriteFailureFreezes()
+    {
+        var folder=Directory.CreateTempSubdirectory("ledger-");
+        try
+        {
+            var first=new LongplayBudget();
+            first.AttachLedger(folder.FullName);
+            var duplicate=new LongplayBudget {State=first.State};
+            duplicate.AttachLedger(folder.FullName);
+            first.Begin("first");
+            Assert.Equal(2.248m,first.EstimatedUsd);
+            Assert.Throws<InvalidDataException>(()=>duplicate.Begin("second"));
+            Assert.True(duplicate.Paused);
+            var failed=new LongplayBudget { State=new(),Changed=()=>throw new IOException("full") };
+            Assert.Throws<IOException>(()=>failed.Begin("x"));
+            Assert.True(failed.Paused);
+            Assert.Throws<InvalidOperationException>(()=>failed.Authorize(LongplayLimits.Default));
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public void SkillTransferRequiresIndependentImprovementAndKeepsPriorVersion()
+    {
+        var folder=Directory.CreateTempSubdirectory("skill-");
+        try
+        {
+            var store=new LongplaySkillStore(folder.FullName);
+            var sample=new CopperPlay.Experience("source",[0],[0],new("button",4),[1]);
+            var checks=Enumerable.Range(1,8).Select(i=>sample with {Source=i.ToString()}).ToArray();
+            var candidate=new CopperPlay.SkillMemory();
+            candidate.Learn(sample);
+            Assert.False(store.Consider(candidate,[..checks,sample]));
+            Assert.True(store.Consider(candidate,checks));
+            var restored=store.Load();
+            Assert.Equal(1,restored.Updates);
+            Assert.False(store.Consider(new(),checks));
+            Assert.Equal(1,store.Load().Updates);
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public async Task PausedReviewCannotAcceptOrAdvanceUntilRenewal()
+    {
+        var folder=Directory.CreateTempSubdirectory("review-budget-");
+        try
+        {
+            using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"",new LongplayLimits(2,3));
+            string path=Path.Combine(folder.FullName,"review.game-longplay");
+            var run=new CopperScreenGameLongplay.LearningRun(game,path,false);
+            var view=new CopperScreenGameLongplay.Forward(game).Current();
+            run.State.Pictures.Add(view);
+            game.Apply(new("wait","",4));
+            run.State.AwaitingReview=true;
+            using var transport=new ScriptedTrials(()=>new {verdict="complete",frames=new[]{1},evidence="Visible result"});
+            using var http=new HttpClient(transport);
+            var coach=new CopperScreenAiStartup(http).Coach("sk-test-longplay-only",game.Budget);
+            Assert.Equal("review pending",await run.Run(coach,1,default));
+            Assert.True(run.State.AwaitingReview);
+            Assert.Null(run.State.Verdict);
+            Assert.True(GameLongplayCheckpoint.Read(path).Journal.Reasoning!.Pending!=null);
+            Assert.Equal("budget paused",await run.Run(coach,1,default));
+            game.Budget.Authorize(LongplayLimits.Default);
+            Assert.Equal("performance ended: Complete",await run.Run(coach,1,default));
+            Assert.Single(transport.Bodies);
+            Assert.Equal(5,game.Fields);
+            Assert.Equal(0,run.State.Agent.Memory.Updates);
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public void PayloadReservationResumesExistingGrantAndReconcilesExactly()
+    {
+        var b=new LongplayBudget(LongplayLimits.Default,16,.554984m)
+            { State=new(Experiment:Guid.NewGuid()) };
+        Assert.False(b.Paused);
+        b.Begin("next",140000);
+        Assert.Equal(.554984m+142048*.000008m+1800*.00004m,b.EstimatedUsd);
+        b.Complete(JsonSerializer.SerializeToElement(new {usage=new {input_tokens=4000,output_tokens=300}}),"{}");
+        Assert.Equal(.598984m,b.EstimatedUsd);
+        Assert.Equal(17,b.Requests);
+        Assert.Equal(2.248m,LongplayBudget.Estimate(int.MaxValue));
+        Assert.Equal(2.248m,LongplayBudget.Estimate(0));
+    }
+
+    [Fact]
+    public void LargePayloadPausesBeforeDispatchAndPreservesReviewReserve()
+    {
+        var b=new LongplayBudget(LongplayLimits.Default,20,.8m)
+            { State=new(Experiment:Guid.NewGuid()) };
+        Assert.Throws<CopperScreenAiException>(()=>b.Begin("too-large",300000));
+        Assert.True(b.Paused);
+        Assert.Null(b.State!.Outstanding);
+        Assert.Equal(20,b.Requests);
+        Assert.Equal(.8m,b.EstimatedUsd);
+        Assert.True(new LongplayBudget(b.Limits,b.Requests,b.EstimatedUsd){State=b.State}.Paused);
+        b.Authorize(LongplayLimits.Default);
+        Assert.False(b.Paused);
+    }
+
+    [Fact]
+    public void NavigationSpendingSurvivesRestartBeyondLegacyCallCount()
+    {
+        var dir=Directory.CreateTempSubdirectory("navigation-money-");
+        try
+        {
+            var budget=new LongplayBudget(LongplayLimits.Default,27,.941392m)
+                {State=new(Outstanding:"pending",Pending:"{}")};
+            budget.AttachLedger(dir.FullName);
+            Assert.True(budget.Paused);
+            budget.Authorize(LongplayLimits.Default,12.61m);
+            Assert.Equal(.941392m,budget.State!.PreviousUsd);
+            Assert.Equal("{}",budget.State.Pending);
+            budget.AcceptResponse();
+            for(int i=0;i<32;i++)
+            {
+                budget.Begin("test",10000);
+                budget.Complete(JsonSerializer.SerializeToElement(new {usage=new {input_tokens=1000,output_tokens=50}}),"{}");
+                budget.AcceptResponse();
+            }
+            var restored=new LongplayBudget(budget.Limits,budget.Requests,budget.EstimatedUsd){State=budget.State};
+            restored.AttachLedger(dir.FullName);
+            Assert.True(restored.CanRequest);
+            Assert.Equal(.32m,restored.EstimatedUsd);
+            Assert.Equal(12.61m,restored.Ceiling);
+            restored.State=restored.State! with {SpendingUsd=15};
+            Assert.Throws<InvalidDataException>(()=>restored.AttachLedger(dir.FullName));
+        }
+        finally {dir.Delete(true);}
+    }
+
+    [Fact]
+    public void NavigationStillStopsForMoneyBeforeDispatch()
+    {
+        var budget=new LongplayBudget(LongplayLimits.Default,40,.75m){State=new(SpendingUsd:1m)};
+        Assert.True(budget.Paused);
+        Assert.Throws<InvalidOperationException>(()=>budget.Begin("blocked"));
+        Assert.Equal(40,budget.Requests);
+    }
+
+    [Fact]
+    public void InitialNavigationAllowanceCannotReplaceAnExistingGrant()
+    {
+        var budget=new LongplayBudget {State=new()};
+        Assert.Throws<InvalidOperationException>(()=>budget.StartNavigationBudget(.399m));
+        budget.StartNavigationBudget(5.25m);
+        Assert.Equal(5.25m,budget.Ceiling);
+        Assert.Throws<InvalidOperationException>(()=>budget.StartNavigationBudget(8m));
+        budget.StartNavigationBudget();
+        Assert.Equal(5.25m,budget.Ceiling);
+    }
+
+    [Fact]
+    public void IncompleteStrategyCanOnlyBeAcknowledgedOnceAfterUsageIsSettled()
+    {
+        var folder=Directory.CreateTempSubdirectory("settled-");
+        try
+        {
+            using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"",LongplayLimits.Default);
+            var run=new CopperScreenGameLongplay.LearningRun(game,Path.Combine(folder.FullName,"test.game-longplay"),false);
+            var b=game.Budget;
+            b.StartNavigationBudget(5);
+            run.State.Agent.Propose(new("Explore","change","stalled",null),"previous");
+            b.Begin("request");
+            Assert.Throws<InvalidOperationException>(()=>run.AcknowledgeIncomplete("reply"));
+            b.Complete(JsonSerializer.SerializeToElement(new {id="reply",usage=new {input_tokens=100,output_tokens=1800}}));
+            Assert.Throws<InvalidOperationException>(()=>run.AcknowledgeIncomplete("wrong"));
+            run.AcknowledgeIncomplete("reply");
+            Assert.False(b.Paused);
+            Assert.Null(run.State.Agent.Consultation(new CopperScreenGameLongplay.Forward(game).Current().Digest));
+            Assert.Equal(.0728m,b.EstimatedUsd);
+            Assert.Equal(1,b.Requests);
+            Assert.Empty(game.Steps);
+            Assert.Throws<InvalidOperationException>(()=>run.AcknowledgeIncomplete("reply"));
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public void DeviceFiltersNewActionsButPreservesRecordedInputs()
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"",LongplayLimits.Default);
+        foreach(string name in new[]{"green","yellow","play","reverse","forward"})
+        {
+            var action=new GameLongplayAction("joystick",name,4);
+            Assert.True(action.Supported(true));
+            Assert.False(action.Supported(false));
+            Assert.Throws<InvalidDataException>(()=>game.Apply(action));
+            Assert.DoesNotContain(CopperScreenGameLongplay.LearningRun.ControlsFor(false),x=>x.Input=="joystick/"+name);
+            Assert.Contains(CopperScreenGameLongplay.LearningRun.ControlsFor(true),x=>x.Input=="joystick/"+name);
+        }
+        game.Apply(new("wait","",4));
+        using var replay=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"",LongplayLimits.Default);
+        replay.RestoreJournal([game.Steps[0] with {Action=new("joystick","reverse",4)}],default);
+        Assert.Equal(game.Preview(),replay.Preview());
+    }
+
+    [Fact]
+    public void PromotionPreservesOtherControlsAndRollback()
+    {
+        var folder=Directory.CreateTempSubdirectory("control-");
+        try
+        {
+            var store=new LongplaySkillStore(folder.FullName);
+            var active=new CopperPlay.ControlKnowledge();
+            foreach(string name in new[]{"a","b"})
+            {
+                var samples=Enumerable.Range(1,5).Select(i=>new CopperPlay.ResponseProbe(name+i,new(name,5),1)).ToArray();
+                Assert.True(store.ConsiderControl(samples,active).Accepted);
+                Assert.False(store.ConsiderControl(samples,active).Accepted);
+            }
+            Assert.Equal(2,store.Load().Controls.Validated.Count);
+            Assert.Equal("a",Assert.Single(store.Load(true).Controls.Validated).Motor.Input);
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public async Task DirectBudgetPauseRetainsResponseBeforeAnyInput()
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"",new LongplayLimits(2,.40m));
+        using var handler=new ScriptedTrials(()=>new {Status="move",Actions=new CopperPlay.InputSegment[]{new(["joystick/fire"],3,0,0)}});
+        using var client=new HttpClient(handler);
+        var api=new CopperScreenAiStartup(client);
+        await api.RunDirect("sk-test-longplay-only",game,false,default);
+        Assert.True(game.Budget.Paused);
+        Assert.NotNull(game.Budget.State?.Pending);
+        Assert.Empty(game.Steps);
+        game.Budget.Authorize(LongplayLimits.Default);
+        await api.RunDirect("sk-test-longplay-only",game,false,default);
+        Assert.Single(handler.Bodies);
+        Assert.Equal(3,game.Fields);
+        Assert.Null(game.Budget.State?.Pending);
+    }
+
+    [Fact]
+    public void DirectRejectsEntireInvalidMacroAndCanCancelBeforeLatch()
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"",LongplayLimits.Default);
+        game.StartDirect();
+        CopperPlay.InputSegment first=new(["joystick/fire"],5,0,0);
+        foreach(var invalid in new CopperPlay.InputSegment[]{new(["joystick/reverse"],2,0,0),
+            new(["joystick/left","joystick/right"],2,0,0),new([],121,0,0),new([],1,101,0)})
+            Assert.Throws<InvalidDataException>(()=>game.QueueDirect([first,invalid]));
+        Assert.Empty(game.Direct!);
+        game.QueueDirect([first]);
+        Assert.Throws<OperationCanceledException>(()=>game.ExecuteDirect(new CancellationToken(true)));
+        Assert.Empty(game.Direct!);
+        Assert.Equal(0,game.Fields);
+    }
+
+    [Theory]
+    [InlineData("complete",1,true)]
+    [InlineData("incomplete",1,false)]
+    [InlineData("complete",0,false)]
+    public async Task VerifiedPerformanceRequiresIndependentFinalEvidence(string verdict,int reference,bool expected)
+    {
+        var folder=Directory.CreateTempSubdirectory("performance-");
+        try
+        {
+            using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"objective",LongplayLimits.Default);
+            game.UseKnowledge(folder.FullName,false);
+            using var handler=new ScriptedTrials(
+                ()=>new {status="move",actions=new CopperPlay.InputSegment[]{new(["joystick/fire"],3,0,0)}},
+                ()=>new {status="goal",actions=Array.Empty<CopperPlay.InputSegment>()},
+                ()=>new {verdict,frames=new[]{reference},evidence="Visible confirmation"});
+            using var http=new HttpClient(handler);
+            var api=new CopperScreenAiStartup(http);
+            await api.RunDirect("sk-test-longplay-only",game,true,default);
+            Assert.Equal(3,handler.Bodies.Count);
+            using var fresh=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"objective",LongplayLimits.Default);
+            fresh.UseKnowledge(folder.FullName,false);
+            fresh.StartDirect();
+            Assert.Equal(expected,fresh.FollowPerformance(true,default)!=null);
+            Assert.Equal(expected?3:0,fresh.Fields);
+            Assert.Equal(0,fresh.Budget.Requests);
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Theory]
+    [InlineData(1,false)]
+    [InlineData(2,true)]
+    public async Task IncrementalPracticeRetainsBudgetAndRequiresNewFinalEvidence(int frame,bool accepted)
+    {
+        var folder=Directory.CreateTempSubdirectory("incremental-");
+        try
+        {
+            using var seed=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"first",LongplayLimits.Default);
+            seed.UseKnowledge(folder.FullName,false);
+            seed.StartDirect();
+            seed.QueueDirect([new(["joystick/fire"],3,0,0)]);
+            seed.ExecuteDirect(default);
+            seed.RememberPerformance("verified first");
+            using var practice=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"next",LongplayLimits.Default);
+            practice.UseKnowledge(folder.FullName,true);
+            practice.StartSection("next",default,"first");
+            using var handler=new ScriptedTrials(
+                ()=>new {status="move",actions=new CopperPlay.InputSegment[]{new([],4,0,0)}},
+                ()=>new {status="retry",actions=Array.Empty<CopperPlay.InputSegment>()},
+                ()=>new {status="move",actions=new CopperPlay.InputSegment[]{new([],6,0,0)}},
+                ()=>new {status="goal",actions=Array.Empty<CopperPlay.InputSegment>()},
+                ()=>new {verdict="complete",frames=new[]{frame},evidence="Visible confirmation"});
+            using var http=new HttpClient(handler);
+            await new CopperScreenAiStartup(http).RunDirect("sk-test-longplay-only",practice,true,default);
+            Assert.Equal(5,practice.Budget.Requests);
+            Assert.Equal(9,practice.Fields);
+            Assert.Single(practice.Knowledge!.Section!.Attempts);
+            using var fresh=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"next",LongplayLimits.Default);
+            fresh.UseKnowledge(folder.FullName,false);
+            fresh.StartDirect();
+            Assert.Equal(accepted,fresh.FollowPerformance(true,default)!=null);
+            Assert.Equal(accepted?9:0,fresh.Fields);
+            Assert.Throws<InvalidOperationException>(()=>fresh.RetrySection());
+        }
+        finally {folder.Delete(true);}
     }
 
     private sealed class ScriptedTrials(params Func<object>[] replies) : HttpMessageHandler

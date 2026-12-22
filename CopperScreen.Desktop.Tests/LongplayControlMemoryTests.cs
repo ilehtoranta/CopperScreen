@@ -79,6 +79,13 @@ public sealed class LongplayControlMemoryTests
                 pixels[(y+2)*width+(6*i+1)*scale+x]=0xd04060;
         Assert.Equal("OPEN",Assert.Single(LongplayWords.Changed(pixels,blank,width,height)));
         Assert.Empty(LongplayWords.Changed(pixels,pixels,width,height));
+        var activation=new HashSet<string>();
+        var effects=CopperScreenGameLongplay.Episode.Measure(blank,[blank,pixels,pixels],
+            [blank,blank,blank],activation);
+        Assert.Contains("label OPEN",activation);
+        Assert.Empty(effects);
+        Assert.Empty(CopperScreenGameLongplay.Episode.Measure(blank,[blank,blank,blank],
+            [blank,pixels,pixels],[]));
         var observation = ControlMemory.Direct(new("key","Space",5),null,20,pixels,blank,pixels,pixels);
         Assert.Null(observation.StatusWord);
         Assert.True(ControlMemory.Valid([observation]));

@@ -271,7 +271,7 @@ internal sealed partial class CopperScreenAiStartup
                 {
                     type = "array",
                     maxItems = game.UseMilestones ? LongplayTrialPlan.MaxMilestoneActions : LongplayTrialPlan.MaxActions,
-                    items = TrialActionSchema(menu,branches)
+                    items = TrialActionSchema(menu,branches,game.IsCd32)
                 }
             },
             required = new[] { "status", "expected_change", "milestone_goal", "milestone_proof", "spatial", "actions" },
@@ -279,7 +279,7 @@ internal sealed partial class CopperScreenAiStartup
         };
         using var result = await SendTrialAsync(key, game.Budget, "amiga_trial_plan",
             instructions + " Available keys: " + string.Join(", ", GameLongplayAction.Keys) +
-            ". Available joystick controls: " + string.Join(", ", GameLongplayAction.Directions) + "." + strategy, content, schema, token).ConfigureAwait(false);
+            ". Available joystick controls: " + string.Join(", ", GameLongplayAction.DirectionsFor(game.IsCd32)) + "." + strategy, content, schema, token).ConfigureAwait(false);
         var e = result.RootElement;
         if (game.Steps.Count != anchor) throw Unusable();
         var (actions,selection) = ResolveActions(e.GetProperty("actions"),menu,game.UseMilestones,branches);
@@ -294,7 +294,7 @@ internal sealed partial class CopperScreenAiStartup
         var plan = new LongplayTrialPlan(status, e.GetProperty("expected_change").GetString() ?? "", actions, milestone)
             { SelectedSequence = selection, BeamProof=branches.FirstOrDefault(b => b.Id==selection)?.Proof,
               Spatial = milestone == null ? null : SpatialGoal.Read(e) ?? throw Unusable() };
-        if (!plan.IsValid() || plan.Spatial?.Valid()==false || StrategyReview.Matches(stalled,plan.Spatial)) throw Unusable();
+        if (actions.Any(a=>!a.Supported(game.IsCd32)) || !plan.IsValid() || plan.Spatial?.Valid()==false || StrategyReview.Matches(stalled,plan.Spatial)) throw Unusable();
         if (pending && plan.Status == "goal") return new("verify", "", []);
         if (!pending && plan.Status == "verify") return new("help", "", []);
         return plan with { Route=routes?.Plan(plan.Spatial) };
@@ -412,14 +412,31 @@ internal sealed partial class CopperScreenAiStartup
             text = new { format = new { type = "json_schema", name, strict = true, schema } }
         });
         token.ThrowIfCancellationRequested();
-        budget.Begin();
+        string? fingerprint = null;
+        var bytes = await request.ReadAsByteArrayAsync(token).ConfigureAwait(false);
+        int payloadBytes=bytes.Length;
+        if (budget.State is { } state)
+        {
+            if(bytes.Length>3*1024*1024 || content.Count>16)
+                throw new InvalidDataException("Reasoning paused. Request exceeds the supported input envelope.");
+            fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+            if (budget.Paused) throw new InvalidOperationException("Reasoning paused.");
+            if (state.Outstanding != null)
+            {
+                if (state.Outstanding != fingerprint || state.Pending == null)
+                    throw new InvalidDataException("Pending request differs. Restore its original decision.");
+                var saved = JsonDocument.Parse(state.Pending);
+                if (!budget.DeferConsumption) budget.State = state with { Outstanding = null, Pending = null };
+                return saved;
+            }
+        }
+        budget.Begin(fingerprint,payloadBytes,TrialModel.Id);
         // The Responses envelope includes the input schema and can contain reasoning
         // metadata in addition to the bounded structured answer.
         using var response = await SendAsync(key, request, token,
             TrialModel, modelCanBeChanged: false,
             maxResponseBytes: 256 * 1024).ConfigureAwait(false);
-        budget.Complete(response.RootElement);
-        token.ThrowIfCancellationRequested();
+        string? body = null;
         try
         {
             var root = response.RootElement;
@@ -428,10 +445,19 @@ internal sealed partial class CopperScreenAiStartup
                 .Where(e => e.GetProperty("type").GetString() == "message")
                 .SelectMany(e => e.GetProperty("content").EnumerateArray().ToArray()).ToArray();
             if (messages.Length != 1 || messages[0].GetProperty("type").GetString() != "output_text") throw Unusable();
-            return JsonDocument.Parse(messages[0].GetProperty("text").GetString() ?? "");
+            body = messages[0].GetProperty("text").GetString();
+            if (body == null || !CopperScreenGameLongplay.ValidText(body, 32768)) throw Unusable();
+            return JsonDocument.Parse(body);
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         { throw Unusable(); }
+        finally
+        {
+            budget.Complete(response.RootElement,body is {Length:<=32768} && CopperScreenGameLongplay.ValidText(body,32768) ? body : null);
+            if (!budget.DeferConsumption && !budget.Paused && budget.State is {} current && !token.IsCancellationRequested)
+                budget.State = current with { Outstanding=null, Pending=null };
+            token.ThrowIfCancellationRequested();
+        }
     }
 
     private static object TrialText(object data) => new { type = "input_text", text = JsonSerializer.Serialize(data) };
