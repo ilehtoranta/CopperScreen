@@ -272,6 +272,7 @@ internal sealed class CopperScreenProfile
 		var machine = config.Machine ?? throw new InvalidOperationException("The profile is missing machine settings.");
 		var kickstart = config.Kickstart ?? throw new InvalidOperationException("The profile is missing kickstart settings.");
 		if (!string.Equals(machine.Model, "A500PAL", StringComparison.OrdinalIgnoreCase) &&
+			!string.Equals(machine.Model, "A500NTSC", StringComparison.OrdinalIgnoreCase) &&
 			!string.Equals(machine.Model, "A500Plus", StringComparison.OrdinalIgnoreCase) &&
 			!string.Equals(machine.Model, "A600", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(machine.Model, "A600HD", StringComparison.OrdinalIgnoreCase) &&
@@ -279,6 +280,9 @@ internal sealed class CopperScreenProfile
 		{
 			throw new InvalidOperationException($"Unsupported machine model '{machine.Model}'.");
 		}
+		if (string.Equals(machine.Model, "A500NTSC", StringComparison.OrdinalIgnoreCase) &&
+			ParseVideoStandard(machine.VideoStandard) != VideoStandard.Ntsc)
+			throw new InvalidOperationException("The A500NTSC model requires NTSC timing.");
 
 		var chipset = new AmigaChipset(
 			ParseDmaChipModel(machine.Agnus),

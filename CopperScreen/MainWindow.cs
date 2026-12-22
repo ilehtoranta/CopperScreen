@@ -387,7 +387,12 @@ internal sealed partial class MainWindow : Window
 			}
 
 			args.Handled = true;
-			PresentFrame(catchUpAudio: false);
+#if COPPERSCREEN_LIVE_PROBE
+            // A forced refresh here can repaint the old picture before the
+            // owner has applied the button. Let the next publication drive it.
+            if (LivePrediction.Guarded) return;
+#endif
+            PresentFrame(catchUpAudio: false);
 		};
 		_presenter.PointerReleased += (_, args) =>
 		{
@@ -397,7 +402,12 @@ internal sealed partial class MainWindow : Window
 				PreserveMouseGrabOnButtonRelease(args.Pointer);
 			}
 			args.Handled = true;
-			PresentFrame(catchUpAudio: false);
+#if COPPERSCREEN_LIVE_PROBE
+            // A forced refresh here can repaint the old picture before the
+            // owner has applied the button. Let the next publication drive it.
+            if (LivePrediction.Guarded) return;
+#endif
+            PresentFrame(catchUpAudio: false);
 		};
 		_presenter.PointerExited += (_, _) =>
 		{
@@ -1019,7 +1029,19 @@ internal sealed partial class MainWindow : Window
 	{
 		try
 		{
-			PresentQueuedFrame();
+			// Keep the coalesced notification pending until the UI takes one completed
+			// field. The audio owner never waits for a compositor callback.
+			var pace = _runtime?.PresentOnAnimationFrame == true;
+#if COPPERSCREEN_LIVE_PROBE
+            // Two fast completions can otherwise overwrite one compositor update.
+            // Wait only within half a transport turn. Ordinary PAL deliveries go straight through.
+            pace |= LivePrediction.Guarded &&
+                Volatile.Read(ref _nextFrameTurn) - Stopwatch.GetTimestamp() > Stopwatch.Frequency / 120;
+#endif
+            if (!_isClosed && pace)
+				RequestAnimationFrame(PresentStreamFrame);
+			else
+				PresentQueuedFrame();
 		}
 		catch (Exception error)
 		{
@@ -1029,6 +1051,8 @@ internal sealed partial class MainWindow : Window
 				DispatcherPriority.Send);
 		}
 	}
+
+	private void PresentStreamFrame(TimeSpan _) => PresentQueuedFrame();
 
 	private void PresentQueuedFrame()
 	{
@@ -1042,7 +1066,11 @@ internal sealed partial class MainWindow : Window
 			// Complete this turn before admitting another. Slow paints and bursts
 			// of completed guest fields still give the input loop time to run.
 			var interval = (long)Math.Ceiling(_latestState.FieldMilliseconds * Stopwatch.Frequency / 1000);
-			Volatile.Write(ref _nextFrameTurn, Stopwatch.GetTimestamp() + interval);
+#if COPPERSCREEN_LIVE_PROBE
+            // Give a queued PAL frame render priority by the next transport turn.
+            if (LivePrediction.Guarded) interval = Stopwatch.Frequency / 60;
+#endif
+            Volatile.Write(ref _nextFrameTurn, Stopwatch.GetTimestamp() + interval);
 			Interlocked.Exchange(ref _presentationQueued, 0);
 		}
 		if (_runtime?.HasPendingPresentationFrames == true)
@@ -1077,6 +1105,9 @@ internal sealed partial class MainWindow : Window
 				ApplyPresenterViewport();
 			}
 			PresentFramebuffer(frameLease.Framebuffer, state);
+#if COPPERSCREEN_LIVE_PROBE
+            if (LivePrediction.Guarded) Interlocked.Increment(ref LivePrediction.PresentedFrames);
+#endif
 			_lastPresenterUpdateMilliseconds = _presenter.LastUpdateMilliseconds;
 			_presentedFrames = state.FrameNumber;
 		}

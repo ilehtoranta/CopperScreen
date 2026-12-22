@@ -123,8 +123,10 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
             ? string.Empty : $" [{CopperScreenAvailability.ChoiceLabel(backend.ToString())}]");
         FloppyDriveAudioOptions = options.FloppyDriveAudio;
         _inputOptions = options.Input;
+        var ntsc = options.Profile.Chipset.VideoStandard == VideoStandard.Ntsc;
         var configuration = new LightweightA500Configuration
             { FramebufferWidth = options.Profile.Chipset.DisplayChip != DisplayChipModel.OcsDenise ? 1816 : 908,
+                NtscFloppy = ntsc, FramebufferHeight = ntsc ? 263 : 313,
                 DeniseModel = options.Profile.Chipset.DisplayChip switch { DisplayChipModel.AgaLisa => LightweightDeniseModel.Lisa4203, DisplayChipModel.EcsDenise => LightweightDeniseModel.Mos8373, _ => LightweightDeniseModel.Mos8362 }, FloppyDriveCount = options.Profile.FloppyDriveCount,
                 FloppyDriveTypes = _driveTypes.Take(options.Profile.FloppyDriveCount).ToArray(),
                 CpuModel = GetCpuModel(backend),
@@ -190,6 +192,9 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
             }
             ApplyStartupDiagnostics();
             ResetHostState();
+#if COPPERSCREEN_LIVE_PROBE
+            Prediction = LivePrediction.Create(options, configuration, rom, _machine);
+#endif
         }
         catch { _workspace?.Dispose(); _machine.Dispose(); throw; }
     }
@@ -288,14 +293,18 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
         if (aga != (p.Chipset.DmaChip == DmaChipModel.AgaAlice) ||
             aga && cpu is not (M68kBackendKind.AccurateM68EC020 or M68kBackendKind.AccurateM68020 or M68kBackendKind.AccurateM68030 or M68kBackendKind.AccurateM68040 or M68kBackendKind.JitM68040 or M68kBackendKind.AccurateM68060))
             return "A1200 requires PAL Alice/Lisa, 68EC020 or a 68020/030/040/060 upgrade, 2 MiB Chip RAM and no slow RAM.";
-        if (p.Chipset.DisplayChip is not (DisplayChipModel.OcsDenise or DisplayChipModel.EcsDenise or DisplayChipModel.AgaLisa) || p.Chipset.VideoStandard != VideoStandard.Pal ||
+        if (p.Chipset.VideoStandard != VideoStandard.Pal &&
+            (p.Chipset != new AmigaChipset(DmaChipModel.Agnus8372A, DisplayChipModel.OcsDenise, VideoStandard.Ntsc) ||
+             cpu != M68kBackendKind.AccurateM68000 || p.KickstartSource == CopperScreenKickstartSource.CopperStart))
+            return "NTSC floppy operation requires an A500 with 8372A, OCS Denise, 68000 and compatible firmware.";
+        if (p.Chipset.DisplayChip is not (DisplayChipModel.OcsDenise or DisplayChipModel.EcsDenise or DisplayChipModel.AgaLisa) ||
             p.ExpansionRamBase != 0xC00000 ||
             p.RtgVramSize != 0 ||
             p.FloppyDriveCount is < 1 or > 4 ||
             cpu is not (M68kBackendKind.AccurateM68000 or M68kBackendKind.AccurateM68010 or M68kBackendKind.AccurateM68EC020 or M68kBackendKind.AccurateM68020 or M68kBackendKind.AccurateM68030 or M68kBackendKind.AccurateM68040 or M68kBackendKind.JitM68040 or M68kBackendKind.AccurateM68060) ||
             p.KickstartSource is not (CopperScreenKickstartSource.KickstartRom or CopperScreenKickstartSource.Kickstart13Rom or CopperScreenKickstartSource.Kickstart31Rom or CopperScreenKickstartSource.MinimalDiskBoot or CopperScreenKickstartSource.CopperStart) ||
             (!minimal && !copperStart && p.KickstartVersion is not (KickstartVersion.Kickstart13 or KickstartVersion.Kickstart20 or KickstartVersion.Kickstart30 or KickstartVersion.Kickstart31 or KickstartVersion.CopperStartMini)))
-            return "CopperScreen requires a supported PAL chipset and CPU, compatible Chip/slow RAM, a supported ROM and one to four floppy drives. RTG is unavailable.";
+            return "CopperScreen requires a supported chipset and CPU, compatible Chip/slow RAM, a supported ROM and one to four floppy drives. RTG is unavailable.";
         if (p.Chipset.DmaChip is not (DmaChipModel.OcsAgnus or DmaChipModel.Agnus8372A or DmaChipModel.Agnus8375Pal2M or DmaChipModel.AgaAlice))
             return "Select an explicit supported PAL Agnus: 8371, 8372A, 8375 (318069-10) or A1200 Alice.";
         try { LightweightAgnus.ValidateMemory(GetAgnusModel(p.Chipset.DmaChip), p.ChipRamSize, p.ExpansionRamSize); }
@@ -729,9 +738,21 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
             : "Amiga 500 — native Kickstart, ADF / read-only IPF / CopperHDF";
         if (_startupDiagnostics.Enabled) StatusText += " · Startup diagnostics";
     }
+#if COPPERSCREEN_LIVE_PROBE
+    internal LivePrediction? Prediction { get; }
+    internal int ProbeOverscan => RightOverscanSamples;
+    private void ApplyInput(short dx = 0, short dy = 0)
+    {
+        var input = new LightweightInputState((byte)(_joystick0 | (_inputOptions.IsMousePort(0) ? 0 : 128)),
+            _joystick1, (byte)(_mouseButtons | (_fireFrames > 0 ? 1 : 0)), dx, dy, 0);
+        Prediction?.Input(input);
+        _machine.SubmitInput(input);
+    }
+#else
     private void ApplyInput(short dx = 0, short dy = 0)
         => _machine.SubmitInput(new((byte)(_joystick0 | (_inputOptions.IsMousePort(0) ? 0 : 128)),
             _joystick1, (byte)(_mouseButtons | (_fireFrames > 0 ? 1 : 0)), dx, dy, 0));
+#endif
     public void MoveMousePort(int x, int y)
     {
         if (!_inputOptions.IsMousePort(0)) return;
@@ -793,7 +814,13 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
         => _machine.SetCd32PadButtons(port, _inputOptions.IsMousePort(port) ? null : Cd32Buttons(actions));
 
     public void SetPresentationOptions(CopperScreenPresentationOptions options) { /* Host presenter owns these options. */ }
-    public void KeyDown(AmigaRawKey key) => _machine.SetKeyState((byte)key, true);
+    public void KeyDown(AmigaRawKey key)
+    {
+#if COPPERSCREEN_LIVE_PROBE
+        Prediction?.RejectKeyboard();
+#endif
+        _machine.SetKeyState((byte)key, true);
+    }
     public void KeyUp(AmigaRawKey key) => _machine.SetKeyState((byte)key, false);
     public bool ConsumeCopperBenchRequest() => false;
     public bool LaunchCopperBenchPath(string path, out string message)
@@ -833,6 +860,9 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
     }
     public void Dispose()
     {
+#if COPPERSCREEN_LIVE_PROBE
+        Prediction?.Dispose();
+#endif
         if (_disposed) return;
         // On failure retain both machine and lease so callers can retry/export.
         if (!_discardWorkspaceChanges) SavePersistentStorage();

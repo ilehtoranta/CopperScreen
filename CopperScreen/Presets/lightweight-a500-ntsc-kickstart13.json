@@ -1,0 +1,17 @@
+{
+  "id": "lightweight-a500-ntsc-kickstart13",
+  "displayName": "Amiga 500 NTSC + Kickstart 1.3",
+  "description": "NTSC 8372A, OCS Denise, 512 KiB Chip and 512 KiB slow RAM. Supply a native Kickstart ROM.",
+  "machine": {
+    "model": "A500NTSC",
+    "agnus": "8372a",
+    "denise": "ocs",
+    "videoStandard": "NTSC",
+    "chipRamKb": 512,
+    "pseudoFastRamKb": 512,
+    "rtcEnabled": false,
+    "floppyDriveCount": 1
+  },
+  "cpu": { "backend": "AccurateM68000" },
+  "kickstart": { "source": "Kickstart13Rom", "version": "1.3" }
+}

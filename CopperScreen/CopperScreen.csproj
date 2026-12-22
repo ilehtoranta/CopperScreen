@@ -51,6 +51,13 @@
     <DefineConstants>$(DefineConstants);COPPERSCREEN_INSTALLED_TESTS</DefineConstants>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(CopperScreenLiveProbe)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERSCREEN_LIVE_PROBE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CopperScreenLiveProbe)' == 'true'">
+    <Compile Include="../tools/RunAheadProbe/Live/*.cs;../tools/RunAheadProbe/Replay.cs;../tools/RunAheadProbe/ButtonPredictor.cs;../tools/RunAheadProbe/WindowedPlanner.cs" />
+  </ItemGroup>
+
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
     <NoWarn>1701;1702;NU1900</NoWarn>
   </PropertyGroup>

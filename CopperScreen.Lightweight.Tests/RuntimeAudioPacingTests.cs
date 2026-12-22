@@ -276,16 +276,47 @@ public sealed class RuntimeAudioPacingTests
         finally { runtime.Stop(); File.Delete(path); }
     }
 #endif
-    [Fact]
-    public void NewNativeSinkReceivesItsCompleteReserveBeforePlaybackStarts()
+    [Theory]
+    [InlineData("default", null, 10)]
+    [InlineData("a1200-aga-pal", "2", 10)]
+    [InlineData("a1200-aga-pal", "3", 10)]
+    [InlineData("default", "2", 10)]
+    [InlineData("lightweight-a500-ntsc-kickstart13", "2", 10)]
+    [InlineData("default", "3", 10)]
+    [InlineData("default", "04", 10)]
+    [InlineData("default", "11", 10)]
+    [InlineData("default", "4", 4)]
+    [InlineData("lightweight-a500-ntsc-kickstart13", "9", 9)]
+    [InlineData("a1200-aga-pal", "4", 10)]
+    public void WolfReserveIsRestrictedToFixedClockA500(string profile, string? fields, int expected)
     {
-        using var sink = new ControlledSink { ClockRunning = false, Prefilling = true };
+        var options = CopperScreenStartupOptions.Parse(["--profile", profile], AppContext.BaseDirectory);
+        Assert.Equal((expected, false), CopperScreenRuntime.ResolveWolfOutput(options, fields, null));
+        Assert.Equal((fields is "2" or "3" or "4" && profile != "a1200-aga-pal" ? fields[0] - '0' : 10, false),
+            CopperScreenRuntime.ResolveSunshineOutput(options, fields));
+        var reserve = CopperScreenRuntime.ResolveSunshineOutput(options, fields).AudioFields;
+        Assert.Equal((reserve, reserve is 2 or 3), CopperScreenRuntime.ResolveSunshineOutput(options, fields, "1"));
+        Assert.Equal((reserve, false), CopperScreenRuntime.ResolveSunshineOutput(options, fields, "01"));
+        Assert.Equal((reserve, false), CopperScreenRuntime.ResolveSunshineOutput(options, fields, "2"));
+        Assert.Equal(profile == "lightweight-a500-ntsc-kickstart13" && fields == "2",
+            CopperScreenRuntime.UseSunshineCadence(options, reserve, "2"));
+        Assert.False(CopperScreenRuntime.UseSunshineCadence(options, reserve, "1"));
+        Assert.Equal((expected, profile != "a1200-aga-pal"), CopperScreenRuntime.ResolveWolfOutput(options, fields, "1"));
+    }
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void NewNativeSinkReceivesItsCompleteReserveBeforePlaybackStarts(int capacity)
+    {
+        using var sink = new ControlledSink(capacity) { ClockRunning = false, Prefilling = true };
         var session = new ControlledSession(50);
         using var runtime = CopperScreenRuntime.CreateForTests(session, sink);
         runtime.Start();
         Assert.True(sink.Primed.Wait(TimeSpan.FromSeconds(5)), "A ready native device could not prime before its first callback.");
         runtime.Stop();
-        Assert.Equal(Enumerable.Range(1, Reserve).SelectMany(n => Enumerable.Repeat((float)n, 4)), sink.PrimedSamples);
+        Assert.Equal(Enumerable.Range(1, capacity).SelectMany(n => Enumerable.Repeat((float)n, 4)), sink.PrimedSamples);
         Assert.Equal(0, runtime.CurrentState.AudioSubmitFailures);
         Assert.Null(runtime.CurrentState.FaultMessage);
     }
@@ -313,51 +344,57 @@ public sealed class RuntimeAudioPacingTests
         Assert.Null(runtime.CurrentState.FaultMessage);
     }
 
-    [Fact]
-    public async Task SinkConsumptionRefillsTheExistingReserveWithoutAVideoDeadline()
+    [Theory]
+    [InlineData(10)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public async Task SinkConsumptionRefillsTheExistingReserveWithoutAVideoDeadline(int capacity)
     {
         // Artificial slow video clock makes an independent video gate observable
         // without a tight wall-time performance assertion. The sink owns demand.
-        using var sink = new ControlledSink();
+        using var sink = new ControlledSink(capacity);
         var session = new ControlledSession();
         using var runtime = CopperScreenRuntime.CreateForTests(session, sink);
         runtime.Start();
         Assert.True(sink.Full.Wait(TimeSpan.FromSeconds(5)), "Initial audio reserve never filled.");
-        Assert.Equal(Reserve, sink.QueuedBufferCount);
-        Assert.Equal(Reserve, session.Fields);
+        Assert.Equal(capacity, sink.QueuedBufferCount);
+        Assert.Equal(capacity, session.Fields);
 
         var received = new List<float>();
         for (var i = 0; i < 4; i++)
         {
             sink.Full.Reset();
-            received.AddRange(sink.ConsumeFourBuffers());
+            received.AddRange(sink.ConsumeBuffers(Math.Min(capacity, 4)));
             Assert.True(sink.Full.Wait(TimeSpan.FromSeconds(5)), "Sink demand was gated by the video clock.");
-            Assert.Equal(Reserve, sink.QueuedBufferCount);
+            Assert.Equal(capacity, sink.QueuedBufferCount);
         }
         // Complete generated PCM stays in sequence; no repeated/stretched samples.
-        Assert.Equal(Enumerable.Range(1, 16).SelectMany(n => Enumerable.Repeat((float)n, 4)), received);
-        Assert.Equal(Reserve + 16, session.Fields);
+        Assert.Equal(Enumerable.Range(1, 4 * Math.Min(capacity, 4)).SelectMany(n => Enumerable.Repeat((float)n, 4)), received);
+        Assert.Equal(capacity + 4 * Math.Min(capacity, 4), session.Fields);
         Assert.Equal(0, runtime.CurrentState.AudioSubmitFailures);
         Assert.True((await runtime.TogglePausedAsync().WaitAsync(TimeSpan.FromSeconds(5))).Success);
         runtime.Stop(); // A full audio sink must not prevent command/stop wakeup.
         Assert.Null(runtime.CurrentState.FaultMessage);
     }
 
-    [Fact]
-    public async Task UnavailableAudioClockDoesNotFreezeGuestAndRecoveryDropsStaleAudio()
+    [Theory]
+    [InlineData(10, false)]
+    [InlineData(4, true)]
+    public async Task UnavailableAudioClockDoesNotFreezeGuestAndRecoveryDropsStaleAudio(int capacity, bool latest)
     {
-        using var sink = new ControlledSink();
+        using var sink = new ControlledSink(capacity);
         var session = new ControlledSession(50);
-        using var runtime = CopperScreenRuntime.CreateForTests(session, sink);
+        using var runtime = CopperScreenRuntime.CreateForTests(session, sink, latestFrameOnly: latest);
         runtime.Start();
         Assert.True(sink.Full.Wait(TimeSpan.FromSeconds(5)));
         sink.ClockRunning = false; // Full queue; device cannot deliver any callback.
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref session.Fields) >= Reserve + 4, TimeSpan.FromSeconds(5)),
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref session.Fields) >= capacity + 4, TimeSpan.FromSeconds(5)),
             "An absent audio endpoint froze the guest behind its full PCM queue.");
         Assert.True((await runtime.TogglePausedAsync().WaitAsync(TimeSpan.FromSeconds(5))).Success);
         var pausedAt = Volatile.Read(ref session.Fields);
         await Task.Delay(100);
         Assert.Equal(pausedAt, Volatile.Read(ref session.Fields));
+        Assert.True(runtime.CurrentState.IsPaused);
         Assert.Equal(0, runtime.CurrentState.AudioSubmitFailures);
         sink.Full.Reset();
         // A returning consumer releases discarded pre-outage slots; no stale PCM plays.
@@ -454,9 +491,44 @@ public sealed class RuntimeAudioPacingTests
         finally { directory.Delete(recursive: true); }
     }
 
-    private sealed class ControlledSink : ICopperScreenAudioOutput
+    [Theory]
+    [InlineData(4, false, 1)]
+    [InlineData(3, true, 11)]
+    [InlineData(2, true, 10)]
+    [InlineData(4, true, 12)]
+    [InlineData(10, true, 18)]
+    public void DelayedPresentationWithSteadyAudioDemand(int capacity, bool latest, int firstVisible)
     {
-        private readonly MiniaudioSampleQueue _queue = new(4, Reserve);
+        using var sink = new ControlledSink(capacity);
+        var session = new ControlledSession(50);
+        using var runtime = CopperScreenRuntime.CreateForTests(session, sink, latestFrameOnly: latest);
+        long seen = 0;
+        using var held = runtime.TryAcquireNextPresentationFrame(ref seen);
+        Assert.NotNull(held);
+        runtime.Start();
+        Assert.True(sink.Full.Wait(TimeSpan.FromSeconds(5)));
+        for (int i = 1; i <= 8; i++)
+        {
+            sink.Full.Reset();
+            Assert.Equal(Enumerable.Repeat((float)i, 4), sink.ConsumeBuffers(1));
+            Assert.True(sink.Full.Wait(TimeSpan.FromSeconds(5)));
+        }
+        runtime.Stop();
+        Assert.Equal(capacity + 8, session.Fields);
+        Assert.Equal(0, held.Framebuffer[0]);
+        using var resumed = runtime.TryAcquireNextPresentationFrame(ref seen);
+        Assert.NotNull(resumed);
+        Assert.Equal(firstVisible, resumed.Framebuffer[0]);
+        Assert.Equal(latest ? 0 : 1, resumed.State.PresentationQueueDepth);
+        Assert.Equal(20, resumed.State.FieldMilliseconds);
+        Assert.Equal(0, resumed.State.AudioSubmitFailures);
+        Assert.Equal(Enumerable.Range(9, capacity).SelectMany(n => Enumerable.Repeat((float)n, 4)), sink.ConsumeBuffers(capacity));
+    }
+
+    private sealed class ControlledSink(int capacity = CopperScreenRuntime.AudioOutputBufferCount) : ICopperScreenAudioOutput
+    {
+        public int BufferCapacity { get; } = capacity;
+        private readonly MiniaudioSampleQueue _queue = new(4, capacity);
         private readonly AutoResetEvent _available = new(false);
         public readonly ManualResetEventSlim Full = new();
         public readonly ManualResetEventSlim RecoveryHandled = new();
@@ -473,9 +545,9 @@ public sealed class RuntimeAudioPacingTests
         public void RequestRecovery() { Full.Reset(); Volatile.Write(ref _recoveryRequested, 1); }
         public void RecoverIfStalled()
         {
-            if (Prefilling && _queue.QueuedBufferCount == Reserve)
+            if (Prefilling && _queue.QueuedBufferCount == BufferCapacity)
             {
-                PrimedSamples = new float[Reserve * 4];
+                PrimedSamples = new float[BufferCapacity * 4];
                 _queue.Dequeue(PrimedSamples);
                 Prefilling = false;
                 ClockRunning = true;
@@ -491,12 +563,13 @@ public sealed class RuntimeAudioPacingTests
         public bool Submit(ReadOnlySpan<float> samples)
         {
             var accepted = _queue.TryEnqueue(samples);
-            if (QueuedBufferCount == Reserve) Full.Set();
+            if (QueuedBufferCount == BufferCapacity) Full.Set();
             return accepted;
         }
-        public float[] ConsumeFourBuffers()
+        public float[] ConsumeFourBuffers() => ConsumeBuffers(4);
+        public float[] ConsumeBuffers(int count)
         {
-            var samples = new float[16];
+            var samples = new float[count * 4];
             _queue.Dequeue(samples);
             _available.Set();
             return samples;

@@ -1,0 +1,242 @@
+# Phase 19 · Parallel run-ahead allocation and recovery
+
+This standalone Release probe measures the cost of making a disposable machine
+from a field-boundary checkpoint. It never publishes predicted video or audio.
+It is outside the solution and adds no dependency, callback or polling to the
+desktop session or Lightweight. No Sunshine server, client or display is needed.
+See [allocation and recovery](ECONOMY.md), [physical-core scaling](PARALLEL.md),
+[four-policy benchmark](BRANCHES.md),
+[transition results](TRANSITIONS.md), [Phase 16 results](PACED.md),
+[Phase 15 results](PERSISTENT.md) and
+the [Phase 14 baseline](RESULTS.md).
+
+For Phase 19 use the [Windows setup](#repeat-on-windows) through the Release
+build, then follow the [allocation comparison instructions](ECONOMY.md#repeat).
+For Phase 18 use the same setup through the Release
+build, then follow the [parallel comparison instructions](PARALLEL.md#repeat).
+The one-worker control runs in the same process as the parallel cases.
+
+## Comparing single, dual, quad and adaptive prediction
+
+Use the Windows setup below with `-Branches` in place of `-Compare` and a
+fresh output directory. Run the same CSV command on the new directory.
+The [scenario protocol](BRANCHES.md) selects only after actual input
+arrives. The existing transition experiment chooses before confirmation.
+Keep their CSVs separate.
+
+## CopperPlay integration audit
+
+The audit used the in-progress CopperScreen Mayhem checkout at
+`6f67d3608ddda347b33d3da124579b0c6d057873` including local work on
+`CopperPlay/EpisodeSearch.cs`. That file was untracked at inspection. The
+development files are not a released package or a dependency of this probe.
+
+| Inspected code | Reuse decision |
+|---|---|
+| `CopperPlay/BeamSearch.cs`, `EpisodeSearch.cs` | Keep deterministic action histories, bounded work and explicit cancellation as design constraints. The host supplies transitions. A search node is not a machine snapshot. No search tree, scoring or route planning belongs in a per-field presentation path. |
+| `CopperScreen/LongplayTrial.cs`, `LongplayEpisodeTrials.cs` | Reuse the idea of a stopped origin, independent trials and replay checks. Longplay can spend many fields evaluating alternatives. A presentation worker has a single deadline and must abandon stale output. |
+| `CopperScreen/CopperScreenLightweightSession.Longplay.cs`, `CopperScreenLemmingsLongplay.cs` | Reuse the private media boundary, write protection and independent seed pattern. Reject live directories, adaptive clocks, pending disk swaps and shared writable devices. |
+| Mayhem's internal `SaveLongplayState` and storage candidates | These are engine changes specific to that checkout, including suppression of after-write commits. This checkout has no equivalent public noncommitting fork. Do not copy those internals or reference another source tree. |
+
+In this repository [SaveState and CreateStateCandidate](../../CopperMod.Amiga.Lightweight/LightweightA500Machine.State.cs)
+are persistence APIs. A save may run after-write actions. A restore validates
+configuration and media, reconstructs devices and restores the CPU. Its
+contract requires disposing one of the stopped pair before resuming the other.
+The [wire format](../../CopperMod.Amiga.Lightweight/LightweightStatePort.cs)
+includes Brotli and SHA-256. A restart candidate alone is not a clone.
+
+The worker therefore owns a separately constructed seed with independently
+mounted, write-protected DF0. It never calls into the owner machine. It uses
+its own previous machine as the configuration and media source for each
+replacement and disposes that machine before advancing. Checkpoint bytes
+cross threads by immutable handoff. No RTC, hardfiles, host folders, clipboard,
+desktop state, writable media, streaming or live input are involved.
+
+## Repeat on Windows
+
+Use PowerShell 7 and the repository SDK, a local native Kickstart 1.3 ROM,
+and Python 3. Choose an unused directory and two logical processors on
+different physical cores in a homogeneous single-group host. The example
+uses the measured Ryzen system. Stop other measurement jobs before starting.
+
+```powershell
+$work = 'D:\Codex\run-ahead-01'
+New-Item -ItemType Directory $work
+$env:TEMP = $env:TMP = $work
+$env:COPPERSCREEN_WOLF_ROM = 'D:\Media\Kickstart_1.3.rom'
+$env:COPPERSCREEN_WOLF_ADF = "$work\stream.adf"
+python packaging/wolf/measure/probe.py $env:COPPERSCREEN_WOLF_ADF
+dotnet build tools/RunAheadProbe -c Release -p:RestoreLockedMode=true --disable-build-servers
+./tools/RunAheadProbe/measure.ps1 -Compare -OutputDirectory "$work\run1" -OwnerCpu 2 -WorkerCpu 4 -Samples 640
+python tools/RunAheadProbe/summarize.py "$work\run1" > "$work\summary.csv"
+```
+
+For a correctness check alone, run the following command after building.
+Standalone times have no host telemetry. Use a fresh output name each time.
+
+```powershell
+dotnet tools/RunAheadProbe/bin/Release/net10.0/RunAheadProbe.dll --compare ntsc 640 "$work\check.json"
+dotnet tools/RunAheadProbe/bin/Release/net10.0/RunAheadProbe.dll --compare-stall pal 192 "$work\blocked.json"
+```
+
+## Phase 17 comparison mode
+
+`CopperScreen.RunAhead/4` runs the paced harness below twice per trace.
+The regular trace uses the Phase 16 button sequence. The changed trace
+shares the first 320 fields, then varies both start times and durations
+of mouse and fire independently. Use 640 measured fields to cover both
+parts. Short checks can end before the change. The regular trace runs
+hold first and the changed trace runs adaptive first.
+
+The [button predictor](ButtonPredictor.cs) receives one confirmed sample
+at a time. For each button it ignores the initial incomplete span and learns
+the lengths of down and up intervals. Two matching completed spans of the
+same level enable a one-field prediction at that age. A new duration or
+an overrun clears confidence for both levels of that button. Otherwise
+the forecast holds the current state. Only the two digital controls on
+the test disk are supported. Each run starts with empty history.
+
+The owner publishes the forecast together with the confirmed input.
+A correctly forecast edge can stay one field ahead. After any mismatch
+the owner uses the ordinary picture immediately, including when a
+forecast transition never happened. The worker restores only if it built
+that wrong prediction. A separate serial pass supplies expected output
+signatures for verification. The selection path sees no future buttons.
+
+### Reading the comparison CSV
+
+- `ForecastErrors` counts all wrong one-field guesses, even if the worker
+  did not finish. `Incorrect` counts wrong pictures actually selected.
+  `FalsePress` and `FalseRelease` count invented transitions in the forecast.
+  `ErrorsAfterChange` starts with predictions targeting field 320.
+- `Presented` is the guest field index. Its step from the previous selection
+  is zero for a repeated field, one for normal progression and two for a
+  skipped field. A repeated field can carry corrected pixels. These counts
+  concern presentation only. Neither machine omits confirmed guest work.
+- `Repeated`, `Skipped` and `EdgeRepeats` describe actual selections.
+  `AllReadyRepeats` and `AllReadySkips` model the same correction rule
+  assuming timely pictures on every field. They isolate transition effects
+  from host scheduling and cannot establish throughput.
+- The CSV tool independently reconstructs input levels, spans, forecasts,
+  correction decisions, restores, field progression and paired final states.
+  Use separate files per protocol. The wrapper retains all raw samples.
+
+Use `-Paced` to repeat Phase 16 or omit both switches for Phase 15.
+
+## Phase 16 paced mode
+
+`CopperScreen.RunAhead/3` uses the signal disk and machine configuration
+below. After boot, each iteration submits the current input and executes
+exactly one ordinary field. Absolute presentation deadlines use the native
+guest field period. The owner spins until the scheduled instant if early.
+It takes the latest picture once by atomic buffer exchange. A button edge,
+missing picture, old field tag or copy completed after the deadline
+immediately selects the ordinary framebuffer. No worker wait or checkpoint
+occurs on the owner's paced path. The probe verifies the selected pixels
+after the decision. Confirmation of a wrong prediction cannot undo a picture
+already selected. Only the owner supplies canonical audio.
+
+The private worker reads a published prefix of the finite input recording.
+It checkpoints its own confirmed machine before predicting held buttons,
+trading a save per prediction for independence from the owner. It restores
+only on a mismatch and executes every missed confirmed input in order.
+It skips obsolete predictions while catching up. Three preallocated
+pictures rotate between writer, mailbox and reader. Unread pictures can be
+overwritten. The owner joins the worker only after the paced loop.
+The final confirmation and byte comparison happen outside the sample window.
+
+`--stall` with at least three samples withholds worker progress for the first
+three measured decisions. The owner must use ordinary output throughout.
+This standalone fault injection is excluded from monitored timings.
+Omit `-Paced` or `--paced` to repeat Phase 15. Use separate CSVs per protocol.
+
+The CSV counts stale tags observed by the reader, including on edges.
+`SkippedPredictions` counts fields with no prediction built. `RecoveryFields`
+counts fields from an edge to the next selected prediction before another
+edge. A later wrong prediction still counts as a return to prediction.
+Unfinished recoveries are excluded from percentiles and visible as
+`Edges - Recovered`. `OwnerLate` includes start delay. `DecisionSlipMs` is
+lateness relative to the scheduled presentation instant. Spin pacing and
+signature checks consume CPU and can affect later samples. These are
+offline selection costs without compositor, encoder or network.
+
+## Phase 15 controls
+
+`CopperScreen.RunAhead/2` uses fixed-clock interpreter A500 machines with
+512 KiB chip and 512 KiB slow RAM, 908-pixel native output, OCS Denise,
+8371 PAL or 8372A NTSC. The generated signal disk is hash-checked. Both
+standards start from verified advancing markers and an input sequence with
+mouse and joystick edges every 64 fields. The first 16 iterations of each
+path are warmup. No later samples are removed. A high resolution monotonic
+clock measures elapsed milliseconds. Allocated bytes are managed allocations
+on the measuring thread, excluding native allocations and retained heap size.
+
+The top-level samples repeat the Phase 14 controls before the persistent
+trial. These paths run in a fixed order and share a process and heap.
+
+| Report field | Scope |
+|---|---|
+| `Baseline` | Submit one input and execute one field without saving. |
+| `Save`, `Bytes` | Save to a rewound, reused memory stream and record compressed size. |
+| `Restore` | Create a fully populated candidate from that stream, including validation and construction. There is no separate public in-place restore. |
+| `SerialClone` | Save through restore and disposal of the old machine. Includes the preceding two stages. |
+| `Copy`, `OwnerCheckpoint` | Copy to an independent byte array. The latter includes save, copy and worker dispatch. |
+| `OwnerField` | Owner checkpoint through completion of the owner's next field, concurrent with worker execution. |
+| `WorkerRestore`, `WorkerFields`, `FrameCopy` | Replace the worker machine, execute two fields, then copy one native picture to reusable storage. |
+| `BranchReadyMs`, `RoundTripMs` | From start of owner checkpoint to worker picture copy, and to owner observing both paths complete, respectively. The latter includes copying private verification PCM. |
+
+At field N the primary advances to N+1. The worker must advance through
+N+1 to N+2 to be one field ahead. Future inputs are supplied from the
+reference sequence, so this measures cost under perfect prediction. No
+input latency saving follows from this experiment. Budgets use the guest
+video rate at the origin. Do not add overlapping metrics or their percentiles.
+The owner waits only in this offline experiment so neither queue depth nor
+dropped work can disguise completion cost.
+
+The reference validates the counter, parity, flash and input markers. A
+deliberately different mouse input must change the picture. Each serial,
+owner and predicted output is checked against the corresponding uninterrupted
+field for cycle, field count, PC, SR, raw pixels and stereo PCM. The three
+final checkpoints must equal the reference byte for byte. Hashing and these
+comparisons are outside timed regions. Failures prevent a success report.
+
+## Persistent path
+
+The worker starts from an owner checkpoint in warmup. At iteration i it
+already holds the result of speculating on input i. If the confirmed input
+matches, it advances just one field using the same button levels again.
+On divergence the owner saves its state immediately before input i. The
+worker replaces its private machine, executes i with the actual input and
+predicts i+1. No input journal or periodic checkpoint is needed for this
+one-field horizon. Only button levels are predicted. Mouse motion is zero.
+
+In `Persistent.Samples`, `Restored` refers to the previous prediction and
+`Rejected` to the new one. They occur on adjacent rows. `SaveCopy` includes
+serialization and detachment. `Dispatch` and `OwnerField` are cumulative
+from the input comparison. `BranchReadyMs` ends at the worker picture copy.
+`CorrectAndReady` excludes incorrect pictures even if they arrived early.
+Late results are counted and checked offline. The barrier means no backlog,
+presentation fallback or wall-clock pacing is simulated.
+
+An independent serial replay generates expected signatures for wrong
+predictions using separate machines at each edge. Each must visibly differ
+from the confirmed picture. The last prediction is confirmed or repaired
+outside the measured rows before checking both final states byte for byte.
+Use 17 samples to exercise terminal repair and multiples of 64 to measure
+complete input periods. The CSV tool independently checks the edge schedule,
+totals, costs and percentiles. It preserves the wrapper's timing status.
+
+## Measurement limits
+
+The Windows wrapper records binary hashes, topology, priority, power plan,
+raw samples, per-interval telemetry and the series disposition. It uses
+the repository's [host-load policy v2](../../docs/engine/PERFORMANCE.md#measurement-integrity-retained-from-policy-v2)
+helpers with a separate two-core protocol. The process is limited to the
+two CPUs and each execution thread checks its own pin. The sum of both
+selected CPUs' load less probe CPU time conservatively bounds interference
+on either. The maximum sibling load and aggregate external load are checked
+separately. Start and exit intervals receive no CPU subtraction. Preflight
+and each cooldown last at least ten seconds. A violation invalidates the
+whole timing series. Check `host.json` even if both replay files exist.
+These are development costs, not historical engine throughput or release
+qualification. Never commit the ROM, ADF, binaries or machine checkpoints.

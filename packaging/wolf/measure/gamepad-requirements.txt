@@ -1,0 +1,2 @@
+-r live-requirements.txt
+evdev==1.9.2 ; sys_platform == "linux"

@@ -14,7 +14,6 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 	private readonly object _deviceGate = new();
 	private readonly int _sampleRate;
 	private readonly int _framesPerBuffer;
-	private readonly int _prefillBufferCount;
 	private ma_backend? _backend;
 	private ma_device* _device;
 	private GCHandle _selfHandle;
@@ -29,8 +28,9 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 	private MiniaudioAudioOutput(int sampleRate, int channels, int framesPerBuffer, int bufferCount)
 	{
 		_sampleRate = sampleRate;
-		_framesPerBuffer = framesPerBuffer;
-		_prefillBufferCount = bufferCount;
+		// Sunshine two- and three-field playback requests 5 ms callbacks. Queue slots still hold whole fields.
+		_framesPerBuffer = OperatingSystem.IsWindows() && bufferCount is 2 or 3 ? Math.Min(framesPerBuffer, sampleRate / 200) : framesPerBuffer;
+		BufferCapacity = bufferCount;
 		Channels = channels;
 		_queue = new MiniaudioSampleQueue(checked(framesPerBuffer * channels), bufferCount);
 		if (OperatingSystem.IsWindows()) _backend = ma_backend.ma_backend_wasapi;
@@ -38,7 +38,12 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 
 	private int Channels { get; }
 
+	public int BufferCapacity { get; }
 	public int QueuedBufferCount => _queue.QueuedBufferCount;
+#if COPPERSCREEN_LIVE_PROBE
+    internal bool DeferPalRefill => _queue.DeferPalRefill;
+    internal bool LowPalReserve => _queue.LowPalReserve;
+#endif
 	public WaitHandle BufferAvailable => _bufferAvailable;
 	public bool IsClockRunning => _deviceInitialized && !_needsPrefill && Environment.TickCount64 - Volatile.Read(ref _lastCallbackTick) < 1000;
 	public bool NeedsPrefill => _deviceInitialized && _needsPrefill;
@@ -138,7 +143,7 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 		{
 			// The existing bounded reserve is generated before the first native
 			// callback. Starting an empty replacement creates an avoidable gap.
-			if (_queue.QueuedBufferCount < _prefillBufferCount) return;
+			if (_queue.QueuedBufferCount < BufferCapacity) return;
 			lock (_deviceGate)
 			{
 				var started = ma.device_start(_device);
@@ -369,6 +374,14 @@ internal sealed class MiniaudioSampleQueue
 	}
 
 	public int QueuedBufferCount => Volatile.Read(ref _queuedBufferCount);
+#if COPPERSCREEN_LIVE_PROBE
+    // Producer observes progress only. The callback remains the sole reader.
+    // Approximate low-water mark on a 20 ms field. No callback-owned index is read.
+    internal bool LowPalReserve => QueuedBufferCount == 0 ||
+        (QueuedBufferCount == 1 && Volatile.Read(ref _readSampleOffset) >= 720 * 2);
+    internal bool DeferPalRefill => LivePrediction.PalRefill && QueuedBufferCount == 1 &&
+        Volatile.Read(ref _readSampleOffset) < LivePrediction.RefillOffset;
+#endif
 
 	// Caller must have joined the native consumer. Ordinary pause/reset uses
 	// epoch discard instead, leaving read indexes exclusively to the callback.
@@ -415,6 +428,9 @@ internal sealed class MiniaudioSampleQueue
 	public bool Dequeue(Span<float> destination, bool expectAudio = true)
 	{
 		var released = false;
+#if COPPERSCREEN_LIVE_PROBE
+        bool deferred = DeferPalRefill;
+#endif
 		destination.Clear();
 		var destinationOffset = 0;
 		while (destinationOffset < destination.Length && Volatile.Read(ref _queuedBufferCount) > 0)
@@ -456,7 +472,12 @@ internal sealed class MiniaudioSampleQueue
         }
         if (destination.ContainsAnyExcept(0f)) Interlocked.Increment(ref _nonzeroCallbacks);
 #endif
-		return released;
+#if COPPERSCREEN_LIVE_PROBE
+        if (expectAudio && destinationOffset < destination.Length)
+            Interlocked.Add(ref LivePrediction.MissingSamples, destination.Length - destinationOffset);
+        if (deferred && !DeferPalRefill) return true;
+#endif
+        return released;
 	}
 
 	private void FinishReadBuffer()

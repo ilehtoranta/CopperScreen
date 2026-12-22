@@ -1,0 +1,34 @@
+# Append to the apps of the moonlight-profile-id profile, before the next profile.
+[[profiles.apps]]
+title = "CopperScreen"
+start_virtual_compositor = true
+start_audio_server = true
+
+[profiles.apps.runner]
+type = "docker"
+name = "WolfCopperScreen"
+image = "localhost/copperscreen-wolf:local"
+mounts = []
+devices = []
+ports = []
+env = [
+    "GOW_REQUIRED_DEVICES=/dev/dri/* /dev/input/event* /dev/hidraw*",
+    "UMASK=077",
+    # Optional A500 audio reserve. Start at 10 and compare with 4 on your host.
+    # "COPPERSCREEN_WOLF_AUDIO_FIELDS=4",
+    # Optional A500 presentation policy. Keep only the newest pending frame.
+    # "COPPERSCREEN_WOLF_LATEST_FRAME=1",
+]
+# Wolf supplies the display and audio sockets, session home and GPU.
+# Its device helper creates the virtual pad nodes and sends udev events.
+base_create_json = '''
+{
+  "HostConfig": {
+    "NetworkMode": "none",
+    "Privileged": false,
+    "ShmSize": 268435456,
+    "CapAdd": ["MKNOD", "NET_RAW", "NET_ADMIN"],
+    "DeviceCgroupRules": ["c 13:* rmw"]
+  }
+}
+'''
