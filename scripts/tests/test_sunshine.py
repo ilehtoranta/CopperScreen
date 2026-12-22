@@ -45,7 +45,9 @@ class WindowsTests(unittest.TestCase):
         exe.touch()
         opts = SimpleNamespace(rom=exe, exe=exe, disk=disk, status=self.status)
         base, pal, ntsc = sunshine.entries(opts)["apps"]
-        self.assertEqual(base["cmd"], f'"{exe}"')
+        # Windows TEMP can contain an 8.3 alias for the user directory.
+        self.assertEqual(base["cmd"], f'"{exe.resolve()}"')
+        self.assertEqual(base["working-dir"], str(exe.resolve().parent))
         self.assertNotIn("python", base["cmd"])
         opts.audio_fields = [4, 10]
         entries = sunshine.entries(opts)["apps"]
