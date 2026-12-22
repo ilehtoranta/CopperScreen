@@ -382,6 +382,15 @@ internal sealed partial class MainWindow
         _masterMuteBox = new CheckBox { Content = "Mute emulator audio", IsChecked = _outputMuted };
         _masterMuteBox.IsCheckedChanged += (_, _) => UpdateSettingsStatus();
         playback.Children.Add(_masterMuteBox);
+        var latency = new CheckBox { Content = "Low latency (experimental, restart required)", IsChecked = _recentSession.LowLatency };
+        latency.IsCheckedChanged += (_, _) =>
+        {
+            _recentSession.LowLatency = latency.IsChecked == true;
+            _recentSession.Save(null, _recentSession.Volume, _recentSession.Muted);
+            if (_recentSession.LastError is { } error) SetSettingsError(error);
+        };
+        playback.Children.Add(latency);
+        playback.Children.Add(SettingsNote("Uses a smaller audio reserve on fixed-speed A500 machines. Standard is the default."));
         layout.Children.Add(CreateSettingsGroup("Playback", playback));
         var floppy = CreateSettingsGroupForm();
         _floppySoundsEnabledBox = new CheckBox { Content = "Play floppy drive sounds" };

@@ -24,6 +24,7 @@ internal sealed class CopperScreenRecentSession
             if (history?.Version != 1) return;
             Volume = double.IsFinite(history.Volume) ? Math.Clamp(history.Volume, 0, 100) : 100;
             Muted = history.Muted;
+            LowLatency = history.LowLatency;
             foreach (var path in (history.RecentDisks ?? []).Reverse()) RememberDisk(path);
             foreach (var entry in history.KickstartRoms ?? [])
                 if (Enum.TryParse<CopperScreenMachineModel>(entry.Key, out var model) && Enum.IsDefined(model) &&
@@ -48,6 +49,7 @@ internal sealed class CopperScreenRecentSession
     private string HistoryPath => Path.Combine(_directory, "recent-session.json");
     public double Volume { get; private set; } = 100;
     public bool Muted { get; private set; }
+    internal bool LowLatency { get; set; }
     public IReadOnlyList<string> RecentDisks => _recentDisks;
 
     public CopperScreenSettingsDraft? LoadMachine(string baseDirectory)
@@ -89,7 +91,7 @@ internal sealed class CopperScreenRecentSession
             if (machine != null) TryRememberDisks(machine, baseDirectory ?? AppContext.BaseDirectory);
             if (machine != null) RememberConfiguration(machine, baseDirectory ?? AppContext.BaseDirectory);
             if (machine != null) CopperScreenProfileStore.SaveToPath(machine, MachinePath, baseDirectory: baseDirectory);
-            CopperScreenUserData.WriteAtomically(HistoryPath, JsonSerializer.Serialize(new History { Volume = Volume, Muted = Muted, RecentDisks = _recentDisks.ToArray(), KickstartRoms = _kickstartRoms, ModelDisks = _modelDisks, ModelUsesMini = _modelUsesMini }));
+            CopperScreenUserData.WriteAtomically(HistoryPath, JsonSerializer.Serialize(new History { LowLatency = LowLatency, Volume = Volume, Muted = Muted, RecentDisks = _recentDisks.ToArray(), KickstartRoms = _kickstartRoms, ModelDisks = _modelDisks, ModelUsesMini = _modelUsesMini }));
             LastError = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -223,6 +225,7 @@ internal sealed class CopperScreenRecentSession
         public int Version { get; set; } = 1;
         public double Volume { get; set; } = 100;
         public bool Muted { get; set; }
+        public bool LowLatency { get; set; }
         public string[]? RecentDisks { get; set; }
         public Dictionary<string, NativeRom>? KickstartRoms { get; set; }
         public Dictionary<string, ModelDisks>? ModelDisks { get; set; }

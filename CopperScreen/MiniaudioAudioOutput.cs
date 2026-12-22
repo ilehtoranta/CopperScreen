@@ -15,6 +15,7 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 	private readonly int _sampleRate;
 	private readonly int _framesPerBuffer;
 	private readonly int _prefillBufferCount;
+    private readonly bool _lowLatency;
 	private ma_backend? _backend;
 	private ma_device* _device;
 	private GCHandle _selfHandle;
@@ -26,19 +27,24 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 	private long _lastRecoveryAttemptTick;
 	private bool _paused;
 
-	private MiniaudioAudioOutput(int sampleRate, int channels, int framesPerBuffer, int bufferCount)
+	private MiniaudioAudioOutput(int sampleRate, int channels, int framesPerBuffer, int bufferCount, bool lowLatency)
 	{
 		_sampleRate = sampleRate;
 		_framesPerBuffer = framesPerBuffer;
 		_prefillBufferCount = bufferCount;
+        _lowLatency = lowLatency;
 		Channels = channels;
-		_queue = new MiniaudioSampleQueue(checked(framesPerBuffer * channels), bufferCount);
+		_queue = new MiniaudioSampleQueue(checked(framesPerBuffer * channels), lowLatency ? CopperScreenRuntime.AudioOutputBufferCount : bufferCount);
 		if (OperatingSystem.IsWindows()) _backend = ma_backend.ma_backend_wasapi;
 	}
 
 	private int Channels { get; }
 
-	public int QueuedBufferCount => _queue.QueuedBufferCount;
+	// Only expand the reserve on the owner thread. Existing PCM remains in order.
+    public bool LatestOnly => _lowLatency && !_queue.Starved;
+    public int Capacity => _lowLatency && _queue.Starved
+        ? CopperScreenRuntime.AudioOutputBufferCount : _prefillBufferCount;
+    public int QueuedBufferCount => _queue.QueuedBufferCount;
 	public WaitHandle BufferAvailable => _bufferAvailable;
 	public bool IsClockRunning => _deviceInitialized && !_needsPrefill && Environment.TickCount64 - Volatile.Read(ref _lastCallbackTick) < 1000;
 	public bool NeedsPrefill => _deviceInitialized && _needsPrefill;
@@ -83,7 +89,7 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 		int sampleRate,
 		int channels,
 		int framesPerBuffer,
-		int bufferCount)
+		int bufferCount, bool lowLatency = false)
 	{
 		if (sampleRate <= 0 || channels <= 0 || framesPerBuffer <= 0 || bufferCount < 2)
 		{
@@ -93,7 +99,7 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 		MiniaudioAudioOutput? output = null;
 		try
 		{
-			output = new MiniaudioAudioOutput(sampleRate, channels, framesPerBuffer, bufferCount);
+			output = new MiniaudioAudioOutput(sampleRate, channels, framesPerBuffer, bufferCount, lowLatency);
 			output._selfHandle = GCHandle.Alloc(output);
 			output._device = (ma_device*)NativeMemory.AllocZeroed((nuint)sizeof(ma_device));
 #if COPPERSCREEN_INSTALLED_TESTS
@@ -138,7 +144,7 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 		{
 			// The existing bounded reserve is generated before the first native
 			// callback. Starting an empty replacement creates an avoidable gap.
-			if (_queue.QueuedBufferCount < _prefillBufferCount) return;
+			if (_queue.QueuedBufferCount < Capacity) return;
 			lock (_deviceGate)
 			{
 				var started = ma.device_start(_device);
@@ -185,7 +191,7 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 	{
 		var config = ma.device_config_init(ma_device_type_playback);
 		config.sampleRate = checked((uint)_sampleRate);
-		config.periodSizeInFrames = checked((uint)_framesPerBuffer);
+		config.periodSizeInFrames = checked((uint)(_prefillBufferCount <= 4 ? _sampleRate / 200 : _framesPerBuffer));
 		config.playback.format = ma_format_f32;
 		config.playback.channels = checked((uint)Channels);
 		config.dataCallback = &DataCallback;
@@ -412,7 +418,10 @@ internal sealed class MiniaudioSampleQueue
 	}
 
 	// True when a complete slot was released, including discarded old epochs.
-	public bool Dequeue(Span<float> destination, bool expectAudio = true)
+	private volatile bool _starved;
+    internal bool Starved => _starved;
+
+    public bool Dequeue(Span<float> destination, bool expectAudio = true)
 	{
 		var released = false;
 		destination.Clear();
@@ -445,6 +454,11 @@ internal sealed class MiniaudioSampleQueue
 				released = true;
 			}
 		}
+        if (expectAudio && destinationOffset < destination.Length) _starved = true;
+#if LOCAL_LATENCY
+        if (expectAudio && destinationOffset < destination.Length)
+            LocalLatency.Mark("missing", destination.Length - destinationOffset);
+#endif
 #if COPPERSCREEN_INSTALLED_TESTS
         Interlocked.Increment(ref _callbacks);
         Interlocked.Add(ref _requestedSamples, destination.Length);

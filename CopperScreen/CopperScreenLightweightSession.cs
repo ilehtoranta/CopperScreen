@@ -114,8 +114,10 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
             ? string.Empty : $" [{CopperScreenAvailability.ChoiceLabel(backend.ToString())}]");
         FloppyDriveAudioOptions = options.FloppyDriveAudio;
         _inputOptions = options.Input;
+        var ntsc = options.Profile.Chipset.VideoStandard == VideoStandard.Ntsc;
         var configuration = new LightweightA500Configuration
-            { FramebufferWidth = options.Profile.Chipset.DisplayChip != DisplayChipModel.OcsDenise ? 1816 : 908,
+            { NtscFloppy = ntsc, FramebufferHeight = ntsc ? 263 : 313,
+              FramebufferWidth = options.Profile.Chipset.DisplayChip != DisplayChipModel.OcsDenise ? 1816 : 908,
                 DeniseModel = options.Profile.Chipset.DisplayChip switch { DisplayChipModel.AgaLisa => LightweightDeniseModel.Lisa4203, DisplayChipModel.EcsDenise => LightweightDeniseModel.Mos8373, _ => LightweightDeniseModel.Mos8362 }, FloppyDriveCount = options.Profile.FloppyDriveCount,
                 FloppyDriveTypes = _driveTypes.Take(options.Profile.FloppyDriveCount).ToArray(),
                 CpuModel = GetCpuModel(backend),
@@ -181,6 +183,9 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
             }
             ApplyStartupDiagnostics();
             ResetHostState();
+#if LOCAL_LATENCY
+            Prediction = LocalPrediction.Create(options, configuration, rom, _machine);
+#endif
         }
         catch { _workspace?.Dispose(); _machine.Dispose(); throw; }
     }
@@ -279,7 +284,10 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
         if (aga != (p.Chipset.DmaChip == DmaChipModel.AgaAlice) ||
             aga && cpu is not (M68kBackendKind.AccurateM68EC020 or M68kBackendKind.AccurateM68020 or M68kBackendKind.AccurateM68030 or M68kBackendKind.AccurateM68040 or M68kBackendKind.JitM68040 or M68kBackendKind.AccurateM68060))
             return "A1200 requires PAL Alice/Lisa, 68EC020 or a 68020/030/040/060 upgrade, 2 MiB Chip RAM and no slow RAM.";
-        if (p.Chipset.DisplayChip is not (DisplayChipModel.OcsDenise or DisplayChipModel.EcsDenise or DisplayChipModel.AgaLisa) || p.Chipset.VideoStandard != VideoStandard.Pal ||
+        if (p.Chipset.DisplayChip is not (DisplayChipModel.OcsDenise or DisplayChipModel.EcsDenise or DisplayChipModel.AgaLisa) ||
+            (p.Chipset.VideoStandard != VideoStandard.Pal &&
+             (p.Chipset != new AmigaChipset(DmaChipModel.Agnus8372A, DisplayChipModel.OcsDenise, VideoStandard.Ntsc)
+              || cpu != M68kBackendKind.AccurateM68000 || minimal || copperStart)) ||
             p.ExpansionRamBase != 0xC00000 ||
             p.RtgVramSize != 0 ||
             p.FloppyDriveCount is < 1 or > 4 ||
@@ -720,9 +728,19 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
             : "Amiga 500 — native Kickstart, ADF / read-only IPF / CopperHDF";
         if (_startupDiagnostics.Enabled) StatusText += " · Startup diagnostics";
     }
+#if LOCAL_LATENCY
+    internal LocalPrediction? Prediction { get; }
+    internal int ProbeOverscan => RightOverscanSamples;
+#endif
     private void ApplyInput(short dx = 0, short dy = 0)
-        => _machine.SubmitInput(new((byte)(_joystick0 | (_inputOptions.IsMousePort(0) ? 0 : 128)),
-            _joystick1, (byte)(_mouseButtons | (_fireFrames > 0 ? 1 : 0)), dx, dy, 0));
+    {
+        var input = new LightweightInputState((byte)(_joystick0 | (_inputOptions.IsMousePort(0) ? 0 : 128)),
+            _joystick1, (byte)(_mouseButtons | (_fireFrames > 0 ? 1 : 0)), dx, dy, 0);
+#if LOCAL_LATENCY
+        Prediction?.Input(input);
+#endif
+        _machine.SubmitInput(input);
+    }
     public void MoveMousePort(int x, int y)
     {
         if (!_inputOptions.IsMousePort(0)) return;
@@ -784,7 +802,13 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
         => _machine.SetCd32PadButtons(port, _inputOptions.IsMousePort(port) ? null : Cd32Buttons(actions));
 
     public void SetPresentationOptions(CopperScreenPresentationOptions options) { /* Host presenter owns these options. */ }
-    public void KeyDown(AmigaRawKey key) => _machine.SetKeyState((byte)key, true);
+    public void KeyDown(AmigaRawKey key)
+    {
+#if LOCAL_LATENCY
+        Prediction?.RejectKeyboard();
+#endif
+        _machine.SetKeyState((byte)key, true);
+    }
     public void KeyUp(AmigaRawKey key) => _machine.SetKeyState((byte)key, false);
     public bool ConsumeCopperBenchRequest() => false;
     public bool LaunchCopperBenchPath(string path, out string message)
@@ -827,6 +851,9 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
         if (_disposed) return;
         // On failure retain both machine and lease so callers can retry/export.
         if (!_discardWorkspaceChanges) SavePersistentStorage();
+#if LOCAL_LATENCY
+        Prediction?.Dispose();
+#endif
         try { _machine.Dispose(); }
         finally { _workspace?.Dispose(); _disposed = true; }
     }

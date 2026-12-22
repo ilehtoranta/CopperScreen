@@ -1,4 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup Condition="'$(LocalLatencyProbe)' == 'true'">
+    <Compile Include="../tools/LocalLatency/*.cs" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(LocalLatencyProbe)' == 'true'">
+    <DefineConstants>$(DefineConstants);LOCAL_LATENCY</DefineConstants>
+  </PropertyGroup>
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
