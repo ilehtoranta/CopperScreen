@@ -231,19 +231,24 @@ def ffmpeg_output(path, epoch, duration):
     # one common epoch. Never rebase each stream to its own first packet.
     # X11 timestamps are in microseconds. Preserve them in NUT so bursts
     # cannot collapse onto the same millisecond tick in Matroska.
+    # The analyzer reads sequentially. NUT's optional seek index can
+    # repeat a keyframe across sync points even with distinct packet PTS.
     return ["-map", "0:v:0", "-map", "1:a:0", "-vf", f"setpts=PTS-{epoch}/TB,format=gray",
             "-af", f"asetpts=PTS-{epoch}/TB", "-fps_mode:v", "passthrough",
             "-enc_time_base:v", "1/1000000", "-c:v", "ffv1", "-threads:v", "1",
-            "-c:a", "pcm_s16le", "-avoid_negative_ts", "disabled", "-t", str(duration), str(path)]
+            "-c:a", "pcm_s16le", "-write_index", "0", "-avoid_negative_ts", "disabled", "-t", str(duration), str(path)]
 
 
 def recorder_args(path, epoch, duration, spec, sink):
+    # Use Pulse's normal 50 ms read size to absorb startup latency jitter.
+    # This only batches monitor reads. Keep device timestamps and all PCM.
+    fragment_bytes = 48000 * 2 * 2 // 20
     return ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "warning", "-n", "-copyts",
             "-thread_queue_size", "512", "-f", "x11grab", "-draw_mouse", "0",
             "-framerate", str(spec["display_hz"]), "-video_size", f"{WIDTH}x{spec['height']}",
             "-i", f"{os.environ['DISPLAY']}+{spec['x']},0",
             "-thread_queue_size", "512", "-f", "pulse", "-wallclock", "1",
-            "-sample_rate", "48000", "-channels", "2", "-fragment_size", "1920",
+            "-sample_rate", "48000", "-channels", "2", "-fragment_size", str(fragment_bytes),
             "-i", sink + ".monitor", *ffmpeg_output(path, epoch, duration)]
 
 

@@ -192,7 +192,10 @@ invalid CLI option fails before a trial starts.
 - Both [X11](https://github.com/FFmpeg/FFmpeg/blob/master/libavdevice/xcbgrab.c)
   and [Pulse](https://github.com/FFmpeg/FFmpeg/blob/master/libavdevice/pulse_audio_dec.c)
   inputs use client wall timestamps. FFmpeg subtracts one common epoch,
-  retaining their start skew and the original frame intervals. Each press
+  retaining their start skew and the original frame intervals. Linux reads
+  the stereo monitor in 50 ms fragments and keeps the device timestamps.
+  Its NUT recording omits the optional seek index for sequential analysis.
+  Each press
   records dispatch and submission or acknowledgement on that clock. Clock jumps or input
   dispatch delays over 5 ms invalidate the trial. Allow for capture
   sampling, millisecond timecode rounding and the audio detector window.

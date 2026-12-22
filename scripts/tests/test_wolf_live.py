@@ -13,6 +13,7 @@ import tomllib
 import unittest
 from unittest.mock import Mock, patch
 
+import av
 import numpy as np
 
 from test_wolf_measure import make_clip, pattern
@@ -161,6 +162,8 @@ class LiveTests(unittest.TestCase):
         self.assertIn(":4+624,0", command)
         self.assertIn("unique.monitor", command)
         self.assertIn("passthrough", command)
+        self.assertEqual(command[command.index("-write_index") + 1], "0")
+        self.assertEqual(command[command.index("-fragment_size") + 1], "9600")
         self.assertEqual(sum("1800000001/TB" in part for part in command), 2)
         self.assertFalse(any("STARTPTS" in part for part in command))
 
@@ -195,9 +198,14 @@ class LiveTests(unittest.TestCase):
                     ["pacat", "--playback", "--raw", "-d", sink, "--rate=48000", "--channels=2",
                      "--format=s16le"], stdin=source) as playback:
                 try:
-                    subprocess.run(command, check=True, timeout=15)
+                    result = subprocess.run(command, check=True, timeout=15, stderr=subprocess.PIPE, text=True)
+                    self.assertNotRegex(result.stderr, r"(?i)non[- ]?monoton.*DTS|multiple keyframes with same PTS")
                 finally:
                     client.stop(playback)
+        with av.open(str(path)) as mux:
+            audio_pts = [frame.pts for frame in mux.decode(audio=0)]
+        self.assertGreater(len(audio_pts), 1)
+        self.assertTrue(all(b > a for a, b in zip(audio_pts, audio_pts[1:])))
         frames, tones, _ = live.analyze.read_capture(path, (16, 10, 170), None, 128, require_stereo=True)
         self.assertGreater(len(frames), 100)
         self.assertTrue(all(state == (0, False, False) for _, state, _ in frames))
@@ -209,7 +217,6 @@ class LiveTests(unittest.TestCase):
         ffmpeg = os.environ.get("FFMPEG") or shutil.which("ffmpeg")
         if not ffmpeg:
             self.skipTest("Requires FFmpeg")
-        import av
         from fractions import Fraction
 
         epoch = 1800000001
