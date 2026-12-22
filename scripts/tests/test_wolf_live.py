@@ -157,7 +157,7 @@ class LiveTests(unittest.TestCase):
 
     def test_record_command_uses_one_epoch_and_no_frame_rate_conversion(self):
         with patch.dict(os.environ, DISPLAY=":4"):
-            command = client.recorder_args("capture.mkv", 1800000001, 14, self.spec, "unique")
+            command = client.recorder_args("capture.nut", 1800000001, 14, self.spec, "unique")
         self.assertIn(":4+624,0", command)
         self.assertIn("unique.monitor", command)
         self.assertIn("passthrough", command)
@@ -183,7 +183,7 @@ class LiveTests(unittest.TestCase):
         screen.click(os.getpid())
         events = [screen.dpy.next_event().type for _ in range(screen.dpy.pending_events())]
         self.assertEqual([e for e in events if e in (X.ButtonPress, X.ButtonRelease)], [X.ButtonPress, X.ButtonRelease])
-        path = self.root / "devices.mkv"
+        path = self.root / "devices.nut"
         tone = (7000 * np.sin(np.arange(48000) * np.pi / 24)).astype("<i2")
         raw = self.root / "tone.pcm"
         raw.write_bytes(np.column_stack([tone, np.zeros_like(tone)]).tobytes() * 20)
@@ -205,6 +205,26 @@ class LiveTests(unittest.TestCase):
         self.assertTrue(any(0 <= t < 6 and side == "L" for t, side in tones))
 
 
+    def test_ffmpeg_preserves_submillisecond_capture_times(self):
+        ffmpeg = os.environ.get("FFMPEG") or shutil.which("ffmpeg")
+        if not ffmpeg:
+            self.skipTest("Requires FFmpeg")
+        import av
+        from fractions import Fraction
+
+        epoch = 1800000001
+        path = self.root / "burst.nut"
+        # X11 can deliver closely spaced frames after a scheduling delay.
+        inputs = ["-itsoffset", str(epoch), "-f", "lavfi", "-i",
+                  "color=size=32x32:rate=50,trim=end_frame=3,settb=AVTB,setpts=100000+N*200",
+                  "-itsoffset", str(epoch), "-f", "lavfi", "-i",
+                  "anullsrc=r=48000:cl=stereo:d=0.2"]
+        subprocess.run([ffmpeg, "-loglevel", "error", "-copyts", *inputs,
+                        *client.ffmpeg_output(path, epoch, 1)], check=True, timeout=15)
+        with av.open(str(path)) as mux:
+            times = [frame.pts * frame.time_base for frame in mux.decode(video=0)]
+        self.assertEqual(times, [Fraction(100000 + i * 200, 1000000) for i in range(3)])
+
     def test_ffmpeg_common_clock_and_full_report(self):
         ffmpeg = os.environ.get("FFMPEG") or shutil.which("ffmpeg")
         if not ffmpeg:
@@ -217,7 +237,7 @@ class LiveTests(unittest.TestCase):
             # Two independent input tracks with a known nonzero start skew.
             inputs = ["-itsoffset", str(epoch), "-i", str(clip)] * 2
             subprocess.run([ffmpeg, "-loglevel", "error", "-copyts", *inputs,
-                            *client.ffmpeg_output(folder / "capture.mkv", epoch, 14)],
+                            *client.ffmpeg_output(folder / "capture.nut", epoch, 14)],
                            check=True, timeout=30)
             return dict(epoch=epoch, events=[dict(pts_seconds=0.6)], duration=14, strip=(48, 10, 170))
 

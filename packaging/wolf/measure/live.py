@@ -121,7 +121,9 @@ def minute_windows(frames, pairs):
 
 
 def evaluate(options, folder, spec, evidence):
-    path = folder / "capture.mkv"
+    path = folder / "capture.nut"
+    if not path.exists():  # Windows captures and older Wolf recordings
+        path = folder / "capture.mkv"
     frames, tones, gaps = analyze.read_capture(path, evidence["strip"], None, 128, require_stereo=True)
     presses = [event["pts_seconds"] for event in evidence["events"]]
     if (not frames or len(presses) != options.presses or not presses or presses[0] <= frames[0][0]

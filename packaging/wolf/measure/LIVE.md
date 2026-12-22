@@ -165,7 +165,7 @@ Each run needs a new output directory. `plan.json` contains the requested
 matrix. `results.json` tracks completed and interrupted trials.
 `summary.csv` contains the analyzed trials with status, missing fields,
 interval p95, longest hold, mouse latency, signed audio offset, absolute
-offset p95 and drift. Each trial keeps its logs, `capture.mkv`,
+offset p95 and drift. Each trial keeps its logs, `capture.nut` (Linux, microsecond video timestamps) or `capture.mkv` (Windows),
 `input.jsonl`, session details, `result.json`, `analysis/frames.csv` and
 `analysis/report.json` where available. Treat logs and recordings as
 private. Use the [interpretation guide](README.md#read-the-results) before

@@ -229,9 +229,11 @@ def moonlight_args(options, spec):
 def ffmpeg_output(path, epoch, duration):
     # Both devices use av_gettime(). Keep their start skew and remove just
     # one common epoch. Never rebase each stream to its own first packet.
+    # X11 timestamps are in microseconds. Preserve them in NUT so bursts
+    # cannot collapse onto the same millisecond tick in Matroska.
     return ["-map", "0:v:0", "-map", "1:a:0", "-vf", f"setpts=PTS-{epoch}/TB,format=gray",
             "-af", f"asetpts=PTS-{epoch}/TB", "-fps_mode:v", "passthrough",
-            "-enc_time_base:v", "1/1000", "-c:v", "ffv1", "-threads:v", "1",
+            "-enc_time_base:v", "1/1000000", "-c:v", "ffv1", "-threads:v", "1",
             "-c:a", "pcm_s16le", "-avoid_negative_ts", "disabled", "-t", str(duration), str(path)]
 
 
@@ -255,7 +257,7 @@ def capture(options, spec, folder, player, screen, sink, strip, pad=None):
     start = time.monotonic()
     offset = time.time() - start
     duration = options.seconds + 4
-    args = recorder_args(folder / "capture.mkv", epoch, duration, spec, sink)
+    args = recorder_args(folder / "capture.nut", epoch, duration, spec, sink)
     events = []
     with (folder / "ffmpeg.log").open("xb") as log, (folder / "input.jsonl").open("x") as trace:
         recorder = sp.Popen(args, stdout=log, stderr=sp.STDOUT)
