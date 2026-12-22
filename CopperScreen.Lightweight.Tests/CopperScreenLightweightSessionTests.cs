@@ -97,6 +97,26 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
     }
 
     [Fact]
+    public void NativeNtscFloppyProfileSelectsThe8372ABoard()
+    {
+        var options = CopperScreenStartupOptions.Parse(
+            ["--profile", "lightweight-a500-ntsc-kickstart13", "--kickstart", _rom],
+            AppContext.BaseDirectory);
+        Assert.Null(options.Error);
+        using var session = new CopperScreenLightweightSession(options);
+        Assert.Equal(LightweightAgnusModel.Mos8372A, session.Machine.AgnusModel);
+        Assert.Equal(7_159_090, session.Machine.MotherboardClockHz);
+        Assert.Null(session.Machine.Cd32Region);
+        session.RenderNextFrame(session.Framebuffer);
+        Assert.False(session.PresentationGeometry.IsPal);
+        Assert.InRange(session.VideoVBlankHz, 59.8, 60.1);
+        var draft = CopperScreenSettingsDraft.FromStartupOptions(options);
+        var path = CopperScreenProfileStore.Save(draft, _directory, _directory);
+        Assert.True(CopperScreenProfile.TryLoad(path, _directory, out var saved, out var error), error);
+        Assert.Equal(options.Profile.Chipset, saved.Chipset);
+    }
+
+    [Fact]
     public void NtscCountersPresentTheirVisibleBorderAnd200LineStandardWindow()
     {
         var draft = CopperScreenSettingsDraft.FromStartupOptions(Options());

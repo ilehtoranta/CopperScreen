@@ -4,6 +4,36 @@ namespace CopperScreen.Tests;
 
 public sealed class MiniaudioSampleQueueTests
 {
+	// Exercise the shortest Wolf reserve with the observed PAL and NTSC block
+	// lengths. The device period crosses guest field boundaries on both boards.
+	[Theory]
+	[InlineData(961)]
+	[InlineData(802)]
+	public void FourFieldReserveHandlesPartialReadsAndTwoSlotRefills(int shortFieldPairs)
+	{
+		const int capacity = 4;
+		var callback = new float[1024 * 2];
+		var queue = new MiniaudioSampleQueue(callback.Length, capacity);
+		int produced = 0, consumed = 0, field = 0;
+		bool releasedTwo = false;
+		for (int period = 0; period < 64; period++)
+		{
+			int demand = CopperScreenRuntime.CalculateFramesToRender(queue.QueuedBufferCount, true, capacity);
+			for (int i = 0; i < demand; i++)
+			{
+				var block = new float[2 * (shortFieldPairs + (field++ & 1))];
+				for (int n = 0; n < block.Length; n++) block[n] = ++produced;
+				Assert.True(queue.TryEnqueue(block));
+			}
+			Assert.Equal(capacity, queue.QueuedBufferCount);
+			Assert.True(queue.Dequeue(callback));
+			Assert.InRange(queue.QueuedBufferCount, 2, 3);
+			releasedTwo |= queue.QueuedBufferCount == 2;
+			foreach (var value in callback) Assert.Equal((float)++consumed, value);
+		}
+		Assert.True(releasedTwo);
+	}
+
 	[Fact]
 	public void JoinedConsumerResetReleasesFullAndPartialOldAudioBeforeRepriming()
 	{

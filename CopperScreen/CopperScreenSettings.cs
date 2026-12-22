@@ -317,7 +317,8 @@ internal static partial class CopperScreenProfileStore
 				Description = string.IsNullOrWhiteSpace(draft.Description) ? null : draft.Description.Trim(),
 				Machine = new MachineFile
 				{
-					Model = draft.Chipset.A600 ? draft.HardDrives.Count == 0 ? "A600" : "A600HD" : "A500PAL",
+					Model = draft.Chipset.A600 ? draft.HardDrives.Count == 0 ? "A600" : "A600HD" :
+						draft.Chipset is { DmaChip: DmaChipModel.Agnus8372A, VideoStandard: VideoStandard.Ntsc } ? "A500NTSC" : "A500PAL",
 					Agnus = draft.Chipset.DmaChip switch { DmaChipModel.Agnus8372A => "8372a", DmaChipModel.Agnus8375Pal2M => "8375-318069-10", DmaChipModel.EcsAgnus => "ecs", DmaChipModel.AgaAlice => "aga", _ => "8371" },
 					Denise = draft.Chipset.DisplayChip switch { DisplayChipModel.EcsDenise => "ecs", DisplayChipModel.AgaLisa => "aga", _ => "ocs" },
 					VideoStandard = draft.Chipset.VideoStandard.ToString(),

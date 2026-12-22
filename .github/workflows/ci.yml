@@ -38,6 +38,22 @@ jobs:
         run: python -m unittest discover -s scripts/tests -p test_native_regression.py -v
       - name: AGA pixel checker controls (synthetic images only)
         run: python -m unittest discover -s scripts/tests -p 'test_aga*.py' -v
+      - name: Windows Sunshine capture and recovery controls (synthetic signals)
+        if: runner.os == 'Windows'
+        run: |
+          python -m pip install --only-binary=:all: -r packaging/wolf/measure/windows-requirements.txt cmake==4.5.1
+          ./packaging/wolf/measure/build-moonlight.ps1 -Work "$env:RUNNER_TEMP/core-build" -Out "$env:RUNNER_TEMP/native"
+          $env:COPPERSCREEN_MOONLIGHT_DLL = "$env:RUNNER_TEMP/native/moonlight-common-c.dll"
+          python -m unittest discover -s scripts/tests -p 'test_sunshine*.py' -v
+      - name: Wolf packaging, capture and live runner controls (no paired host)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg pulseaudio pulseaudio-utils xvfb xauth gcc linux-libc-dev
+          python -m pip install --only-binary=:all: --no-binary=evdev -r packaging/wolf/measure/gamepad-requirements.txt
+          pulseaudio --start --exit-idle-time=60
+          xvfb-run -a -s '-screen 0 640x480x24' env COPPERSCREEN_WOLF_XVFB=1 \
+            python -m unittest discover -s scripts/tests -p 'test_wolf*.py' -v
 
   build-and-test:
     runs-on: windows-latest
