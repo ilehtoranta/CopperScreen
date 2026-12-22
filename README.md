@@ -5,6 +5,7 @@ a lightweight emulation engine, a disk-image library and a headless runner.
 
 For release features and controls, see the [1.3.0 playing guide](https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/PLAYING.md).
 To build from the current source, see [Build and run](#build-and-run).
+For the experimental desktop mode and measurements, see [Native input latency](tools/LocalLatency/README.md).
 
 ## Download CopperScreen 1.3.1
 

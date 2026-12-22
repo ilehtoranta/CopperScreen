@@ -192,7 +192,9 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
             }
             ApplyStartupDiagnostics();
             ResetHostState();
-#if COPPERSCREEN_LIVE_PROBE
+#if LOCAL_LATENCY
+            Prediction = LocalPrediction.Create(options, configuration, rom, _machine);
+#elif COPPERSCREEN_LIVE_PROBE
             Prediction = LivePrediction.Create(options, configuration, rom, _machine);
 #endif
         }
@@ -738,8 +740,12 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
             : "Amiga 500 — native Kickstart, ADF / read-only IPF / CopperHDF";
         if (_startupDiagnostics.Enabled) StatusText += " · Startup diagnostics";
     }
-#if COPPERSCREEN_LIVE_PROBE
+#if LOCAL_LATENCY || COPPERSCREEN_LIVE_PROBE
+#if LOCAL_LATENCY
+    internal LocalPrediction? Prediction { get; }
+#else
     internal LivePrediction? Prediction { get; }
+#endif
     internal int ProbeOverscan => RightOverscanSamples;
     private void ApplyInput(short dx = 0, short dy = 0)
     {
@@ -816,7 +822,7 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
     public void SetPresentationOptions(CopperScreenPresentationOptions options) { /* Host presenter owns these options. */ }
     public void KeyDown(AmigaRawKey key)
     {
-#if COPPERSCREEN_LIVE_PROBE
+#if LOCAL_LATENCY || COPPERSCREEN_LIVE_PROBE
         Prediction?.RejectKeyboard();
 #endif
         _machine.SetKeyState((byte)key, true);
@@ -860,7 +866,7 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
     }
     public void Dispose()
     {
-#if COPPERSCREEN_LIVE_PROBE
+#if LOCAL_LATENCY || COPPERSCREEN_LIVE_PROBE
         Prediction?.Dispose();
 #endif
         if (_disposed) return;

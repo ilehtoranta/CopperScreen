@@ -10,6 +10,10 @@ internal static class CopperScreenUserData
     {
         get
         {
+#if LOCAL_LATENCY
+            if (Environment.GetEnvironmentVariable("COPPERSCREEN_LOCAL_TRACE") is { Length: > 0 } trace)
+                return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(trace))!, "user-data");
+#endif
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if (string.IsNullOrWhiteSpace(local))
                 throw new IOException("The Windows user-data folder is unavailable. Check your user profile and permissions.");

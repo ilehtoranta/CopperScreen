@@ -1,4 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Target Name="CheckProbeSelection" BeforeTargets="CoreCompile"
+          Condition="'$(LocalLatencyProbe)' == 'true' and '$(CopperScreenLiveProbe)' == 'true'">
+    <Error Text="Build the native latency and live streaming probes separately." />
+  </Target>
+  <ItemGroup Condition="'$(LocalLatencyProbe)' == 'true'">
+    <Compile Include="../tools/LocalLatency/*.cs" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(LocalLatencyProbe)' == 'true'">
+    <DefineConstants>$(DefineConstants);LOCAL_LATENCY</DefineConstants>
+  </PropertyGroup>
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

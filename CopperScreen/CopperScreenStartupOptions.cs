@@ -83,7 +83,8 @@ internal sealed class CopperScreenStartupOptions
 	public CopperScreenProfile Profile { get; }
 
 	public CopperScreenEngine Engine { get; }
-	internal bool WhdLoadFull { get; private init; }
+	internal bool? LowLatencyOverride { get; private init; }
+    internal bool WhdLoadFull { get; private init; }
 
 	public string? DiskPath { get; }
 
@@ -240,6 +241,7 @@ internal sealed class CopperScreenStartupOptions
 		var profile = CopperScreenProfile.LoadDefault(baseDirectory, out var defaultProfileError,
 			defaultEngine == CopperScreenEngine.Legacy ? "expanded-m68040-kickstart-rom" : CopperScreenProfile.DefaultProfileId, userDataDirectory);
 		var error = defaultProfileError;
+        bool? lowLatency = null;
 		var profileExplicit = false;
 		string? diskPath = null;
         string? copperOsSeed = null, copperOsWorkspace = null;
@@ -303,6 +305,13 @@ internal sealed class CopperScreenStartupOptions
                 if (!int.TryParse(startupArgs[++i], out var priority) || priority is < -127 or > 127)
                     error ??= "Shared-folder boot priority must be from -127 to 127.";
                 else hostBootPriorities[device] = priority;
+                continue;
+            }
+            if (TryReadOptionValue(startupArgs, ref i, arg, "--latency-mode", null, out var latency))
+            {
+                if (latency == "standard") lowLatency = false;
+                else if (latency == "low") lowLatency = true;
+                else error ??= "Use --latency-mode standard or low.";
                 continue;
             }
             if (TryReadOptionValue(startupArgs, ref i, arg, "--engine", null, out var engineValue))
@@ -807,7 +816,7 @@ internal sealed class CopperScreenStartupOptions
 			deferredCpuChipInstructionFetchBatchConfigured,
 			deferredCpuChipInstructionFetchShadow,
 			deferredCpuChipInstructionFetchShadowConfigured,
-            agnusBusArbitration, engine, hostDirectories);
+            agnusBusArbitration, engine, hostDirectories) { LowLatencyOverride = lowLatency };
 	}
 
 	private static string?[] CreateDriveDiskPathArray(CopperScreenProfile profile, string? diskPath, string baseDirectory)

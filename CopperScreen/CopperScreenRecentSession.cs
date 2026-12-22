@@ -27,6 +27,7 @@ internal sealed class CopperScreenRecentSession
             var models = new CopperScreenAiModels(history.AiGameHintModel, history.AiDebuggerModel);
             AiModels = new(models.GameHint.Id, models.Debugger.Id);
             AiLongplayLimits = LongplayLimits.Normalize(history.AiLongplayMaxRequests, history.AiLongplayBudgetUsd);
+            LowLatency = history.LowLatency;
             foreach (var path in (history.RecentDisks ?? []).Reverse()) RememberDisk(path);
             foreach (var entry in history.KickstartRoms ?? [])
                 if (Enum.TryParse<CopperScreenMachineModel>(entry.Key, out var model) && Enum.IsDefined(model) &&
@@ -74,6 +75,7 @@ internal sealed class CopperScreenRecentSession
         return false;
     }
 
+    internal bool LowLatency { get; set; }
     public IReadOnlyList<string> RecentDisks => _recentDisks;
 
     public CopperScreenSettingsDraft? LoadMachine(string baseDirectory)
@@ -115,7 +117,7 @@ internal sealed class CopperScreenRecentSession
             if (machine != null) TryRememberDisks(machine, baseDirectory ?? AppContext.BaseDirectory);
             if (machine != null) RememberConfiguration(machine, baseDirectory ?? AppContext.BaseDirectory);
             if (machine != null) CopperScreenProfileStore.SaveToPath(machine, MachinePath, baseDirectory: baseDirectory);
-            CopperScreenUserData.WriteAtomically(HistoryPath, JsonSerializer.Serialize(new History { Volume = Volume, Muted = Muted, RecentDisks = _recentDisks.ToArray(), KickstartRoms = _kickstartRoms, ModelDisks = _modelDisks, ModelUsesMini = _modelUsesMini,
+            CopperScreenUserData.WriteAtomically(HistoryPath, JsonSerializer.Serialize(new History { LowLatency = LowLatency, Volume = Volume, Muted = Muted, RecentDisks = _recentDisks.ToArray(), KickstartRoms = _kickstartRoms, ModelDisks = _modelDisks, ModelUsesMini = _modelUsesMini,
                 AiGameHintModel = AiModels.GameHint.Id, AiDebuggerModel = AiModels.Debugger.Id,
                 AiLongplayMaxRequests = AiLongplayLimits.MaxRequests, AiLongplayBudgetUsd = AiLongplayLimits.BudgetUsd }));
             LastError = null;
@@ -251,6 +253,7 @@ internal sealed class CopperScreenRecentSession
         public int Version { get; set; } = 1;
         public double Volume { get; set; } = 100;
         public bool Muted { get; set; }
+        public bool LowLatency { get; set; }
         public string[]? RecentDisks { get; set; }
         public Dictionary<string, NativeRom>? KickstartRoms { get; set; }
         public Dictionary<string, ModelDisks>? ModelDisks { get; set; }

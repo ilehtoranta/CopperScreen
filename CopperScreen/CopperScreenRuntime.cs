@@ -7,6 +7,7 @@ internal interface ICopperScreenAudioOutput : IDisposable
 {
 	int BufferCapacity => CopperScreenRuntime.AudioOutputBufferCount;
 	int QueuedBufferCount { get; }
+    bool LatestOnly => false;
 	// Signaled by the consumer after freeing a slot. Commands use a separate wake.
 	WaitHandle? BufferAvailable => null;
 	// An unavailable output must not become the guest's stopped host clock.
@@ -124,7 +125,9 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 	// values while guest work stayed short. Ten blocks cover that measured demand
 	// without dropping PCM; this adds about 40 ms at the qualified PAL field rate.
 	internal const int AudioOutputBufferCount = 10;
-	private readonly int _targetQueuedAudioBuffers;
+	private int TargetBuffers => _audio?.BufferCapacity ?? AudioOutputBufferCount;
+    internal bool DeferInputPresentation => LatestOnly && !CurrentState.IsPaused;
+    private bool LatestOnly => _audio?.LatestOnly == true;
 	private readonly bool _latestFrameOnly;
 	private const int CriticalQueuedAudioBuffers = 2;
 	private const int MaxFramesPerTick = 5;
@@ -176,7 +179,6 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		_adaptiveCpuSession = emulator is CopperScreenLightweightSession { UsesAdaptiveCpuClock: true } fastest ? fastest : null;
 		_audioSampleRate = emulator.AudioSampleRate;
 		_audio = audio;
-		_targetQueuedAudioBuffers = audio?.BufferCapacity ?? AudioOutputBufferCount;
 		_latestFrameOnly = latestFrameOnly && audio != null;
 #if COPPERSCREEN_INSTALLED_TESTS
         if (audio is MiniaudioAudioOutput native) native.DiagnosticTimeline = _diagnosticTimeline;
@@ -246,19 +248,26 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 	public static CopperScreenRuntime Create(string[] args, string baseDirectory)
 		=> Create(CopperScreenStartupOptions.Parse(args, baseDirectory));
 
-	public static CopperScreenRuntime Create(CopperScreenStartupOptions startupOptions, CopperScreenRuntime? previous = null)
+	public static CopperScreenRuntime Create(CopperScreenStartupOptions startupOptions, CopperScreenRuntime? previous = null, bool lowLatency = false)
 	{
-		var sunshineMode = OperatingSystem.IsWindows()
-			? Environment.GetEnvironmentVariable("COPPERSCREEN_SUNSHINE_LATEST_FRAME") : null;
+		var wolfFields = Environment.GetEnvironmentVariable("COPPERSCREEN_WOLF_AUDIO_FIELDS");
+		var wolfMode = Environment.GetEnvironmentVariable("COPPERSCREEN_WOLF_LATEST_FRAME");
+		var sunshineFields = Environment.GetEnvironmentVariable("COPPERSCREEN_SUNSHINE_AUDIO_FIELDS");
+		var sunshineMode = Environment.GetEnvironmentVariable("COPPERSCREEN_SUNSHINE_LATEST_FRAME");
 		var (reserve, latest) = OperatingSystem.IsLinux()
-			? ResolveWolfOutput(startupOptions, Environment.GetEnvironmentVariable("COPPERSCREEN_WOLF_AUDIO_FIELDS"),
-				Environment.GetEnvironmentVariable("COPPERSCREEN_WOLF_LATEST_FRAME"))
+			? ResolveWolfOutput(startupOptions, wolfFields, wolfMode)
 			: OperatingSystem.IsWindows()
-				? ResolveSunshineOutput(startupOptions, Environment.GetEnvironmentVariable("COPPERSCREEN_SUNSHINE_AUDIO_FIELDS"),
-					sunshineMode)
+				? ResolveSunshineOutput(startupOptions, sunshineFields, sunshineMode)
 				: (AudioOutputBufferCount, false);
-		var runtime = Create(CopperScreenSession.Create(startupOptions, previous?._emulator), reserve, latest);
-		runtime.PresentOnAnimationFrame = runtime._audio != null && UseSunshineCadence(startupOptions, reserve, sunshineMode);
+		bool streaming = wolfFields != null || wolfMode != null || sunshineFields != null || sunshineMode != null;
+#if COPPERSCREEN_LIVE_PROBE
+		streaming = true;
+#elif LOCAL_LATENCY
+		if (!streaming && LocalLatency.Enabled) reserve = LocalLatency.Capacity;
+#endif
+		bool local = UseLocalLowLatency(startupOptions, lowLatency, streaming);
+		var runtime = Create(CopperScreenSession.Create(startupOptions, previous?._emulator), reserve, latest, local);
+		runtime.PresentOnAnimationFrame = OperatingSystem.IsWindows() && runtime._audio != null && UseSunshineCadence(startupOptions, reserve, sunshineMode);
 		return runtime;
 	}
 
@@ -290,6 +299,13 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		return (reserve, latest == "1");
 	}
 
+    internal static bool UseLocalLowLatency(CopperScreenStartupOptions options, bool preference, bool streaming)
+        => (options.LowLatencyOverride ?? preference) &&
+           !streaming &&
+           options.Profile.Chipset.DisplayChip == DisplayChipModel.OcsDenise &&
+           (options.CpuBackendOverride ?? options.Profile.CpuBackend) == M68kBackendKind.AccurateM68000;
+
+
     internal static CopperScreenRuntime CreateCd32(CopperScreenCd32Launch launch, CopperScreenInputOptions input,
         string baseDirectory, string nvramPath, string? gameSource = null)
         => Create(new CopperScreenLightweightSession(launch, input, baseDirectory, nvramPath, gameSource));
@@ -297,13 +313,14 @@ internal sealed partial class CopperScreenRuntime : IDisposable
     internal bool IsCd32 => _emulator is CopperScreenLightweightSession { IsCd32: true };
 
 	private static CopperScreenRuntime Create(ICopperScreenSession emulator, int audioBufferCount = AudioOutputBufferCount,
-		bool latestFrameOnly = false)
+		bool latestFrameOnly = false, bool lowLatency = false)
 	{
 		try
 		{
-			var audio = MiniaudioAudioOutput.TryCreate(
+			if (emulator is CopperScreenLightweightSession { UsesAdaptiveCpuClock: true }) lowLatency = false;
+            var audio = MiniaudioAudioOutput.TryCreate(
 				emulator.AudioSampleRate, AudioChannels,
-				emulator.AudioFramesPerAppFrame(emulator.AudioSampleRate), audioBufferCount);
+				emulator.AudioFramesPerAppFrame(emulator.AudioSampleRate), lowLatency ? 4 : audioBufferCount, lowLatency);
 			try { return new CopperScreenRuntime(emulator, audio, disposeAudio: true, latestFrameOnly); }
 			catch { audio?.Dispose(); throw; }
 		}
@@ -567,10 +584,22 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		=> Post(emulator => emulator.SetMousePresentationPosition(x, y));
 
 	public void SetMouseButtons(bool primaryFirePressed, bool secondFirePressed)
-		=> Post(emulator => emulator.SetMouseButtons(primaryFirePressed, secondFirePressed));
+		=> Post(emulator =>
+        {
+            emulator.SetMouseButtons(primaryFirePressed, secondFirePressed);
+#if LOCAL_LATENCY
+            LocalLatency.Mark("apply");
+#endif
+        });
 
 	internal void SetJoystickActions(int port, CopperScreenJoystickActions actions)
-		=> Post(emulator => emulator.SetJoystickActions(port, actions));
+		=> Post(emulator =>
+        {
+            emulator.SetJoystickActions(port, actions);
+#if LOCAL_LATENCY
+            LocalLatency.Mark("apply");
+#endif
+        });
 
 	public void SetJoystickPort(bool up, bool down, bool left, bool right, bool primaryFirePressed, bool secondFirePressed)
 		=> Post(emulator => emulator.SetJoystickPort(up, down, left, right, primaryFirePressed, secondFirePressed));
@@ -938,7 +967,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 			}
 
 			var queued = _audio.QueuedBufferCount;
-			var framesToRender = CalculateFramesToRender(queued, catchUpAudio: true, _targetQueuedAudioBuffers);
+			var framesToRender = CalculateFramesToRender(queued, catchUpAudio: true, TargetBuffers);
 #if COPPERSCREEN_LIVE_PROBE
             if (queued == 1 && !_audio.NeedsPrefill && _audio is MiniaudioAudioOutput { DeferPalRefill: true } &&
                 (_emulator as CopperScreenLightweightSession)?.Prediction?.RefillNow() != true)
@@ -1051,19 +1080,25 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 			int audioFrames;
 			try
 			{
-#if COPPERSCREEN_LIVE_PROBE
+#if LOCAL_LATENCY || COPPERSCREEN_LIVE_PROBE
                 var probeSession = _emulator as CopperScreenLightweightSession;
                 var prediction = probeSession?.Prediction;
                 if (prediction != null && prediction.Begin(probeSession!, reservedBufferIndex >= 0 ? presentationFramebuffer : null))
                 {
                     // This slot can be leased immediately. Never write it again this field.
+#if LOCAL_LATENCY
+                    LocalLatency.Mark("early", reservedFrameNumber);
+#endif
                     PublishRenderedFrame(reservedBufferIndex, reservedFrameNumber, 1, presentationQueuedAudioBuffers);
                     reservedBufferIndex = -1;
                     presentationFramebuffer = _emulator.Framebuffer;
                 }
 #endif
 				_emulator.RenderNextFrame(presentationFramebuffer);
-#if COPPERSCREEN_LIVE_PROBE
+#if LOCAL_LATENCY
+                LocalLatency.Field(reservedFrameNumber, _emulator, presentationFramebuffer, presentationQueuedAudioBuffers);
+#endif
+#if LOCAL_LATENCY || COPPERSCREEN_LIVE_PROBE
                 prediction?.Confirm(probeSession!);
 #endif
                 if (_emulator.IsPaused)
@@ -1243,7 +1278,10 @@ internal sealed partial class CopperScreenRuntime : IDisposable
         finally { if (entered) Monitor.Exit(_presentationSync); }
 
 		_lastPublishFrameMilliseconds = Stopwatch.GetElapsedTime(publishStartTimestamp).TotalMilliseconds;
-		FramePublished?.Invoke();
+#if LOCAL_LATENCY
+        LocalLatency.Mark("publish", frameNumber);
+#endif
+        FramePublished?.Invoke();
 	}
 
 	private void PublishCurrentFrame(int framesRendered, int queuedAudioBuffers, bool replaceQueuedFrames = false)
@@ -1374,10 +1412,10 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		};
 
 	private int GetPublishPresentationQueueCapacity(int queuedAudioBuffers)
-		=> _latestFrameOnly ? 1 : _audio == null ? MaxQueuedPresentationFrames : CalculatePresentationQueueCapacity(queuedAudioBuffers);
+		=> _latestFrameOnly || LatestOnly ? 1 : _audio == null ? MaxQueuedPresentationFrames : CalculatePresentationQueueCapacity(queuedAudioBuffers);
 
 	private bool ShouldReplaceQueuedPresentationFrames(int queuedAudioBuffers)
-		=> !_latestFrameOnly && (_audio == null || queuedAudioBuffers < CriticalQueuedAudioBuffers);
+		=> LatestOnly || !_latestFrameOnly && (_audio == null || queuedAudioBuffers < CriticalQueuedAudioBuffers);
 
 	private int SelectWritableFrameBufferNoLock()
 	{

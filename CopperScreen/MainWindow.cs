@@ -240,7 +240,7 @@ internal sealed partial class MainWindow : Window
 		{
 			try
 			{
-				_runtime = CopperScreenRuntime.Create(_initialStartupOptions);
+				_runtime = CopperScreenRuntime.Create(_initialStartupOptions, lowLatency: _recentSession.LowLatency);
 				_latestState = _runtime.CurrentState;
 			}
 			catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or IOException or InvalidDataException or UnauthorizedAccessException)
@@ -392,7 +392,7 @@ internal sealed partial class MainWindow : Window
             // owner has applied the button. Let the next publication drive it.
             if (LivePrediction.Guarded) return;
 #endif
-            PresentFrame(catchUpAudio: false);
+			if (_runtime?.DeferInputPresentation != true) PresentFrame(catchUpAudio: false);
 		};
 		_presenter.PointerReleased += (_, args) =>
 		{
@@ -407,7 +407,7 @@ internal sealed partial class MainWindow : Window
             // owner has applied the button. Let the next publication drive it.
             if (LivePrediction.Guarded) return;
 #endif
-            PresentFrame(catchUpAudio: false);
+			if (_runtime?.DeferInputPresentation != true) PresentFrame(catchUpAudio: false);
 		};
 		_presenter.PointerExited += (_, _) =>
 		{
@@ -492,7 +492,7 @@ internal sealed partial class MainWindow : Window
 			_settingsWindow.Close();
 		};
 		Closed += (_, _) =>
-		{
+        {
 			_isClosed = true;
             _frameNotification.Dispose();
             _frameTurnTimer.Dispose();
@@ -508,6 +508,9 @@ internal sealed partial class MainWindow : Window
 				{ CopperScreenCrashLog.WriteException("Storage shutdown after explicit close", ex, ex); }
 			}
 
+#if LOCAL_LATENCY
+            LocalLatency.Save();
+#endif
 			_gamepadHost.ControllersChanged -= OnGamepadControllersChanged;
 			_gamepadHost.Dispose();
             EndWhdLoadLaunch();
@@ -744,7 +747,10 @@ internal sealed partial class MainWindow : Window
 
 	[HotPath]
 	private void QueueGamepadInput()
-	{
+    {
+#if LOCAL_LATENCY
+        LocalLatency.Mark("gamepad");
+#endif
 		if (_isClosed) return;
 		lock (_gamepadInputGate)
 		{
@@ -1105,7 +1111,9 @@ internal sealed partial class MainWindow : Window
 				ApplyPresenterViewport();
 			}
 			PresentFramebuffer(frameLease.Framebuffer, state);
-#if COPPERSCREEN_LIVE_PROBE
+#if LOCAL_LATENCY
+            LocalLatency.Mark("present", state.FrameNumber);
+#elif COPPERSCREEN_LIVE_PROBE
             if (LivePrediction.Guarded) Interlocked.Increment(ref LivePrediction.PresentedFrames);
 #endif
 			_lastPresenterUpdateMilliseconds = _presenter.LastUpdateMilliseconds;
@@ -1325,7 +1333,10 @@ internal sealed partial class MainWindow : Window
 	}
 
 	private void UpdateMouseButtons(PointerEventArgs args)
-	{
+    {
+#if LOCAL_LATENCY
+        LocalLatency.Mark("mouse");
+#endif
 		if (_runtime == null)
 		{
 			return;
@@ -1426,7 +1437,16 @@ internal sealed partial class MainWindow : Window
 	}
 
 	private async void OnKeyDown(object? sender, KeyEventArgs args)
-	{
+    {
+#if LOCAL_LATENCY
+        LocalLatency.Mark("key");
+        if (args.Key == Key.F8 && LocalLatency.Enabled)
+        {
+            SetJoystickPort(1, CopperScreenJoystickActions.Fire);
+            args.Handled = true;
+            return;
+        }
+#endif
 		if (_settingsVisible)
 		{
 			return;
@@ -1550,7 +1570,7 @@ internal sealed partial class MainWindow : Window
 		if (_numpadMode == NumpadInputMode.Joystick && TrySetJoystickKey(args, pressed: true))
 		{
 			args.Handled = true;
-			PresentFrame(catchUpAudio: false);
+			if (_runtime?.DeferInputPresentation != true) PresentFrame(catchUpAudio: false);
 			return;
 		}
 
@@ -1564,7 +1584,7 @@ internal sealed partial class MainWindow : Window
 			if (_pressedAmigaKeys.Add(rawKey))
 			{
 				_runtime.KeyDown(rawKey);
-				PresentFrame(catchUpAudio: false);
+				if (_runtime?.DeferInputPresentation != true) PresentFrame(catchUpAudio: false);
 			}
 
 			args.Handled = true;
@@ -1572,7 +1592,16 @@ internal sealed partial class MainWindow : Window
 	}
 
 	private void OnKeyUp(object? sender, KeyEventArgs args)
-	{
+    {
+#if LOCAL_LATENCY
+        LocalLatency.Mark("key");
+        if (args.Key == Key.F8 && LocalLatency.Enabled)
+        {
+            SetJoystickPort(1, CopperScreenJoystickActions.None);
+            args.Handled = true;
+            return;
+        }
+#endif
         if (_stateShortcutDown && args.Key is Key.F5 or Key.F9)
         {
             _stateShortcutDown = false;
@@ -1593,7 +1622,7 @@ internal sealed partial class MainWindow : Window
 		if (_numpadMode == NumpadInputMode.Joystick && TrySetJoystickKey(args, pressed: false))
 		{
 			args.Handled = true;
-			PresentFrame(catchUpAudio: false);
+			if (_runtime?.DeferInputPresentation != true) PresentFrame(catchUpAudio: false);
 			return;
 		}
 
@@ -1602,7 +1631,7 @@ internal sealed partial class MainWindow : Window
 			if (_pressedAmigaKeys.Remove(rawKey))
 			{
 				_runtime.KeyUp(rawKey);
-				PresentFrame(catchUpAudio: false);
+				if (_runtime?.DeferInputPresentation != true) PresentFrame(catchUpAudio: false);
 			}
 
 			args.Handled = true;
@@ -2801,7 +2830,7 @@ internal sealed partial class MainWindow : Window
 				if (!await PrepareLaunchTransitionAsync(previous)) return false;
 			}
 			CopperScreenRuntime replacement;
-            try { replacement = CopperScreenRuntime.Create(options, previous); }
+            try { replacement = CopperScreenRuntime.Create(options, previous, _initialStartupOptions.LowLatencyOverride ?? _recentSession.LowLatency); }
 			catch
 			{
 				if (resumePreviousOnFailure) await previous!.TogglePausedAsync();

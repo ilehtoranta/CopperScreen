@@ -14,6 +14,8 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 	private readonly object _deviceGate = new();
 	private readonly int _sampleRate;
 	private readonly int _framesPerBuffer;
+	private readonly int _prefillBufferCount;
+    private readonly bool _lowLatency;
 	private ma_backend? _backend;
 	private ma_device* _device;
 	private GCHandle _selfHandle;
@@ -25,21 +27,29 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 	private long _lastRecoveryAttemptTick;
 	private bool _paused;
 
-	private MiniaudioAudioOutput(int sampleRate, int channels, int framesPerBuffer, int bufferCount)
+	private MiniaudioAudioOutput(int sampleRate, int channels, int framesPerBuffer, int bufferCount, bool lowLatency)
 	{
 		_sampleRate = sampleRate;
-		// Sunshine two- and three-field playback requests 5 ms callbacks. Queue slots still hold whole fields.
-		_framesPerBuffer = OperatingSystem.IsWindows() && bufferCount is 2 or 3 ? Math.Min(framesPerBuffer, sampleRate / 200) : framesPerBuffer;
-		BufferCapacity = bufferCount;
+		// Keep stream callback sizes independent of the local low-latency preference.
+        bool shortPeriod = lowLatency || (OperatingSystem.IsWindows() && bufferCount is 2 or 3);
+#if LOCAL_LATENCY
+        shortPeriod |= LocalLatency.Enabled && bufferCount <= 4;
+#endif
+        _framesPerBuffer = shortPeriod ? Math.Min(framesPerBuffer, sampleRate / 200) : framesPerBuffer;
+		_prefillBufferCount = bufferCount;
+        _lowLatency = lowLatency;
 		Channels = channels;
-		_queue = new MiniaudioSampleQueue(checked(framesPerBuffer * channels), bufferCount);
+		_queue = new MiniaudioSampleQueue(checked(framesPerBuffer * channels), lowLatency ? CopperScreenRuntime.AudioOutputBufferCount : bufferCount);
 		if (OperatingSystem.IsWindows()) _backend = ma_backend.ma_backend_wasapi;
 	}
 
 	private int Channels { get; }
 
-	public int BufferCapacity { get; }
-	public int QueuedBufferCount => _queue.QueuedBufferCount;
+	// Only expand the reserve on the owner thread. Existing PCM remains in order.
+    public bool LatestOnly => _lowLatency && !_queue.Starved;
+    public int BufferCapacity => _lowLatency && _queue.Starved
+        ? CopperScreenRuntime.AudioOutputBufferCount : _prefillBufferCount;
+    public int QueuedBufferCount => _queue.QueuedBufferCount;
 #if COPPERSCREEN_LIVE_PROBE
     internal bool DeferPalRefill => _queue.DeferPalRefill;
     internal bool LowPalReserve => _queue.LowPalReserve;
@@ -88,7 +98,7 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 		int sampleRate,
 		int channels,
 		int framesPerBuffer,
-		int bufferCount)
+		int bufferCount, bool lowLatency = false)
 	{
 		if (sampleRate <= 0 || channels <= 0 || framesPerBuffer <= 0 || bufferCount < 2)
 		{
@@ -98,7 +108,7 @@ internal sealed unsafe class MiniaudioAudioOutput : ICopperScreenAudioOutput
 		MiniaudioAudioOutput? output = null;
 		try
 		{
-			output = new MiniaudioAudioOutput(sampleRate, channels, framesPerBuffer, bufferCount);
+			output = new MiniaudioAudioOutput(sampleRate, channels, framesPerBuffer, bufferCount, lowLatency);
 			output._selfHandle = GCHandle.Alloc(output);
 			output._device = (ma_device*)NativeMemory.AllocZeroed((nuint)sizeof(ma_device));
 #if COPPERSCREEN_INSTALLED_TESTS
@@ -425,7 +435,10 @@ internal sealed class MiniaudioSampleQueue
 	}
 
 	// True when a complete slot was released, including discarded old epochs.
-	public bool Dequeue(Span<float> destination, bool expectAudio = true)
+	private volatile bool _starved;
+    internal bool Starved => _starved;
+
+    public bool Dequeue(Span<float> destination, bool expectAudio = true)
 	{
 		var released = false;
 #if COPPERSCREEN_LIVE_PROBE
@@ -461,6 +474,11 @@ internal sealed class MiniaudioSampleQueue
 				released = true;
 			}
 		}
+        if (expectAudio && destinationOffset < destination.Length) _starved = true;
+#if LOCAL_LATENCY
+        if (expectAudio && destinationOffset < destination.Length)
+            LocalLatency.Mark("missing", destination.Length - destinationOffset);
+#endif
 #if COPPERSCREEN_INSTALLED_TESTS
         Interlocked.Increment(ref _callbacks);
         Interlocked.Add(ref _requestedSamples, destination.Length);
