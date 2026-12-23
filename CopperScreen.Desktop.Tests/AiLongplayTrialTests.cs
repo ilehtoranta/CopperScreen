@@ -1476,6 +1476,68 @@ public sealed class AiLongplayTrialTests
         Assert.Null(game.Budget.State?.Pending);
     }
 
+#if COPPERPLAY_ADAPTIVE
+    [Fact]
+    public void SplitRecoveryResumesItsTailEvenPastTheRouteLength()
+    {
+        var folder=Directory.CreateTempSubdirectory("split-recovery-");
+        try
+        {
+            using var seed=GuestWithVisibleBoot();
+            using var state=new MemoryStream();
+            seed.SaveState(state);
+            state.Position=0;
+            using var game=new CopperScreenGameLongplay(seed.CreateStateCandidate(state),"test",LongplayLimits.Default);
+            game.UseKnowledge(folder.FullName,false);
+            game.StartDirect();
+            game.QueueDirect([new([],2,0,0),new(["joystick/fire"],4,0,0)]);
+            game.ExecuteDirect(default);
+            Assert.True(game.RememberPerformance("fixture"));
+            string file=Directory.GetFiles(Path.Combine(folder.FullName,"CopperPlay.skills"),"*.performance.json").Single();
+            var route=JsonSerializer.Deserialize<CopperPlay.PerformanceMemory>(File.ReadAllBytes(file))!;
+            string key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(route.Steps)));
+            var policy=new CopperPlay.DemonstrationPolicy(key,0,[game.CurrentTeacherView(),game.CurrentTeacherView()],[]);
+            File.WriteAllBytes(file+"."+key+".policy",JsonSerializer.SerializeToUtf8Bytes(policy));
+
+            // Three completed segments and one queued tail represent two route inputs.
+            string path=Path.Combine(folder.FullName,"resume.game-longplay");
+            game.QueueDirect([new(["joystick/left"],2,0,0),new([],3,0,0)]);
+            game.Budget.Changed=()=>{ if(game.Direct?.Length==1) game.Save(path,false); };
+            game.ExecuteDirect(default);
+            var partial=GameLongplayCheckpoint.Read(path);
+            var cursor=new TeacherResume(key,TeacherResume.Fingerprint(policy),2,4,1,true,game.CurrentTeacherView(),0,
+                new CopperPlay.RouteAlignment().Capture(),new CopperPlay.RecoveryPace().Capture(),null);
+            void Write(TeacherResume recovery)=>GameLongplayCheckpoint.Write(path,partial.Origin,
+                partial.Journal with {Knowledge=partial.Journal.Knowledge! with {Recovery=recovery}},partial.Swaps,true);
+            Write(cursor with {JournalEnd=3});
+            Assert.Throws<InvalidDataException>(()=>GameLongplayCheckpoint.Read(path));
+            Write(cursor with {Policy=new string('0',64)});
+            var wrong=GameLongplayCheckpoint.Read(path);
+            using(var rejected=CopperScreenGameLongplay.Resume(seed.CreateStateCandidate(new MemoryStream(wrong.Origin)),wrong))
+            {
+                rejected.RestoreJournal(wrong.Journal.Steps,default);
+                rejected.UseKnowledge(folder.FullName,false);
+                Assert.Throws<InvalidDataException>(()=>rejected.FollowTeacher(default));
+                Assert.Equal(3,rejected.Steps.Count);
+                Assert.Single(rejected.Direct!);
+            }
+            Write(cursor);
+            var saved=GameLongplayCheckpoint.Read(path);
+            using var resumed=CopperScreenGameLongplay.Resume(seed.CreateStateCandidate(new MemoryStream(saved.Origin)),saved);
+            resumed.RestoreJournal(saved.Journal.Steps,default);
+            resumed.UseKnowledge(folder.FullName,false);
+            Assert.True(resumed.FollowTeacher(default));
+            Assert.Equal(game.Steps.ToArray(),resumed.Steps.ToArray());
+            Assert.Equal(game.Fields,resumed.Fields);
+            Assert.Equal(1,resumed.AppliedCorrections);
+            Assert.Empty(resumed.Direct!);
+            Assert.True(resumed.Knowledge!.Reviewing);
+            Assert.Null(resumed.Knowledge.Recovery);
+        }
+        finally { folder.Delete(true); }
+    }
+#endif
+
     [Fact]
     public void DirectJournalUsesDurationAndPreservesPendingMacro()
     {

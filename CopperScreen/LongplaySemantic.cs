@@ -6,6 +6,13 @@ namespace CopperScreen;
 
 internal sealed record DirectKnowledge(bool Practice,SemanticMemory Memory,InputSegment[]? Pending=null,bool Reviewing=false,CheckpointSkill? Section=null,string? TrajectoryVersion=null,int TrajectoryStart=0,InputSegment[]? SearchTail=null,PracticeAttempt[]? SetupAttempts=null,RouteEdit? Refinement=null)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#if COPPERPLAY_ADAPTIVE
+    public TeacherResume? Recovery {get;init;}
+#else
+    public JsonElement? Recovery {get;init;}
+#endif
+
     internal static bool ValidPlan(InputSegment[] plan,bool pad)=>
         plan.Length is >=1 and <=3 && InputMacro.Valid(plan,GameLongplayAction.Available(pad),3,360) &&
         plan.All(p=>p.Fields==plan[0].Fields && (p.Held.Length!=0 || p.X!=0 || p.Y!=0) &&

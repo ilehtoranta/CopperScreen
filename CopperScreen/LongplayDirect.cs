@@ -235,6 +235,13 @@ internal sealed partial class CopperScreenAiStartup
                 if(budget.Paused) return "Reasoning paused";
                 if(game.Knowledge is {Reviewing:true} && (game.TimeTrial || game.Knowledge.Practice==false || game.Knowledge.Section!=null))
                     return await VerifyPerformance(key,game,token);
+#if COPPERPLAY_ADAPTIVE
+                if(game.Knowledge?.Recovery!=null)
+                {
+                    if(!continuous) return "Resume continuous recovery to finish this demonstration.";
+                    if(game.FollowTeacher(token)) continue;
+                }
+#endif
                 if(game.FollowPerformance(continuous,token) is {} matched) return matched;
                 if(continuous && game.Knowledge?.Practice==true) game.PractiseRecovery(token);
                 if(continuous && game.FollowTeacher(token)) continue;

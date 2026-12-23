@@ -742,6 +742,25 @@ dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --off
 
 This image comparison alone does not establish a causal association.
 
+### Resuming adaptive recovery
+
+Build the app and LongplayProbe with `CopperPlayAdaptiveRecovery=true`
+and `CopperPlayBoundaryVersion` set to a development package containing
+the recovery state APIs. The normal build retains its pinned dependency.
+Keep the original skills folder with the checkpoint. A recovery in progress
+requires the matching demonstration, policy and an adaptive build.
+
+The route position can differ from the input journal length. A correction
+can insert a second hold and visual alignment can revisit an earlier input.
+The checkpoint retains the pending hold, timing offset, recent observations,
+remaining allowances and the start of any final follow-through. Resume in
+continuous mode. A restored run still needs independent outcome verification.
+
+For local verification, append `--continuity` to `--offline-teacher` with
+a new output directory. It compares a fresh checkpoint restore against the
+uninterrupted journal, final picture, field count and correction count.
+Keep the generated checkpoint, policies and images private.
+
 ### Measuring progress in direct practice
 
 Each comparison samples four branches at three matching times. The host

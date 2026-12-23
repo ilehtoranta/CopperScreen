@@ -6,6 +6,9 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlayAdaptiveRecovery)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_ADAPTIVE</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(CopperScreenInstalledTests)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERSCREEN_INSTALLED_TESTS</DefineConstants>
   </PropertyGroup>

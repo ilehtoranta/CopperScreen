@@ -6,11 +6,13 @@ internal static class OfflineTeacher
 {
     internal static int Run(string[] args)
     {
+        bool continuity=args.LastOrDefault()=="--continuity";
+        if(continuity) args=args[..^1];
         bool rehearse=args.LastOrDefault()=="--rehearse";
         if(rehearse) args=args[..^1];
         bool transfer=args.Length==8 && args[7]=="--transfer";
         if((!transfer && args.Length!=7) || Directory.Exists(args[4]))
-            throw new ArgumentException("--offline-teacher opening ROM disk new-directory skill-folder verified-recording [--transfer] [--rehearse]");
+            throw new ArgumentException("--offline-teacher opening ROM disk new-directory skill-folder verified-recording [--transfer] [--rehearse] [--continuity]");
         var opening=GameLongplayCheckpoint.Read(args[1]);
         var recording=GameLongplayCheckpoint.Read(args[6]);
         if(!opening.Origin.SequenceEqual(recording.Origin)) throw new InvalidDataException("Wrong opening.");
@@ -18,6 +20,9 @@ internal static class OfflineTeacher
         var folder=Directory.CreateDirectory(Path.Combine(args[4],"CopperPlay.skills")).FullName;
         foreach(var f in Directory.GetFiles(args[5],"*.performance.json"))
             File.Copy(f,Path.Combine(folder,Path.GetFileName(f)));
+        if(continuity)
+            foreach(var f in Directory.GetFiles(args[5],"*.policy"))
+                File.Copy(f,Path.Combine(folder,Path.GetFileName(f)));
         var route=Directory.GetFiles(folder,"*.performance.json")
             .Select(f=>JsonSerializer.Deserialize<PerformanceMemory>(File.ReadAllBytes(f))!).Single(m=>m.Objective==goal);
         var history=recording.Journal.Steps.Select(s=>new DemonstrationStep(
@@ -96,7 +101,18 @@ internal static class OfflineTeacher
         using var test=Open(false);
         Perturb(test);
         if(!test.Steps.SequenceEqual(trainer.Steps.Take(test.Steps.Count))) throw new InvalidDataException("Different injection.");
-        test.Budget.Changed=()=>Measure(test,corrected);
+        string checkpoint=Path.Combine(args[4],"interrupted.game-longplay");
+        bool captured=false,split=false;
+        test.Budget.Changed=()=>
+        {
+            Measure(test,corrected);
+            if(!continuity || test.Knowledge?.Recovery==null || split) return;
+            bool pending=test.Direct is {Length:>0};
+            if(!pending && (captured || test.Steps.Count<at+6)) return;
+            test.Save(checkpoint,captured);
+            captured=true;
+            split=pending;
+        };
         bool acted=test.FollowTeacher(default);
         if(corrected.Count!=0)
             Console.WriteLine($"Mean visual error over first three holds {errors.Take(3).Average():F6} vs {corrected.Take(3).Average():F6}, "+
@@ -115,6 +131,20 @@ internal static class OfflineTeacher
             throw new InvalidDataException("Incomplete recovery trial.");
         test.Save(Path.Combine(args[4],"recovered.game-longplay"),false);
         test.VerifyReplay(default);
+        if(continuity)
+        {
+            if(!captured) throw new InvalidDataException("No recovery checkpoint was observed.");
+            var saved=GameLongplayCheckpoint.Read(checkpoint);
+            using var resumed=session.CreateGameLongplay("",null,LongplayLimits.Default,saved);
+            resumed.RestoreJournal(saved.Journal.Steps,default);
+            resumed.UseKnowledge(args[4],false);
+            if(!resumed.FollowTeacher(default) || resumed.Fields!=test.Fields ||
+               !resumed.Steps.SequenceEqual(test.Steps) || resumed.AppliedCorrections!=test.AppliedCorrections ||
+               resumed.Knowledge is not {Reviewing:true,Recovery:null} || resumed.Budget.Requests!=0 ||
+               !resumed.Preview().SequenceEqual(test.Preview()))
+                throw new InvalidDataException("Recovery differed after restart.");
+            Console.WriteLine($"Recovery checkpoint restored exactly. Split correction: {split}.");
+        }
         Console.WriteLine("Forward recovery replay passed. No promotion or API calls.");
         return 0;
     }

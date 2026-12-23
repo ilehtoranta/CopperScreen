@@ -71,6 +71,14 @@ internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal
             journal.EstimatedUsd < 0 ||
             journal.EstimatedUsd > journal.Requests * 3m)
             throw new InvalidDataException("Invalid checkpoint data.");
+        if(journal.Knowledge?.Recovery is {} recovery)
+        {
+#if COPPERPLAY_ADAPTIVE
+            recovery.Validate(journal);
+#else
+            throw new InvalidDataException("This checkpoint requires an adaptive recovery build.");
+#endif
+        }
         return new(state, journal, swaps);
 
         static bool Digest(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);

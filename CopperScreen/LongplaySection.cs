@@ -84,7 +84,7 @@ internal sealed partial class CopperScreenGameLongplay
     private CheckpointSkill? RetryPoint=>Knowledge?.SetupAttempts is {} attempts && TimeTrial
         ? new(Goal,Knowledge.TrajectoryStart,attempts) : prerequisite==null ? null : Knowledge?.Section;
 
-    internal bool CanRetry=>Knowledge is {Practice:true,Pending:null,Reviewing:false} &&
+    internal bool CanRetry=>Knowledge is {Practice:true,Pending:null,Reviewing:false,Recovery:null} &&
         RetryPoint is {} section && boundaryState!=null && Steps.Count>section.Boundary &&
         Direct is {Length:0} && !Budget.Paused;
 
