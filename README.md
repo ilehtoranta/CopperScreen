@@ -55,6 +55,21 @@ Use the .NET 10 SDK and PowerShell 7.3 or later. NuGet restores the pinned
 [Copper68k 1.5.37](https://www.nuget.org/packages/Copper68k/1.5.37) package
 for CPU emulation, instruction inspection and save states.
 
+CopperPlay is a standalone .NET 8 library. This branch pins the unpublished
+`CopperPlay.0.1.0-dev.1.nupkg` built from CopperPlay commit `3c33279`.
+For a new checkout, stage the original package from the offline build before
+restore. Use the same archive so locked restores verify the same content hash.
+
+```powershell
+$package = 'path/to/CopperPlay.0.1.0-dev.1.nupkg'
+if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne
+    'C278D9A308B9E8CFF635DD6FDF54D7EB4841D499B5358455D1DC7C4E0E9DF3A7') {
+    throw 'Unexpected CopperPlay archive'
+}
+New-Item -ItemType Directory -Force artifacts/copperplay-feed | Out-Null
+Copy-Item -LiteralPath $package -Destination artifacts/copperplay-feed
+```
+
 Stage the filesystem service once. The script verifies its hash before
 adding it to the local feed. For an offline copy, pass the package path
 with `-PackagePath`.

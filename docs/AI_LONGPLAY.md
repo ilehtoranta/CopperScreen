@@ -451,7 +451,7 @@ the emulator execution loop are unchanged.
 
 ### Reusable planning library
 
-[CopperPlay](../CopperPlay/README.md) contains the raster route finder and
+[CopperPlay](../README.md#build-and-run) contains the raster route finder and
 bounded beam search. It targets .NET 8 and runs independently of CopperScreen.
 The host supplies simulation, inputs, OCR, checkpoint ownership and model calls.
 The desktop milestone planner uses the library's route analysis.
@@ -857,7 +857,7 @@ The private 36-field control and idle probes compare gauges, numbers and
 tracked displacements from a common parent. The adviser receives measured
 differences and recurring visual evidence. Unclassified changes grant no
 automatic progress or completion credit. The offline episode probe includes
-visual snapshots for review. See CopperPlay/README.md for units and limits.
+visual snapshots for review. See the CopperPlay package README for units and limits.
 
 ### Listening during private trials
 
@@ -885,4 +885,4 @@ regresses. A retry is recorded as `recover at earlier fork`. This is a
 new experiment and does not roll back the accepted recording. Advisory
 evidence includes the suspected control, observed sign and delay in
 fields. Offline reports expose the inferred consequences and each
-trial's parent. See CopperPlay/README.md for thresholds and limitations.
+trial's parent. See the CopperPlay package README for thresholds and limitations.
