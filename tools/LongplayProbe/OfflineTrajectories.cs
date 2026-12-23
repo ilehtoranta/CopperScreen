@@ -5,6 +5,27 @@ using System.Security.Cryptography;
 
 internal static class OfflineTrajectories
 {
+    internal static int Manoeuvres(string[] args)
+    {
+        if(args.Length!=3) throw new ArgumentException("--offline-manoeuvres recording first-step");
+        var steps=GameLongplayCheckpoint.Read(args[1]).Journal.Steps;
+        int first=int.Parse(args[2]);
+        if(first<1 || first>steps.Length) throw new ArgumentOutOfRangeException(nameof(first));
+        IEnumerable<(int,InputSegment,int[],int)> Samples()
+        {
+            for(int i=first;i<=steps.Length;i++)
+            {
+                var a=steps[i-1].Action;
+                using var image=SkiaSharp.SKBitmap.Decode(Path.Combine(Path.GetDirectoryName(args[1])!,$"{i:D3}.png"))
+                    ?? throw new InvalidDataException("Missing observation.");
+                var pixels=image.Pixels.Select(c=>unchecked((int)(uint)c)).ToArray();
+                yield return (i,new(a.Held(),a.Frames,a.X,a.Y),pixels,image.Width);
+            }
+        }
+        Console.WriteLine(JsonSerializer.Serialize(CopperScreenGameLongplay.MeasureHolds(Samples())));
+        return 0;
+    }
+
     internal static int Anticipate(string[] args)
     {
         var model=JsonSerializer.Deserialize<TrajectoryControl>(File.ReadAllBytes(args[1]))!;

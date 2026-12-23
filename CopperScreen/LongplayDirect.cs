@@ -281,6 +281,15 @@ internal sealed partial class CopperScreenAiStartup
                     if(game.Knowledge?.Section is {} section)
                         content.Add(TrialText(new {verifiedStartingObjective=section.Prerequisite,section.Attempts,
                             segmentsSinceCheckpoint=game.Steps.Count-section.Boundary}));
+#if COPPERPLAY_SUSTAINED
+                    if(game.Sustained.Latest is {} hold)
+                        content.Add(TrialText(new {hold.Control,hold.Fields,entry=Math.Round(hold.Entry,3),
+                            mean=Math.Round(hold.Mean,3),exit=Math.Round(hold.Exit,3),
+                            rollingMean=Math.Round(hold.RollingMean,3),hold.RollingFields,
+                            lostFieldsAtEntry=hold.LostFieldsAtEntry is double loss ? Math.Round(loss,2) : (double?)null,
+                            practiceAlternativeSavedFields=game.AvoidableFields,
+                            meaning="Tentative relative pace. Loss compares this hold to maintaining entry pace. Practice savings compare matched rollouts. Prefer sustained pace only when it advances the goal. Necessary slowdowns can help."}));
+#endif
                     if(game.Pace() is {} pace)
                         content.Add(TrialText(new {tentativeFasterStretch=pace,
                             meaning="Similar ordered observations appeared sooner after this input in another attempt. Test if appropriate. This is not completion evidence."}));

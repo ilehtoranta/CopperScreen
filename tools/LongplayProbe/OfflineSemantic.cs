@@ -62,7 +62,7 @@ internal sealed class OfflineSemantic : HttpMessageHandler
         else
         {
             bool compare=fields.GetProperty("status").GetProperty("enum").Deserialize<string[]>()!.Contains("compare");
-            if(calls==3 && content.ToString().Contains("Scripted constant")) throw new InvalidDataException("Constant interaction was recalled.");
+            if(calls==3 && content.ToString().Contains("Scripted constant")) throw new InvalidDataException("Constant reading recalled.");
             if(calls==1 && compare) reply=new {status="compare",actions=Options};
             else if(calls==3 && !compare && content[1].GetProperty("text").GetString()!.Contains("Test hypothesis"))
                 reply=new {status="move",actions=new InputSegment[]{new([],3,0,0)}};
