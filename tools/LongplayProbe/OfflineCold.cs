@@ -32,7 +32,7 @@ internal static class OfflineCold
         if(checks.Any(x=>!x.replay.Exact) || !before.SequenceEqual(game.Preview()) || game.Budget.Requests!=0)
             throw new InvalidDataException("Cold verification failed.");
         using var report=new FileStream(args[2],FileMode.CreateNew);
-        JsonSerializer.Serialize(report,new {plan.Best,plan.Evidence,archive,checks,tree.Fields,
+        JsonSerializer.Serialize(report,new {plan.Best,plan.Evidence,episode.Outcomes,archive,checks,tree.Fields,
             tree.Transitions,route=plan.Route(plan.Best),branches=tree.Positions.Select(p=>
                 new {p.Parent,p.Action,p.Reason,p.Result.Pictures,p.Effects,p.Time})});
         Console.WriteLine($"Trials {last}, branches revisited {tree.Positions.Skip(1).GroupBy(p=>p.Parent).Count(g=>g.Count()>1)}, failure groups {archive.Length}, verified routes {checks.Length}, API calls 0.");

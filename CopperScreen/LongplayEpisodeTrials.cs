@@ -55,6 +55,9 @@ internal sealed partial class CopperScreenGameLongplay
             }
 
             var actual=Sample(branch,sound);
+#if COPPERPLAY_COLD
+            var omitted=coldObserver==null ? null : new List<int[]>();
+#endif
             var labels=new HashSet<string>();
             CameraMotion camera=default;
             ChangeRegions? residuals=null;
@@ -74,6 +77,10 @@ internal sealed partial class CopperScreenGameLongplay
                     GameLongplayAction.Apply(sham,input,()=>Capture(sham,reference));
                 }
                 var matched=Sample(sham,reference);
+#if COPPERPLAY_COLD
+                omitted?.Add(matched[0]);
+                omitted?.Add(matched[^1]);
+#endif
                 // Cursor relocation alone can look like motion or a persistent
                 // edit. Only the next survey can confirm the recovered menu.
                 if(request.Action.RestoresControl) continue;
@@ -113,6 +120,10 @@ internal sealed partial class CopperScreenGameLongplay
                 { Camera=camera,Change=cut || localized is { Actual:null,Edit:null } ? null : localized,
                     Sounds=cues };
             int id=Search.Observe(request,result);
+#if COPPERPLAY_COLD
+            if(omitted!=null && horizon>=12)
+                ObserveCold(id,request.Parent,before,actual[0],actual[^1],omitted,horizon);
+#endif
             var parent=Search.Positions[request.Parent];
             parent.Visual??=ObserveVisual(VisualMemory.Empty,before,default);
             Search.Positions[id].Visual=ObserveVisual(cut ? VisualMemory.Empty : parent.Visual,actual[0],movement);
