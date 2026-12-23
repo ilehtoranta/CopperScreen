@@ -540,7 +540,9 @@ public sealed class AiLongplayTrialTests
         using var state = new MemoryStream();
         seed.SaveState(state);
         state.Position = 0;
-        using var game = new CopperScreenGameLongplay(seed.CreateStateCandidate(state), "Observe the game", new LongplayLimits(1, .2m));
+        // Allow the payload-sized planning reservation. Only the request limit should block verification.
+        using var game = new CopperScreenGameLongplay(seed.CreateStateCandidate(state), "Observe the game",
+            new LongplayLimits(1, LongplayLimits.MaximumUsd));
         using var transport = new ScriptedTrials(Plan(2));
         using var http = new HttpClient(transport);
         var result = await new CopperScreenAiStartup(http).RunVerifiedTrialAsync("sk-test-longplay-only", game, CancellationToken.None);

@@ -12,6 +12,17 @@ public sealed class LongplayPricingTests
     });
 
     [Fact]
+    public void InsufficientPayloadBudgetRejectsBeforeChargingARequest()
+    {
+        var budget = new LongplayBudget(new LongplayLimits(2, LongplayLimits.RequestReserve));
+        Assert.True(budget.CanRequest);
+        Assert.Throws<CopperScreenAiException>(() => budget.Begin("large plan", 300000));
+        Assert.Equal(0, budget.Requests);
+        Assert.Equal(0m, budget.EstimatedUsd);
+        Assert.Null(budget.Usage);
+    }
+
+    [Fact]
     public void SeparateReservationAndMixedModelUsageAcrossRestore()
     {
         var folder=Directory.CreateTempSubdirectory("pricing-");
