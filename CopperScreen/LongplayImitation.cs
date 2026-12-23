@@ -90,6 +90,11 @@ internal sealed partial class CopperScreenGameLongplay
                 !Donor(l.Perturbation) || !Donor(l.Response) || l.Observed?.Length!=DemonstrationPolicy.Size ||
                 l.Baseline is <=0 or >1 || l.Corrected<0 || l.Corrected>=l.Baseline))
             throw new InvalidDataException("Invalid demonstration policy.");
+#if COPPERPLAY_ADAPTIVE
+        if(p.Targets==null || p.Targets.Length>256 || p.Targets.Any(t=>t==null || t.At<p.Start ||
+            t.At>=route.Steps.Length || !t.Valid(PointerWidth,_machine.FramebufferHeight)))
+            throw new InvalidDataException("Invalid pointer targets.");
+#endif
         return teacher=p;
     }
 
@@ -103,7 +108,12 @@ internal sealed partial class CopperScreenGameLongplay
         if(ReadPolicy(route,key) is {Version:>=2} prior) return prior;
         int start=Math.Max(Steps.Count,route.Earlier?.LastOrDefault()?.End??PracticeOpening.Detect(route));
         var sites=DemonstrationPolicy.TrainingSites(DemonstrationPolicy.Sites(route,start));
+#if COPPERPLAY_ADAPTIVE
+        var targets=new List<PointerTarget>();
+        if(sites.Length==0 && route.Steps.Skip(start).All(s=>DemonstrationPolicy.Movable(s.Input))) return null;
+#else
         if(sites.Length==0) return null;
+#endif
         var controls=DemonstrationPolicy.Controls(route,start);
         using var state=SnapshotForTraining(_machine);
         using var reference=_machine.CreateStateCandidate(state);
@@ -114,7 +124,16 @@ internal sealed partial class CopperScreenGameLongplay
         for(int i=Steps.Count;i<route.Steps.Length;i++)
         {
             if(sites.Contains(i)) TrainAt(reference,route,i,controls,lessons,cancel);
+#if COPPERPLAY_ADAPTIVE
+            var move=route.Steps[i].Input;
+            var priorView=i>=start && targets.Count<256 && !DemonstrationPolicy.Movable(move)
+                ? Picture(reference,PointerWidth,reference.FramebufferHeight) : null;
+#endif
             TeachStep(reference,route.Steps[i].Input,cancel);
+#if COPPERPLAY_ADAPTIVE
+            if(priorView!=null && PointerTarget.Learn(i,move,PointerWidth,priorView,
+                Picture(reference,PointerWidth,reference.FramebufferHeight)) is {} target) targets.Add(target);
+#endif
             if(Digest(reference)!=route.Steps[i].Outcome)
                 throw new InvalidDataException("Teacher replay diverged.");
             if(i>=start)
@@ -127,12 +146,18 @@ internal sealed partial class CopperScreenGameLongplay
         }
         var trained=new DemonstrationPolicy(key,start,frames.ToArray(),lessons.ToArray(),finish.ToArray(),PaceTrace.Learn(readings),2);
         cancel.ThrowIfCancellationRequested();
+#if COPPERPLAY_ADAPTIVE
+        trained=trained with {Targets=targets.ToArray()};
+#endif
         CopperScreenAtomicFile.Write(PolicyPath(key),JsonSerializer.SerializeToUtf8Bytes(trained),true);
         return teacher=trained;
     }
 
     internal byte[] CurrentTeacherView()=>TeacherView(_machine);
 
+#if COPPERPLAY_ADAPTIVE
+    private const int PointerWidth=454;
+#endif
     internal int AppliedCorrections {get;private set;}
     internal bool FollowTeacher(CancellationToken cancel)
     {
@@ -144,19 +169,31 @@ internal sealed partial class CopperScreenGameLongplay
            route.Matches(originId!,Goal,History())) return false;
         var recovery=RecoveryFor(route,policy);
         if(Knowledge.Practice && recovery==null) return false;
+#if COPPERPLAY_ADAPTIVE
+        var clock=new RecoveryClock();
+        var alignment=new RouteAlignment();
+#endif
         for(int i=policy.Start;i<(recovery?.Start??Steps.Count);i++)
         {
             var a=Steps[i].Action;
+#if COPPERPLAY_ADAPTIVE
+            var expected=route.Steps[i].Input;
+            if(a.Kind!="hold" || !clock.Observe(expected.Fields,a.Frames) ||
+               (a.X!=expected.X || a.Y!=expected.Y) && (i!=Steps.Count-1 || recovery!=null ||
+                !policy.Targets.Any(t=>t.At==i))) return false;
+#else
             if(a.Kind!="hold" || a.Frames!=route.Steps[i].Input.Fields || a.X!=0 || a.Y!=0) return false;
+#endif
         }
         int begin=Steps.Count;
         byte[]? previous=null;
         bool corrected=false;
         var pace=new RecoveryPace();
-        while(Steps.Count<route.Steps.Length && !Budget.Paused)
+        int index=Steps.Count;
+        while(index<route.Steps.Length && !Budget.Paused)
         {
             cancel.ThrowIfCancellationRequested();
-            int i=Steps.Count;
+            int i=index;
             if(recovery!=null)
             {
                 var step=recovery.Steps[i-recovery.Start];
@@ -164,16 +201,59 @@ internal sealed partial class CopperScreenGameLongplay
                 QueueDirect([step.Input]);
                 ExecuteDirect(default);
                 if(Steps[i].Picture!=step.Outcome) break;
+                index++;
                 continue;
             }
             var a=Steps[^1].Action;
             var current=CurrentTeacherView();
+#if COPPERPLAY_ADAPTIVE
+            int aligned=alignment.Locate(route,policy,i,current);
+            if(aligned!=i)
+            {
+                index=i=aligned;
+                corrected=false;
+                pace.Realign();
+            }
+#endif
             var decision=policy.Decide(route,i,current,new(a.Held(),a.Frames,a.X,a.Y),previous);
+#if COPPERPLAY_ADAPTIVE
+            var expected=route.Steps[i-1].Input;
+            var planned=route.Steps[i].Input;
+            if(!DemonstrationPolicy.Movable(expected) || !DemonstrationPolicy.Movable(planned))
+            {
+                InputSegment[] plan=[planned];
+                if(a.X!=expected.X || a.Y!=expected.Y)
+                {
+                    var target=policy.Targets.FirstOrDefault(t=>t.At==i-1);
+                    var aim=target?.Plan(expected,new(a.Held(),a.Frames,a.X,a.Y),planned,
+                        Picture(_machine,PointerWidth,_machine.FramebufferHeight));
+                    if(aim==null) break;
+                    plan=aim;
+                    AppliedCorrections++;
+                }
+                else if(DemonstrationPolicy.Distance(policy.Frames[i-1-policy.Start],current)>.08) break;
+                if(planned.Fields>MaxFields-Fields) break;
+                QueueDirect(plan);
+                ExecuteDirect(default);
+                index++;
+                previous=current;
+                corrected=false;
+                continue;
+            }
+            if(previous!=null && (decision==null || decision.Error>.08) &&
+                ObjectiveRecovery.TowardGoal(route,policy,i,previous,current) is int donor)
+                decision=new(donor,DemonstrationPolicy.Distance(policy.Frames[i-1-policy.Start],current),
+                    !DemonstrationPolicy.Same(planned,route.Steps[donor].Input));
+#endif
             previous=current;
             if(decision==null) break;
             var input=route.Steps[i].Input;
             long? reading=policy.Pace?.Read(VisualMemory.ReadBars(Picture(_machine,Width,Height),Width));
             int duration=pace.Adjust(route,policy,i,current,reading);
+#if COPPERPLAY_ADAPTIVE
+            duration=clock.Align(duration,expected.Fields,a.Frames,!corrected && decision.Correcting);
+            if(duration>MaxFields-Fields) break;
+#endif
             if(duration<=MaxFields-Fields) input=input with {Fields=duration};
             if(!corrected && decision.Correcting)
             {
@@ -182,10 +262,18 @@ internal sealed partial class CopperScreenGameLongplay
                 corrected=true;
             }
             else corrected=false;
-            QueueDirect([input]);
+            InputSegment[] actions=[input];
+#if COPPERPLAY_ADAPTIVE
+            if(corrected && i+1<route.Steps.Length &&
+                clock.Complete(planned,input,route.Steps[i+1].Input) is {} fill)
+                actions=[input,fill];
+            if(actions.Sum(s=>s.Fields)>MaxFields-Fields) break;
+#endif
+            QueueDirect(actions);
+            index++;
             ExecuteDirect(default);
         }
-        if(Steps.Count==route.Steps.Length)
+        if(index==route.Steps.Length)
         {
             int end=Fields;
             bool NearFinish()

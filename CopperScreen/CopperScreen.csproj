@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(CopperPlayBoundaryVersion)' != '0.1.0'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_ADAPTIVE</DefineConstants>
+  </PropertyGroup>
   <Target Name="CheckProbeSelection" BeforeTargets="CoreCompile"
           Condition="'$(LocalLatencyProbe)' == 'true' and '$(CopperScreenLiveProbe)' == 'true'">
     <Error Text="Build the native latency and live streaming probes separately." />
