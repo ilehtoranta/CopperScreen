@@ -744,9 +744,8 @@ This image comparison alone does not establish a causal association.
 
 ### Resuming adaptive recovery
 
-Build the app and LongplayProbe with `CopperPlayAdaptiveRecovery=true`
-and `CopperPlayBoundaryVersion` set to a development package containing
-the recovery state APIs. The normal build retains its pinned dependency.
+The default CopperPlay 0.3.0 build enables adaptive recovery in the app
+and LongplayProbe. Set `CopperPlayAdaptiveRecovery=false` to opt out.
 Keep the original skills folder with the checkpoint. A recovery in progress
 requires the matching demonstration, policy and an adaptive build.
 
@@ -775,21 +774,19 @@ quantity. A shared trend, disagreement on identical images, or conflicting
 directions cannot establish benefit. The experiment may retain a qualitative
 observation even when no quantitative measure qualifies.
 
-CopperPlay 0.2.0 ranks direct outcomes first and scores persistent differences
+CopperPlay 0.3.0 ranks direct outcomes first and scores persistent differences
 between matched interventions. It avoids comparing raw magnitudes across units
 and requires no extra API request. Set `CopperPlayProgress=false` to use the
 earlier scoring method.
 
 The offline probe includes cold search by default. See the
-[search and replay guide](https://github.com/ilehtoranta/CopperPlay/blob/copperplay-v0.2.0/ColdSearch.md)
+[search and replay guide](https://github.com/ilehtoranta/CopperPlay/blob/copperplay-v0.3.0/ColdSearch.md)
 for its evidence requirements. Keep checkpoints and reports in private storage.
 
 ### Offline manoeuvre measurements
 
-Use a development CopperPlay package advertising
-`CopperPlaySupportsSustainedPace` with the local feed and
-`CopperPlayBoundaryVersion` override. The pinned 0.1.0 package lacks this
-feature. Run the matching LongplayProbe build with
+CopperPlay 0.3.0 enables sustained pace measurement by default through
+`CopperPlaySupportsSustainedPace`. Run LongplayProbe with
 
 ```text
 --offline-manoeuvres <direct.game-longplay> <first-step>

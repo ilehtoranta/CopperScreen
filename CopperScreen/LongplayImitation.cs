@@ -111,7 +111,8 @@ internal sealed partial class CopperScreenGameLongplay
             p.Frames==null || p.Frames.Length!=route.Steps.Length-p.Start ||
             p.Frames.Any(f=>f?.Length!=DemonstrationPolicy.Size) ||
             p.Pace!=null && (p.Pace.Gauge is not {Width:>0 and <=Width} || p.Pace.Values?.Length!=p.Frames.Length ||
-                p.Pace.Values.Any(v=>v<0 || v>p.Pace.Gauge.Width)) ||
+                p.Pace.Gauge.Kind=="vertical" && p.Pace.Gauge.Height is <1 or >Height ||
+                p.Pace.Values.Any(v=>v<0 || v>(p.Pace.Gauge.Kind=="vertical" ? p.Pace.Gauge.Height : p.Pace.Gauge.Width))) ||
             p.Finish!=null && (p.Finish.Length!=3 || p.Finish.Any(x=>x?.Length!=DemonstrationPolicy.FinishWidth*DemonstrationPolicy.FinishHeight)) ||
             p.Lessons is not {Length:<=2*DemonstrationPolicy.Trials} ||
             p.Lessons.Any(l=>l==null || !Donor(l.At) || l.At>=route.Steps.Length-1 ||

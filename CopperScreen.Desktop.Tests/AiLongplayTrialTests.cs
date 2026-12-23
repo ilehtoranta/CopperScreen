@@ -1477,8 +1477,10 @@ public sealed class AiLongplayTrialTests
     }
 
 #if COPPERPLAY_ADAPTIVE
-    [Fact]
-    public void SplitRecoveryResumesItsTailEvenPastTheRouteLength()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SplitRecoveryResumesItsTailEvenPastTheRouteLength(bool verticalGauge)
     {
         var folder=Directory.CreateTempSubdirectory("split-recovery-");
         try
@@ -1496,7 +1498,8 @@ public sealed class AiLongplayTrialTests
             string file=Directory.GetFiles(Path.Combine(folder.FullName,"CopperPlay.skills"),"*.performance.json").Single();
             var route=JsonSerializer.Deserialize<CopperPlay.PerformanceMemory>(File.ReadAllBytes(file))!;
             string key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(route.Steps)));
-            var policy=new CopperPlay.DemonstrationPolicy(key,0,[game.CurrentTeacherView(),game.CurrentTeacherView()],[]);
+            var policy=new CopperPlay.DemonstrationPolicy(key,0,[game.CurrentTeacherView(),game.CurrentTeacherView()],[],
+                Pace:verticalGauge ? new CopperPlay.PaceTrace(new("vertical",0,0,4,32,20),[16,20]) : null);
             File.WriteAllBytes(file+"."+key+".policy",JsonSerializer.SerializeToUtf8Bytes(policy));
 
             // Three completed segments and one queued tail represent two route inputs.
