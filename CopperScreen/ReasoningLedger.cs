@@ -30,7 +30,7 @@ internal sealed class ReasoningLedger(string directory)
             throw new InvalidDataException("Stale experiment. Restore the current checkpoint and ledger before continuing.");
     }
 
-    internal ReasoningState Publish(ReasoningState state,int requests,decimal usd)
+    internal ReasoningState Publish(ReasoningState state,int requests,decimal usd,RequestUsage? usage=null)
     {
         Directory.CreateDirectory(directory);
         string path=PathFor(state.Experiment);
@@ -39,6 +39,14 @@ internal sealed class ReasoningLedger(string directory)
         var next=state with { Revision=checked(state.Revision+1) };
         var entry=new Entry(next.Revision,checked(state.PreviousRequests+requests),
             state.PreviousUsd+usd,state.Outstanding,state.Uncertain,state.SpendingUsd);
+        if(usage!=null)
+        {
+            string receipts=Path.Combine(directory,state.Experiment.ToString("N")+".usage");
+            Directory.CreateDirectory(receipts);
+            string file=Path.Combine(receipts,entry.Requests+".json");
+            if(!File.Exists(file) || !File.ReadAllBytes(file).SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(usage)))
+                CopperScreenAtomicFile.Write(file,JsonSerializer.SerializeToUtf8Bytes(usage),true);
+        }
         CopperScreenAtomicFile.Write(path,JsonSerializer.SerializeToUtf8Bytes(entry),true);
         return next;
     }

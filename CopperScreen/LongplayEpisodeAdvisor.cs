@@ -19,7 +19,7 @@ internal sealed partial class CopperScreenAiStartup
             // Reserve room for a separate final assessment. Losing access to
             // advice must not turn a speculative move into a verified move.
             if(budget.Requests+2>budget.Limits.MaxRequests ||
-                budget.EstimatedUsd+2*LongplayLimits.RequestReserve>budget.Limits.BudgetUsd)
+                budget.EstimatedUsd+2*budget.ReviewReserve>budget.Limits.BudgetUsd)
                 return new([],false);
             var idea=Schema(new
             {

@@ -114,7 +114,7 @@ internal sealed partial class CopperScreenGameLongplay
                 }
             }
             foreach (var action in TrialMemory.SelectMany(n => n.Actions)
-                .Where(a => a.Kind is "key" or "joystick").DistinctBy(a => (a.Kind,a.Control)))
+                .Where(a => a.Kind is "key" or "joystick" && a.Supported(IsCd32)).DistinctBy(a => (a.Kind,a.Control)))
                 yield return (null,action with { Frames=5 });
             if (pointer == null || !ControlLocations(pointer,before).Any())
             {

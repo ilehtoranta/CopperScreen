@@ -119,7 +119,7 @@ internal sealed partial class CopperScreenGameLongplay
                 GameLongplayAction[] wait=step.WaitFields==0 ? [] : [new("wait","",step.WaitFields-1)];
                 GameLongplayAction[] inputs=[..parent.Inputs,..wait,..travel,step.Input];
                 int length=inputs.Sum(a => a.Frames+1)+BeamHorizon;
-                if (!LongplayTrialPlan.ValidActions(inputs,true) || anchor+inputs.Length>MaxSteps ||
+                if (!LongplayTrialPlan.ValidActions(inputs,true) || inputs.Any(a=>!a.Supported(IsCd32)) || anchor+inputs.Length>MaxSteps ||
                     Fields+length>MaxFields || origin.Fields+2*length>BeamFieldLimit) continue;
                 yield return (step,inputs);
                 if (--remaining==0) break;

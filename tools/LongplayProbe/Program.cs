@@ -1,9 +1,24 @@
 using CopperScreen;
+if(args.FirstOrDefault()=="--offline-drift") return OfflineDrift.Run(args);
+
+if(args.FirstOrDefault()=="--offline-teacher") return OfflineTeacher.Run(args);
+
+if(args.FirstOrDefault() is "--offline-journey" or "--offline-journey-repeat") return OfflineJourney.Run(args);
+
+if(args.FirstOrDefault() is "--offline-trajectories" or "--offline-partial" or "--offline-combine" or "--offline-motion") return OfflineTrajectories.Run(args);
+
+if(args.FirstOrDefault()=="--offline-anticipation") return OfflineTrajectories.Anticipate(args);
+if(args.FirstOrDefault() is "--offline-optimization" or "--offline-timing") return OfflineSection.Run(args);
+if(args.FirstOrDefault() is "--offline-long-route" or "--offline-section" or "--offline-pace" or "--offline-refine") return OfflineSection.Run(args);
+
+if(args.FirstOrDefault() is "--direct" or "--direct-practice" or "--direct-recall") return await DirectCommand.Run(args);
 
 if (args.FirstOrDefault() is "--navigation-practice" or "--navigation-performance")
     return await NavigationCommand.Run(args);
+if (args.FirstOrDefault()=="--offline-verified-performance") return OfflinePerformance.Run(args);
+if (args.FirstOrDefault()=="--offline-comparison") return OfflineSemantic.CompareRecording(args);
 if (args.FirstOrDefault()=="--offline-recovery") return OfflineRecovery.Run(args);
-if (args.FirstOrDefault() is "--offline-learning" or "--offline-learning-restore") return await OfflineLearning.Run(args);
+if (args.FirstOrDefault() is "--offline-direct" or "--offline-promotion" or "--offline-learning" or "--offline-learning-restore") return await OfflineLearning.Run(args);
 
 if (args.FirstOrDefault() is "--offline-episode" or "--offline-resume" or "--offline-recheck") return await OfflineEpisode.Run(args);
 if (args.FirstOrDefault() == "--offline-beam") return OfflineProbe.Beam(args);
@@ -178,7 +193,7 @@ while (!stop.IsCancellationRequested)
         var result = await episode.Run(planner.EpisodeAdvisor(key,run.Budget),
             CopperScreenGameLongplay.Episode.DefaultLimits,progress);
         run.Save(checkpoint,true);
-        Console.WriteLine($"{result}, {run.Budget.Requests} calls, total estimated USD {spent+run.Budget.EstimatedUsd}");
+        Console.WriteLine($"{result}, {run.Budget.Requests} calls, total allocated USD {spent+run.Budget.EstimatedUsd}. {run.Budget.Summary}");
         if (result=="verified" && (run.GuideStart!=null || run.VideoStart!=null)) run.Export(folder,stop.Token);
         return 0;
     }

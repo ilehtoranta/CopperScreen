@@ -203,7 +203,7 @@ internal sealed partial class CopperScreenGameLongplay
             var count=game.Steps.Count+Search.Route(index).Sum(x=>x.Action!.Inputs.Length);
             void Offer(string control,string target,string timing,params GameLongplayAction[] inputs)
             {
-                if(LongplayTrialPlan.ValidActions(inputs,true) && count+inputs.Length<=MaxSteps &&
+                if(LongplayTrialPlan.ValidActions(inputs,true) && inputs.All(a=>a.Supported(game.IsCd32)) && count+inputs.Length<=MaxSteps &&
                     game.Fields+n.Time+inputs.Sum(x=>x.Frames+1)<=MaxFields)
                     options.Add(new(control,target,timing,inputs));
             }
@@ -321,7 +321,7 @@ internal sealed partial class CopperScreenGameLongplay
             }
             if(pointer==null && !options.Any(o=>o.RestoresControl))
             {
-                foreach(var dir in GameLongplayAction.Directions.TakeWhile(x=>x!="green"))
+                foreach(var dir in GameLongplayAction.DirectionsFor(game.IsCd32))
                     if(!options.Any(o=>o.Control=="joystick" && o.Target==dir))
                         Offer("joystick",dir,"direct",new GameLongplayAction("joystick",dir,12));
                 int size=options.Count;

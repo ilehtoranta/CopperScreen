@@ -2,8 +2,6 @@
   <Project Path="CopperDisk.FileSystem/CopperDisk.FileSystem.csproj" />
   <Project Path="CopperDisk/CopperDisk.csproj" />
   <Project Path="CopperDisk.Tests/CopperDisk.Tests.csproj" />
-  <Project Path="CopperPlay/CopperPlay.csproj" />
-  <Project Path="CopperPlay.Tests/CopperPlay.Tests.csproj" />
   <Project Path="CopperMod.Amiga.Lightweight/CopperMod.Amiga.Lightweight.csproj" />
   <Project Path="CopperMod.Amiga.Lightweight.Runner/CopperMod.Amiga.Lightweight.Runner.csproj" />
   <Project Path="CopperScreen/CopperScreen.csproj" />

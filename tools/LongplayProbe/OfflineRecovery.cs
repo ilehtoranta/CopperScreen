@@ -50,7 +50,7 @@ internal static class OfflineRecovery
         {
             var now=play.Current();
             if(i==0) File.WriteAllBytes(Path.Combine(args[6],"start.png"),now.Png);
-            var menu=CopperScreenGameLongplay.LearningRun.Controls.Where(m=>game.Fields+m.Fields<=CopperScreenGameLongplay.MaxFields).ToArray();
+            var menu=CopperScreenGameLongplay.LearningRun.ControlsFor(game.IsCd32).Where(m=>game.Fields+m.Fields<=CopperScreenGameLongplay.MaxFields).ToArray();
             var choice=agent.Choose(now.Features,menu);
             play.Perform(choice.Input);
             var after=play.Current();

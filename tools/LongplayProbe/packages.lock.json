@@ -145,6 +145,11 @@
           "HidSharp": "2.6.4"
         }
       },
+      "CopperPlay": {
+        "type": "Transitive",
+        "resolved": "0.1.0",
+        "contentHash": "6y7itahu3CIj1hv8GUPU9z13/RsQ6TmXBHgk3fAre/Anjxz4npuH8gJPoVeMdwN0ia9Z1Oim7eGxuczoOAP+1Q=="
+      },
       "CopperSharp.Compiler": {
         "type": "Transitive",
         "resolved": "0.1.0-preview.1",
@@ -300,9 +305,6 @@
           "SharpCompress": "[0.50.12, 0.50.12]"
         }
       },
-      "copperplay": {
-        "type": "Project"
-      },
       "copperscreen": {
         "type": "Project",
         "dependencies": {
@@ -315,7 +317,7 @@
           "CopperMod.Amiga.Lightweight": "[0.1.0-preview.2, )",
           "CopperPad": "[2.0.0-preview.2, )",
           "CopperPad.HidSharp": "[2.0.0-preview.2, )",
-          "CopperPlay": "[1.0.0, )",
+          "CopperPlay": "[0.1.0, 0.1.0]",
           "CopperScreen.FileSystems": "[1.0.0, )",
           "CopperStart.FileSystem.Service": "[0.5.0-dev.16, 0.5.0-dev.16]",
           "HotPathGuard.Abstractions": "[0.1.0, )",

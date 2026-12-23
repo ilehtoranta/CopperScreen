@@ -112,6 +112,7 @@ internal sealed partial class CopperScreenGameLongplay
             public int SimulationFields {get;set;}
             public int Alternatives {get;set;}
             public double[]? Omitted {get;set;}
+            public List<ResponseProbe> Responses {get;init;}=[];
             public List<Experience> Checks {get;init;}=[];
         }
 
@@ -177,9 +178,11 @@ internal sealed partial class CopperScreenGameLongplay
             game.Save(checkpoint,File.Exists(checkpoint));
         }
 
-        internal static readonly Motor[] Controls=
+        private static readonly Motor[] Computer=BuildControls(false),ConsolePad=BuildControls(true);
+        internal static Motor[] ControlsFor(bool cd32)=>cd32 ? ConsolePad : Computer;
+        private static Motor[] BuildControls(bool cd32)=>
             (from device in new[]{"wait/","mouse/left","mouse/right","mouse/move/24/0","mouse/move/-24/0",
-                "mouse/move/0/24","mouse/move/0/-24"}.Concat(GameLongplayAction.Directions.Select(d=>"joystick/"+d))
+                "mouse/move/0/24","mouse/move/0/-24"}.Concat(GameLongplayAction.DirectionsFor(cd32).Select(d=>"joystick/"+d))
                 .Concat(GameLongplayAction.Keys.Select(k=>"key/"+k))
             from fields in new[]{5,17,41} select new Motor(device,fields)).ToArray();
 
@@ -190,18 +193,19 @@ internal sealed partial class CopperScreenGameLongplay
             using var buffer=new MemoryStream();
             game._machine.SaveLongplayState(buffer);
             // Contrast inputs with an equally long omission from the same
-            // snapshot. Repeat the experiment at a second independent start.
-            int pair=State.Agent.Decisions/2;
+            // snapshot. Freeze two observations and check three later starts.
+            int pair=State.Agent.Decisions/SkillPromotion.Batch;
             var lengths=menu.Select(m=>m.Fields).Distinct().ToArray();
-            int duration=lengths[pair%lengths.Length];
+            int pairs=(menu.Count(m=>m.Fields==lengths[0] && m.Input!="wait/")+1)/2;
+            int duration=lengths[(pair%pairs+pair/pairs)%lengths.Length];
             var inputs=menu.Where(m=>m.Fields==duration && m.Input!="wait/").ToArray();
-            int first=2*(pair/lengths.Length)%inputs.Length;
+            int first=2*(pair%pairs);
             Motor[] experiments=[new("wait/",duration),inputs[first],inputs[(first+1)%inputs.Length]];
             for(;State.Alternatives<3;State.Alternatives++)
             {
                 cancel.ThrowIfCancellationRequested();
                 if(game.Budget.Paused) return;
-                int index=State.Agent.Decisions*3+State.Alternatives;
+                int sample=State.Agent.Decisions%SkillPromotion.Batch;
                 var motor=experiments[State.Alternatives];
                 buffer.Position=0;
                 using var branch=game._machine.CreateStateCandidate(buffer);
@@ -210,7 +214,9 @@ internal sealed partial class CopperScreenGameLongplay
                 var result=Observe(branch,false);
                 var experience=new Experience(State.Prefix+"/"+motor,before.Features,State.Agent.Trace,motor,result.Features);
                 if(State.Alternatives==0) State.Omitted=result.Features;
-                if(index%5==4 && State.Alternatives!=0) State.Checks.Add(experience);
+                else if(State.Omitted!=null)
+                    State.Responses.Add(new(State.Prefix,motor,ControlKnowledge.Change(result.Features,State.Omitted)));
+                if(sample is 2 or 4 && State.Alternatives!=0) State.Checks.Add(experience);
                 else
                 {
                     State.Agent.Memory.Learn(experience);
@@ -245,7 +251,7 @@ internal sealed partial class CopperScreenGameLongplay
         {
             var budget=game.Budget;
             if(State.AwaitingReview || State.Verdict!=null || State.Agent.Aim==null ||
-                budget.StorageFailed || !budget.SpendingOnly || budget.EstimatedUsd+2*LongplayLimits.RequestReserve>budget.Ceiling ||
+                budget.StorageFailed || !budget.SpendingOnly || budget.EstimatedUsd+2*budget.ReviewReserve>budget.Ceiling ||
                 budget.State is not {Outstanding:not null,Pending:null,Uncertain:false,ResponseId:{Length:>0}} settled ||
                 settled.ResponseId!=responseId || settled.RequiredUsd!=0)
                 throw new InvalidOperationException("Expected a settled, incomplete strategy reply with matching ID.");
@@ -304,7 +310,7 @@ internal sealed partial class CopperScreenGameLongplay
                     game.Budget.AcceptResponse();
                     return "performance ended: "+verdict.Verdict;
                 }
-                var menu=Controls.Where(c=>c.Fields+game.Fields<=MaxFields).ToArray();
+                var menu=ControlsFor(game.IsCd32).Where(c=>c.Fields+game.Fields<=MaxFields).ToArray();
                 if(menu.Length==0 || game.Steps.Count>=MaxSteps) return "recording limit";
                 if(State.Practice)
                 {
@@ -320,10 +326,20 @@ internal sealed partial class CopperScreenGameLongplay
                 agent.Observe(State.Prefix+"/"+choice.Input,now.Features,choice,after.Features);
                 State.Alternatives=0;
                 State.Omitted=null;
+                if(State.Practice && agent.Decisions%SkillPromotion.Batch==0)
+                {
+                    foreach(var group in State.Responses.Where(x=>menu.Contains(x.Motor)).GroupBy(x=>x.Motor))
+                    {
+                        var verdict=store.ConsiderControl(group.ToArray(),agent.Memory.Controls);
+                        State.Events.Add(FormattableString.Invariant($"control {group.Key} n={group.Count()} {verdict.Reason} error={verdict.CandidateError:G4} baseline={verdict.BaselineError:G4}"));
+                    }
+                    State.Responses.Clear();
+                }
+                State.Checks.RemoveAll(x=>x.Source==State.Prefix+"/"+choice.Input);
                 if(State.Practice && State.Checks.Count>=8)
                 {
-                    bool accepted=store.Consider(agent.Memory,State.Checks.ToArray());
-                    State.Events.Add(accepted ? "Saved improved skill" : "Retained baseline");
+                    var verdict=store.Evaluate(agent.Memory,State.Checks.ToArray());
+                    State.Events.Add($"dynamics {State.Checks.Count} {verdict.Reason}");
                     State.Checks.Clear();
                 }
                 State.Pictures.Add(now);

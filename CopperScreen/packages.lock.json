@@ -61,6 +61,12 @@
           "HidSharp": "2.6.4"
         }
       },
+      "CopperPlay": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "6y7itahu3CIj1hv8GUPU9z13/RsQ6TmXBHgk3fAre/Anjxz4npuH8gJPoVeMdwN0ia9Z1Oim7eGxuczoOAP+1Q=="
+      },
       "CopperStart.FileSystem.Service": {
         "type": "Direct",
         "requested": "[0.5.0-dev.16, 0.5.0-dev.16]",
@@ -318,9 +324,6 @@
           "NLayer": "[3.0.1, 3.0.1]",
           "SharpCompress": "[0.50.12, 0.50.12]"
         }
-      },
-      "copperplay": {
-        "type": "Project"
       },
       "copperscreen.filesystems": {
         "type": "Project",

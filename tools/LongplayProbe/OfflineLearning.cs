@@ -69,6 +69,24 @@ internal sealed class OfflineLearning : IStrategyCoach
         if(!restore && Directory.Exists(args[2])) throw new IOException("Use a new report directory.");
         Directory.CreateDirectory(args[2]);
         using var session=new CopperScreenLightweightSession(settings);
+        if(args[0]=="--offline-direct") return await OfflineDirect.Run(session,saved,args[2]);
+        if(args[0]=="--offline-promotion")
+        {
+            foreach(bool training in new[]{true,false})
+            {
+                using var game=session.CreateGameLongplay("",null,LongplayLimits.Default,saved);
+                game.RestoreJournal(saved.Journal.Steps,default);
+                var run=new CopperScreenGameLongplay.LearningRun(game,Path.Combine(args[2],training?"learn.game-longplay":"play.game-longplay"),training);
+                int initial=run.State.Agent.Memory.Controls.Validated.Count;
+                var reason=await run.Run(new OfflineLearning(),training?50:10,default);
+                foreach(var e in run.State.Events.Where(e=>e.StartsWith("control ") || e.StartsWith("dynamics "))) Console.WriteLine(e);
+                Console.WriteLine($"practice={training} initial={initial} verified={run.State.Agent.Memory.Controls.Validated.Count} decisions={run.State.Agent.Decisions} simulated={run.State.SimulationFields} requests={game.Budget.Requests} {reason}");
+                if(game.Budget.Requests!=0 || (!training && run.State.SimulationFields!=0) ||
+                   game.Steps.Skip(saved.Journal.Steps.Length).Any(s=>!s.Action.Supported(game.IsCd32)))
+                    throw new InvalidDataException("Unexpected dispatch, simulation or control.");
+            }
+            return 0;
+        }
         var results=new List<object>();
         foreach(bool practice in new[]{false,true})
         {

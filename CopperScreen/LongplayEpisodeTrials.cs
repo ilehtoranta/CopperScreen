@@ -13,7 +13,7 @@ internal sealed partial class CopperScreenGameLongplay
         internal int Try(ExperimentRequest<GameLongplayAction> request,EpisodeLimits limits,int horizon=60)
         {
             var a=request.Action.Inputs;
-            if(!LongplayTrialPlan.ValidActions(a,true)) throw new InvalidDataException("Invalid episode input.");
+            if(!LongplayTrialPlan.ValidActions(a,true) || a.Any(x=>!x.Supported(game.IsCd32))) throw new InvalidDataException("Invalid episode input.");
             var active=Active(a);
             int length=a.Sum(x=>x.Frames+1), copies=1+Math.Max(1,active.Length);
             int elapsed=game.Fields+Search.Positions[request.Parent].Time+length;
@@ -333,7 +333,7 @@ internal sealed partial class CopperScreenGameLongplay
                         (parent==0 || parent-Search.Positions.FindLastIndex(p=>p.Consulted)>=6))
                     {
                         if(game.Budget.Requests+2>game.Budget.Limits.MaxRequests ||
-                            game.Budget.EstimatedUsd+2*LongplayLimits.RequestReserve>game.Budget.Limits.BudgetUsd)
+                            game.Budget.EstimatedUsd+2*game.Budget.ReviewReserve>game.Budget.Limits.BudgetUsd)
                         {
                             Save();
                             return "advice budget";

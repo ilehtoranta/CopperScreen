@@ -3,7 +3,9 @@
 This repository owns the desktop app, Lightweight A500 engine, CopperDisk,
 their tests, headless runner, workloads and performance records. Copper68k is
 a shared pinned NuGet dependency maintained in the standalone
-`ilehtoranta/Copper68k` repository. Do not add references
+`ilehtoranta/Copper68k` repository. CopperPlay and its unit tests live in a separate repository.
+Use the pinned CopperPlay package described in README.md. Keep emulator adapters,
+checkpoint persistence and native replays in CopperScreen. Do not add references
 to a sibling CopperMod checkout or reintroduce the old UI-only package split.
 
 Keep emulated hardware single-owner and release execution lightweight. A repository

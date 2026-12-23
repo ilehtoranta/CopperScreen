@@ -117,7 +117,7 @@ internal sealed partial class MainWindow
             var cap = resume?.Limits ?? limits;
             limitNote.Text = $"GPT-6.3 Astra: up to {cap.MaxRequests} planning requests and an estimated {cap.BudgetUsd:F2} USD at standard rates." +
                 (resume == null ? " Change new-run limits in Settings > AI." :
-                    $" This checkpoint has used {resume.Requests} requests and an estimated {resume.EstimatedUsd:F2} USD.") +
+                    $" This checkpoint has used {resume.Requests} requests and allocated {resume.EstimatedUsd:F6} USD.") +
                 " Firmware, disks, filenames and saved states are never uploaded.";
         }
 
@@ -412,7 +412,7 @@ internal sealed partial class MainWindow
                 string outputs = string.Join(", ", new[] { result.Video, result.Guide, result.Replay }
                     .Where(p => !string.IsNullOrEmpty(p)).Select(p => Path.GetFileName(p)));
                 status.Text = $"Verified {result.Checks} replay checkpoints. Saved {outputs}. " +
-                    $"{result.Fields} fields, {result.Calls} model requests, estimated {budget.EstimatedUsd:F2} USD.";
+                    $"{result.Fields} fields, {result.Calls} model requests. {budget.Summary}";
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             { status.Text = "Longplay stopped. No unfinished video was kept."; }
@@ -436,7 +436,7 @@ internal sealed partial class MainWindow
                         { status.Text += " The checkpoint could not be reopened."; }
                     }
                     if (budget.Requests > 0)
-                        status.Text += $" Requests made: {budget.Requests}. Estimated cost: {budget.EstimatedUsd:F2} USD.";
+                        status.Text += $" Requests made: {budget.Requests}. {budget.Summary}";
                 }
                 pendingMove = null;
                 decision = null;

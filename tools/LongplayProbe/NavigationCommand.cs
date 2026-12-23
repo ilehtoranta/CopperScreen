@@ -32,7 +32,7 @@ internal static class NavigationCommand
         game.RestoreJournal(saved.Journal.Steps,default,saved.Journal.Learning!=null && !saved.Journal.Practice);
         var learning=new CopperScreenGameLongplay.LearningRun(game,path,args[0]=="--navigation-practice");
         if(acknowledge) learning.AcknowledgeIncomplete(args[5]);
-        else if(initial) game.Budget.StartNavigationBudget(amount);
+        else if(initial) game.Budget.StartNavigationBudget(amount,"gpt-6-luna");
         else if(args.Length>=5) game.Budget.Authorize(game.Budget.Limits,args.Length==6 ? amount : game.Budget.Limits.BudgetUsd);
         else game.Budget.StartNavigationBudget();
         using var http=new HttpClient();
@@ -41,7 +41,7 @@ internal static class NavigationCommand
         using var stop=new CancellationTokenSource();
         Console.CancelKeyPress+=(_,e)=>{e.Cancel=true;stop.Cancel();};
         var result=await learning.Run(api.Coach(key,game.Budget),CopperScreenGameLongplay.MaxSteps,stop.Token);
-        Console.WriteLine($"{result}. {game.Steps.Count} moves, {game.Fields} fields, estimated USD {game.Budget.State!.PreviousUsd+game.Budget.EstimatedUsd}");
+        Console.WriteLine($"{result}. {game.Steps.Count} moves, {game.Fields} fields, {game.Budget.Summary}");
         return 0;
     }
 }

@@ -29,25 +29,52 @@ internal sealed class LongplaySkillStore(string folder)
         return memory;
     }
 
-    internal bool Consider(SkillMemory candidate,Experience[] heldOut)
+    internal bool Consider(SkillMemory candidate,Experience[] heldOut)=>Evaluate(candidate,heldOut).Accepted;
+
+    internal Promotion Evaluate(SkillMemory candidate,Experience[] heldOut)
     {
-        if(heldOut.Length<8 || heldOut.Select(x=>x.Source).Distinct().Count()!=heldOut.Length) return false;
         Directory.CreateDirectory(folder);
         using var lease=new FileStream(Manifest+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
         var index=Latest();
         var baseline=Load();
-        var seen=candidate.Recent.Concat(candidate.Retained).Select(x=>x.Source).ToHashSet();
-        if(heldOut.Any(x=>seen.Contains(x.Source))) return false;
-        double Error(SkillMemory m,Experience[] cases)=>cases.Sum(x=>
-            SkillMemory.Distance(m.Predict(x.Start,x.Trace,x.Input).Picture,x.End));
-        if(Error(candidate,heldOut)>=Error(baseline,heldOut) ||
-            index!=null && Error(candidate,index.Checks)>Error(baseline,index.Checks)) return false;
+        var decision=SkillPromotion.Dynamics(candidate,baseline,heldOut,index?.Checks??[]);
+        if(!decision.Accepted) return decision;
+        // A dynamics update cannot roll back separately verified controls.
+        candidate=JsonSerializer.Deserialize<SkillMemory>(JsonSerializer.SerializeToUtf8Bytes(candidate))!;
+        candidate.Controls.Contrasts.RemoveAll(c=>baseline.Controls.Validated.Any(s=>s.Motor==c.Motor));
+        candidate.Controls.Validated.Clear();
+        candidate.Controls.Validated.AddRange(baseline.Controls.Validated);
+        Publish(candidate,index,[..(index?.Checks??[]).TakeLast(48),..heldOut]);
+        return decision;
+    }
+
+    internal Promotion ConsiderControl(ResponseProbe[] observations,ControlKnowledge active)
+    {
+        Directory.CreateDirectory(folder);
+        using var lease=new FileStream(Manifest+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+        var index=Latest();
+        var memory=Load();
+        var skills=memory.Controls.Validated;
+        var prior=skills.FirstOrDefault(x=>x.Motor==observations.FirstOrDefault()?.Motor);
+        var decision=SkillPromotion.Evaluate(observations,prior,out var skill);
+        if(skill==null) return decision;
+        skills.RemoveAll(x=>x.Motor==skill.Motor);
+        skills.Add(skill);
+        // Supersede stale, unvalidated comparisons for this motor alone.
+        memory.Controls.Contrasts.RemoveAll(x=>x.Motor==skill.Motor);
+        Publish(memory,index,index?.Checks??[]);
+        active.Validated.RemoveAll(x=>x.Motor==skill.Motor);
+        active.Validated.Add(skill);
+        return decision;
+    }
+
+    private void Publish(SkillMemory candidate,Index? index,Experience[] checks)
+    {
         var bytes=JsonSerializer.SerializeToUtf8Bytes(candidate);
+        if(bytes.Length>8*1024*1024) throw new InvalidDataException("Skill memory too large.");
         string id=Convert.ToHexString(SHA256.HashData(bytes));
         if(!File.Exists(Blob(id))) CopperScreenAtomicFile.Write(Blob(id),bytes);
         if(!File.ReadAllBytes(Blob(id)).SequenceEqual(bytes)) throw new InvalidDataException("Skill storage mismatch.");
-        CopperScreenAtomicFile.Write(Manifest,JsonSerializer.SerializeToUtf8Bytes(
-            new Index(id,index?.Current,[..(index?.Checks??[]).TakeLast(48),..heldOut])),true);
-        return true;
+        CopperScreenAtomicFile.Write(Manifest,JsonSerializer.SerializeToUtf8Bytes(new Index(id,index?.Current,checks)),true);
     }
 }

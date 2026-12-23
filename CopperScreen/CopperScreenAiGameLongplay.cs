@@ -52,7 +52,7 @@ internal sealed partial class CopperScreenAiStartup
                 "Wait 1–650 fields, key 1–120 fields, joystick 1–240 fields, mouse 1–120 fields and delta -100..100. Use control empty for wait and x=y=0 except for mouse. " +
                 "Use video or guide true only if the corresponding nonempty user cue is visible in this very image. These request a pause before inputs, never control files. " +
                 "For help, verify, or goal return wait with control empty and one field, the input will not run. Available keys: " + string.Join(", ", GameLongplayAction.Keys) +
-                ". Available joystick controls: " + string.Join(", ", GameLongplayAction.Directions) + ". Mouse controls: move, left, right.",
+                ". Available joystick controls: " + string.Join(", ", GameLongplayAction.DirectionsFor(game.IsCd32)) + ". Mouse controls: move, left, right.",
             input = new[] { new { role = "user", content } }, store = false, max_output_tokens = 1800,
             reasoning = new { effort = "low" },
             text = new { format = new
@@ -75,12 +75,13 @@ internal sealed partial class CopperScreenAiStartup
             } }
         });
         token.ThrowIfCancellationRequested();
-        game.Budget.Begin();
+        game.Budget.Begin(null,(await request.ReadAsByteArrayAsync(token).ConfigureAwait(false)).Length,LongplayModel);
         using var response = await SendAsync(key, request, token,
             new(LongplayModel, "GPT-6.3 Astra", "GPT-6.3 Astra"), modelCanBeChanged: false).ConfigureAwait(false);
         game.Budget.Complete(response.RootElement);
         token.ThrowIfCancellationRequested();
         var decision = ReadGameLongplayDecision(response.RootElement);
+        if (decision.Action is {} action && !action.Supported(game.IsCd32)) throw Unusable();
         if (verifyPending && decision.Status == "goal") return decision with { Status = "verify", Video = false, Guide = false };
         if (!verifyPending && decision.Status == "verify") return decision with { Status = "help", Video = false, Guide = false };
         return decision;
