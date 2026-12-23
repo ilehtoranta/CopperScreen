@@ -113,6 +113,7 @@ internal sealed partial class CopperScreenGameLongplay
             public int Alternatives {get;set;}
             public double[]? Omitted {get;set;}
             public List<ResponseProbe> Responses {get;init;}=[];
+            public List<ProbeMethod> ProbeMethods {get;init;}=[];
             public List<Experience> Checks {get;init;}=[];
         }
 
@@ -120,24 +121,33 @@ internal sealed partial class CopperScreenGameLongplay
         private readonly string checkpoint;
         private readonly IForwardPlay play;
         private readonly LongplaySkillStore store;
+        private readonly LongplayProcedureStore procedures;
+        private readonly bool legacyUnscoped;
+        internal sealed record ProbeMethod(Motor Motor,LearningProcedure Procedure);
         internal Snapshot State {get; private set;}
         private string Prefix()=>Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new {game._originPicture,game.Goal,game.Steps})));
-        internal LearningRun(CopperScreenGameLongplay game,string checkpoint,bool practice,SkillMemory? prior=null)
+        internal LearningRun(CopperScreenGameLongplay game,string checkpoint,bool practice,GameSkillMemory? prior=null)
         {
             this.game=game;
             this.checkpoint=checkpoint;
             play=new Forward(game);
-            store=new LongplaySkillStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(checkpoint))!,"CopperPlay.skills"));
-            if(game.Learning==null && prior==null && !game.Budget.Paused) prior=store.Load();
-            State=new(1,practice,Prefix(),new Navigation {Memory=prior??new()},[],[]);
+            var root=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(checkpoint))!,"CopperPlay.skills");
+            store=LongplaySkillStore.ForGame(root,game.MemoryScope);
+            procedures=new(root);
+            var activeMemory=prior?.Open(game.MemoryScope) ??
+                (game.Learning==null && !game.Budget.Paused ? store.Load() : new SkillMemory());
+            var general=game.Learning==null && !game.Budget.Paused ? procedures.Load() : new GeneralLearningMemory();
+            State=new(1,practice,Prefix(),new Navigation {Memory=activeMemory,GameScope=game.MemoryScope,ProcedureScope=game.ProcedureScope,GeneralMemory=general},[],[]);
             if(game.Learning is {} id)
             {
                 var bytes=Read(id);
                 State=JsonSerializer.Deserialize<Snapshot>(bytes)??throw new InvalidDataException("Missing learning state.");
-                if(State.Version!=1 || State.Practice!=practice || State.Prefix!=Prefix() || State.Agent.Memory.Version!=1)
+                if(State.Version!=1 || State.Practice!=practice || State.Prefix!=Prefix() || State.Agent.Memory.Version!=1 ||
+                    State.Agent.GameScope!=null && (State.Agent.GameScope!=game.MemoryScope || State.Agent.ProcedureScope!=game.ProcedureScope) || State.Agent.GeneralMemory?.Valid()!=true || State.Agent.LocalMemory is not {Version:1})
                     throw new InvalidDataException("Restore the matching mode, recording and skill version.");
             }
+            legacyUnscoped=State.Agent.GameScope==null;
             game.Budget.State??=new();
             game.Practice=practice;
             game.Budget.DeferConsumption=true;
@@ -201,6 +211,11 @@ internal sealed partial class CopperScreenGameLongplay
             var inputs=menu.Where(m=>m.Fields==duration && m.Input!="wait/").ToArray();
             int first=2*(pair%pairs);
             Motor[] experiments=[new("wait/",duration),inputs[first],inputs[(first+1)%inputs.Length]];
+            if(State.Agent.Decisions%SkillPromotion.Batch==0 && State.Alternatives==0)
+            {
+                State.ProbeMethods.Clear();
+                State.ProbeMethods.AddRange(experiments.Skip(1).Select(m=>new ProbeMethod(m,State.Agent.ProcedureFor(m))));
+            }
             for(;State.Alternatives<3;State.Alternatives++)
             {
                 cancel.ThrowIfCancellationRequested();
@@ -219,6 +234,7 @@ internal sealed partial class CopperScreenGameLongplay
                 if(sample is 2 or 4 && State.Alternatives!=0) State.Checks.Add(experience);
                 else
                 {
+                    State.Agent.LocalMemory.Learn(experience);
                     State.Agent.Memory.Learn(experience);
                     if(State.Alternatives!=0 && State.Omitted!=null)
                         State.Agent.Memory.Controls.Compare(experience.Source,motor,result.Features,State.Omitted);
@@ -330,15 +346,28 @@ internal sealed partial class CopperScreenGameLongplay
                 {
                     foreach(var group in State.Responses.Where(x=>menu.Contains(x.Motor)).GroupBy(x=>x.Motor))
                     {
-                        var verdict=store.ConsiderControl(group.ToArray(),agent.Memory.Controls);
+                        var observations=group.ToArray();
+                        var verdict=legacyUnscoped ? SkillPromotion.Evaluate(observations,null,out _) :
+                            store.ConsiderControl(observations,agent.Memory.Controls);
+                        // Only complete independent matched batches count. A stale
+                        // or malformed batch is not evidence that a method failed.
+                        if(!legacyUnscoped && game.ProcedureScope is {} titleScope && observations.Length==SkillPromotion.Batch &&
+                            State.ProbeMethods.FirstOrDefault(x=>x.Motor==group.Key) is {} method &&
+                            (verdict.Accepted || verdict.Reason is "No repeated effect over omission" or "No repeatable improvement"))
+                        {
+                            var id=GameMemoryScope.Fingerprint("procedure-verification",
+                                JsonSerializer.SerializeToUtf8Bytes(new {Control=group.Key,Sources=observations.Select(o=>o.Source).Order(StringComparer.Ordinal).ToArray()}));
+                            procedures.Record(new(titleScope,id,method.Procedure,verdict.Accepted));
+                        }
                         State.Events.Add(FormattableString.Invariant($"control {group.Key} n={group.Count()} {verdict.Reason} error={verdict.CandidateError:G4} baseline={verdict.BaselineError:G4}"));
                     }
                     State.Responses.Clear();
+                    State.ProbeMethods.Clear();
                 }
                 State.Checks.RemoveAll(x=>x.Source==State.Prefix+"/"+choice.Input);
                 if(State.Practice && State.Checks.Count>=8)
                 {
-                    var verdict=store.Evaluate(agent.Memory,State.Checks.ToArray());
+                    var verdict=legacyUnscoped ? new Promotion(false,"Legacy unscoped recording; not shared") : store.Evaluate(agent.Memory,State.Checks.ToArray());
                     State.Events.Add($"dynamics {State.Checks.Count} {verdict.Reason}");
                     State.Checks.Clear();
                 }

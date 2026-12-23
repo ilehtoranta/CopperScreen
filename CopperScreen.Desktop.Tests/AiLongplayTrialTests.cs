@@ -1261,6 +1261,79 @@ public sealed class AiLongplayTrialTests
     }
 
     [Fact]
+    public void FloppyScopeSeparatesConfigurationAndPreservesTitleIdentity()
+    {
+        var same=LongplayMemoryIdentity.ForFloppy("PAL A500","game A"u8);
+        Assert.Equal(same,LongplayMemoryIdentity.ForFloppy("PAL A500","game A"u8));
+        var anotherProfile=LongplayMemoryIdentity.ForFloppy("NTSC A500","game A"u8);
+        Assert.NotEqual(same.SkillScope,anotherProfile.SkillScope);
+        Assert.Equal(same.ProcedureScope,anotherProfile.ProcedureScope);
+        var anotherGame=LongplayMemoryIdentity.ForFloppy("PAL A500","game B"u8);
+        Assert.NotEqual(same.SkillScope,anotherGame.SkillScope);
+        Assert.NotEqual(same.ProcedureScope,anotherGame.ProcedureScope);
+    }
+
+    [Fact]
+    public void GameStoresSeparateMechanicsAndIgnoreLegacySharedMemory()
+    {
+        var folder=Directory.CreateTempSubdirectory("scoped-skill-");
+        try
+        {
+            string root=Path.Combine(folder.FullName,"CopperPlay.skills");
+            string a=CopperPlay.GameMemoryScope.Fingerprint("test","game A"u8),
+                b=CopperPlay.GameMemoryScope.Fingerprint("test","game B"u8);
+            var sample=new CopperPlay.Experience("source",[0],[0],new("button",4),[1]);
+            var checks=Enumerable.Range(1,8).Select(i=>sample with {Source=i.ToString()}).ToArray();
+            var candidate=new CopperPlay.SkillMemory();
+            candidate.Learn(sample);
+            Assert.True(new LongplaySkillStore(root).Consider(candidate,checks));
+            Assert.True(LongplaySkillStore.ForGame(root,a).Consider(candidate,checks));
+            Assert.Equal(0,LongplaySkillStore.ForGame(root,b).Load().Updates);
+            var method=new LongplayProcedureStore(root);
+            string evidence=CopperPlay.GameMemoryScope.Fingerprint("test","verified"u8);
+            Assert.True(method.Record(new(a,evidence,CopperPlay.LearningProcedure.DiscoverControl,true)));
+            Assert.False(method.Record(new(a,evidence,CopperPlay.LearningProcedure.VaryDuration,false)));
+            using var gameA=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Observe",LongplayLimits.Default,a);
+            using var gameB=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Observe",LongplayLimits.Default,b);
+            var loadedA=new CopperScreenGameLongplay.LearningRun(gameA,Path.Combine(folder.FullName,"a.game-longplay"),false);
+            var loadedB=new CopperScreenGameLongplay.LearningRun(gameB,Path.Combine(folder.FullName,"b.game-longplay"),false);
+            Assert.Equal(1,loadedA.State.Agent.Memory.Updates);
+            Assert.Equal(0,loadedB.State.Agent.Memory.Updates);
+            Assert.Single(loadedB.State.Agent.GeneralMemory.Observations);
+            Assert.Empty(loadedA.State.Agent.LocalMemory.Recent);
+            Assert.Equal(a,loadedA.State.Agent.GameScope);
+            Assert.Equal(b,loadedB.State.Agent.GameScope);
+            Assert.Throws<InvalidDataException>(()=>new CopperScreenGameLongplay.LearningRun(gameB,
+                Path.Combine(folder.FullName,"other.game-longplay"),false,new CopperPlay.GameSkillMemory(a,candidate)));
+            loadedA.Save();
+            var checkpoint=GameLongplayCheckpoint.Read(Path.Combine(folder.FullName,"a.game-longplay"));
+            Assert.Equal(a,checkpoint.Journal.MemoryScope);
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public void CopiedGameMemoryEnvelopeCannotOpenInAnotherScope()
+    {
+        var folder=Directory.CreateTempSubdirectory("scoped-envelope-");
+        try
+        {
+            string a=CopperPlay.GameMemoryScope.Fingerprint("test","A"u8),
+                b=CopperPlay.GameMemoryScope.Fingerprint("test","B"u8);
+            var sample=new CopperPlay.Experience("source",[0],[0],new("button",4),[1]);
+            var checks=Enumerable.Range(1,8).Select(i=>sample with {Source=i.ToString()}).ToArray();
+            var candidate=new CopperPlay.SkillMemory();
+            candidate.Learn(sample);
+            Assert.True(LongplaySkillStore.ForGame(folder.FullName,a).Consider(candidate,checks));
+            string source=Path.Combine(folder.FullName,"games",a), target=Path.Combine(folder.FullName,"games",b);
+            Directory.CreateDirectory(target);
+            foreach(string file in Directory.GetFiles(source)) File.Copy(file,Path.Combine(target,Path.GetFileName(file)));
+            Assert.Throws<InvalidDataException>(()=>LongplaySkillStore.ForGame(folder.FullName,b).Load());
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
     public void SkillTransferRequiresIndependentImprovementAndKeepsPriorVersion()
     {
         var folder=Directory.CreateTempSubdirectory("skill-");

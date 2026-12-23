@@ -1,4 +1,5 @@
 using CopperScreen;
+if(args.FirstOrDefault()=="--offline-game-memory") return OfflineGameMemory.Run(args);
 if(args.FirstOrDefault()=="--offline-drift") return OfflineDrift.Run(args);
 
 if(args.FirstOrDefault()=="--offline-teacher") return OfflineTeacher.Run(args);

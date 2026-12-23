@@ -98,13 +98,15 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
     internal int? GuideStart { get; set; }
     internal LongplayBudget Budget { get; }
     internal string? Learning { get; set; }
+    internal string MemoryScope { get; }
+    internal string? ProcedureScope { get; }
     internal bool Practice { get; set; }
     internal string Goal { get; private set; }
     internal string Note { get; set; } = "";
     internal string VideoCue { get; set; } = "";
     internal string GuideCue { get; set; } = "";
 
-    internal CopperScreenGameLongplay(LightweightA500Machine machine, string goal, LongplayLimits limits)
+    internal CopperScreenGameLongplay(LightweightA500Machine machine, string goal, LongplayLimits limits, string? memoryScope=null,string? procedureScope=null)
     {
         _machine = machine;
         Goal = goal;
@@ -113,6 +115,9 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         machine.SaveLongplayState(buffer);
         if (buffer.Length > MaxOriginBytes) throw new InvalidDataException("The private machine copy exceeds the longplay limit.");
         _origin = buffer.ToArray();
+        MemoryScope = memoryScope??CopperPlay.GameMemoryScope.Fingerprint("origin-snapshot",_origin);
+        ProcedureScope=procedureScope;
+        if(!CopperPlay.GameMemoryScope.Valid(MemoryScope) || ProcedureScope!=null && !CopperPlay.GameMemoryScope.Valid(ProcedureScope)) throw new InvalidDataException("Invalid game skill scope.");
         _originPicture = Digest(machine);
     }
 
@@ -121,6 +126,9 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         _machine = machine;
         _origin = saved.Origin;
         var journal = saved.Journal;
+        MemoryScope = journal.MemoryScope??CopperPlay.GameMemoryScope.Fingerprint("origin-snapshot",_origin);
+        ProcedureScope=journal.ProcedureScope;
+        if(!CopperPlay.GameMemoryScope.Valid(MemoryScope) || ProcedureScope!=null && !CopperPlay.GameMemoryScope.Valid(ProcedureScope)) throw new InvalidDataException("Invalid game skill scope.");
         Goal = journal.Goal;
         Note = journal.Note;
         VideoCue = journal.VideoCue;
@@ -178,7 +186,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         if (Faulted) throw new InvalidOperationException("Keep the last valid checkpoint and reopen it.");
         GameLongplayCheckpoint.Write(path, _origin, new(Goal, Note, VideoCue, GuideCue, VideoStart, GuideStart, _originPicture,
             _steps.ToArray(), Budget.Limits.MaxRequests, Budget.Limits.BudgetUsd, Budget.Requests, Budget.EstimatedUsd,
-            Context, _trialMemory.ToArray(), Milestones, controlMemory.ToArray(), Budget.State, Learning, Practice, Direct, Knowledge, Budget.Usage), _swapImages, replace);
+            Context, _trialMemory.ToArray(), Milestones, controlMemory.ToArray(), Budget.State, Learning, Practice, Direct, Knowledge, Budget.Usage, MemoryScope, ProcedureScope), _swapImages, replace);
     }
 
     internal static bool ValidText(string value, int limit, bool empty = false) =>

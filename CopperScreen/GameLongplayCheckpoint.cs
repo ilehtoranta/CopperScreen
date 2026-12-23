@@ -7,7 +7,7 @@ internal sealed record GameLongplayJournal(string Goal, string Note, string Vide
     int? VideoStart, int? GuideStart, string OriginPicture, GameLongplayStep[] Steps, int MaxRequests, decimal BudgetUsd,
     int Requests, decimal EstimatedUsd, LongplayContext? Context = null, LongplayTrialNote[]? TrialMemory = null,
     LongplayMilestoneTrack? Milestones = null, ControlMemory[]? Controls = null, ReasoningState? Reasoning = null,
-    string? Learning = null, bool Practice = false, GameLongplayAction[]? Direct = null, DirectKnowledge? Knowledge = null, LongplayUsage? Usage=null);
+    string? Learning = null, bool Practice = false, GameLongplayAction[]? Direct = null, DirectKnowledge? Knowledge = null, LongplayUsage? Usage=null, string? MemoryScope=null, string? ProcedureScope=null);
 
 internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal Journal, Dictionary<string, byte[]> Swaps)
 {
@@ -43,7 +43,8 @@ internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal
             if (disk.Length != size || !swaps.TryAdd(Convert.ToHexString(SHA256.HashData(disk)), disk))
                 throw new InvalidDataException("Invalid checkpoint disk data.");
         }
-        if (stream.Position != stream.Length ||
+        if (stream.Position != stream.Length || (journal.MemoryScope!=null && !CopperPlay.GameMemoryScope.Valid(journal.MemoryScope)) ||
+            (journal.ProcedureScope!=null && (journal.MemoryScope==null || !CopperPlay.GameMemoryScope.Valid(journal.ProcedureScope))) ||
             journal.Goal is null || journal.Note is null || journal.VideoCue is null || journal.GuideCue is null || journal.Steps is null ||
             journal.Learning != null && !Digest(journal.Learning) ||
             journal.Reasoning is {PreviousUsd:<0} or {PreviousRequests:<0} ||
