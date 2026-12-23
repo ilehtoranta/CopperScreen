@@ -86,7 +86,6 @@ internal sealed class LongplayCounters
             if(CopperPlay.InteractionEvidence.ValidValues(values) &&
                 Enumerable.Range(3,9).Any(i=>values[i]!=values[i%3]))
                 result.Add((n.X,n.Y,values));
-            if(result.Count==4) break;
         }
         return result.ToArray();
     }

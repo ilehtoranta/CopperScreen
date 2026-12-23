@@ -25,6 +25,14 @@ internal sealed class OfflineSemantic : HttpMessageHandler
         file.Write(result.Image);
         using var effects=new FileStream(args[5]+".interactions.png",FileMode.CreateNew);
         effects.Write(result.Sheet);
+        var instruments=CopperScreenGameLongplay.Instruments(result.Trial,result.Counters);
+        Console.WriteLine(JsonSerializer.Serialize(instruments));
+        if(CopperScreenGameLongplay.SelectReading(result.Trial,instruments,
+            [new("shared trend",1,true,0,[1,2,3,1,2,3,1,2,3,1,2,3]),new("absent",1,true,0,new double[12])])!=null)
+            throw new InvalidDataException("Shared changes cannot measure an intervention.");
+        if(instruments.Length>0 && CopperScreenGameLongplay.SelectReading(result.Trial,instruments,
+            [new("constant",1,true,0,new double[12]),new("synthetic polarity",1,false,1,[])])==null)
+            throw new InvalidDataException("Missed discriminating instrument.");
         Console.WriteLine(JsonSerializer.Serialize(result.Counters.Select(c=>new {c.X,c.Y,c.Values,
             effects=Enumerable.Range(0,3).Select(i=>c.Values[9+i]-c.Values[6+i]-c.Values[3+i]+c.Values[i])})));
         Console.WriteLine(JsonSerializer.Serialize(result.Data.Rows.Select(r=>r.Difference)));
@@ -49,12 +57,12 @@ internal sealed class OfflineSemantic : HttpMessageHandler
             if(format.GetProperty("name").GetString()!="visual_assessment" || content.GetArrayLength()!=5 || !content[4].GetProperty("image_url").GetString()!.StartsWith("data:image/png;base64,") ||
                !content[2].GetProperty("image_url").GetString()!.StartsWith("data:image/png;base64,"))
                 throw new InvalidDataException("Missing visual evidence");
-            reply=new {choose=2,evidenceRow=1,claim="Test hypothesis",observation="Scripted observation",supports=true,metric="Scripted constant",direction=1,values=new int[12]};
+            reply=new {choose=2,evidenceRow=1,claim="Test hypothesis",observation="Scripted observation",supports=true,measurements=new[]{new {metric="Scripted constant",direct=true,instrument=0,direction=1,values=new int[12]}}};
         }
         else
         {
             bool compare=fields.GetProperty("status").GetProperty("enum").Deserialize<string[]>()!.Contains("compare");
-            if(calls==3 && !content.ToString().Contains("Scripted constant")) throw new InvalidDataException("Missing interaction recall.");
+            if(calls==3 && content.ToString().Contains("Scripted constant")) throw new InvalidDataException("Constant interaction was recalled.");
             if(calls==1 && compare) reply=new {status="compare",actions=Options};
             else if(calls==3 && !compare && content[1].GetProperty("text").GetString()!.Contains("Test hypothesis"))
                 reply=new {status="move",actions=new InputSegment[]{new([],3,0,0)}};
@@ -108,12 +116,12 @@ internal sealed class OfflineSemantic : HttpMessageHandler
             practice.Knowledge?.Memory.Evidence.Count!=1 || practice.Knowledge.Pending!=null)
             throw new InvalidDataException("Invalid commit");
         using var replay=Open(GameLongplayCheckpoint.Read(path),true);
-        if(!replay.Preview().SequenceEqual(practice.Preview()) || replay.Knowledge?.Memory.Evidence.Count!=1 || replay.Knowledge.Memory.Interactions.Trials.Count!=1)
+        if(!replay.Preview().SequenceEqual(practice.Preview()) || replay.Knowledge?.Memory.Evidence.Count!=1 || replay.Knowledge.Memory.Interactions.Trials.Count!=0)
             throw new InvalidDataException("Failed replay");
         path=Path.Combine(folder,"recall.game-longplay");
         using var forward=Open(origin,false);
         await api.RunDirect(key,forward,false,default);
         if(handler.calls!=3 || forward.Fields!=start+3) throw new InvalidDataException("Forward recall failed");
-        Console.WriteLine("Four matched intervention branches, delayed release, identical restored comparison, only selected input committed, forward recall verified.");
+        Console.WriteLine("Four matched intervention branches, delayed release, constant rejected, identical restored comparison, only selected input committed, forward recall verified.");
     }
 }

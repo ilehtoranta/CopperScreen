@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(CopperPlayProgress)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_PROGRESS</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(CopperPlayColdSearch)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_COLD</DefineConstants>
   </PropertyGroup>
