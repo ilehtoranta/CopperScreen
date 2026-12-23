@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(CopperPlayColdSearch)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_COLD</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>CopperScreen.Benchmarks</AssemblyName>
