@@ -756,12 +756,14 @@ quantity. A shared trend, disagreement on identical images, or conflicting
 directions cannot establish benefit. The experiment may retain a qualitative
 observation even when no quantitative measure qualifies.
 
-The pinned CopperPlay 0.1.0 host ranks direct outcomes first, then favours
-differences at later times. For local packages containing
-`ProgressMeasurement.Select`, set `CopperPlayBoundaryVersion` to that package
-version and `CopperPlayProgress=true` to also score consistent differences
-between each pair of matched interventions. Neither mode compares raw
-magnitudes across different units or requires an extra API request.
+CopperPlay 0.2.0 ranks direct outcomes first and scores persistent differences
+between matched interventions. It avoids comparing raw magnitudes across units
+and requires no extra API request. Set `CopperPlayProgress=false` to use the
+earlier scoring method.
+
+The offline probe includes cold search by default. See the
+[search and replay guide](https://github.com/ilehtoranta/CopperPlay/blob/copperplay-v0.2.0/ColdSearch.md)
+for its evidence requirements. Keep checkpoints and reports in private storage.
 
 ### Selectable verified actions
 

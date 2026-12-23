@@ -3,7 +3,9 @@
        another feed on the command line. Keep that caller's sources too. -->
   <PropertyGroup>
     <Copper68kBoundaryVersion Condition="'$(Copper68kBoundaryVersion)' == ''">1.5.37</Copper68kBoundaryVersion>
-    <CopperPlayBoundaryVersion Condition="'$(CopperPlayBoundaryVersion)' == ''">0.1.0</CopperPlayBoundaryVersion>
+    <CopperPlayBoundaryVersion Condition="'$(CopperPlayBoundaryVersion)' == ''">0.2.0</CopperPlayBoundaryVersion>
+    <CopperPlayColdSearch Condition="'$(CopperPlayColdSearch)' == '' and '$(CopperPlayBoundaryVersion)' == '0.2.0'">true</CopperPlayColdSearch>
+    <CopperPlayProgress Condition="'$(CopperPlayProgress)' == '' and '$(CopperPlayBoundaryVersion)' == '0.2.0'">true</CopperPlayProgress>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreAdditionalProjectSources Condition="Exists('$(MSBuildThisFileDirectory)artifacts/filesystem-service-feed')">$(RestoreAdditionalProjectSources);$(MSBuildThisFileDirectory)artifacts/filesystem-service-feed</RestoreAdditionalProjectSources>
   </PropertyGroup>
