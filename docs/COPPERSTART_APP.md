@@ -191,8 +191,8 @@ The ZIP packaging script requires the staged ROM. MSIX can include it with
 The official `main` GitHub Actions builds package the same qualified ROM and
 license for macOS and Linux. To configure those build inputs, run
 `scripts/set-ci-copperstart-mini-bundle.ps1` with the same `-Rom` and
-`-License` arguments. It verifies the ROM and stores the archive in the eight
-`COPPERSTART_MINI_BUNDLE_V3_01` through `COPPERSTART_MINI_BUNDLE_V3_08`
+`-License` arguments. It verifies the ROM and stores the archive in the ten
+`COPPERSTART_MINI_BUNDLE_V4_01` through `COPPERSTART_MINI_BUNDLE_V4_10`
 repository Actions secrets. Pull request and fork builds omit the bundle.
 
 Builds without the bundle use **Choose ROM…** for an original Kickstart.

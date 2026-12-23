@@ -125,17 +125,19 @@ jobs:
         if: env.INCLUDE_MINI_ROM == 'true'
         shell: pwsh
         env:
-          MINI_01: ${{ secrets.COPPERSTART_MINI_BUNDLE_V3_01 }}
-          MINI_02: ${{ secrets.COPPERSTART_MINI_BUNDLE_V3_02 }}
-          MINI_03: ${{ secrets.COPPERSTART_MINI_BUNDLE_V3_03 }}
-          MINI_04: ${{ secrets.COPPERSTART_MINI_BUNDLE_V3_04 }}
-          MINI_05: ${{ secrets.COPPERSTART_MINI_BUNDLE_V3_05 }}
-          MINI_06: ${{ secrets.COPPERSTART_MINI_BUNDLE_V3_06 }}
-          MINI_07: ${{ secrets.COPPERSTART_MINI_BUNDLE_V3_07 }}
-          MINI_08: ${{ secrets.COPPERSTART_MINI_BUNDLE_V3_08 }}
+          MINI_01: ${{ secrets.COPPERSTART_MINI_BUNDLE_V4_01 }}
+          MINI_02: ${{ secrets.COPPERSTART_MINI_BUNDLE_V4_02 }}
+          MINI_03: ${{ secrets.COPPERSTART_MINI_BUNDLE_V4_03 }}
+          MINI_04: ${{ secrets.COPPERSTART_MINI_BUNDLE_V4_04 }}
+          MINI_05: ${{ secrets.COPPERSTART_MINI_BUNDLE_V4_05 }}
+          MINI_06: ${{ secrets.COPPERSTART_MINI_BUNDLE_V4_06 }}
+          MINI_07: ${{ secrets.COPPERSTART_MINI_BUNDLE_V4_07 }}
+          MINI_08: ${{ secrets.COPPERSTART_MINI_BUNDLE_V4_08 }}
+          MINI_09: ${{ secrets.COPPERSTART_MINI_BUNDLE_V4_09 }}
+          MINI_10: ${{ secrets.COPPERSTART_MINI_BUNDLE_V4_10 }}
         run: |
           $parts = @($env:MINI_01, $env:MINI_02, $env:MINI_03, $env:MINI_04,
-                     $env:MINI_05, $env:MINI_06, $env:MINI_07, $env:MINI_08)
+                     $env:MINI_05, $env:MINI_06, $env:MINI_07, $env:MINI_08, $env:MINI_09, $env:MINI_10)
           if ($parts -contains '' -or $parts -contains $null) {
               throw 'The CopperStart Mini bundle inputs are incomplete.'
           }

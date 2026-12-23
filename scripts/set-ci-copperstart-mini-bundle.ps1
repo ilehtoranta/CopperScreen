@@ -12,16 +12,16 @@ try {
     & "$PSScriptRoot/prepare-copperstart-mini-bundle.ps1" -Rom $Rom -License $License -OutputDirectory $staged
     [IO.Compression.ZipFile]::CreateFromDirectory($staged, $zip, [IO.Compression.CompressionLevel]::SmallestSize, $false)
     $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes($zip))
-    $partCount = 8
+    $partCount = 10
     $partLength = [int][Math]::Ceiling($encoded.Length / [double]$partCount)
     if ($partLength -gt 48000 -or $encoded.Length -le $partCount) {
-        throw 'The archive does not fit the eight CopperStart Mini workflow secrets.'
+        throw 'The archive does not fit the ten CopperStart Mini workflow secrets.'
     }
 
     for ($i = 0; $i -lt $partCount; $i++) {
         $offset = $i * $partLength
         $part = $encoded.Substring($offset, [Math]::Min($partLength, $encoded.Length - $offset))
-        $name = 'COPPERSTART_MINI_BUNDLE_V3_{0:D2}' -f ($i + 1)
+        $name = 'COPPERSTART_MINI_BUNDLE_V4_{0:D2}' -f ($i + 1)
         $part | gh secret set $name --repo ilehtoranta/CopperScreen
         if ($LASTEXITCODE -ne 0) { throw "Failed to configure $name." }
     }
