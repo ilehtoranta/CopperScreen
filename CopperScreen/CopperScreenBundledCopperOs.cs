@@ -59,14 +59,21 @@ internal static class CopperScreenBundledCopperOs
         return Prepare(current, userData);
     }
 
-    // Upgrade only the former paid package's content-addressed Full cache.
+    // Upgrade only previous packages' content-addressed Full caches.
     // External firmware and a custom replacement at that filename are deliberate
     // selections. Never alter the previous cache or any of the user's save slots.
     internal static CopperScreenSettingsDraft RefreshOwnedFloppyRom(CopperScreenSettingsDraft current, string userData)
     {
         if (!CopperScreenBootMethods.CopperStartEnabled) return current;
-        const string previousFullSha256 = "af5dc7944a5ac1f49bb77d1a8440d0087e4610fd529134d4b8f37ea6808804ce";
-        return RefreshOwnedFloppyRom(current, userData, previousFullSha256, () => PrepareRom(userData));
+        const string typeOfMemFull = "44d7b1416b138f8308572574e6258d84da5aebf5de913050f029782f3f64d4f1";
+        const string december13 = "87cd41d99d40eac2d16a093ca746cd39938873d44b1059e404e52ffb38d933f5";
+        const string earlierFull = "af5dc7944a5ac1f49bb77d1a8440d0087e4610fd529134d4b8f37ea6808804ce";
+        var updated = RefreshOwnedFloppyRom(current, userData, typeOfMemFull, () => PrepareRom(userData));
+        if (ReferenceEquals(current, updated))
+            updated = RefreshOwnedFloppyRom(current, userData, december13, () => PrepareRom(userData));
+        return ReferenceEquals(current, updated)
+            ? RefreshOwnedFloppyRom(current, userData, earlierFull, () => PrepareRom(userData))
+            : updated;
     }
 
     internal static CopperScreenSettingsDraft RefreshOwnedFloppyRom(
@@ -111,7 +118,11 @@ internal static class CopperScreenBundledCopperOs
         seed.Bytes == Seed.Bytes && (seed.SeedId == Seed.SeedId && seed.Sha256 == Seed.Sha256 || IsPreviousDesktopSeed(seed));
 
     private static bool IsPreviousDesktopSeed(SeedContract seed) => seed.Bytes == 8388608 &&
-        (seed.SeedId == "copperos-a1200-desktop-2026-10-25" &&
+        (seed.SeedId == "copperbench-copperzoid-intuition71" &&
+         seed.Sha256 == "4e7dcc9644582c522fec59a0592d1078d19c17ca4b22abbc74ae2f8e57059e5b" ||
+         seed.SeedId == "copperbench-copperzoid-itch-rc2" &&
+         seed.Sha256 == "aa6f7c315018a4841c0739a7d1f9ece310f3442d4c61bc123ee017f444107f61" ||
+         seed.SeedId == "copperos-a1200-desktop-2026-10-25" &&
          seed.Sha256 == "e113a115bc2518014b79526f00e07c8bccacac3dc2537f30734115f4085f82ce" ||
          seed.SeedId == "copperos-a1200-desktop-2026-10-25-blitter.3" &&
          seed.Sha256 == "11f825cd5ec50786b9779449c1eefd1a2088a9bab502c2be326db94cbc968236" ||

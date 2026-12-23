@@ -19,10 +19,11 @@ internal static class CopperScreenBootMethods
         _ => CopperScreenBootMethod.KickstartRom
     };
 
-    // Preserve existing saved model-0..5 profiles; minimal boot gets its own slots.
-    public static int Choice(CopperScreenMachineModel model, CopperScreenBootMethod method) => model == CopperScreenMachineModel.Amiga600 ? 9 : method switch
+    // Keep saved configuration slots 0–9 stable. A600 Mini has its own slot.
+    public static int Choice(CopperScreenMachineModel model, CopperScreenBootMethod method) => method switch
     {
-        CopperScreenBootMethod.MinimalDiskBoot => 6 + (int)model,
+        CopperScreenBootMethod.MinimalDiskBoot => model == CopperScreenMachineModel.Amiga600 ? 10 : 6 + (int)model,
+        _ when model == CopperScreenMachineModel.Amiga600 => 9,
         CopperScreenBootMethod.CopperStart => model == CopperScreenMachineModel.Amiga1200 ? 3 : 4 + (int)model,
         _ => (int)model
     };

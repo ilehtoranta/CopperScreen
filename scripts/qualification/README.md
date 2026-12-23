@@ -384,7 +384,7 @@ on a PAL 68040 with 128 MiB Fast RAM in both configurations.
 | Test input | Value and SHA-256 |
 | --- | --- |
 | COPPERSCREEN_WHDLOAD_TEST_ROM | A1200 40.68 · 6d43840d4099a74170ea0f0425b6257c3891ebcaa39c4d1840075a9ab22b5707 |
-| CopperStartWhdLoadBundleDirectory | [Qualified Full bundle](../../CopperScreen/CopperScreenWhdLoadFirmware.cs), ROM ae45fb580798983f10b6cbdedddc64a4f2e482d16d8be178383cfc1c003c1c57 |
+| CopperStartWhdLoadBundleDirectory | ROM used for this replay ae45fb580798983f10b6cbdedddc64a4f2e482d16d8be178383cfc1c003c1c57. See the [current Full pin](../../CopperScreen/Firmware/CopperStartA1200.json). |
 | COPPERSCREEN_WHDLOAD_TEST_LOADER | WHDLoad 20.1 user LHA · 725b9255e6f55c57a57b2dd52dec221b223df5560d29153607088ffff6ae1bc1 |
 | COPPERSCREEN_WHDLOAD_TEST_WORKBENCH | Workbench 3.1 ADF · a8f167bad2897e8c7f2cfe73de7a9f8dad10c7a5b1f78ca17f818ab17278b985 |
 

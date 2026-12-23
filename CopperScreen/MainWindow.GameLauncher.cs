@@ -146,15 +146,13 @@ internal sealed partial class MainWindow
             var details = SettingsNote("");
             var choose = CreatePanelButton("Use ROM", () =>
             {
-                if (list.SelectedItem is CopperScreenRomEntry image && (image.IsCopperStart || image.Fits(machine))) dialog.Close(image);
+                if (list.SelectedItem is CopperScreenRomEntry image && image.Fits(machine)) dialog.Close(image);
             });
             void Describe()
             {
                 var image = list.SelectedItem as CopperScreenRomEntry;
-                choose.IsEnabled = image?.IsCopperStart == true || image?.Fits(machine) == true;
-                details.Text = image == null ? "" : image.Path + (image.IsCopperStart
-                    ? "\nUses " + CopperScreenMachinePresets.Label(image.PreferredModel(machine)) + " PAL."
-                    : image.Fits(machine) ? "" : "\nThis image is for a different configuration.");
+                choose.IsEnabled = image?.Fits(machine) == true;
+                details.Text = image == null ? "" : image.Path + (image.Fits(machine) ? "" : "\nThis image is for a different configuration.");
             }
             list.SelectionChanged += (_, _) => Describe();
             Describe();
@@ -461,7 +459,7 @@ internal sealed partial class MainWindow
             choices.AddRange(selectedRoms.Concat(library.Images).Where(i => i.Fits(machine))
                 .DistinctBy(i => i.Path)
                 .OrderByDescending(i => i.Version == CopperScreenMachinePresets.RecommendedKickstartVersion(machine)));
-            var mini = CopperScreenBundledMiniRom.Included && machine != CopperScreenMachineModel.Amiga600;
+            var mini = CopperScreenBundledMiniRom.Included;
             if (mini) choices.Add("CopperStart Mini");
             rom.ItemsSource = choices;
             rom.IsEnabled = choices.Count > 0;
@@ -485,9 +483,7 @@ internal sealed partial class MainWindow
                 if (path == null) return;
                 var entry = CopperScreenRomLibrary.Identify(path, CopperScreenKickstartRomArchive.ReadRomImage(
                     path, CopperScreenKickstartSource.KickstartRom, CopperScreenMachinePresets.RecommendedKickstartVersion(machine)));
-                if (entry.IsCopperStart && !entry.Fits(machine))
-                    model.SelectedIndex = Array.IndexOf(models, entry.PreferredModel(machine));
-                else if (!entry.Fits(machine))
+                if (!entry.Fits(machine))
                 {
                     note.Text = $"The selected ROM does not support {CopperScreenMachinePresets.Label(machine)}.";
                     return;
@@ -501,14 +497,7 @@ internal sealed partial class MainWindow
         var firmwareRow = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8, Children = { rom, choose } };
         Grid.SetColumn(choose, 1);
         model.SelectionChanged += (_, _) => { if (model.SelectedIndex >= 0) LoadRoms(); };
-        rom.SelectionChanged += (_, _) =>
-        {
-            var full = rom.SelectedItem is CopperScreenRomEntry { Kind: CopperScreenRomKind.CopperStartFull } ||
-                rom.SelectedItem is string and not "CopperStart Mini" && initial.ExternalFull;
-            drives.IsEnabled = !full;
-            if (full) drives.SelectedIndex = 0;
-            RefreshOrder(disks.SelectedIndex);
-        };
+        rom.SelectionChanged += (_, _) => RefreshOrder(disks.SelectedIndex);
         RefreshOrder(Math.Max(0, order.FindIndex(unavailable.Contains)));
         LoadRoms();
         drives.IsVisible = layouts.Count > 1;

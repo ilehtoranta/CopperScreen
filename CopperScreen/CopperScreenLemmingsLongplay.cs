@@ -7,7 +7,10 @@ namespace CopperScreen;
 
 internal sealed record LongplayMedia(byte[] Rom, byte[] First, byte[] Second)
 {
-    internal const string RomDigest = "87CD41D99D40EAC2D16A093CA746CD39938873D44B1059E404E52FFB38D933F5";
+    // Checkpoints written before firmware tracking could only use this Full build.
+    internal const string LegacyRomDigest = "87CD41D99D40EAC2D16A093CA746CD39938873D44B1059E404E52FFB38D933F5";
+    internal static string CurrentRomDigest => CopperScreenCopperStartRom.Sha256For(true).ToUpperInvariant();
+    internal string RomDigest { get; } = Digest(Rom);
     internal const string FirstDigest = "A4FDBA69017F1A760BBA3BB06C55F7E434226C498C9D22C1F627212B08D24F91";
     internal const string SecondDigest = "1526000B96D196EFECAB9C63AA72C0CE6257649A4993141B00EAD8738FD97A65";
     internal const string RomResource = "CopperScreen.Bundled.CopperStart-A1200.rom";
@@ -15,7 +18,7 @@ internal sealed record LongplayMedia(byte[] Rom, byte[] First, byte[] Second)
     internal static LongplayMedia Load(string first, string second, string? externalRom)
     {
         if (externalRom != null)
-            return ReadDisks(Read(externalRom, RomDigest, 1048576, "CopperStart Full ROM"), first, second);
+            return ReadDisks(Read(externalRom, null, 1048576, "CopperStart Full ROM"), first, second);
         using var bundled = typeof(LongplayMedia).Assembly.GetManifestResourceStream(RomResource)
             ?? throw new InvalidDataException("This experiment requires the CopperScreen edition with the qualified CopperStart ROM.");
         using var rom = new MemoryStream(1048576);
@@ -25,19 +28,21 @@ internal sealed record LongplayMedia(byte[] Rom, byte[] First, byte[] Second)
 
     internal static LongplayMedia ReadDisks(byte[] rom, string first, string second)
     {
-        if (rom.Length != 1048576 || Digest(rom) != RomDigest)
+        if (rom.Length != 1048576 || !SupportsFirmware(Digest(rom)))
             throw new InvalidDataException("This experiment requires the qualified CopperStart ROM.");
         return new(rom, Read(first, FirstDigest, 901120, "Lemmings disk 1"), Read(second, SecondDigest, 901120, "Lemmings disk 2"));
     }
 
-    private static byte[] Read(string path, string checksum, int size, string name)
+    internal static bool SupportsFirmware(string digest) => digest == LegacyRomDigest || digest == CurrentRomDigest;
+
+    private static byte[] Read(string path, string? checksum, int size, string name)
     {
         using var file = File.OpenRead(path);
         if (file.Length != size)
             throw new InvalidDataException($"{name} has an unexpected file size. Select the supported, uncompressed revision.");
         var bytes = new byte[size];
         file.ReadExactly(bytes);
-        if (Digest(bytes) != checksum)
+        if (checksum != null && Digest(bytes) != checksum)
             throw new InvalidDataException($"{name} is not the supported revision. No data was sent.");
         return bytes;
     }
@@ -95,6 +100,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
         Func<LongplayIntervention, CancellationToken, Task<LongplayChoice>> intervene, CancellationToken token,
         LongplayGuidance? levelNotes = null, LongplayPlan? requested = null, LongplayOrigin? liveOrigin = null)
     {
+        resume?.CheckFirmware(media.RomDigest);
         _plan = resume?.Plan ?? requested ?? LongplayPlan.Default;
         if (!_plan.Valid) throw new InvalidDataException("This play plan is not supported.");
         var notes = levelNotes ?? resume?.Guidance ?? new LongplayGuidance();
@@ -292,7 +298,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                 LongplaySave Capture() => new(LongplaySave.CurrentVersion, level, Field, FrameDigest(_machine),
                     _events.ToArray(), _checks.ToArray(), attempts, origin.X, origin.Y, origin.Skill,
                     _x, _y, _selectedSkill, used.ToArray(), prior, budget.Limits, budget.Requests, budget.EstimatedUsd, notes,
-                    _plan, _origin?.Digest, _origin?.X ?? 0, _origin?.Y ?? 0, _guide.ToArray(),budget.Usage);
+                    _plan, _origin?.Digest, _origin?.X ?? 0, _origin?.Y ?? 0, _guide.ToArray(),budget.Usage, media.RomDigest);
 
                 void Save() => Capture().Write(checkpointPath);
 

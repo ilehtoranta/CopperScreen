@@ -121,21 +121,21 @@ public sealed class MachinePresetTests
         var draft = new CopperScreenSettingsDraft { PseudoFastRamKb = 0, RealFastRamKb = 2048, RtcEnabled = true };
         Assert.True(CopperScreenMachinePresets.CanUseSlowRam(draft));
         Assert.True(CopperScreenMachinePresets.CanUseFastRam(draft));
-        Assert.False(CopperScreenMachinePresets.CanUseMinimalBoot(draft));
+        Assert.Equal(CopperScreenBundledMiniRom.Included, CopperScreenMachinePresets.CanUseMinimalBoot(draft));
         Assert.Null(CopperScreenAvailability.GetUnavailableReason(draft, AppContext.BaseDirectory));
         draft.RealFastRamKb = 0;
         Assert.Equal(CopperScreenBundledMiniRom.Included, CopperScreenMachinePresets.CanUseMinimalBoot(draft));
         draft.KickstartSource = CopperScreenKickstartSource.MinimalDiskBoot;
-        Assert.False(CopperScreenMachinePresets.CanUseFastRam(draft));
+        Assert.True(CopperScreenMachinePresets.CanUseFastRam(draft));
         var ecs = CopperScreenMachinePresets.Apply(draft, CopperScreenMachineModel.Amiga500Ecs);
         Assert.False(CopperScreenMachinePresets.CanUseSlowRam(ecs));
-        Assert.False(CopperScreenMachinePresets.CanUseFastRam(ecs));
+        Assert.True(CopperScreenMachinePresets.CanUseFastRam(ecs));
         Assert.Equal(CopperScreenKickstartSource.MinimalDiskBoot, ecs.KickstartSource);
         Assert.Equal(CopperScreenBundledMiniRom.Included, CopperScreenMachinePresets.CanUseMinimalBoot(ecs));
         var aga = CopperScreenMachinePresets.Apply(ecs, CopperScreenMachineModel.Amiga1200);
         Assert.False(CopperScreenMachinePresets.CanUseSlowRam(aga));
         Assert.True(CopperScreenMachinePresets.CanUseFastRam(aga));
-        Assert.Equal(new[] { 0, 2048 }, CopperScreenMachinePresets.FastRamChoices(aga));
+        Assert.Contains(8192, CopperScreenMachinePresets.FastRamChoices(aga));
         Assert.Equal(CopperScreenKickstartSource.MinimalDiskBoot, aga.KickstartSource);
         Assert.Equal(CopperScreenBundledMiniRom.Included, CopperScreenMachinePresets.CanUseMinimalBoot(aga));
     }

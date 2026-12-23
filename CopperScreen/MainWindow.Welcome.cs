@@ -168,7 +168,7 @@ internal sealed partial class MainWindow
         RefreshLastWhdLoadButton();
         _welcomeStart.Content = _applyingSettings ? "Starting…" : (_welcomeCopperOs || hdf) ? "Start CopperOS" : copperStart ? "Start CopperStart" : "Start Amiga";
         _welcomeRomButton.IsEnabled = !_settingsVisible && !_applyingSettings;
-        _welcomeUseBundledRom.IsVisible = !_settingsDraft.Chipset.A600 && CopperScreenBundledMiniRom.Included && !minimal;
+        _welcomeUseBundledRom.IsVisible = CopperScreenBundledMiniRom.Included && !minimal;
         _welcomeUseCopperOs.IsVisible = !_settingsDraft.Chipset.A600 && CopperScreenBootMethods.CopperStartEnabled && !copperStart;
         _welcomeUseBundledRom.IsEnabled = _welcomeUseCopperOs.IsEnabled = _welcomeModel.IsEnabled = !_settingsVisible && !_applyingSettings;
         _welcomeHdfPanel.IsEnabled = !_settingsVisible && !_applyingSettings;

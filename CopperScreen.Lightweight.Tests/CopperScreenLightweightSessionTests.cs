@@ -2059,7 +2059,7 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
         Assert.Equal(model, CopperScreenMachinePresets.Identify(draft));
         Assert.Equal(9, CopperScreenLaunchWorkflow.StartChoice(draft));
         Assert.Equal(["AccurateM68000"], CopperScreenMachinePresets.CpuChoices(draft));
-        Assert.False(CopperScreenMachinePresets.CanUseMinimalBoot(draft));
+        Assert.Equal(CopperScreenBundledMiniRom.Included, CopperScreenMachinePresets.CanUseMinimalBoot(draft));
         var rom = new byte[524288];
         BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(), 0x70000);
         BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), 0xf80100);

@@ -2730,7 +2730,7 @@ internal sealed partial class MainWindow : Window
             {
                 var startup = draft.ToStartupOptions(AppContext.BaseDirectory);
                 startup.HardDrives[0].ValidateCopperStart(checkImage: true,
-                    fullFileSystems: CopperScreenCopperStartRom.HasFullFileSystemsFor(startup.Profile.Chipset.DisplayChip == DisplayChipModel.AgaLisa));
+                    fullFileSystems: CopperScreenCopperStartRom.HasFullFileSystemsFor(draft.ExternalFull || startup.Profile.Chipset.DisplayChip == DisplayChipModel.AgaLisa));
             }
 			error = unavailable ?? romError ?? string.Empty;
 			return error.Length == 0;

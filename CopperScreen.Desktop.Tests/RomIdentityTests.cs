@@ -39,7 +39,7 @@ public sealed class RomIdentityTests
         var entry = CopperScreenRomLibrary.Identify("kick13.rom", bytes);
         Assert.Equal($"CopperStart {product} 2.37 · 2021-01-01", entry.Identity);
         Assert.True(entry.Fits(CopperScreenMachineModel.Amiga1200));
-        Assert.False(entry.Fits(CopperScreenMachineModel.Amiga600));
+        Assert.True(entry.Fits(CopperScreenMachineModel.Amiga600));
         bytes[^100] ^= 0x55;
         Assert.Equal(entry, CopperScreenRomLibrary.Identify("kick13.rom", bytes));
         if (full)
@@ -62,8 +62,8 @@ public sealed class RomIdentityTests
             Assert.Null(options.Error);
             Assert.True(options.Profile.ExternalCopperStart);
             Assert.Equal(full ? KickstartVersion.CopperStartFull : KickstartVersion.CopperStartMini, options.Profile.KickstartVersion);
-            Assert.Equal(full ? 2097152 : 524288, options.Profile.ChipRamSize);
-            Assert.Equal(full ? M68kBackendKind.AccurateM68EC020 : M68kBackendKind.AccurateM68000, options.Profile.CpuBackend);
+            Assert.Equal(524288, options.Profile.ChipRamSize);
+            Assert.Equal(M68kBackendKind.AccurateM68000, options.Profile.CpuBackend);
             Assert.Null(CopperScreenLightweightSession.GetValidationError(options));
             bytes[^100] ^= 0x55;
             bytes[bytes.Length - 524288 + 15]++;
@@ -76,6 +76,36 @@ public sealed class RomIdentityTests
             Assert.Throws<NotSupportedException>(() => new CopperScreenLightweightSession(options));
         }
         finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExplicitNtscProfileKeepsItsTimingWhenSelectingCopperStart(bool full)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var profile = Path.Combine(root.FullName, "ntsc.json");
+            var path = Path.Combine(root.FullName, "firmware.rom");
+            File.WriteAllBytes(path, Firmware(full));
+            var current = new CopperScreenSettingsDraft
+            {
+                Chipset = new(DmaChipModel.Agnus8372A, DisplayChipModel.OcsDenise, VideoStandard.Ntsc),
+                FloppyDriveCount = 2
+            };
+            CopperScreenProfileStore.SaveToPath(current, profile, baseDirectory: AppContext.BaseDirectory);
+            var options = CopperScreenStartupOptions.Parse(["--profile", profile, "--rom", path], AppContext.BaseDirectory);
+            Assert.Null(options.Error);
+            Assert.True(options.Profile.ExternalCopperStart);
+            Assert.Equal(current.Chipset, options.Profile.Chipset);
+            Assert.Equal(2, options.Profile.FloppyDriveCount);
+            Assert.Null(CopperScreenLightweightSession.GetValidationError(options));
+            var mini = CopperScreenLaunchWorkflow.SelectBundledMini(current);
+            Assert.Equal(current.Chipset, mini.Chipset);
+            Assert.Equal(2, mini.FloppyDriveCount);
+        }
+        finally { root.Delete(true); }
     }
 
     [Fact]
@@ -104,17 +134,32 @@ public sealed class RomIdentityTests
     }
 
     [Theory]
-    [InlineData((int)CopperScreenMachineModel.Amiga500, (int)CopperScreenMachineModel.Amiga500)]
-    [InlineData((int)CopperScreenMachineModel.Amiga500Ecs, (int)CopperScreenMachineModel.Amiga500Ecs)]
-    [InlineData((int)CopperScreenMachineModel.Amiga1200, (int)CopperScreenMachineModel.Amiga1200)]
-    [InlineData((int)CopperScreenMachineModel.Amiga600, (int)CopperScreenMachineModel.Amiga500)]
-    public void MiniSelectsCompatiblePreset(int initial, int expected)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CopperStartPreservesMachineAndDriveLayout(bool full)
     {
-        var current = CopperScreenMachinePresets.Apply(new(), (CopperScreenMachineModel)initial);
-        var image = CopperScreenRomLibrary.Identify("daily.rom", Firmware(false));
-        var selected = CopperScreenLaunchWorkflow.SelectCopperStart(current, image);
-        Assert.Equal((CopperScreenMachineModel)expected, CopperScreenMachinePresets.Identify(selected));
-        Assert.Null(CopperScreenAvailability.GetUnavailableReason(selected, AppContext.BaseDirectory));
+        var image = CopperScreenRomLibrary.Identify("daily.rom", Firmware(full));
+        foreach (var model in Enum.GetValues<CopperScreenMachineModel>())
+        {
+            var current = CopperScreenMachinePresets.Apply(new(), model);
+            current.FloppyDriveCount = 3;
+            current.DriveDiskPaths[2] = "third.adf";
+            if (!current.Chipset.A600)
+            {
+                current.CpuBackend = M68kBackendKind.AccurateM68030;
+                CopperScreenMachinePresets.SetFastRam(current, 16384);
+            }
+            Assert.True(image.Fits(model));
+            var selected = CopperScreenLaunchWorkflow.SelectCopperStart(current, image);
+            Assert.Equal(current.Chipset, selected.Chipset);
+            Assert.Equal(current.CpuBackend, selected.CpuBackend);
+            Assert.Equal(current.RealFastRamKb, selected.RealFastRamKb);
+            Assert.Equal(current.RtcEnabled, selected.RtcEnabled);
+            Assert.Equal(3, selected.FloppyDriveCount);
+            Assert.Equal("third.adf", selected.DriveDiskPaths[2]);
+            Assert.Equal(CopperScreenMachinePresets.CpuChoices(current), CopperScreenMachinePresets.CpuChoices(selected));
+            Assert.Null(CopperScreenAvailability.GetUnavailableReason(selected, AppContext.BaseDirectory));
+        }
     }
 
     [Fact]

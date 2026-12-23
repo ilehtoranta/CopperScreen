@@ -144,9 +144,8 @@ internal sealed partial class MainWindow
                 controls.FastRam.IsEnabled = enabled && !draft.WhdLoadFull && (canUseFast || draft.RealFastRamKb > 0);
                 var fastLimit = draft.WhdLoadFull ? "WHDLoad assigns 128 MiB of Fast RAM."
                     : !canUseFast ? "Fast RAM requires an original Kickstart ROM."
-                    : draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot ? "CopperStart Mini supports 2 MiB of Fast RAM on PAL A1200."
                     : sizes[^1] <= 8192 ? "This CPU supports up to 8 MiB of Fast RAM."
-                    : draft.RomVersion is KickstartVersion.Kickstart30 or KickstartVersion.Kickstart31
+                    : draft.ExternalFull || draft.ExternalMini || draft.KickstartSource == CopperScreenKickstartSource.MinimalDiskBoot || draft.RomVersion is KickstartVersion.Kickstart30 or KickstartVersion.Kickstart31
                         ? $"This configuration supports up to {sizes[^1] / 1024} MiB of Fast RAM."
                         : "Fast RAM above 8 MiB requires Kickstart 3.x.";
                 controls.RamNote.Text = canUseSlow ? fastLimit

@@ -45,6 +45,9 @@ internal sealed partial class MainWindow
             _recentSession.RememberDisks(current, AppContext.BaseDirectory);
             _recentSession.RememberConfiguration(current, AppContext.BaseDirectory);
         }
+        if (current.KickstartSource != CopperScreenKickstartSource.CopperStart &&
+            choice == CopperScreenBootMethods.Choice(CopperScreenMachinePresets.Identify(current), CopperScreenBootMethod.MinimalDiskBoot))
+            return CopperScreenLaunchWorkflow.SelectBundledMini(current);
         var fallback = CopperScreenLaunchWorkflow.SelectStartChoice(current, choice);
         var draft = _recentSession.RestoreConfiguration(fallback, AppContext.BaseDirectory);
         draft = _recentSession.RestoreKickstart(draft);

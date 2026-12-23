@@ -118,8 +118,8 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
         if (backend == M68kBackendKind.AccurateM68060 && !_bundledMini && !options.Profile.ExternalCopperStart &&
             CopperScreenKickstartRomArchive.IdentifyNativeVersion(rom) != KickstartVersion.Kickstart31)
             throw new NotSupportedException(CopperScreenMachinePresets.Cpu68060Requirement);
-        var modelName = options.Profile.Chipset.DisplayChip == DisplayChipModel.AgaLisa ? "Amiga 1200" : options.Profile.Chipset.DisplayChip == DisplayChipModel.EcsDenise ? "Amiga 500+" : "Amiga 500";
-        ProfileName = a600 ? ide == null ? "Amiga 600" : "Amiga 600HD · Gayle IDE" : options.WhdLoadFull ? modelName + " · 68040 · CopperStart Full" : _externalIdentity != null ? modelName + " · " + _externalIdentity : _bundledMini ? modelName + " · CopperStart Mini" : options.Profile.DisplayName + (backend == M68kBackendKind.AccurateM68000
+        var modelName = a600 ? "Amiga 600" : options.Profile.Chipset.DisplayChip == DisplayChipModel.AgaLisa ? "Amiga 1200" : options.Profile.Chipset.DisplayChip == DisplayChipModel.EcsDenise ? "Amiga 500+" : "Amiga 500";
+        ProfileName = ide != null ? "Amiga 600HD · Gayle IDE" : options.WhdLoadFull ? modelName + " · 68040 · CopperStart Full" : _externalIdentity != null ? modelName + " · " + _externalIdentity : _bundledMini ? modelName + " · CopperStart Mini" : a600 ? modelName : options.Profile.DisplayName + (backend == M68kBackendKind.AccurateM68000
             ? string.Empty : $" [{CopperScreenAvailability.ChoiceLabel(backend.ToString())}]");
         FloppyDriveAudioOptions = options.FloppyDriveAudio;
         _inputOptions = options.Input;
@@ -243,10 +243,12 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
         var copperStart = p.KickstartSource == CopperScreenKickstartSource.CopperStart || externalFull;
         if (p.Chipset.A600)
         {
-            if (minimal || copperStart || options.WhdLoadFull || cpu != M68kBackendKind.AccurateM68000 ||
+            if (p.KickstartSource == CopperScreenKickstartSource.CopperStart || options.WhdLoadFull || cpu != M68kBackendKind.AccurateM68000 ||
                 p.Chipset.DisplayChip != DisplayChipModel.EcsDenise || p.Chipset.DmaChip != DmaChipModel.Agnus8375Pal2M ||
-                p.KickstartVersion is KickstartVersion.Kickstart13 or KickstartVersion.CopperStartMini)
-                return "Amiga 600 requires a PAL ECS 68000 and a native ROM. Choose Kickstart 2.05 (37.350) for IDE.";
+                !minimal && p.KickstartVersion == KickstartVersion.Kickstart13)
+                return "Amiga 600 requires a PAL ECS 68000 and a compatible ROM. Choose Kickstart 2.05 (37.350) for IDE.";
+            if ((minimal || externalFull) && options.HardDrives.Count != 0)
+                return "A600 IDE requires a Kickstart ROM with an IDE driver.";
             if (options.HardDrives.Count > 1 || options.HardDrives.Any(h => h.Unit != 0 || h.Mode == AmigaHardfileMountMode.Partition))
                 return "Amiga 600HD accepts one whole disk image on unit 0. Select an RDB image for native boot.";
         }
@@ -266,31 +268,24 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
             return CopperScreenMachinePresets.Cpu68060Requirement;
         var copperStartA1200 = p.Chipset == new AmigaChipset(DmaChipModel.AgaAlice, DisplayChipModel.AgaLisa, VideoStandard.Pal) &&
             cpu == M68kBackendKind.AccurateM68EC020 && p.ChipRamSize == 2097152 && p.ExpansionRamSize == 0 &&
-            (externalFull || options.HardDrives.Count == 1 || options.DriveDiskPaths[0] != null);
-        if (externalFull && !copperStartA1200) return "CopperStart Full requires a PAL A1200 with a 68EC020 and 2 MiB Chip RAM.";
+            (options.HardDrives.Count == 1 || options.DriveDiskPaths[0] != null);
         var copperStartA500 = p.Chipset == AmigaChipset.OcsPal && cpu == M68kBackendKind.AccurateM68000 &&
             p.ChipRamSize == 524288 && p.ExpansionRamSize == 524288;
         var copperStartA500Plus = p.Chipset == new AmigaChipset(DmaChipModel.Agnus8375Pal2M, DisplayChipModel.EcsDenise, VideoStandard.Pal) &&
             cpu == M68kBackendKind.AccurateM68000 && p.ChipRamSize == 1048576 && p.ExpansionRamSize == 0;
-        if (copperStart && !options.WhdLoadFull && ((!copperStartA500 && !copperStartA500Plus && !copperStartA1200) || p.RealFastRamSize != 0 ||
+        if (externalFull && (options.HardDrives.Count > 1 || options.HostDirectories.Count != 0))
+            return "CopperStart Full accepts one compatible HDF and no shared folders.";
+        if (!externalFull && copperStart && !options.WhdLoadFull && ((!copperStartA500 && !copperStartA500Plus && !copperStartA1200) || p.RealFastRamSize != 0 ||
             p.FloppyDriveCount != 1 || (options.DriveWriteProtected[0] == false && !copperStartA1200 && !CopperOsWorkspace.IsWorkspace(options.DriveDiskPaths[0])) || p.RtcEnabled || options.HardDrives.Count > 1 || options.HostDirectories.Count != 0))
             return "CopperStart requires a standard PAL A500, experimental A500+ (68000, 1 MiB Chip RAM), or A1200 (68EC020, 2 MiB Chip RAM, an OFS/FFS DF0 disk or one OFS/FFS/SFS/SFS2 HDF). Use one drive; writable DD/HD DF0 is qualified on A1200. A500/A500+ require read-only DF0 outside an owned CopperOS workspace. Fast RAM, RTC and shared folders are unavailable.";
         if (copperStart && CopperOsWorkspace.IsWorkspace(options.DriveDiskPaths[0]))
             CopperOsWorkspace.ValidateOwnership(options.DriveDiskPaths[0]!);
         if (copperStart && options.HardDrives.Count == 1)
             options.HardDrives[0].ValidateCopperStart(checkImage: requireRomPath,
-                fullFileSystems: CopperScreenCopperStartRom.HasFullFileSystemsFor(copperStartA1200));
+                fullFileSystems: CopperScreenCopperStartRom.HasFullFileSystemsFor(externalFull || copperStartA1200));
 
-        var minimalA500 = p.Chipset == AmigaChipset.OcsPal && cpu == M68kBackendKind.AccurateM68000 &&
-            p.ChipRamSize == 524288 && p.ExpansionRamSize is 0 or 524288;
-        var minimalA1200 = p.Chipset == new AmigaChipset(DmaChipModel.AgaAlice, DisplayChipModel.AgaLisa, VideoStandard.Pal) &&
-            cpu is (M68kBackendKind.AccurateM68EC020 or M68kBackendKind.AccurateM68060) &&
-            p.ChipRamSize == 2097152 && p.ExpansionRamSize == 0;
-        if (minimal && ((!minimalA500 && !copperStartA500Plus && !minimalA1200) ||
-            options.HardDrives.Count != 0 || options.HostDirectories.Count != 0))
-            return "CopperStart Mini requires a PAL A500 (OCS, 68000, 512 KiB Chip and optional 512 KiB slow RAM), A500+ (ECS, 68000, 1 MiB Chip RAM), or A1200 (Alice/Lisa, 68EC020 or 68060, 2 MiB Chip RAM). Hard drives and shared folders require an original Kickstart ROM.";
-        if (minimal && p.RealFastRamSize != 0 && (!minimalA1200 || p.RealFastRamSize != CopperScreenMachinePresets.MiniFastRamKiB * 1024))
-            return "CopperStart Mini supports 2 MiB of Fast RAM on PAL A1200. Use an original Kickstart ROM for other Fast RAM configurations.";
+        if (minimal && (options.HardDrives.Count != 0 || options.HostDirectories.Count != 0))
+            return "CopperStart Mini boots floppy disks. Disconnect hard drives and shared folders.";
         var aga = p.Chipset.DisplayChip == DisplayChipModel.AgaLisa;
         if (aga != (p.Chipset.DmaChip == DmaChipModel.AgaAlice) ||
             aga && cpu is not (M68kBackendKind.AccurateM68EC020 or M68kBackendKind.AccurateM68020 or M68kBackendKind.AccurateM68030 or M68kBackendKind.AccurateM68040 or M68kBackendKind.JitM68040 or M68kBackendKind.AccurateM68060))
@@ -316,7 +311,7 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
         var maxFast = LightweightA500Configuration.MaximumFastRamBytes(GetCpuModel(cpu));
         if (!LightweightA500Configuration.IsSupportedFastRamSize(p.RealFastRamSize) || p.RealFastRamSize > maxFast)
             return $"Fast RAM must use a standard size up to {maxFast / 1048576} MiB for the selected CPU.";
-        if (!options.WhdLoadFull && p.RealFastRamSize > 8388608 && p.KickstartVersion is not (KickstartVersion.Kickstart30 or KickstartVersion.Kickstart31))
+        if (!minimal && !externalFull && !options.WhdLoadFull && p.RealFastRamSize > 8388608 && p.KickstartVersion is not (KickstartVersion.Kickstart30 or KickstartVersion.Kickstart31))
             return "More than 8 MiB Fast RAM requires a full 32-bit CPU and native Kickstart 3.x Zorro III Autoconfig. Choose a supported Kickstart 3.x ROM.";
         if (p.RealFastRamSize != 0 && p.RealFastRamBase != CopperScreenDefaults.GetDefaultFastRamBase(p.RealFastRamSize))
             return "Fast RAM uses guest Autoconfig; restore the default assignment hint for its size.";
@@ -640,7 +635,7 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
     {
         if ((uint)drive >= (uint)_machine.FloppyDriveCount) return Reject("Floppy drive is not connected.");
         if (!writeProtected && _pendingAdf[drive] != null) return Reject("Wait for the disk swap to finish before enabling writes.");
-        if (_copperStart && !writeProtected && _workspace == null &&
+        if (_copperStart && _externalIdentity == null && !writeProtected && _workspace == null &&
             !(_machine.IsAga && CopperScreenCopperStartRom.HasFullFileSystemsFor(true))) return Reject("CopperStart writes require a user-owned CopperOS workspace. The seed stays read-only.");
         if (!writeProtected && _machine.IsDriveMounted(drive) && !_machine.CanWriteDrive(drive))
             return Reject("This disk format is permanently read-only.");

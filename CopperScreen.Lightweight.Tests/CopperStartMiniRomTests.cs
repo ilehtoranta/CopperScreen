@@ -24,14 +24,16 @@ public sealed class CopperStartMiniRomTests
     }
 
     [Theory]
-    [InlineData(6, false)]
-    [InlineData(7, false)]
-    [InlineData(8, true)]
-    public void MiniOffersTwoMiBOfFastRamOnTheA1200(int startChoice, bool supportsFastRam)
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(10)]
+    public void MiniOffersMachineFastRamChoices(int startChoice)
     {
         var draft = CopperScreenLaunchWorkflow.SelectStartChoice(new(), startChoice);
-        Assert.Equal(supportsFastRam, CopperScreenMachinePresets.CanUseFastRam(draft));
-        Assert.Equal(supportsFastRam ? new[] { 0, 2048 } : new[] { 0 }, CopperScreenMachinePresets.FastRamChoices(draft));
+        Assert.Equal(startChoice, CopperScreenLaunchWorkflow.StartChoice(draft));
+        Assert.True(CopperScreenMachinePresets.CanUseFastRam(draft));
+        Assert.Contains(8192, CopperScreenMachinePresets.FastRamChoices(draft));
     }
 
     [BundledMiniTheory]
@@ -83,7 +85,7 @@ public sealed class CopperStartMiniRomTests
 #if COPPERSCREEN_TRACKDISK_MINI
             const string expected = "066598DCAC2409C69552ED7E580DBAF68B1763A0108DAEC87E8249D39BDAC23B";
 #else
-            const string expected = "BAD3C2ADB6F37167177479137D8FBFF399CA294429816A03C2C02E3323E3DB76";
+            const string expected = "2DC9C8C37D4316032982420059963A07011F86B81FC812AA9B15F4851150B2D0";
 #endif
             Assert.Equal(expected, Convert.ToHexString(SHA256.HashData(rom)));
             var path = Path.Combine(directory.FullName, "CopperStart-Mini.rom");
@@ -175,7 +177,37 @@ public sealed class CopperStartMiniRomTests
         return frames + 2;
     }
 
-    private static byte[] TakeoverDisk(string setup = "")
+    [ExternalCopperStartTheory]
+    [InlineData(0, "Full")]
+    [InlineData(1, "Full")]
+    [InlineData(2, "Full")]
+    [InlineData(9, "Full")]
+    [InlineData(0, "Mini")]
+    [InlineData(1, "Mini")]
+    [InlineData(2, "Mini")]
+    [InlineData(9, "Mini")]
+    [InlineData(0, "Full", true)]
+    [InlineData(0, "Mini", true)]
+    public void ExternalCopperStartBootsTakeoverDisk(int choice, string product, bool ntsc = false)
+    {
+        var path = Path.Combine(Environment.GetEnvironmentVariable("COPPERSCREEN_COPPERSTART_PAIR")!, $"CopperStart-{product}.rom");
+        var image = CopperScreenRomLibrary.Identify(path, File.ReadAllBytes(path));
+        var machine = CopperScreenLaunchWorkflow.SelectStartChoice(new(), choice);
+        if (ntsc) machine.Chipset = new(DmaChipModel.Agnus8372A, DisplayChipModel.OcsDenise, VideoStandard.Ntsc);
+        var draft = CopperScreenLaunchWorkflow.SelectCopperStart(machine, image);
+        Assert.Equal(machine.Chipset, draft.Chipset);
+        var disk = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.adf");
+        try
+        {
+            File.WriteAllBytes(disk, TakeoverDisk());
+            draft.DriveDiskPaths[0] = disk;
+            using var session = new CopperScreenLightweightSession(draft.ToStartupOptions(AppContext.BaseDirectory));
+            RunUntil(session, 0x800, 0x12345678u);
+        }
+        finally { File.Delete(disk); }
+    }
+
+    internal static byte[] TakeoverDisk(string setup = "")
     {
         var disk = new byte[901120];
         "DOS\0"u8.CopyTo(disk);
@@ -198,7 +230,7 @@ public sealed class CopperStartMiniRomTests
             if (BinaryPrimitives.ReadUInt32BigEndian(session.Machine.ChipRam.Span[address..]) == value) return frame;
             Run(session, 1);
         }
-        throw new InvalidOperationException($"The Mini did not reach {value:X8} at ${address:X} within {frameLimit} fields. PC={session.Machine.Cpu.ProgramCounter:X8}");
+        throw new InvalidOperationException($"CopperStart did not reach {value:X8} at ${address:X} within {frameLimit} fields. PC={session.Machine.Cpu.ProgramCounter:X8}");
     }
 
     private static void Run(CopperScreenLightweightSession session, int frameCount)
@@ -254,5 +286,14 @@ public sealed class BundledMiniTheoryAttribute : TheoryAttribute
     {
         if (!CopperScreenBundledMiniRom.Included)
             Skip = "Stage the qualified CopperStart Mini ROM to exercise the bundled boot path.";
+    }
+}
+
+public sealed class ExternalCopperStartTheoryAttribute : TheoryAttribute
+{
+    public ExternalCopperStartTheoryAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("COPPERSCREEN_COPPERSTART_PAIR")))
+            Skip = "Set COPPERSCREEN_COPPERSTART_PAIR to a directory containing Mini and Full ROMs.";
     }
 }

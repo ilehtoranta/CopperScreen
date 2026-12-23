@@ -1,16 +1,63 @@
 # CopperStart standalone ROM in CopperScreen
 
 The **ROM** row shows the active ROM for the selected Amiga model. CopperStart
-Mini is the default for new A500, A500+ and A1200 setups in bundled builds.
+Mini is available on A500, A500+, A600 and A1200 in bundled builds.
 **Choose ROM…** selects an original Kickstart or a local CopperStart image. **Use built-in ROM** switches
 back to Mini on these models. Recommended Kickstarts are 1.3 for A500,
 2.04 for A500+ and 3.1 for A1200. For the [A600 and A600HD](../PLAYING.md#a600-and-a600hd)
-select a native ROM. The verified IDE boot used 2.05 revision 37.350.
+use a native ROM for IDE. The verified IDE boot used 2.05 revision 37.350.
 For a [CD32](../PLAYING.md#cd32-and-the-fmv-cartridge) supply console
 firmware and, if fitting the FMV module, its own ROM.
 
 The launcher and Configure Amiga share these controls and restore saved setups
 for each model and ROM.
+
+## Pinned firmware
+
+The 2026-12-20 Release builds use CopperStart `f5fec34d` with the
+`TypeOfMem` header fix. Full also includes the boot ownership changes.
+CopperStart commit `1653085a4dcb00666491a56a33d70a78e843083c` preserves
+both source patches and the guest predicate builder on the local branch
+`firmware/boot-owner-20261220`. Make this revision available to builders
+before distributing the updated bundle. The other input revisions are
+CopperSharp68k `917c4af4d`, CopperFS `b2e92ed` and CopperOS `cfc05e9`.
+The [Mini 1.1 digest](../CopperScreen/Firmware/CopperStartMini.sha256)
+and [Universal Full 1.0 manifest](../CopperScreen/Firmware/CopperStartA1200.json)
+identify the images. Full uses the same bytes for the bundled desktop, floppy and CD32 resource
+(`CopperStart-A1200.rom`) and the WHDLoad bundle (`CopperStart-Full.rom`).
+The HDF and WHDLoad guest modules retain their own pins.
+
+Full's boot Intuition V33 publishes the NUL-terminated ID `CSBoot:1` in
+`lib_IdString`. The [updated disk](../CopperScreen/Firmware/CopperOsA1200.json)
+uses this exact ID to recognize the replaceable library. Replacement also
+requires zero open clients and an empty `IntuitionBase.FirstScreen`. The
+identifier is an ownership convention, independent of vector count, private
+storage and library name placement. Older unmarked Full ROMs cannot launch
+this disk. CopperHome and Desktop name the updated residents by digest.
+
+Stage the enabled build with
+`scripts/prepare-copperos-bundle.ps1 -CopperStartA1200Rom <new-full> -CopperOsHdf <pinned-disk>`.
+To convert a pinned RC2 or Intuition71 seed, build the Full ROM first.
+In CopperStart run `build/Build-CopperGuiOwner.ps1 -ArtifactRoot <fresh-directory> -CopperSharpRoot <compiler-checkout>`
+using CopperSharp68k `917c4af4d`. Pass the resulting `-CopperGuiOwner <fresh-directory>/CopperGuiOwner.bin`
+to the staging script with a separate output directory. It links the
+compiled guest routine into the existing file and verifies the whole disk.
+Set `COPPERSCREEN_INTUITION71_HDF` to an unmodified Intuition71 seed to
+exercise both previous disk migrations in the desktop suite.
+Existing managed writable disks from these releases receive
+the three recognized files with a full backup. Read-only disks, disks with
+snapshot journals and customized system files are left untouched and may
+still report a startup failure until upgraded.
+
+On 2026-12-23 the pinned Mini and Full images each passed 1,448 physical
+RAM boots and 1,448 Exec memory boots in the Release build with CopperPlay
+0.1.0. All four reports covered the same distinct configurations per image,
+including 522 A500, 830 A500+, 12 A600 and 84 A1200 combinations.
+With both A501 slow RAM and Zorro II Fast RAM, Exec now classifies the
+slow bank's 32-byte header as public Fast memory. The header stays outside
+the allocation range. See [the replay commands](#floppy-boot-and-memory-tests).
+These results cover boot and memory management. Historical game and
+WHDLoad results apply to the firmware recorded in those reports.
 
 ## ROM identification
 
@@ -20,16 +67,19 @@ at reset-bank offset 8. Mini has a 512 KiB image with `CSMI`. Full has
 a 1 MiB image with `CSFL` in the second bank. See the CopperStart README
 for the byte layout. Older Mini images appear as legacy. Older Full images
 remain usable through the existing CopperStart setup without a version.
-Choosing a local ROM in the picker or ROM library, or using `--rom` or
-`--kickstart` without an explicit profile, selects the machine from the image.
+Choosing Mini or Full in the picker, ROM library or floppy launcher keeps the
+selected A500, A500+, A600 or A1200 configuration. The same applies to
+`--rom` and `--kickstart` with a native machine profile. Without a profile
+the default machine is used. Neither image forces an A1200. CPU upgrades,
+RAM, RTC, video standard and floppy layout follow the usual machine limits.
+Guest support for a particular configuration depends on the ROM build.
 
-- Mini uses the current PAL A500, A500+ or A1200 preset. From an A600 it
-  switches to the A500. Hard disks and shared folders are disconnected.
-- Full selects PAL A1200, 68EC020, 2 MiB Chip RAM, one floppy drive, no
-  Fast RAM or RTC, and zeroed Chip RAM on power-up. It maps the first
-  512 KiB as the extension and the second as the reset ROM. Shared folders,
-  A600 IDE and multiple hard disks are disconnected. One compatible HDF
-  can stay attached.
+- Mini boots floppies. Selecting it disconnects hard disks and shared folders.
+- Full maps the first 512 KiB as the extension and the second as the reset
+  ROM, with zeroed Chip RAM at power-up. One compatible HDF can stay attached.
+  Shared folders, A600 IDE and multiple hard disks are disconnected.
+- Managed CopperOS and WHDLoad launches retain their dedicated requirements.
+  The separate CD32 launcher accepts Full or CD32 firmware.
 
 The selected file is reopened at launch. Daily builds of the same product
 can replace it in place. Choose the file again when switching products.
@@ -47,22 +97,78 @@ Multi-image ZIPs with up to 128 ROM candidates prefer recognized matches
 for the requested version, then apply the existing naming rules. Selecting
 a specific archive entry bypasses ranking.
 
+## Floppy boot and memory tests
+
+To replay the floppy boot checks, set `COPPERSCREEN_COPPERSTART_PAIR` to a
+directory containing `CopperStart-Mini.rom` and `CopperStart-Full.rom` and run
+`dotnet test CopperScreen.Lightweight.Tests -c Release --filter ExternalCopperStartBootsTakeoverDisk`.
+Each case checks that a guest boot block runs on the selected model.
+
+For a longer check, set `COPPERSCREEN_COPPERSTART_PAIR` as above and set
+`COPPERSCREEN_MATRIX_REPORT` to a new JSON Lines file in an existing directory.
+Run `dotnet test CopperScreen.Lightweight.Tests -c Release --filter FullyQualifiedName~CopperStartConfigurationTests`.
+The default is one session at a time. `COPPERSCREEN_MATRIX_WORKERS` controls
+how many independent sessions can run at once. Allow for up to 1 GiB of
+Fast RAM per session, plus emulator and JIT memory.
+
+Both sweeps require 1,448 configurations per image. If desktop availability
+changes, review the affected combinations before updating that count.
+The test uses the desktop CPU and memory choices and startup validation.
+It covers PAL motherboard combinations, the NTSC A500 profile and both
+68040 JIT speed settings. Each cold boot gets a fresh synthetic DF0 disk.
+The guest writes a different pattern to the last longword of each fitted
+Chip, slow and Fast RAM bank, copies the values to Chip RAM and signals
+completion. The test checks those values, the Fast RAM mapping and the
+completion marker within 300 fields. Each completed case writes one row
+with ROM hash, settings and outcome. A null `Error` indicates success.
+This tests boot and bank access. It does not test every RAM address, desktop
+audio pacing, sustained performance, or software compatibility.
+
+### Exec memory verification
+
+With the same ROM directory, set `COPPERSCREEN_EXEC_REPORT` to a new JSON
+Lines file and run
+`dotnet test CopperScreen.Lightweight.Tests -c Release --filter FullyQualifiedName~ExecDetectsAndAllocatesFittedRam`.
+This uses the same configurations and worker setting as the CPU and memory
+sweep. Each boot runs a guest program through the installed Exec vectors.
+
+- Inspect the memory list, including each header's attributes, allocation
+  bounds and free count. Check the physical end against the fitted bank.
+  Query `TypeOfMem` at both ends (address 4 for low Chip RAM).
+- Check `AvailMem` totals and free counts for Chip and Fast. Exec groups
+  A501 slow RAM with Fast RAM, so the test also checks each header separately.
+- Repeatedly request the largest available block of each class using
+  `AllocMem`, retaining all blocks together. Check the non-overlapping ranges
+  and the patterns the guest wrote at both ends of each allocation.
+- Require zero free bytes in every header while the blocks are held.
+  Call `FreeMem` in reverse order and require the original counts to return.
+
+The report includes the raw headers, allocations, address types and free
+counts even when a check fails. System reservations, memory headers and live
+allocations are excluded from the free-byte target. The test does not write
+every byte. To isolate slow RAM classification, run the same command with
+`--filter FullyQualifiedName~ExecClassifiesSlowRamHeader`. That shorter test
+needs only the ROM directory and queries every byte from `$C00000` through
+`$C00020` with no expansion, two Zorro II sizes and a Zorro III control.
+
 ## CopperStart Mini bundle
 
 Press **Start Amiga** to boot the default 512 KiB Mini ROM with its two-stage
 startup screen.
 Its splash appears at reset. With DF0 empty, Mini then shows **Insert boot disk**
 and waits for a compatible disk. With a bootable disk already inserted, Mini
-hands off directly after the splash. Mini supports standard PAL A500, A500+
-and A1200 and qualified takeover, OFS and FFS startup disks.
+hands off directly after the splash. The launcher offers Mini on A500,
+A500+, A600 and A1200. The boot matrix includes the NTSC A500 profile.
+The earlier PAL A500, A500+ and A1200 tests covered takeover, OFS and
+FFS startup disks.
 
-On a PAL A1200 with Mini, **Configure Amiga…** offers an optional 2 MiB of
-Fast RAM. The guest ROM configures the bank through Zorro II Autoconfig and
+On a PAL A1200, Mini was verified with 2 MiB of Fast RAM.
+The guest ROM configures the bank through Zorro II Autoconfig and
 enables the 68EC020 instruction cache during CPU initialization.
 
 You can select the experimental Motorola 68060 in **Configure Amiga…** with
 any model or ROM selected. To start a 68060 session, use a PAL A1200 with
-CopperStart Mini or original Kickstart 3.1. The FPU starts disabled. Mini was
+CopperStart Mini, Full or original Kickstart 3.1. The FPU starts disabled. Mini was
 verified on this profile with 2 MiB Chip RAM through the splash, empty-drive
 prompt, OFS and FFS startup commands, and reboot with each floppy still inserted.
 
@@ -103,7 +209,7 @@ private DMA buffers. The development firmware moves the buffers and installs
 the table. The fixed Spooky Town disk now finds DF0 on all three Mini models.
 Original Kickstart also works with that disk.
 
-The normal Mini pin and CI inputs remain unchanged. The separate
+The separate
 [development pin](../CopperScreen/Firmware/CopperStartMini.Trackdisk.sha256)
 is for the standalone firmware built from CopperStart `e6d7296` with the
 `NativeTrackDiskDevice` unit-table fix on `codex/copperscreen-trackdisk-units`.
@@ -348,12 +454,12 @@ the default splash timing. The splash closed without input and the game
 reached the animated Fraxion intro. F9 restored the visible Shell with return
 code 0. A subsequent `CD SYS:` completed and the prompt showed `WHDSystem:`.
 
-CopperScreen's WHDLoad launcher selects this Full ROM by default and stages
+CopperScreen's WHDLoad launcher uses the [current Full pin](#pinned-firmware) and stages
 the game and the two native modules on one RDB FFS HDF. Launcher builds copy
 `CopperStart-Full.rom`, `CopperShell`, and `CopperDesktop` from a locally staged
 `artifacts/copperstart-whdload-bundle` directory to `ROM/WHDLoad`. To use another
 staging directory, set the `CopperStartWhdLoadBundleDirectory` MSBuild property.
-Each file must match the verified bytes recorded in
+The launcher checks the ROM against the Full manifest and the modules against
 `CopperScreen/CopperScreenWhdLoadFirmware.cs`. The bundle stays outside source
 control. The general CopperStart machine profiles have their own firmware and
 machine requirements.

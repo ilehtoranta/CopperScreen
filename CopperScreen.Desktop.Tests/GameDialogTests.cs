@@ -49,8 +49,8 @@ public sealed partial class LaunchWorkflowTests
             var machine = boxes[0];
             var rom = boxes[1];
             machine.SelectedIndex = Array.IndexOf(Enum.GetValues<CopperScreenMachineModel>(), CopperScreenMachineModel.Amiga600);
-            Assert.DoesNotContain("CopperStart Mini", rom.Items.OfType<string>());
-            Assert.False(DialogAction(dialog, "Start game").IsEnabled);
+            Assert.Equal(CopperScreenBundledMiniRom.Included, rom.Items.OfType<string>().Contains("CopperStart Mini"));
+            Assert.Equal(CopperScreenBundledMiniRom.Included, DialogAction(dialog, "Start game").IsEnabled);
             Assert.True(DialogAction(dialog, "Choose ROM…").IsEnabled);
             Capture(dialog, "game-no-firmware");
             Click(DialogAction(dialog, "Cancel"));

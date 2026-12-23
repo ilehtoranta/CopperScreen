@@ -154,6 +154,23 @@ public sealed class AiLongplayResumeTests
         });
     }
 
+    [Fact]
+    public void CheckpointsStayBoundToTheirOriginalFullFirmware()
+    {
+        var old = Example().Validate();
+        old.CheckFirmware(LongplayMedia.LegacyRomDigest);
+        Assert.Throws<InvalidDataException>(() => old.CheckFirmware(LongplayMedia.CurrentRomDigest));
+        Assert.Throws<InvalidDataException>(() => (old with { RomDigest = new string('0', 64) }).Validate());
+        WithTemp(folder =>
+        {
+            var path = Path.Combine(folder, "session.longplay.json");
+            (old with { RomDigest = LongplayMedia.CurrentRomDigest }).Write(path);
+            var saved = LongplaySave.Read(path);
+            saved.CheckFirmware(LongplayMedia.CurrentRomDigest);
+            Assert.Throws<InvalidDataException>(() => saved.CheckFirmware(LongplayMedia.LegacyRomDigest));
+        });
+    }
+
     private static LongplaySave Example()
     {
         string digest = new('A', 64);

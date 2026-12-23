@@ -177,10 +177,20 @@ internal sealed partial class MainWindow
         setup.Children.Add(newRun);
         FileChoice("Lemmings disk 1", "*.adf", path => disk1 = path);
         FileChoice("Lemmings disk 2", "*.adf", path => disk2 = path);
-        if (!hasBundled)
+        setup.Children.Add(SettingsNote(hasBundled
+            ? "Use the bundled Full ROM for new recordings. For older checkpoints, select the original Full ROM."
+            : "Select the matching CopperStart Full firmware you already own."));
+        var selectRom = FileChoice("CopperStart Full ROM", "*.rom", path => rom = path);
+        if (hasBundled)
         {
-            setup.Children.Add(SettingsNote("Select the matching CopperStart Full firmware you already own."));
-            FileChoice("CopperStart Full ROM", "*.rom", path => rom = path);
+            var useBundle = new Button { Content = "Use bundled Full ROM" };
+            useBundle.Click += (_, _) =>
+            {
+                rom = null;
+                selectRom.Content = "Choose.";
+                Update();
+            };
+            setup.Children.Add(useBundle);
         }
         AutomationProperties.SetName(chooseFolder, "Longplay output folder");
         setup.Children.Add(CreateSettingsRow("Output folder", chooseFolder));
@@ -398,7 +408,8 @@ internal sealed partial class MainWindow
                     using var lease = LongplaySave.Lock(savePath);
                     var saved = checkpoint != null ? LongplaySave.Read(savePath) : null;
                     if (saved != null && (saved.Limits != resume?.Limits || saved.Guidance != resume?.Guidance ||
-                        saved.Plan != resume?.Plan || saved.OriginDigest != resume?.OriginDigest))
+                        saved.Plan != resume?.Plan || saved.OriginDigest != resume?.OriginDigest ||
+                        saved.RomDigest != resume?.RomDigest))
                         throw new InvalidDataException("This checkpoint changed after selection. Open it again to review its usage limits and level notes.");
                     opened = true;
                     if (saved != null) budget = new(saved);

@@ -21,7 +21,7 @@ public sealed partial class LaunchWorkflowTests
             LaunchSelection.Select(window, 0);
             window.SelectOriginalRom(path);
             var draft = MenuDraft(window);
-            Assert.Equal(CopperScreenMachineModel.Amiga1200, CopperScreenMachinePresets.Identify(draft));
+            Assert.Equal(CopperScreenMachineModel.Amiga500, CopperScreenMachinePresets.Identify(draft));
             Assert.Equal(KickstartVersion.CopperStartFull, draft.RomVersion);
             Assert.Equal(path, draft.KickstartRomPath);
             Assert.Equal(1, draft.FloppyDriveCount);
@@ -37,7 +37,7 @@ public sealed partial class LaunchWorkflowTests
             reopened.SelectOriginalRom(path);
             var mini = MenuDraft(reopened);
             Assert.Equal(KickstartVersion.CopperStartMini, mini.RomVersion);
-            Assert.Equal(CopperScreenMachineModel.Amiga1200, CopperScreenMachinePresets.Identify(mini));
+            Assert.Equal(CopperScreenMachineModel.Amiga500, CopperScreenMachinePresets.Identify(mini));
             Assert.Equal(path, mini.KickstartRomPath);
         }
         finally { reopened.Close(); }

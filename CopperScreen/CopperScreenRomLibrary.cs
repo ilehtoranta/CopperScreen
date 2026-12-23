@@ -16,14 +16,9 @@ internal sealed record CopperScreenRomEntry(string Path, CopperScreenRomKind Kin
 
     internal bool IsCopperStart => Kind is CopperScreenRomKind.CopperStartMini or CopperScreenRomKind.CopperStartFull;
 
-    internal CopperScreenMachineModel PreferredModel(CopperScreenMachineModel current) =>
-        Kind == CopperScreenRomKind.CopperStartFull ? CopperScreenMachineModel.Amiga1200 :
-        Kind == CopperScreenRomKind.CopperStartMini && current == CopperScreenMachineModel.Amiga600
-            ? CopperScreenMachineModel.Amiga500 : current;
-
     internal bool Fits(CopperScreenMachineModel machine)
     {
-        if (IsCopperStart) return machine == PreferredModel(machine);
+        if (IsCopperStart) return true;
         if (Kind != CopperScreenRomKind.Kickstart || Target == KickstartTarget.A4000) return false;
         if (Target == KickstartTarget.A1200) return machine == CopperScreenMachineModel.Amiga1200;
         if (Target == KickstartTarget.A500Family) return machine != CopperScreenMachineModel.Amiga1200;

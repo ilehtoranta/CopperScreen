@@ -1,10 +1,10 @@
 {
-  "qualificationId": "copperstart-full-2026-12-13-floppy-compatibility",
-  "producerCommit": "c3fe71def254dd9e019b852efc38530170bb5a7e",
+  "qualificationId": "copperstart-full-2026-12-20-boot-owner",
+  "producerCommit": "1653085a4dcb00666491a56a33d70a78e843083c",
   "bytes": 1048576,
-  "sha256": "87cd41d99d40eac2d16a093ca746cd39938873d44b1059e404e52ffb38d933f5",
-  "requirements": "Universal Full firmware for PAL A500, A500+, A1200 and CD32. Lemmings and Lotus 2 floppy compatibility tested in PAL emulation.",
-  "evidence": "docs/ITCH_RELEASE.md",
-  "producerSourceSnapshot": "CopperStart release base c3fe71d with the Full floppy compatibility changes later integrated in 813f1bc. Built with CopperSharp68k 38e9d76, Universal CSUN SFS2.",
+  "sha256": "f2b200780ea93e167c8524f3966b50aaaeb020026998e14f618a55c63369b2fc",
+  "requirements": "Universal Full firmware. Boot Intuition V33 identifies itself as CSBoot:1 for the managed CopperOS desktop.",
+  "evidence": "docs/COPPERSTART_APP.md#pinned-firmware",
+  "producerSourceSnapshot": "CopperStart 1653085a captures the 2026-12-20 Universal Release sources based on f5fec34d with the TypeOfMem MemHeader fix and CSBoot:1 ownership ID. CopperSharp68k 917c4af4d, CopperFS b2e92ed and CopperOS cfc05e9.",
   "fileSystemProfile": "Full"
 }

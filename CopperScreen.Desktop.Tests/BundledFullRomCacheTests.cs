@@ -9,6 +9,21 @@ public sealed class BundledFullRomCacheTests : IDisposable
     private string OldHash => Convert.ToHexString(SHA256.HashData(_oldBytes)).ToLowerInvariant();
     private string OldPath => Path.Combine(_root, "Firmware", "CopperStart-A1200", OldHash, "CopperStart-A1200.rom");
 
+    [CopperStartTheory]
+    [InlineData("44d7b1416b138f8308572574e6258d84da5aebf5de913050f029782f3f64d4f1")]
+    [InlineData("87cd41d99d40eac2d16a093ca746cd39938873d44b1059e404e52ffb38d933f5")]
+    [InlineData("af5dc7944a5ac1f49bb77d1a8440d0087e4610fd529134d4b8f37ea6808804ce")]
+    public void PreviousOwnedCacheResolvesToTheSameFullRomAsWhdLoad(string previousHash)
+    {
+        var path = Path.Combine(_root, "Firmware", "CopperStart-A1200", previousHash, "CopperStart-A1200.rom");
+        var updated = CopperScreenBundledCopperOs.RefreshOwnedFloppyRom(Draft(4, path), _root);
+        var bytes = File.ReadAllBytes(updated.KickstartRomPath!);
+        Assert.True(CopperScreenCopperStartRom.IsQualifiedFull(bytes));
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "ROM", "WHDLoad"));
+        File.WriteAllBytes(Path.Combine(folder.FullName, "CopperStart-Full.rom"), bytes);
+        Assert.Equal(bytes, CopperScreenWhdLoadFirmware.ReadRom(_root));
+    }
+
     [Theory]
     [InlineData(4, true)]
     [InlineData(4, false)]

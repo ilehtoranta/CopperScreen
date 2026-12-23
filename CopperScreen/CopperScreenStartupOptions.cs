@@ -733,7 +733,8 @@ internal sealed class CopperScreenStartupOptions
 		}
 
         var managedCopperOs = copperOsSeed != null || copperOsWorkspace != null;
-        if (!managedCopperOs && !profileExplicit && kickstartRomPath != null &&
+        if (!managedCopperOs && kickstartRomPath != null &&
+            profile.KickstartSource is (CopperScreenKickstartSource.KickstartRom or CopperScreenKickstartSource.Kickstart13Rom or CopperScreenKickstartSource.Kickstart31Rom) &&
             CopperScreenDiskImageArchive.DiskPathExists(kickstartRomPath))
         {
             try

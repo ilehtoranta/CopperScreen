@@ -123,6 +123,13 @@ verified trials and milestones enabled. One useful opening note is
 > level ground before it falls. Allow about 300 fields to see the next walker
 > turn back at the blocker.
 
+The dedicated Lemmings recorder accepts the bundled Full ROM and the
+December 13 Full ROM. It records the firmware digest in each new checkpoint.
+Checkpoints without that field require the December 13 ROM. Use the
+**CopperStart Full ROM** picker to select it even in a bundled build, then
+choose **Use bundled Full ROM** to switch back. Replaying a recording still
+requires the original firmware and matching frame checks.
+
 To reproduce the opening offline, set `COPPERSCREEN_LONGPLAY_DISK1` and
 `COPPERSCREEN_LONGPLAY_DISK2` to the qualified local ADF files and
 `COPPERSCREEN_LONGPLAY_ROM` to the qualified CopperStart Full ROM, or use

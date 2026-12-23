@@ -33,6 +33,14 @@ internal static class CopperScreenCopperOsSystemUpdate
     private const string LayerLockCommandSha256 = "042A8AB4871452B6BBC3F10ED6A93F38CEB6A85FAF33170C9388A369DC11E33E";
     private const string LayerLockGuiSha256 = "84FE4E97B5C6CDFFA1867EEE6849194F67FDC2B837871F9BF06216DF660BB0D4";
 
+    private const string Rc2HomeSha256 = "235363e09ad4356cceb21c03c50eac94c5d848d246e92e3f73b6298befdc39a2";
+    private const string Rc2CommandSha256 = "4e0671c399da59698d49f90afa02c24e5da2027af3a47a938cbe99c016191632";
+    private const string Rc2GuiSha256 = "49dae67736a359a0ff71ad7432f9adc395dcb4901ac3ab7bfb8c58cde91c5193";
+
+    private const string Intuition71HomeSha256 = "1af21ccd78591f2dbec898f99639a2a4e7324c0766dd2c4789e195c462b197f4";
+    private const string Intuition71CommandSha256 = "aa00ee2457f63bf2c192ea53f78400a2f85a49e719376c388ea02accb5749d91";
+    private const string Intuition71GuiSha256 = "703ec9a352d21c45b6a3d78633ad5d5ea0975fbc81d23cb5b003633935c821b2";
+
     internal static byte[] ReadHome(byte[] image) => new Disk(image).File("L", "CopperHome").Bytes;
     internal static byte[] ReadCommand(byte[] image) => new Disk(image).File("C", "Desktop").Bytes;
     internal static byte[] ReadGui(byte[] image) => new Disk(image).File("L", "CopperGUI").Bytes;
@@ -65,9 +73,9 @@ internal static class CopperScreenCopperOsSystemUpdate
     internal static bool TryCreateSystemImage(byte[] image, byte[] home, byte[] command, byte[] gui, out byte[]? updated)
     {
         updated = null;
-        if (!TryCreateFile(image, "L", "CopperHome", home, [PreviousHomeSha256, BlitterHomeSha256, TextHomeSha256, RedrawHomeSha256, LayerBridgeHomeSha256, LayerResultHomeSha256, LayerAdmissionHomeSha256, LayerLockHomeSha256], out var first) ||
-            !TryCreateFile(first ?? image, "C", "Desktop", command, [PreviousCommandSha256, BlitterCommandSha256, TextCommandSha256, RedrawCommandSha256, LayerBridgeCommandSha256, LayerResultCommandSha256, LayerAdmissionCommandSha256, LayerLockCommandSha256], out var second) ||
-            !TryCreateFile(second ?? first ?? image, "L", "CopperGUI", gui, [PreviousGuiSha256, TextGuiSha256, RedrawGuiSha256, LayerBridgeGuiSha256, LayerResultGuiSha256, LayerAdmissionGuiSha256, LayerLockGuiSha256], out var third)) return false;
+        if (!TryCreateFile(image, "L", "CopperHome", home, [PreviousHomeSha256, BlitterHomeSha256, TextHomeSha256, RedrawHomeSha256, LayerBridgeHomeSha256, LayerResultHomeSha256, LayerAdmissionHomeSha256, LayerLockHomeSha256, Rc2HomeSha256, Intuition71HomeSha256], out var first) ||
+            !TryCreateFile(first ?? image, "C", "Desktop", command, [PreviousCommandSha256, BlitterCommandSha256, TextCommandSha256, RedrawCommandSha256, LayerBridgeCommandSha256, LayerResultCommandSha256, LayerAdmissionCommandSha256, LayerLockCommandSha256, Rc2CommandSha256, Intuition71CommandSha256], out var second) ||
+            !TryCreateFile(second ?? first ?? image, "L", "CopperGUI", gui, [PreviousGuiSha256, TextGuiSha256, RedrawGuiSha256, LayerBridgeGuiSha256, LayerResultGuiSha256, LayerAdmissionGuiSha256, LayerLockGuiSha256, Rc2GuiSha256, Intuition71GuiSha256], out var third)) return false;
         updated = third ?? second ?? first;
         return true;
     }

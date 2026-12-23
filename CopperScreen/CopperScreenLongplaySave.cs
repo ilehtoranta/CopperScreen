@@ -10,7 +10,7 @@ internal sealed record LongplaySave(
     int X, int Y, string? SelectedSkill, int[] Used, string Prior,
     LongplayLimits Limits, int Requests, decimal EstimatedUsd, LongplayGuidance? Guidance = null,
     LongplayPlan? Plan = null, string? OriginDigest = null, int OriginX = 0, int OriginY = 0,
-    LongplayGuideStep[]? GuideSteps = null, LongplayUsage? Usage=null)
+    LongplayGuideStep[]? GuideSteps = null, LongplayUsage? Usage=null, string? RomDigest = null)
 {
     internal const int CurrentVersion = 1;
     private const int MaxBytes = 2 * 1024 * 1024;
@@ -24,11 +24,18 @@ internal sealed record LongplaySave(
         catch (JsonException) { throw Invalid(); }
     }
 
+    internal void CheckFirmware(string digest)
+    {
+        if (digest != (RomDigest ?? LongplayMedia.LegacyRomDigest))
+            throw new InvalidDataException("This checkpoint uses different firmware. Select the original CopperStart Full ROM used to record it.");
+    }
+
     internal LongplaySave Validate()
     {
         var plan = Plan ?? LongplayPlan.Default;
         int span = Level - plan.FirstLevel + 1;
-        if (Version != CurrentVersion || !plan.Valid || Level < plan.FirstLevel || Level > plan.LastLevel ||
+        if (Version != CurrentVersion || (RomDigest != null && !LongplayMedia.SupportsFirmware(RomDigest)) ||
+            !plan.Valid || Level < plan.FirstLevel || Level > plan.LastLevel ||
             Field < (plan.Current ? 0 : 13850) || Field > 100000 ||
             (plan.Current ? !IsDigest(OriginDigest) || !Point(OriginX, OriginY) : OriginDigest != null) ||
             !IsDigest(Digest) || Inputs is null || Inputs.Length > 12000 || (!plan.Current && Inputs.Length == 0) ||

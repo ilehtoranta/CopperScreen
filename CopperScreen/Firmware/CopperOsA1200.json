@@ -1,21 +1,21 @@
 {
-  "SeedId": "copperbench-copperzoid-itch-rc2",
+  "SeedId": "copperbench-copperzoid-boot-owner",
   "Bytes": 8388608,
-  "Sha256": "aa6f7c315018a4841c0739a7d1f9ece310f3442d4c61bc123ee017f444107f61",
+  "Sha256": "b9803652d975623f20aaef3e58fc7f69a4cc3377e8ade8cfdc6a568f7c7cfb6b",
   "Startup": "C:Desktop",
   "Files": [
     {
-      "Sha256": "4e0671c399da59698d49f90afa02c24e5da2027af3a47a938cbe99c016191632",
+      "Sha256": "4db61b080d43292a669876b33b147048b806d31b8da59f82e42c50c31c9c8360",
       "Path": "C/Desktop",
       "Bytes": 708
     },
     {
-      "Sha256": "235363e09ad4356cceb21c03c50eac94c5d848d246e92e3f73b6298befdc39a2",
+      "Sha256": "8bd248b8b3bd5c846220f6078a8344ab766e0b4cdd797664dec8d87f8ea44d9b",
       "Path": "L/CopperHome",
       "Bytes": 39072
     },
     {
-      "Sha256": "49dae67736a359a0ff71ad7432f9adc395dcb4901ac3ab7bfb8c58cde91c5193",
+      "Sha256": "d165eca8a5a2663eb9a24301fddec395e7c138b6a7e9dfb2d78be2a64163303e",
       "Path": "L/CopperGUI",
       "Bytes": 319520
     },

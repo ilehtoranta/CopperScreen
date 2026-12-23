@@ -92,6 +92,56 @@ public sealed partial class LaunchWorkflowTests
         finally { reopened.Close(); }
     });
 
+    private sealed class PreviousDiskTheoryAttribute : TheoryAttribute
+    {
+        public PreviousDiskTheoryAttribute()
+        {
+            if (!CopperScreenBootMethods.CopperStartEnabled) Skip = CopperStartFactAttribute.DisabledReason;
+            else if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("COPPERSCREEN_INTUITION71_HDF")))
+                Skip = "Set COPPERSCREEN_INTUITION71_HDF to the original Intuition71 seed.";
+        }
+    }
+
+    [PreviousDiskTheory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void PreviousDesktopUpgradePreservesUserDataAndHonorsWriteProtection(bool readOnly, bool rc2)
+    {
+        var draft = CopperScreenBundledCopperOs.Prepare(CopperScreenLaunchWorkflow.SelectStartChoice(new(), 3), _root);
+        var path = draft.HardDrives.Single().Path;
+        var directory = Path.GetDirectoryName(path)!;
+        var expected = File.ReadAllBytes(path);
+        var previous = File.ReadAllBytes(Environment.GetEnvironmentVariable("COPPERSCREEN_INTUITION71_HDF")!);
+        var hash = "4e7dcc9644582c522fec59a0592d1078d19c17ca4b22abbc74ae2f8e57059e5b";
+        var seedId = "copperbench-copperzoid-intuition71";
+        if (rc2)
+        {
+            // Recover the RC2 fixture from its same-length successor.
+            BinaryPrimitives.WriteUInt16BigEndian(previous.AsSpan(154142), 396);
+            BinaryPrimitives.WriteUInt16BigEndian(previous.AsSpan(154150), 2096);
+            const string gui = "49DAE67736A359A0FF71AD7432F9ADC395DCB4901AC3AB7BFB8C58CDE91C5193";
+            foreach (var offset in new[] { 4689, 43487 })
+                System.Text.Encoding.ASCII.GetBytes(gui).CopyTo(previous, offset);
+            System.Text.Encoding.ASCII.GetBytes("235363E09AD4356C").CopyTo(previous, 4646);
+            hash = "aa6f7c315018a4841c0739a7d1f9ece310f3442d4c61bc123ee017f444107f61";
+            seedId = "copperbench-copperzoid-itch-rc2";
+        }
+        Assert.Equal(hash, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(previous)));
+        previous[^1] = expected[^1] = 0x5A;
+        File.WriteAllBytes(path, previous);
+        File.WriteAllText(Path.Combine(directory, "seed.json"), System.Text.Json.JsonSerializer.Serialize(
+            new { SeedId = seedId, Bytes = previous.Length, Sha256 = hash }));
+        draft.HardDrives[0] = draft.HardDrives[0] with { ReadOnly = readOnly };
+        var updated = CopperScreenBundledCopperOs.PrepareForLaunch(draft, _root);
+        Assert.Equal(readOnly, updated.HardDrives.Single().ReadOnly);
+        Assert.Equal(readOnly ? previous : expected, File.ReadAllBytes(path));
+        var backups = Directory.GetFiles(directory, "CopperOS.before-drawing-*.hdf");
+        if (readOnly) Assert.Empty(backups);
+        else Assert.Equal(previous, File.ReadAllBytes(Assert.Single(backups)));
+    }
+
     [CopperStartFact]
     public void BundledFirmwareUpgradePreservesEditedDiskAndWriteProtection()
     {
@@ -168,7 +218,7 @@ public sealed partial class LaunchWorkflowTests
             CopperScreenBundledCopperOs.Prepare(CopperScreenLaunchWorkflow.SelectStartChoice(new(), 3), _root))));
         Assert.Single(drafts.Select(d => d.HardDrives.Single().Path).Distinct());
         using var stream = File.OpenRead(drafts[0].HardDrives[0].Path);
-        Assert.Equal("AA6F7C315018A4841C0739A7D1F9ECE310F3442D4C61BC123EE017F444107F61",
+        Assert.Equal("B9803652D975623F20AAEF3E58FC7F69A4CC3377E8ADE8CFDC6A568F7C7CFB6B",
             Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)));
         Assert.Empty(Directory.GetDirectories(Path.Combine(_root, "CopperOS"), ".a1200-*"));
     }
@@ -182,6 +232,7 @@ public sealed partial class LaunchWorkflowTests
             LaunchSelection.Select(window, 3);
             var draft = MenuDraft(window);
             var image = Assert.Single(draft.HardDrives).Path;
+            Assert.True(CopperScreenCopperStartRom.IsQualifiedFull(File.ReadAllBytes(draft.KickstartRomPath!)));
             Assert.False(draft.HardDrives[0].ReadOnly);
             Assert.True(Button(window, "Choose ROM…").IsEffectivelyVisible);
             Assert.False(Named<Button>(window, "Browse…").IsEnabled);

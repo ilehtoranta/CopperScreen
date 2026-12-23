@@ -142,6 +142,27 @@ public sealed class AiLongplayTests
     }
 
     [Fact]
+    public void SupportedFullFirmwareIsAcceptedBeforeCheckingTheDisks()
+    {
+        Assert.True(LongplayMedia.SupportsFirmware(LongplayMedia.LegacyRomDigest));
+        Assert.True(LongplayMedia.SupportsFirmware(LongplayMedia.CurrentRomDigest));
+        using var bundled = typeof(LongplayMedia).Assembly.GetManifestResourceStream(LongplayMedia.RomResource);
+        if (bundled == null) return;
+        var folder = Directory.CreateTempSubdirectory("longplay-rom-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "full.rom");
+            using (var file = File.Create(path)) bundled.CopyTo(file);
+            var missing = Path.Combine(folder.FullName, "missing.adf");
+            foreach (var source in new string?[] { null, path })
+                Assert.Throws<FileNotFoundException>(() => LongplayMedia.Load(missing, missing, source));
+            File.WriteAllBytes(path, new byte[1048576]);
+            Assert.Throws<InvalidDataException>(() => LongplayMedia.Load(missing, missing, path));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public void UnknownFirmwareIsRejectedBeforeOpeningEitherAdf()
     {
         Assert.Throws<InvalidDataException>(() => LongplayMedia.ReadDisks(new byte[1048576], "missing1.adf", "missing2.adf"));
