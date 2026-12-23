@@ -62,7 +62,9 @@ internal sealed partial class CopperScreenGameLongplay
         if(!File.Exists(knowledgePath)) return new();
         if(new FileInfo(knowledgePath!).Length>128*1024) throw new InvalidDataException("Oversized semantic memory.");
         var memory=JsonSerializer.Deserialize<SemanticMemory>(File.ReadAllBytes(knowledgePath!));
-        return DirectKnowledge.ValidMemory(memory) ? memory! : throw new InvalidDataException("Invalid semantic memory.");
+        if(!DirectKnowledge.ValidMemory(memory)) throw new InvalidDataException("Invalid semantic memory.");
+        memory!.Interactions.Trials.RemoveAll(t=>!Separates(t.Values));
+        return memory;
     }
 
     internal void BeginComparison(InputSegment[] plan)
@@ -133,13 +135,119 @@ internal sealed partial class CopperScreenGameLongplay
     }
 
     internal InteractionAdvice[] InteractionAdvice()=>Knowledge?.Memory.Interactions is {Trials.Count:>0} memory
-        ? memory.Recall(PaceScope(),Features()) : [];
+        ? new InteractionMemory {Trials=memory.Trials.Where(t=>Separates(t.Values)).ToList()}.Recall(PaceScope(),Features()) : [];
 
-    internal InteractionEvidence? ReadInteraction(string source,InteractionTrial trial,string? metric,int direction,double[]? values)
+    private static bool Separates(double[] values)=>Enumerable.Range(3,9).Any(i=>values[i]!=values[i%3]);
+
+    internal sealed record Instrument(string Kind,int X,int Y,double[] Values);
+    internal sealed record Reading(string Metric,int Direction,bool Direct,int Instrument,double[] Values);
+
+    internal static Instrument[] Instruments(InteractionTrial trial,(int X,int Y,double[] Values)[] counters)
     {
-        if(direction is not (1 or -1) || metric==null || !ValidText(metric,100) ||
-           values==null || !trial.Consistent(values)) return null;
-        return new(source,PaceScope(),Features(),trial.A,trial.B,metric.Trim(),direction,values);
+        var series=counters.Select(c=>new Instrument("number",c.X,c.Y,c.Values)).ToList();
+        var frames=trial.Frames.SelectMany(row=>row).ToArray();
+        var bars=frames.Select(p=>VisualMemory.ReadBars(p,Width)).ToArray();
+        foreach(var field in bars[0])
+        {
+            var values=new List<double>();
+            foreach(var frame in bars)
+            {
+                var hits=frame.Where(f=>VisualMemory.SameField(field,f)).Take(2).ToArray();
+                if(hits.Length!=1 || bars[0].Count(f=>VisualMemory.SameField(hits[0],f))!=1) break;
+                values.Add(hits[0].Value);
+            }
+            if(values.Count==12) series.Add(new(field.Kind,field.X,field.Y,values.ToArray()));
+            else if(TrackFill(field,frames,bars) is {} fill)
+                series.Add(new(field.Kind,field.X,field.Y,fill));
+        }
+        return series.Where(s=>trial.Consistent(s.Values) && Separates(s.Values))
+            .OrderByDescending(s=>Coverage(s.Values)).Take(8).ToArray();
+    }
+
+    // A transparent gauge can cross a textured background. Learn fill
+    // colours on clean frames, then require a fixed outline and a single
+    // contiguous run anchored to the same end throughout the experiment.
+    private static double[]? TrackFill(Indicator field,int[][] frames,Indicator[][] bars)
+    {
+        bool vertical=field.Kind=="vertical";
+        int w=vertical ? field.Height : field.Width,h=vertical ? field.Width : field.Height;
+        int Pixel(int i,int x,int y)=>frames[i][(field.Y+(vertical ? x : y))*Width+field.X+(vertical ? y : x)];
+        int edge=Pixel(0,0,0);
+        HashSet<int> palette=[];
+        int samples=0;
+        for(int i=0;i<frames.Length;i++)
+        {
+            for(int x=0;x<w;x++) if(Pixel(i,x,0)!=edge || Pixel(i,x,h-1)!=edge) return null;
+            for(int y=0;y<h;y++) if(Pixel(i,0,y)!=edge || Pixel(i,w-1,y)!=edge) return null;
+            var hits=bars[i].Where(f=>VisualMemory.SameField(field,f)).ToArray();
+            if(hits.Length>1) return null;
+            if(hits.Length==0) continue;
+            if(hits[0] with {Value=field.Value} != field) return null;
+            int background=Pixel(i,-1,h/2);
+            if(background!=Pixel(i,w,h/2) || background==edge) continue;
+            samples++;
+            for(int x=1;x<w-1;x++)
+            {
+                int colour=Pixel(i,x,h/2);
+                if(colour!=edge && colour!=background) palette.Add(colour);
+            }
+        }
+        if(samples<2 || palette.Count==0) return null;
+        double[] result=new double[frames.Length];
+        bool left=true,right=true;
+        for(int i=0;i<frames.Length;i++)
+        {
+            int first=-1,last=-1;
+            for(int x=1;x<w-1;x++)
+            {
+                int colour=Pixel(i,x,h/2);
+                if(!palette.Contains(colour)) continue;
+                if(Pixel(i,x,h/2-1)!=colour || Pixel(i,x,h/2+1)!=colour) return null;
+                if(first<0) first=x;
+                if(last>=0 && last!=x-1) return null;
+                last=x;
+            }
+            if(first<0) return null;
+            left &= first<=3;
+            right &= last>=w-4;
+            if(!left && !right) return null;
+            result[i]=last-first+1;
+            if(bars[i].Any(f=>VisualMemory.SameField(field,f) && f.Value!=result[i])) return null;
+        }
+        return result;
+    }
+
+    private static int Coverage(double[] values)=>Enumerable.Range(0,3)
+        .Sum(c=>Enumerable.Range(1,3).Any(r=>values[3*r+c]!=values[c]) ? c+1 : 0);
+
+    internal static Reading? SelectReading(InteractionTrial trial,Instrument[] instruments,Reading[]? proposals)
+    {
+        var valid=new List<Reading>();
+        if(proposals is not {Length:<=4}) return null;
+        foreach(var p in proposals)
+        {
+            if(p is not {Direction:1 or -1,Metric:not null,Values:not null} || !ValidText(p.Metric,100) ||
+                p.Instrument<0 || p.Instrument>instruments.Length || p.Instrument>0 && p.Values.Length!=0) continue;
+            var values=p.Instrument==0 ? p.Values : instruments[p.Instrument-1].Values;
+            if(trial.Consistent(values) && Separates(values)) valid.Add(p with {Metric=p.Metric.Trim(),Values=values});
+        }
+#if COPPERPLAY_PROGRESS
+        var best=ProgressMeasurement.Select(trial,valid.Select(p=>new ProgressMeasurement(
+            p.Metric,p.Direction,p.Values,p.Direct,p.Instrument>0)));
+        return best==null ? null : valid.First(p=>p.Values==best.Values && p.Metric==best.Metric && p.Direct==best.Direct);
+#else
+        // The published 0.1.0 package predates the persistence scorer.
+        return valid.Where(p=>!valid.Any(q=>p.Direction!=q.Direction &&
+                (p.Values.SequenceEqual(q.Values) || string.Equals(p.Metric,q.Metric,StringComparison.OrdinalIgnoreCase))))
+            .OrderByDescending(p=>p.Direct).ThenByDescending(p=>Coverage(p.Values))
+            .ThenByDescending(p=>p.Instrument>0).ThenBy(p=>p.Metric,StringComparer.Ordinal).FirstOrDefault();
+#endif
+    }
+
+    internal InteractionEvidence? ReadInteraction(string source,InteractionTrial trial,Instrument[] instruments,Reading[]? proposals)
+    {
+        var best=SelectReading(trial,instruments,proposals);
+        return best==null ? null : new(source,PaceScope(),Features(),trial.A,trial.B,best.Metric,best.Direction,best.Values);
     }
 
     internal void FinishComparison(SemanticEvidence? evidence,InteractionEvidence? interaction)

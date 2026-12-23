@@ -742,6 +742,27 @@ dotnet tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll --off
 
 This image comparison alone does not establish a causal association.
 
+### Measuring progress in direct practice
+
+Each comparison samples four branches at three matching times. The host
+offers up to eight numeric counters and gauges that differ across branches.
+For a transparent gauge it can recover the fill from other frames when
+the outline stays intact and the fill remains anchored at one end.
+
+The existing visual assessment can nominate up to four objective readings
+or proxies, specifying whether higher or lower helps. It references measured
+values by instrument ID or supplies twelve visible readings for a separate
+quantity. A shared trend, disagreement on identical images, or conflicting
+directions cannot establish benefit. The experiment may retain a qualitative
+observation even when no quantitative measure qualifies.
+
+The pinned CopperPlay 0.1.0 host ranks direct outcomes first, then favours
+differences at later times. For local packages containing
+`ProgressMeasurement.Select`, set `CopperPlayBoundaryVersion` to that package
+version and `CopperPlayProgress=true` to also score consistent differences
+between each pair of matched interventions. Neither mode compares raw
+magnitudes across different units or requires an extra API request.
+
 ### Selectable verified actions
 
 The planner can choose one entry from `verifiedActions` by returning a
