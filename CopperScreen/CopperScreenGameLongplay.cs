@@ -157,12 +157,15 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
             {
                 var recorded = steps[i];
                 token.ThrowIfCancellationRequested();
-                if (i == steps.Count - 1 || Knowledge?.Section?.Boundary==i+1) _beforeMove = ContextPreview();
+                bool boundary=Knowledge?.Section?.Boundary==i+1 ||
+                    Knowledge?.SetupAttempts!=null && Knowledge.TrajectoryStart==i+1;
+                if (i == steps.Count - 1 || boundary) _beforeMove = ContextPreview();
                 if (recorded.Swap is { } digest)
                     ApplySwap(_swapImages[digest], digest);
                 else Apply(recorded.Action);
                 if (_steps[^1] != recorded) throw new InvalidDataException("The saved gameplay does not match this configuration.");
-                if(Knowledge?.Section?.Boundary==i+1) CaptureBoundary();
+                if(boundary) CaptureBoundary();
+                else if(Knowledge?.TrajectoryStart==i+1) ResetTransitions();
                 if(trackCourse) TrackRecording(recorded.Action);
                 RestoreContextView();
             }

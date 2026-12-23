@@ -151,7 +151,7 @@ internal sealed partial class MainWindow
             start.Content = selectedCheckpoint is null ? "Create private run" : "Restore private run";
             controls.IsVisible = game != null;
             bool ready = active == null && game is { Faulted: false, Budget.Paused: false } && !savedAndStopped;
-            bool canMove = ready && game!.Fields < CopperScreenGameLongplay.MaxFields && game.Steps.Count < game.RecordingLimit;
+            bool canMove = ready && game!.HasRecordingRoom;
             bool verificationBlocked = waitingForVerification && shareContext.IsChecked == true &&
                 verification.Text?.Trim() == game?.Context.Verify;
             auto.IsEnabled = one.IsEnabled = canMove && !verificationBlocked && consent.IsChecked == true && game!.Budget.CanRequest;
@@ -188,8 +188,8 @@ internal sealed partial class MainWindow
             learn.IsEnabled=ready && game!.Learning==null && direct.IsChecked!=true;
             semantic.IsEnabled=direct.IsEnabled && direct.IsChecked==true;
             practice.IsEnabled=(learn.IsEnabled && learn.IsChecked==true || semantic.IsEnabled && semantic.IsChecked==true) && game!.SupportsTrials;
-            priorObjective.IsVisible=semantic.IsChecked==true && practice.IsChecked==true && direct.IsChecked==true;
-            priorObjective.IsEnabled=practice.IsEnabled && game?.Steps.Count==0;
+            priorObjective.IsVisible=semantic.IsChecked==true && direct.IsChecked==true;
+            priorObjective.IsEnabled=semantic.IsEnabled && game?.Steps.Count==0;
             renew.IsVisible=game?.Budget.Paused==true;
             renew.IsEnabled=active==null && game?.Budget.State is {Uncertain:false} s &&
                 (s.Outstanding==null || s.Pending!=null);

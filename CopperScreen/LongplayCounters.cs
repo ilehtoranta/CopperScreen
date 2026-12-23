@@ -71,6 +71,26 @@ internal sealed class LongplayCounters
         return result;
     }
 
+    // Only show complete, unambiguous counter series. Omitted values never
+    // become zeroes and the direction of a counter remains unknown.
+    internal static (int X,int Y,double[] Values)[] MatchedSeries(ScreenNumber[][] observations)
+    {
+        if(observations.Length!=12) throw new ArgumentException("Expected four rows of three observations.");
+        List<(int,int,double[])> result=[];
+        foreach(var n in observations[0])
+        {
+            if(n.Quality<80) continue;
+            var hits=observations.Select(frame=>Unique(n,frame)).ToArray();
+            if(hits.Any(h=>h==null || Unique(h,observations[0])!=n)) continue;
+            var values=hits.Select(h=>(double)h!.Value).ToArray();
+            if(CopperPlay.InteractionEvidence.ValidValues(values) &&
+                Enumerable.Range(3,9).Any(i=>values[i]!=values[i%3]))
+                result.Add((n.X,n.Y,values));
+            if(result.Count==4) break;
+        }
+        return result.ToArray();
+    }
+
     internal static CounterEffect[] Compare(ScreenNumber[] before, ScreenNumber[] mid, ScreenNumber[] end,
         ScreenNumber[] midControl, ScreenNumber[] endControl)
     {

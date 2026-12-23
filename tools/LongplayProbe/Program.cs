@@ -1,6 +1,15 @@
 using CopperScreen;
+if(args.FirstOrDefault()=="--offline-drift") return OfflineDrift.Run(args);
 
-if(args.FirstOrDefault()=="--offline-section") return OfflineSection.Run(args);
+if(args.FirstOrDefault()=="--offline-teacher") return OfflineTeacher.Run(args);
+
+if(args.FirstOrDefault() is "--offline-journey" or "--offline-journey-repeat") return OfflineJourney.Run(args);
+
+if(args.FirstOrDefault() is "--offline-trajectories" or "--offline-partial" or "--offline-combine" or "--offline-motion") return OfflineTrajectories.Run(args);
+
+if(args.FirstOrDefault()=="--offline-anticipation") return OfflineTrajectories.Anticipate(args);
+if(args.FirstOrDefault() is "--offline-optimization" or "--offline-timing") return OfflineSection.Run(args);
+if(args.FirstOrDefault() is "--offline-long-route" or "--offline-section" or "--offline-pace" or "--offline-refine") return OfflineSection.Run(args);
 
 if(args.FirstOrDefault() is "--direct" or "--direct-practice" or "--direct-recall") return await DirectCommand.Run(args);
 

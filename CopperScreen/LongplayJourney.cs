@@ -1,0 +1,167 @@
+using CopperPlay;
+using CopperMod.Amiga.Lightweight;
+using System.Text.Json;
+
+namespace CopperScreen;
+
+internal sealed partial class CopperScreenGameLongplay
+{
+    internal sealed record Stretch(string Scope,string Boundary,string Source,string Peer,int Round,
+        int Support,int Lead,DemonstrationStep[] Steps);
+    internal Stretch? LastStretch {get;private set;}
+    internal int JourneyTrials {get;private set;}
+
+    private string StretchPath(string boundary,string scope)=>Path.Combine(
+        Path.GetDirectoryName(knowledgePath!)!,boundary+"."+scope+".stretch.json");
+
+    private Stretch ReadStretch(string file,string boundary)
+    {
+        if(new FileInfo(file).Length>256*1024) throw new InvalidDataException("Oversized journey.");
+        var s=JsonSerializer.Deserialize<Stretch>(File.ReadAllBytes(file));
+        static bool Hash(string? id)=>id is {Length:64} && id.All(Uri.IsHexDigit);
+        if(s==null || s.Boundary!=boundary || !Hash(s.Source) || !Hash(s.Peer) || !Hash(s.Scope) ||
+           s.Round is <0 or >1000000 || s.Support<4 || s.Lead<12 ||
+           s.Steps is not {Length:>=4 and <=PartialProgress.Samples} ||
+           s.Steps.Any(p=>p?.Input is not {X:0,Y:0} || !Hash(p.Outcome) ||
+               !InputMacro.Valid([p.Input],GameLongplayAction.Available(IsCd32),1,InputMacro.MaxDuration) ||
+               !Hold(p.Input).ValidHeld(IsCd32))) throw new InvalidDataException("Invalid journey.");
+        return s;
+    }
+
+    private string BoundaryKey(PerformanceMemory route)=>RouteKey(route.Steps.Prepend(
+        new(new([],1,0,0),originId+"|"+route.Objective)));
+
+    private Stretch? PractiseJourney(Frontier leader,Stretch? saved,string boundary,CancellationToken cancel)
+    {
+        if(leader.Fields>MaxFields-Fields) return null;
+        using var state=new MemoryStream();
+        _machine.SaveLongplayState(state);
+        if(state.Length>MaxOriginBytes) throw new InvalidDataException("Oversized journey snapshot.");
+        string initial=Digest(_machine);
+        var original=leader.Path.SkipLast(1).Select(a=>a.Input).ToArray();
+        bool same=saved!=null && saved.Source==leader.Source && saved.Steps.Length==original.Length;
+        var plan=same ? saved!.Steps.Select(s=>s.Input).ToArray() : original;
+        int round=same ? saved!.Round : 0;
+        DemonstrationStep[]? winner=null;
+        int best=int.MaxValue;
+        List<MotionEstimate>? referenceMotion=null;
+        foreach(var trial in new[]{plan}.Concat(Journey.Experiments(plan,round)))
+        {
+            cancel.ThrowIfCancellationRequested();
+            state.Position=0;
+            using var branch=_machine.CreateStateCandidate(state);
+            if(Digest(branch)!=initial) throw new InvalidDataException("Journey anchor mismatch.");
+            List<double[]> images=[];
+            List<DemonstrationStep> history=[];
+            List<MotionEstimate> motion=[];
+            foreach(var input in trial)
+            {
+                if(history.Count>=trial.Length-4) motion.Add(MeasureHold(branch,input,cancel));
+                else GameLongplayAction.Apply(branch,Hold(input),()=>{cancel.ThrowIfCancellationRequested();Step(branch);});
+                images.Add(SensoryInput.Encode(Picture(branch,Width,Height),Width,Height));
+                history.Add(new(input,Digest(branch)));
+            }
+            JourneyTrials++;
+            int elapsed=trial.Sum(p=>p.Fields);
+            referenceMotion??=motion;
+            if(elapsed>=best || !Journey.Tracks(leader.Path,images) ||
+               Journey.MomentumLoss(referenceMotion,motion)>.20) continue;
+            best=elapsed;
+            winner=history.ToArray();
+        }
+        if(winner==null) return null;
+        return new(PaceScope(),boundary,leader.Source,leader.Peer,(round+1)%1000000,
+            leader.Support,leader.Lead,winner);
+    }
+
+    // Only practice can branch. A forward performance follows the exact
+    // observed prefix and hands control back at the first mismatch or frontier.
+    internal bool FollowJourney(CancellationToken cancel)
+    {
+        if(Knowledge is not {Section:{} section,Pending:null,Refinement:null,Reviewing:false} k ||
+           prerequisite==null || demonstration!=null || Direct is not {Length:0} ||
+           Budget.Paused || Budget.State?.Outstanding!=null || Steps.Count<section.Boundary ||
+           section.Attempts.Length!=0 || !prerequisite.Matches(originId!,section.Prerequisite,
+               History().Take(section.Boundary))) return false;
+        int offset=Steps.Count-section.Boundary;
+        string scope=PaceScope(),boundary=BoundaryKey(prerequisite),file=StretchPath(boundary,scope);
+        var stretch=File.Exists(file) ? ReadStretch(file,boundary) : null;
+        if(stretch!=null && stretch.Scope!=scope) throw new InvalidDataException("Wrong journey scope.");
+        if(offset==0 && k.Practice && SupportsTrials &&
+           Journey.Best(trajectories.Progress.Runs,scope,Features()) is {} leader)
+        {
+            var candidate=PractiseJourney(leader,stretch,boundary,cancel);
+            if(candidate!=null)
+            {
+                using var lease=new FileStream(file+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+                if(File.Exists(file)) stretch=ReadStretch(file,boundary);
+                if(stretch==null || (stretch.Source==candidate.Source && stretch.Steps.Length==candidate.Steps.Length
+                    ? candidate.Steps.Sum(x=>x.Input.Fields)<=stretch.Steps.Sum(x=>x.Input.Fields)
+                    : candidate.Lead*Math.Min(12,candidate.Support)>stretch.Lead*Math.Min(12,stretch.Support)))
+                {
+                    CopperScreenAtomicFile.Write(file,JsonSerializer.SerializeToUtf8Bytes(candidate),true);
+                    stretch=candidate;
+                }
+            }
+        }
+        if(stretch==null || offset>=stretch.Steps.Length ||
+           Fields+stretch.Steps.Skip(offset).Sum(s=>s.Input.Fields)>MaxFields ||
+           !new PerformanceMemory(originId!,Goal,"partial",stretch.Steps)
+               .Matches(originId!,Goal,History().Skip(section.Boundary))) return false;
+        LastStretch=stretch;
+        foreach(var s in stretch.Steps.Skip(offset))
+        {
+            cancel.ThrowIfCancellationRequested();
+            if(Budget.Paused) break;
+            QueueDirect([s.Input]);
+            ExecuteDirect(default);
+            if(Steps[^1].Picture!=s.Outcome) break;
+        }
+        return true;
+    }
+
+    // Evaluate the entry to a previously learned continuation on the same
+    // private branch. This does not append future inputs to the goal recording.
+    private Stretch? Continuation(PerformanceMemory route)
+    {
+        string key=BoundaryKey(route);
+        return Directory.EnumerateFiles(Path.GetDirectoryName(knowledgePath!)!,key+".*.stretch.json")
+            .Order(StringComparer.Ordinal).Take(12).Select(f=>ReadStretch(f,key))
+            .MaxBy(s=>s.Support);
+    }
+
+    internal int ContinuationTrials {get;private set;}
+    private static MotionEstimate MeasureHold(LightweightA500Machine machine,InputSegment input,CancellationToken cancel)
+    {
+        int interval=Math.Min(3,input.Fields/2),remaining=input.Fields;
+        int[]? first=null,middle=null;
+        GameLongplayAction.Apply(machine,Hold(input),()=>
+        {
+            cancel.ThrowIfCancellationRequested();
+            if(remaining==2*interval) first=Picture(machine,320,200);
+            if(remaining==interval) middle=Picture(machine,320,200);
+            Step(machine);
+            remaining--;
+        });
+        return interval==0 ? new MotionEstimate(0,0,0,0,0) :
+            PredictiveControl.Measure(first!,middle!,Picture(machine,320,200),320,interval).Summary();
+    }
+
+    private sealed record ExitSample(double[][] Pictures,List<MotionEstimate> Motion);
+    private ExitSample ExitTrace(LightweightA500Machine machine,Stretch continuation,bool reference,CancellationToken cancel)
+    {
+        List<double[]> pictures=[];
+        List<MotionEstimate> motion=[];
+        ContinuationTrials++;
+        int fields=0;
+        foreach(var s in continuation.Steps.Take(12))
+        {
+            motion.Add(MeasureHold(machine,s.Input,cancel));
+            if(reference && Digest(machine)!=s.Outcome) throw new InvalidDataException("Stale continuation.");
+            pictures.Add(SensoryInput.Encode(Picture(machine,Width,Height),Width,Height));
+            fields+=s.Input.Fields;
+            if(fields>=180) break;
+        }
+        return new(pictures.ToArray(),motion);
+    }
+}
