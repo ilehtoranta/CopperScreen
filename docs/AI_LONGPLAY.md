@@ -765,6 +765,30 @@ The offline probe includes cold search by default. See the
 [search and replay guide](https://github.com/ilehtoranta/CopperPlay/blob/copperplay-v0.2.0/ColdSearch.md)
 for its evidence requirements. Keep checkpoints and reports in private storage.
 
+### Offline manoeuvre measurements
+
+Use a development CopperPlay package advertising
+`CopperPlaySupportsSustainedPace` with the local feed and
+`CopperPlayBoundaryVersion` override. The pinned 0.1.0 package lacks this
+feature. Run the matching LongplayProbe build with
+
+```text
+--offline-manoeuvres <direct.game-longplay> <first-step>
+```
+
+The first step is the one-based index of the first input to include.
+Keep the numbered PNG observations beside the recording. The probe reads
+the recording and observations offline and writes a JSON array with the
+ending step and measurements for each eligible hold. Missing samples,
+ambiguous gauges and incomplete holds can leave gaps. Weight hold means
+by Fields and report coverage when comparing runs.
+
+The loss estimate compares the observed pace with keeping the entry pace
+through the entire hold. It assumes the gauge is proportional to speed.
+It can include necessary slowing. Practice separately estimates potential
+savings against matched alternatives. Neither estimate establishes that
+the player reached an objective.
+
 ### Selectable verified actions
 
 The planner can choose one entry from `verifiedActions` by returning a

@@ -2,6 +2,7 @@ using CopperScreen;
 #if COPPERPLAY_COLD
 if(args.FirstOrDefault()=="--offline-cold") return OfflineCold.Run(args);
 #endif
+if(args.FirstOrDefault()=="--offline-manoeuvres") return OfflineTrajectories.Manoeuvres(args);
 if(args.FirstOrDefault()=="--offline-drift") return OfflineDrift.Run(args);
 
 if(args.FirstOrDefault()=="--offline-teacher") return OfflineTeacher.Run(args);
