@@ -57,6 +57,67 @@ internal static class LongplayWords
         internal bool Contains(int x,int y) => x>=Left && x<=Right && y>=Top && y<=Bottom;
     }
 
+    // Isolate monochrome bitmap glyphs even when other bright objects share their rows.
+    internal static string[] ResultLines(int[] pixels,int width,int height)
+    {
+        List<string> lines=[];
+        Changed(pixels,new int[pixels.Length],width,height,null,lines);
+        var visited=new bool[pixels.Length];
+        var pending=new int[pixels.Length];
+        var glyphs=new List<(int Color,int Bottom,int Height,int X,int Right,char Letter,int Error)>();
+        var ink=new bool[48*48];
+        for(int i=0;i<pixels.Length;i++)
+        {
+            if(visited[i]) continue;
+            int color=pixels[i],left=i%width,right=left,top=i/width,bottom=top,count=1;
+            pending[0]=i;
+            visited[i]=true;
+            for(int j=0;j<count;j++)
+            {
+                int x=pending[j]%width,y=pending[j]/width;
+                left=Math.Min(left,x); right=Math.Max(right,x); bottom=Math.Max(bottom,y);
+                for(int yy=Math.Max(0,y-1);yy<=Math.Min(height-1,y+1);yy++)
+                for(int xx=Math.Max(0,x-1);xx<=Math.Min(width-1,x+1);xx++)
+                {
+                    int at=yy*width+xx;
+                    if(visited[at] || pixels[at]!=color) continue;
+                    visited[at]=true;
+                    pending[count++]=at;
+                }
+            }
+            int w=right-left+1,h=bottom-top+1;
+            if(h is <7 or >48 || w>h || w<5 && w*4>h || count<h) continue;
+            Array.Clear(ink);
+            for(int j=0;j<count;j++) ink[(pending[j]/width-top)*48+pending[j]%width-left]=true;
+            var (letter,error)=Match(ink,48,0,0,w,h);
+            // Thick vertical stems make H and N nearly identical after grid resampling.
+            // The centre of H is mirror symmetric. A diagonal shifts across the gap.
+            if(letter is 'H' or 'N' && w>=7)
+            {
+                int asymmetry=0;
+                for(int y=0;y<h;y++)
+                for(int x=w/3;x<w/2;x++)
+                    if(ink[y*48+x]!=ink[y*48+w-1-x]) asymmetry++;
+                letter=asymmetry>=2 ? 'N' : 'H';
+            }
+            glyphs.Add((color,bottom,h,left,right,letter,error));
+        }
+        foreach(var row in glyphs.GroupBy(g=>(g.Color,g.Bottom,g.Height)).Where(g=>g.Count() is >=3 and <=40))
+        {
+            string line="";
+            int edge=-1,error=0;
+            foreach(var g in row.OrderBy(g=>g.X))
+            {
+                if(edge>=0 && g.X-edge>g.Height/2) line+=" ";
+                line+=g.Letter;
+                edge=g.Right+1;
+                error+=g.Error;
+            }
+            if(error<=33*row.Count()) lines.Add(line);
+        }
+        return lines.Distinct().ToArray();
+    }
+
     internal static string[] Changed(int[] pixels,int[] baseline,int width,int height,List<Bounds>? boxes=null,
         List<string>? lines=null)
     {

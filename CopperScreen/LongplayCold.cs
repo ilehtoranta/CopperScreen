@@ -14,8 +14,7 @@ internal sealed partial class CopperScreenGameLongplay
 
         private static OutcomeFrame Frame(int[] pixels,ScreenNumber[] fields)
         {
-            List<string> lines=[];
-            LongplayWords.Changed(pixels,new int[pixels.Length],Width,Height,null,lines);
+            var lines=LongplayWords.ResultLines(pixels,Width,Height);
             var counters=new Dictionary<string,long>();
             var numbers=Read(pixels).Where(n=>n.Quality>=85 && n.Digits.Length<=18).ToArray();
             foreach(var field in fields)
@@ -24,7 +23,7 @@ internal sealed partial class CopperScreenGameLongplay
                 if(hits.Length==1 && fields.Count(hits[0].SameField)==1)
                     counters[$"{field.Right},{field.Y}"]=hits[0].Value;
             }
-            return new(lines.ToArray(),counters);
+            return new(lines,counters);
         }
 
         private static int[] Signature(int[] pixels) => Enumerable.Range(0,40*25)
