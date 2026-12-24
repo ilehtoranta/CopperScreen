@@ -56,11 +56,11 @@ Use the .NET 10 SDK and PowerShell 7.3 or later. NuGet restores the pinned
 [Copper68k 1.5.37](https://www.nuget.org/packages/Copper68k/1.5.37) package
 for CPU emulation, instruction inspection and save states.
 
-CopperScreen uses [CopperPlay 0.3.0](https://github.com/ilehtoranta/CopperPlay/tree/copperplay-v0.3.0)
+CopperScreen uses [CopperPlay 0.4.0](https://github.com/ilehtoranta/CopperPlay/tree/copperplay-v0.4.0)
 for game-independent planning and control learning. The package version is
 pinned in Directory.Build.props and verified by the NuGet lock files.
 For offline builds, the matching package and symbols are also in the
-`copperplay-validation` artifact of [the release build](https://github.com/ilehtoranta/CopperPlay/actions/runs/51420093390)
+`copperplay-validation` artifact of [the release build](https://github.com/ilehtoranta/CopperPlay/actions/runs/51482347071)
 while GitHub retains it. Extract the archive into a local NuGet feed and
 pass its path via `-p:RestoreAdditionalProjectSources=<feed>` during restore.
 
