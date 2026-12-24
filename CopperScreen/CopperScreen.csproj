@@ -5,6 +5,15 @@
   <PropertyGroup Condition="'$(CopperPlayColdSearch)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_COLD</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsContinuationEvidence)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_CONTINUATION_EVIDENCE</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsExtendedSearch)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_EXTENDED_SEARCH</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsRouteProgress)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_ROUTE_PROGRESS</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(CopperPlaySupportsSectionCredit)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_SECTION_CREDIT</DefineConstants>
   </PropertyGroup>

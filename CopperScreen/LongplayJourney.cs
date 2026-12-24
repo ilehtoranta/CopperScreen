@@ -65,9 +65,20 @@ internal sealed partial class CopperScreenGameLongplay
             if(pilot!=null) beforeHold=(i,seen,_)=>pilot.BeforeHold(inputs,i,seen,bars);
 #endif
 #endif
+#if COPPERPLAY_ROUTE_PROGRESS
+            List<byte[]> views=[];
+            var images=Simulate(state,inputs,times,cancel,null,pixels=>
+            {
+                bars.Add(reader.Read(pixels,Width));
+                views.Add(RouteProgress.Encode(pixels,Width,Height));
+            },beforeHold);
+            JourneyTrials++;
+            return images.Select((image,i)=>new PaceObservation(image,bars[i]) {View=views[i]}).ToArray();
+#else
             var images=Simulate(state,inputs,times,cancel,null,pixels=>bars.Add(reader.Read(pixels,Width)),beforeHold);
             JourneyTrials++;
             return images.Zip(bars,(image,indicators)=>new PaceObservation(image,indicators)).ToArray();
+#endif
         }
 #if COPPERPLAY_ADJUSTMENT_MEMORY
         var learning=Knowledge is {Practice:true} && !Budget.Paused
@@ -78,6 +89,55 @@ internal sealed partial class CopperScreenGameLongplay
             : null;
         var result=SectionSearch.Explore(plan,editable,round,Sample,cancel,learning);
         cancel.ThrowIfCancellationRequested();
+#if COPPERPLAY_EXTENDED_SEARCH
+        if(learning!=null && result.Winner==null && !Budget.Paused)
+        {
+            int room=MaxFields-Fields-plan.Sum(a=>a.Fields);
+#if COPPERPLAY_CONTINUATION_EVIDENCE
+            PaceObservation[] Probe(InputSegment[] inputs,int[] times)
+            {
+                var reader=new PaceReader();
+                List<Indicator[]> bars=[];
+                List<byte[]> views=[],alternate=[];
+                var images=Simulate(state,inputs,times,cancel,observe:pixels=>
+                {
+                    views.Add(RouteProgress.Encode(pixels,Width,Height));
+                    var numbers=LongplayNumbers.Read(pixels,Width,Height)
+                        .Select(n=>new Indicator("number",n.X,n.Y,n.Width,n.Height,n.Value));
+                    bars.Add([..reader.Read(pixels,Width),..numbers]);
+                },sampled:(count,machine)=>
+                {
+                    if(count!=times.Length-5) return;
+                    // Fork after the observed field. Replay only the last five
+                    // intervals, preserving every subsequent input boundary.
+                    using var fork=SnapshotForTraining(machine);
+                    int start=times[count-1],end=0;
+                    List<InputSegment> changes=[];
+                    foreach(var input in inputs)
+                    {
+                        end+=input.Fields;
+                        if(end<=start) continue;
+                        var other=plan.Take(editable).FirstOrDefault(a=>!DemonstrationPolicy.Same(a,input));
+                        if(other==null) return;
+                        changes.Add(other with {Fields=Math.Min(input.Fields,end-start)});
+                    }
+                    Simulate(fork,changes.ToArray(),times[count..].Select(t=>t-start).ToArray(),cancel,
+                        observe:p=>alternate.Add(RouteProgress.Encode(p,Width,Height)));
+                    JourneyTrials++;
+                });
+                JourneyTrials++;
+                return images.Select((image,i)=>new PaceObservation(image,bars[i])
+                {
+                    View=views[i],AlternateView=i<images.Length-alternate.Count ? null : alternate[i-images.Length+alternate.Count]
+                }).ToArray();
+            }
+            var extension=ExtendedSearch.Explore(plan,editable,round,room,Probe,cancel);
+#else
+            var extension=ExtendedSearch.Explore(plan,editable,round,room,(p,t)=>Sample(p,t,null),cancel);
+#endif
+            result=result with {Extension=extension};
+        }
+#endif
         if(learning?.Pending.Count>0 && trajectoryPath!=null && !Budget.Paused)
         {
             using var lease=new FileStream(trajectoryPath+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
@@ -128,6 +188,15 @@ internal sealed partial class CopperScreenGameLongplay
                     improved=result.Plan[..plan.Length];
                     proposals=new[]{plan,improved};
                 }
+#if COPPERPLAY_EXTENDED_SEARCH
+                else if(result.Extension?.Winner is {} detour)
+                {
+                    // The tail is practice evidence. Recheck only the supported
+                    // prefix against the host's handoff and momentum constraints.
+                    improved=detour.Plan[..plan.Length];
+                    proposals=new[]{plan,improved};
+                }
+#endif
                 else if(result.Trials.Length>0) proposals=new[]{plan};
             }
         }
