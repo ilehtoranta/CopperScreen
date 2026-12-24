@@ -41,7 +41,19 @@ internal sealed partial class CopperScreenLightweightSession
                 machine.Reset();
             }
             for (int i = 0; i < machine.FloppyDriveCount; i++) machine.SetDriveWriteProtected(i, true);
+#if COPPERPLAY_SCOPED_MEMORY
+            if (saved == null)
+            {
+                // A new floppy selection identifies an exact edition, independent
+                // of host path. CD/HDF/current-session starts can be multi-title
+                // media; keep those conservatively separated by snapshot.
+                if(disk==null) return new(machine,goal,limits);
+                var scope=LongplayMemoryIdentity.ForFloppy(ProfileName,disk.Data);
+                return new(machine,goal,limits,scope.SkillScope,scope.ProcedureScope);
+            }
+#else
             if (saved == null) return new(machine, goal, limits);
+#endif
             if (_machine.LongplayHasPrivateMedia) return CopperScreenGameLongplay.Resume(machine, saved);
             using var origin = new MemoryStream(saved.Origin, writable: false);
             var original = machine.CreateStateCandidate(origin);

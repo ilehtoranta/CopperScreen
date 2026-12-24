@@ -66,6 +66,14 @@ internal sealed class OfflineLearning : IStrategyCoach
             "--kickstart",args[3],args[4]],AppContext.BaseDirectory);
         if(settings.Error!=null) throw new InvalidDataException(settings.Error);
         bool restore=args[0]=="--offline-learning-restore";
+        if(args[0]=="--offline-learning" || restore)
+        {
+            // The mock transport tests one fresh reply and its exact restoration.
+            // Keep the source journal untouched and resume only our own mock ledger.
+            if(saved.Journal.Learning!=null || saved.Journal.Reasoning!=null)
+                throw new InvalidDataException("Choose a pre-navigation checkpoint for the simulated pause test.");
+            saved=saved with {Journal=saved.Journal with {Requests=0,EstimatedUsd=0,Usage=null}};
+        }
         if(!restore && Directory.Exists(args[2])) throw new IOException("Use a new report directory.");
         Directory.CreateDirectory(args[2]);
         using var session=new CopperScreenLightweightSession(settings);

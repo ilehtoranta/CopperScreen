@@ -6,9 +6,22 @@ namespace CopperScreen;
 
 // This store contains sensory examples and motor effects only. Accepted routes,
 // aim text, emulator snapshots and review results stay with the recording.
+#if COPPERPLAY_SCOPED_MEMORY
+internal sealed class LongplaySkillStore(string folder,string? scope=null)
+#else
 internal sealed class LongplaySkillStore(string folder)
+#endif
 {
+#if COPPERPLAY_SCOPED_MEMORY
+    internal static LongplaySkillStore ForGame(string root,string game)
+    {
+        if(!GameMemoryScope.Valid(game)) throw new InvalidDataException("Invalid game skill scope.");
+        return new(Path.Combine(root,"games",game),game);
+    }
+    private string Manifest=>Path.Combine(folder,scope==null ? "navigation-v1.json" : "navigation-v2.json");
+#else
     private string Manifest=>Path.Combine(folder,"navigation-v1.json");
+#endif
     private sealed record Index(string Current,string? Previous,Experience[] Checks);
     private string Blob(string id)=>Path.Combine(folder,id+".memory");
     private Index? Latest()=>File.Exists(Manifest)
@@ -23,8 +36,16 @@ internal sealed class LongplaySkillStore(string folder)
         var file=new FileInfo(Blob(id));
         if(file.Length>8*1024*1024) throw new InvalidDataException("Skill memory too large.");
         var bytes=File.ReadAllBytes(file.FullName);
+#if COPPERPLAY_SCOPED_MEMORY
+        if(Convert.ToHexString(SHA256.HashData(bytes))!=id)
+            throw new InvalidDataException("Skill digest mismatch.");
+        var decoded=scope==null ? JsonSerializer.Deserialize<SkillMemory>(bytes) :
+            JsonSerializer.Deserialize<GameSkillMemory>(bytes)?.Open(scope);
+        if(decoded is not {Version:1} memory)
+#else
         if(Convert.ToHexString(SHA256.HashData(bytes))!=id ||
             JsonSerializer.Deserialize<SkillMemory>(bytes) is not {Version:1} memory)
+#endif
             throw new InvalidDataException("Skill memory incompatible or damaged. Keep the prior version.");
         return memory;
     }
@@ -70,7 +91,12 @@ internal sealed class LongplaySkillStore(string folder)
 
     private void Publish(SkillMemory candidate,Index? index,Experience[] checks)
     {
+#if COPPERPLAY_SCOPED_MEMORY
+        var bytes=scope==null ? JsonSerializer.SerializeToUtf8Bytes(candidate) :
+            JsonSerializer.SerializeToUtf8Bytes(new GameSkillMemory(scope,candidate));
+#else
         var bytes=JsonSerializer.SerializeToUtf8Bytes(candidate);
+#endif
         if(bytes.Length>8*1024*1024) throw new InvalidDataException("Skill memory too large.");
         string id=Convert.ToHexString(SHA256.HashData(bytes));
         if(!File.Exists(Blob(id))) CopperScreenAtomicFile.Write(Blob(id),bytes);
