@@ -11,6 +11,9 @@ internal sealed partial class CopperScreenGameLongplay
         internal Dictionary<int,OutcomeReading> Outcomes { get; } = [];
         private readonly Dictionary<int,int[]> signatures = [];
         private readonly Dictionary<int,int> horizons = [];
+#if COPPERPLAY_COLD_PROGRESS
+        private readonly ColdReadings readings=new();
+#endif
 
         private static OutcomeFrame Frame(int[] pixels,ScreenNumber[] fields)
         {
@@ -31,7 +34,6 @@ internal sealed partial class CopperScreenGameLongplay
 
         private void ObserveCold(int id,int parent,int[] before,int[] end,int[] later,List<int[]> omitted,int horizon)
         {
-            var fields=Read(before).Where(n=>n.Quality>=85 && n.Digits.Length<=18).ToArray();
             signatures.TryAdd(parent,Signature(before));
             var current=signatures[id]=Signature(end);
             var delayed=Signature(later);
@@ -47,8 +49,13 @@ internal sealed partial class CopperScreenGameLongplay
                 }
             }
             horizons[id]=horizon;
+#if COPPERPLAY_COLD_PROGRESS
+            Outcomes[id]=coldObserver!.Observe(id,parent,readings.Window(id,parent,Width,Height,before,end,later,omitted,reset));
+#else
+            var fields=Read(before).Where(n=>n.Quality>=85 && n.Digits.Length<=18).ToArray();
             Outcomes[id]=coldObserver!.Observe(id,parent,new(Frame(before,fields),Frame(end,fields),
                 Frame(later,fields),omitted.Select(p=>Frame(p,fields)).ToArray(),reset));
+#endif
         }
 
         internal ColdSearch<GameLongplayAction> ExploreCold(EpisodeLimits limits,

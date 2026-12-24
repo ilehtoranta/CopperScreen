@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(CopperPlayColdProgress)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_COLD_PROGRESS</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(CopperPlayAdaptiveRecovery)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_ADAPTIVE</DefineConstants>
   </PropertyGroup>
