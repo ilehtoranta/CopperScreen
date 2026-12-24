@@ -259,7 +259,8 @@ internal sealed partial class CopperScreenGameLongplay
 
     private double[][] Simulate(MemoryStream state,InputSegment[] sequence,int[] times,CancellationToken cancel,
         List<Indicator[]>? bars=null,Action<int[]>? observe=null,
-        Action<int,IReadOnlyList<double[]>,CopperMod.Amiga.Lightweight.LightweightA500Machine>? beforeHold=null)
+        Action<int,IReadOnlyList<double[]>,CopperMod.Amiga.Lightweight.LightweightA500Machine>? beforeHold=null,
+        Action<int,CopperMod.Amiga.Lightweight.LightweightA500Machine>? sampled=null)
     {
         if(state.Length==0)
         {
@@ -286,6 +287,7 @@ internal sealed partial class CopperScreenGameLongplay
                     var pixels=Picture(branch,Width,Height);
                     images.Add(SensoryInput.Encode(pixels,Width,Height));
                     observe?.Invoke(pixels);
+                    sampled?.Invoke(images.Count,branch);
 #if COPPERPLAY_SUSTAINED
                     bars?.Add(paceReader.Read(pixels,Width,false));
 #else
