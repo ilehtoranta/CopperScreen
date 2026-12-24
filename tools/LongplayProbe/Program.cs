@@ -1,4 +1,8 @@
 using CopperScreen;
+#if COPPERPLAY_ENCOUNTERS
+if(args.FirstOrDefault()=="--offline-attribution") return OfflineEncounters.Audit(args);
+#endif
+if(args.FirstOrDefault()=="--offline-encounters") return OfflineEncounters.Run(args);
 #if COPPERPLAY_COLD
 if(args.FirstOrDefault()=="--offline-cold") return OfflineCold.Run(args);
 #endif
