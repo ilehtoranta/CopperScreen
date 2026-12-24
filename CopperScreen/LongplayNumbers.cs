@@ -51,7 +51,7 @@ internal static class LongplayNumbers
         return mask;
     }
 
-    private static (int Digit, int Error) Match(int w, int h, Func<int,int,bool> ink)
+    private static (int Digit, int Error) Match(int w, int h, Func<int,int,bool> ink, bool wide=false)
     {
         if (w * 3 <= h) return (1, 16);
         // A short flag can make a narrow one look wider than its stem.
@@ -74,7 +74,7 @@ internal static class LongplayNumbers
             int space = 0;
             for (int x = l+1; x < r; x++) if (!ink(x,y)) space++;
             bool gap = space >= Math.Max(1,w/5);
-            if (gap && (r-l+1)*4 >= 3*w)
+            if (gap && (r-l+1)*4 >= (wide ? 2 : 3)*w)
             {
                 if (start < 0) start = y;
                 end = y;
@@ -85,13 +85,13 @@ internal static class LongplayNumbers
             else length = 0;
             if (!gap && r-l+1 >= w*2/3 && y*10 >= h*4 && y*10 <= h*6) belt++;
             if (!gap && r-l+1 == w && y*10 >= h*6 && y*10 < h*8) crossbar = true;
-            if (!gap && r-l+1 >= w*2/3) closed++;
+            if (!gap && r-l+1 >= (wide ? w*2/5 : w*2/3)) closed++;
             longest = Math.Max(longest,length);
         }
         if (widest * 2 < w) return (-1,127);
         if (crossbar && w >= 4 && start >= h/5 && end < h*0.8 &&
             !ink(0,0) && !ink(w/3,h-1) && ink(w*3/4,h-1)) return (4,16);
-        if (start > 0 && end < h-1 && closed >= 2 && w*10 <= h*9)
+        if (start > 0 && end < h-1 && closed >= 2 && (w*10 <= h*9 || wide && w*4<=h*5))
         {
             if (longest*2 >= h && upper*6 >= h && lower*6 >= h && end >= h*0.68 &&
                 start <= h*0.34) return (0,10);
@@ -111,6 +111,9 @@ internal static class LongplayNumbers
             !Band(3,4,7,10) && Band(4,6,3,7) && !Band(6,7,0,3) && !ink(0,h*2/3) &&
             Band(6,8,7,10) && Band(8,10,0,4)) return (5,19);
         // A two crosses from the upper right to the lower left and has a foot.
+        if(wide && w>=h && w*4<=h*5 && Band(0,3,0,3) && Band(1,4,8,10) &&
+            !Band(4,6,0,2) && Band(4,6,4,7) && Band(7,9,0,3) &&
+            !Band(7,9,7,10) && Enumerable.Range(0,w).All(x=>ink(x,h-1))) return (2,14);
         if (w >= 4 && Band(0,2,1,5) && Band(2,4,7,10) && Band(4,7,3,7) &&
             Band(7,8,0,4) && !Band(7,8,6,10) && Band(8,10,7,10) && !Band(3,5,0,2))
             return (2,18);
@@ -142,7 +145,7 @@ internal static class LongplayNumbers
         return (digit, best + Math.Max(0, 5 - (next - best)));
     }
 
-    internal static ScreenNumber[] Read(int[] pixels, int width, int height)
+    internal static ScreenNumber[] Read(int[] pixels, int width, int height, bool wide = false)
     {
         if (width <= 0 || height <= 0 || checked(width * height) != pixels.Length)
             throw new ArgumentException("Expected a complete raster.");
@@ -189,8 +192,8 @@ internal static class LongplayNumbers
                 if (w*3 > h && count*100 >= 96*w*h) continue;
                 // Include disconnected stroke fragments inside the glyph bounds.
                 bool Ink(int x,int y) => marks[(top+y)*width+left+x] != 0;
-                var (digit,error) = Match(w,h,Ink);
-                if (w >= 6 && w*10 >= h*9 && (error >= 26 || w >= h))
+                var (digit,error) = Match(w,h,Ink,wide);
+                if (w >= 6 && w*10 >= h*9 && (error >= 26 || w >= h && (!wide || error>16)))
                 {
                     int cut = (w+1)/2;
                     int joins = Enumerable.Range(0,h).Count(y => Ink(cut-1,y) && Ink(cut,y));
@@ -205,7 +208,7 @@ internal static class LongplayNumbers
                         continue;
                     }
                 }
-                if (w <= h && error <= 37) glyphs.Add(new(left,top,w,h,digit,error));
+                if ((w <= h || wide && w*4<=h*5) && error <= 37) glyphs.Add(new(left,top,w,h,digit,error));
             }
 
             if (glyphs.Count > 512) continue; // Dense texture is not a readable display.
