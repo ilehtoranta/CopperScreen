@@ -63,9 +63,9 @@
       },
       "CopperPlay": {
         "type": "Direct",
-        "requested": "[0.4.0, 0.4.0]",
-        "resolved": "0.4.0",
-        "contentHash": "rSEBLLgj+q5aonNL5DVKnCaweosOOOLuPgZH1SyXZ73s8KS0AQTuQglcfi5hYFbSzM3Og7ln0A0haWud2b754Q=="
+        "requested": "[0.5.0, 0.5.0]",
+        "resolved": "0.5.0",
+        "contentHash": "IrDO9cEwcJz2Y2bDZTTGx+6nMU4tB4D77jghkCSaOlPiEIW05XjPw3UhF3ZDT5W+xrOXrkyoirmhwEwhl3eYag=="
       },
       "CopperStart.FileSystem.Service": {
         "type": "Direct",

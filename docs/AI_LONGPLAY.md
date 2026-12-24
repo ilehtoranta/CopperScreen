@@ -744,7 +744,7 @@ This image comparison alone does not establish a causal association.
 
 ### Resuming adaptive recovery
 
-The default CopperPlay 0.4.0 build enables adaptive recovery in the app
+The default CopperPlay 0.5.0 build enables adaptive recovery in the app
 and LongplayProbe. Set `CopperPlayAdaptiveRecovery=false` to opt out.
 Keep the original skills folder with the checkpoint. A recovery in progress
 requires the matching demonstration, policy and an adaptive build.
@@ -774,18 +774,18 @@ quantity. A shared trend, disagreement on identical images, or conflicting
 directions cannot establish benefit. The experiment may retain a qualitative
 observation even when no quantitative measure qualifies.
 
-CopperPlay 0.4.0 ranks direct outcomes first and scores persistent differences
+CopperPlay 0.5.0 ranks direct outcomes first and scores persistent differences
 between matched interventions. It avoids comparing raw magnitudes across units
 and requires no extra API request. Set `CopperPlayProgress=false` to use the
 earlier scoring method.
 
 The offline probe includes cold search by default. See the
-[search and replay guide](https://github.com/ilehtoranta/CopperPlay/blob/copperplay-v0.4.0/ColdSearch.md)
+[search and replay guide](https://github.com/ilehtoranta/CopperPlay/blob/copperplay-v0.5.0/ColdSearch.md)
 for its evidence requirements. Keep checkpoints and reports in private storage.
 
 ### Offline encounter comparison
 
-Encounter control and cold progress are enabled by default with CopperPlay 0.4.0. Cold progress scores repeated gains against matched controls during cold search. Run the encounter probe with
+Objective progress, adaptive encounters and cold progress are enabled by default with CopperPlay 0.5.0. Cold progress scores repeated gains against matched controls during cold search. Run the encounter probe with
 
 ```text
 --offline-encounters <opening> <recording> <ROM> <disk> <boundary> <fresh-folder>
@@ -833,7 +833,7 @@ establish an improvement in completion time.
 
 ### Offline manoeuvre measurements
 
-CopperPlay 0.4.0 enables sustained pace measurement by default through
+CopperPlay 0.5.0 enables sustained pace measurement by default through
 `CopperPlaySupportsSustainedPace`. Run LongplayProbe with
 
 ```text
