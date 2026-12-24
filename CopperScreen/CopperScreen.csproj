@@ -47,6 +47,9 @@
   <PropertyGroup Condition="'$(CopperPlaySupportsEncounters)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_ENCOUNTERS</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsAdaptiveEncounters)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_ADAPTIVE_ENCOUNTERS</DefineConstants>
+  </PropertyGroup>
   <Target Name="CheckProbeSelection" BeforeTargets="CoreCompile"
           Condition="'$(LocalLatencyProbe)' == 'true' and '$(CopperScreenLiveProbe)' == 'true'">
     <Error Text="Build the native latency and live streaming probes separately." />

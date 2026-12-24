@@ -791,6 +791,16 @@ Encounter control and cold progress are enabled by default with CopperPlay 0.4.0
 --offline-encounters <opening> <recording> <ROM> <disk> <boundary> <fresh-folder>
 ```
 
+To retest unresolved cases, append the original attribution directory
+and its audit JSON to the command. The probe selects only rows whose
+decision has no cause, checks the recorded source and first input,
+and reuses the saved alternative even if candidate discovery has changed.
+Use the same boundary to restore the observation history. The probe
+requires a fresh output directory and checks for a reproduced place
+effect at every requested step. The audit reports timing separately
+from object attribution. A supported timing result describes the effect
+of changing input order within this local comparison.
+
 The boundary counts recorded inputs to replay before testing. The probe starts
 a fresh practice memory, compares routes on private snapshots and then
 executes the original input regardless of the comparison. It verifies every
@@ -802,6 +812,13 @@ target across both the original and reordered input comparisons. The
 the initial tracks, four sampled paths, optional short comparison, decision
 reason and place evidence. Reassess a saved directory offline with
 `--offline-attribution <attribution-folder> <fresh-report.json>`.
+For a new capture append `--retrack` after the report path to reassociate
+the saved detections. The capture includes the visual memory and sampling
+interval at the fork and up to 192 components per sample in execution
+order. This costs extra disk space. The report retains the original
+primary diagnostics for comparison. Older captures without detection
+lists support the standard audit only.
+
 This reads the observations without restoring the emulator or changing
 the original evidence. It cannot generate missing interventions. Inspect
 each comparison's outcome and counts for lost tracks, shared contact,
