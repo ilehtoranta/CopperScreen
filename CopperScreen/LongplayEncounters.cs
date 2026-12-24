@@ -8,9 +8,13 @@ internal sealed partial class CopperScreenGameLongplay
 #if COPPERPLAY_ENCOUNTERS
     private EncounterTracker encounters=new();
 
-    internal InputSegment? EncounterControl(InputSegment proposed,CancellationToken cancel,Action? onTrial=null,Action<object>? evidence=null)
+    internal InputSegment? EncounterControl(InputSegment proposed,CancellationToken cancel,Action? onTrial=null,Action<object>? evidence=null,InputSegment? replayAlternative=null)
     {
-        var candidates=encounters.Candidates;
+        // Matched offline retests must evaluate the recorded pair even when
+        // a newer tracker proposes different candidates. Never use in performance.
+        if(replayAlternative!=null && (Knowledge?.Practice!=true || evidence==null))
+            throw new InvalidOperationException("Retest requires practice and an evidence sink.");
+        var candidates=replayAlternative==null ? encounters.Candidates : Array.Empty<Encounter>();
         if(Knowledge==null || Budget.Paused ||
            encounters.Gauge is not {} gauge || Steps.Count==0 || proposed.Held.Length==0 ||
            proposed.Fields is <3 or >60 || !DemonstrationPolicy.Movable(proposed)) return null;
@@ -25,7 +29,7 @@ internal sealed partial class CopperScreenGameLongplay
         var history=encounters.History;
         double entry=gauge.Values[^1]!.Value/(double)gauge.Extent;
         double trend=entry-gauge.Values[^2]!.Value/(double)gauge.Extent;
-        var suggested=trajectories.Encounters.SuggestTrial(section,history,entry,trend,proposed);
+        var suggested=replayAlternative ?? trajectories.Encounters.SuggestTrial(section,history,entry,trend,proposed);
         if(candidates.Length==0 && suggested==null) return null;
         var other=suggested ??
             transitions.TakeLast(48).Reverse().Select(t=>t.Input)
@@ -44,11 +48,15 @@ internal sealed partial class CopperScreenGameLongplay
             if(sampled.Count==0) { deadlines=times; onTrial?.Invoke(); }
             return sampled[plan[0]]=Trace(plan,times,false);
         }
+        List<List<ObjectTrack[]>>? detections=evidence==null ? null : [];
         EncounterSample[] Trace(InputSegment[] plan,int[] times,bool dense)
         {
             var view=encounters.View;
+            List<ObjectTrack[]>? frames=null;
+            if(dense) {frames=[];detections?.Add(frames);}
             int previous=encounters.Interval,elapsed=0;
-            List<ObjectTrack[]> paths=[];
+            List<ObjectTrack[]> paths=[],additional=[];
+            List<ObjectGroup[]> groups=[];
             List<Indicator[]> bars=[];
             var scenes=Simulate(state,plan,times,cancel,bars,pixels=>
             {
@@ -59,11 +67,15 @@ internal sealed partial class CopperScreenGameLongplay
                     elapsed=deadline;
                     previous=interval;
                 }
-                view=view.Observe(pixels,Width);
+                view=frames==null ? view.Observe(pixels,Width) : view.ObserveWithDetections(pixels,Width,frames.Add);
                 paths.Add(view.Objects);
+                if(dense) {additional.Add(view.MeasuredReserve());groups.Add(view.Groups);}
             });
-            return scenes.Select((s,i)=>new EncounterSample(paths[i],s,
-                gauge.Read(bars[i])/(double)gauge.Extent)).ToArray();
+            var samples=scenes.Select((s,i)=>new EncounterSample(paths[i],s,
+                gauge.Read(bars[i])/(double)gauge.Extent)
+                {Additional=dense ? additional[i] : [],Groups=dense ? groups[i] : []}).ToArray();
+            if(frames!=null) TrackContinuity.Extend(samples,frames,times);
+            return samples;
         }
         var alternative=other with {Fields=proposed.Fields};
         if(candidates.Length==0)
@@ -81,10 +93,11 @@ internal sealed partial class CopperScreenGameLongplay
             deadlines,sampled[proposed],sampled[alternative]);
         if(place!=null)
         {
-            var trial=ObjectAttribution.Experiment(place,encounters.View.Objects,(plan,times)=>Trace(plan,times,true),cancel);
+            var trial=ObjectAttribution.Experiment(place,encounters.View.Objects,(plan,times)=>Trace(plan,times,true),cancel)
+                with {OriginGroups=encounters.View.Groups};
             var assessment=ObjectAttribution.Assess(trial,place);
-            place=place with {Cause=assessment.Cause};
-            evidence?.Invoke(new {place,trial,assessment.Reason,assessment.AnchorField,assessment.LateTracks,
+            place=place with {Cause=assessment.Cause,Exposure=assessment.Exposure};
+            evidence?.Invoke(new {place,trial,detections,encounters.View,encounters.Interval,assessment.Reason,assessment.AnchorField,assessment.LateTracks,
                 assessment.PrimaryEvidence,assessment.RepeatEvidence,assessment.Original,assessment.Reordered});
         }
         var effect=results.Length==1 ? results[0].Effect : null;
@@ -108,7 +121,7 @@ internal sealed partial class CopperScreenGameLongplay
         return trajectories.Encounters.Predict(section,source,results[0].Pair,proposed)?.Input;
     }
 #else
-    internal InputSegment? EncounterControl(InputSegment proposed,CancellationToken cancel,Action? onTrial=null,Action<object>? evidence=null)=>
+    internal InputSegment? EncounterControl(InputSegment proposed,CancellationToken cancel,Action? onTrial=null,Action<object>? evidence=null,InputSegment? replayAlternative=null)=>
         throw new NotSupportedException("The selected CopperPlay package lacks encounter learning.");
 #endif
 }
