@@ -8,6 +8,9 @@
   <PropertyGroup Condition="'$(CopperPlaySupportsContinuationEvidence)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_CONTINUATION_EVIDENCE</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsCheckpointCrossing)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_CHECKPOINT_CROSSING</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(CopperPlaySupportsExtendedSearch)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_EXTENDED_SEARCH</DefineConstants>
   </PropertyGroup>

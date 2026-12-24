@@ -7,7 +7,10 @@ namespace CopperScreen;
 internal sealed partial class CopperScreenGameLongplay
 {
     internal sealed record Stretch(string Scope,string Boundary,string Source,string Peer,int Round,
-        int Support,int Lead,DemonstrationStep[] Steps);
+        int Support,int Lead,DemonstrationStep[] Steps)
+    {
+        public int CrossingField {get;init;}
+    }
     internal Stretch? LastStretch {get;private set;}
     internal int JourneyTrials {get;private set;}
 
@@ -24,7 +27,7 @@ internal sealed partial class CopperScreenGameLongplay
            s.Steps is not {Length:>=4 and <=PartialProgress.Samples} ||
            s.Steps.Any(p=>p?.Input is not {X:0,Y:0} || !Hash(p.Outcome) ||
                !InputMacro.Valid([p.Input],GameLongplayAction.Available(IsCd32),1,InputMacro.MaxDuration) ||
-               !Hold(p.Input).ValidHeld(IsCd32))) throw new InvalidDataException("Invalid journey.");
+               !Hold(p.Input).ValidHeld(IsCd32)) || s.CrossingField<0 || s.CrossingField>s.Steps.Sum(x=>x.Input.Fields)) throw new InvalidDataException("Invalid journey.");
         return s;
     }
 
@@ -183,6 +186,12 @@ internal sealed partial class CopperScreenGameLongplay
             if(full.Sum(a=>a.Fields)<=MaxFields-Fields)
             {
                 var result=SearchSection(state,full,plan.Length,round,cancel);
+#if COPPERPLAY_CHECKPOINT_CROSSING
+                if(result.Extension is {} extension &&
+                   LearnCrossing(state,full.Sum(a=>a.Fields),extension,cancel) is {} learned)
+                    return new(PaceScope(),boundary,leader.Source,leader.Peer,(round+1)%1000000,
+                        leader.Support,leader.Lead,learned.Steps) {CrossingField=learned.Crossing.Confirmed};
+#endif
                 if(result.Winner!=null)
                 {
                     improved=result.Plan[..plan.Length];
@@ -230,6 +239,24 @@ internal sealed partial class CopperScreenGameLongplay
             leader.Support,leader.Lead,winner);
     }
 
+    internal Stretch StoreStretch(string file,Stretch candidate)
+    {
+        using var lease=new FileStream(file+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+        if(File.Exists(file))
+        {
+            var saved=ReadStretch(file,candidate.Boundary);
+            if(saved.Scope!=candidate.Scope) throw new InvalidDataException("Wrong journey scope.");
+            bool replace=saved.CrossingField>0 || candidate.CrossingField>0
+                ? candidate.CrossingField>0 && (saved.CrossingField==0 || candidate.CrossingField<saved.CrossingField)
+                : saved.Source==candidate.Source && saved.Steps.Length==candidate.Steps.Length
+                    ? candidate.Steps.Sum(x=>x.Input.Fields)<=saved.Steps.Sum(x=>x.Input.Fields)
+                    : candidate.Lead*Math.Min(12,candidate.Support)>saved.Lead*Math.Min(12,saved.Support);
+            if(!replace) return saved;
+        }
+        CopperScreenAtomicFile.Write(file,JsonSerializer.SerializeToUtf8Bytes(candidate),true);
+        return candidate;
+    }
+
     // Only practice can branch. A forward performance follows the exact
     // observed prefix and hands control back at the first mismatch or frontier.
     internal bool FollowJourney(CancellationToken cancel)
@@ -243,21 +270,13 @@ internal sealed partial class CopperScreenGameLongplay
         string scope=PaceScope(),boundary=BoundaryKey(prerequisite),file=StretchPath(boundary,scope);
         var stretch=File.Exists(file) ? ReadStretch(file,boundary) : null;
         if(stretch!=null && stretch.Scope!=scope) throw new InvalidDataException("Wrong journey scope.");
-        if(offset==0 && k.Practice && SupportsTrials &&
+        if(offset==0 && k.Practice && SupportsTrials && stretch is not {CrossingField:>0} &&
            Journey.Best(trajectories.Progress.Runs,scope,Features()) is {} leader)
         {
             var candidate=PractiseJourney(leader,stretch,boundary,cancel);
             if(candidate!=null)
             {
-                using var lease=new FileStream(file+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
-                if(File.Exists(file)) stretch=ReadStretch(file,boundary);
-                if(stretch==null || (stretch.Source==candidate.Source && stretch.Steps.Length==candidate.Steps.Length
-                    ? candidate.Steps.Sum(x=>x.Input.Fields)<=stretch.Steps.Sum(x=>x.Input.Fields)
-                    : candidate.Lead*Math.Min(12,candidate.Support)>stretch.Lead*Math.Min(12,stretch.Support)))
-                {
-                    CopperScreenAtomicFile.Write(file,JsonSerializer.SerializeToUtf8Bytes(candidate),true);
-                    stretch=candidate;
-                }
+                stretch=StoreStretch(file,candidate);
             }
         }
         if(stretch==null || offset>=stretch.Steps.Length ||
