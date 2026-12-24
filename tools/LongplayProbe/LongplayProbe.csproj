@@ -2,6 +2,9 @@
   <PropertyGroup Condition="'$(CopperPlayColdSearch)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_COLD</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsEncounters)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_ENCOUNTERS</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>CopperScreen.Benchmarks</AssemblyName>
@@ -10,6 +13,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Import the package's build flags directly for offline evidence readers. -->
+    <PackageReference Include="CopperPlay" Version="[$(CopperPlayBoundaryVersion)]" />
     <ProjectReference Include="../../CopperScreen/CopperScreen.csproj" />
   </ItemGroup>
 </Project>

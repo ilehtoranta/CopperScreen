@@ -763,6 +763,38 @@ version and `CopperPlayProgress=true` to also score consistent differences
 between each pair of matched interventions. Neither mode compares raw
 magnitudes across different units or requires an extra API request.
 
+### Offline encounter comparison
+
+With a development CopperPlay package advertising `CopperPlaySupportsEncounters`,
+run the matching LongplayProbe build with
+
+```text
+--offline-encounters <opening> <recording> <ROM> <disk> <boundary> <fresh-folder>
+```
+
+The boundary counts recorded inputs to replay before testing. The probe starts
+a fresh practice memory, compares routes on private snapshots and then
+executes the original input regardless of the comparison. It verifies every
+recorded step and checks that the preview, elapsed fields and queue survive
+each comparison. Proximity matches count retained track comparisons.
+Attributed effects count place records with a consistent responder and
+target across both the original and reordered input comparisons. The
+`attribution` subdirectory stores one JSON file per tested place with
+the initial tracks, four sampled paths, optional short comparison, decision
+reason and place evidence. Reassess a saved directory offline with
+`--offline-attribution <attribution-folder> <fresh-report.json>`.
+This reads the observations without restoring the emulator or changing
+the original evidence. It cannot generate missing interventions. Inspect
+each comparison's outcome and counts for lost tracks, shared contact,
+uncertain motion, uncertain bypass and absent contact. Counts refer to
+object pairs and can include many bystanders per observed effect.
+These files are written only by this offline probe.
+Place effects count retained differences in sustained pace with comparable
+final views. These categories may overlap and each memory holds 64 records.
+A choice may favour the original input. Proposed changes count only choices
+that differ from the recording. The probe does not execute those changes or
+establish an improvement in completion time.
+
 ### Offline manoeuvre measurements
 
 Use a development CopperPlay package advertising

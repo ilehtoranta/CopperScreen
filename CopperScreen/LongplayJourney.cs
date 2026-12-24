@@ -31,6 +31,72 @@ internal sealed partial class CopperScreenGameLongplay
     private string BoundaryKey(PerformanceMemory route)=>RouteKey(route.Steps.Prepend(
         new(new([],1,0,0),originId+"|"+route.Objective)));
 
+#if COPPERPLAY_SECTION_SEARCH
+    internal SectionSearchResult SearchSection(MemoryStream state,InputSegment[] plan,int editable,int round,CancellationToken cancel)
+    {
+#if COPPERPLAY_SECTION_PILOT
+        PaceObservation[] Sample(InputSegment[] inputs,int[] times,SectionPilot? pilot)
+#else
+        PaceObservation[] Sample(InputSegment[] inputs,int[] times)
+#endif
+        {
+            var reader=new PaceReader();
+            List<Indicator[]> bars=[];
+            Action<int,IReadOnlyList<double[]>,LightweightA500Machine>? beforeHold=null;
+#if COPPERPLAY_SECTION_PILOT
+#if COPPERPLAY_ADJUSTMENT_MEMORY
+            if(pilot!=null) beforeHold=(i,seen,branch)=>
+            {
+                MemoryStream? anchor=null;
+                PaceObservation[] Compare(InputSegment[] plan,int[] deadlines)
+                {
+                    anchor??=SnapshotForTraining(branch);
+                    var isolated=new PaceReader();
+                    List<Indicator[]> readings=[];
+                    var frames=Simulate(anchor,plan,deadlines,cancel,null,
+                        pixels=>readings.Add(isolated.Read(pixels,Width)));
+                    JourneyTrials++;
+                    return frames.Zip(readings,(image,indicators)=>new PaceObservation(image,indicators)).ToArray();
+                }
+                try { pilot.BeforeHold(inputs,i,seen,bars,Compare); }
+                finally { anchor?.Dispose(); }
+            };
+#else
+            if(pilot!=null) beforeHold=(i,seen,_)=>pilot.BeforeHold(inputs,i,seen,bars);
+#endif
+#endif
+            var images=Simulate(state,inputs,times,cancel,null,pixels=>bars.Add(reader.Read(pixels,Width)),beforeHold);
+            JourneyTrials++;
+            return images.Zip(bars,(image,indicators)=>new PaceObservation(image,indicators)).ToArray();
+        }
+#if COPPERPLAY_ADJUSTMENT_MEMORY
+        var learning=Knowledge is {Practice:true} && !Budget.Paused
+            ? new AdjustmentSession(PaceScope(),trajectories.Adjustments)
+#if COPPERPLAY_SECTION_CREDIT
+                {SectionWide=true}
+#endif
+            : null;
+        var result=SectionSearch.Explore(plan,editable,round,Sample,cancel,learning);
+        cancel.ThrowIfCancellationRequested();
+        if(learning?.Pending.Count>0 && trajectoryPath!=null && !Budget.Paused)
+        {
+            using var lease=new FileStream(trajectoryPath+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+            var shared=ReadTrajectories(null);
+            bool changed=false;
+            foreach(var lesson in learning.Pending) changed|=shared.Adjustments.Learn(lesson);
+            if(changed) CopperScreenAtomicFile.Write(trajectoryPath,JsonSerializer.SerializeToUtf8Bytes(shared),true);
+            foreach(var lesson in learning.Pending) trajectories.Adjustments.Learn(lesson);
+            PinTrajectories();
+        }
+        return result;
+#elif COPPERPLAY_SECTION_PILOT
+        return SectionSearch.Explore(plan,editable,round,Sample,cancel);
+#else
+        return SectionSearch.Optimize(plan,editable,round,Sample,cancel);
+#endif
+    }
+#endif
+
     private Stretch? PractiseJourney(Frontier leader,Stretch? saved,string boundary,CancellationToken cancel)
     {
         if(leader.Fields>MaxFields-Fields) return null;
@@ -45,7 +111,28 @@ internal sealed partial class CopperScreenGameLongplay
         DemonstrationStep[]? winner=null;
         int best=int.MaxValue;
         List<MotionEstimate>? referenceMotion=null;
-        foreach(var trial in new[]{plan}.Concat(Journey.Experiments(plan,round)))
+        InputSegment[]? improved=null;
+        IEnumerable<InputSegment[]> proposals=new[]{plan}.Concat(Journey.Experiments(plan,round));
+#if COPPERPLAY_SECTION_SEARCH
+        var route=trajectories.Progress.Runs.FirstOrDefault(r=>r.Section==PaceScope() && r.Id==leader.Source);
+        if(route!=null)
+        {
+            // Leaders already exclude sparse runs. Score the recorded continuation
+            // as well, but never commit any inputs past the supported handoff.
+            InputSegment[] full=[..plan,..route.Anchors.Skip(plan.Length).Select(a=>a.Input)];
+            if(full.Sum(a=>a.Fields)<=MaxFields-Fields)
+            {
+                var result=SearchSection(state,full,plan.Length,round,cancel);
+                if(result.Winner!=null)
+                {
+                    improved=result.Plan[..plan.Length];
+                    proposals=new[]{plan,improved};
+                }
+                else if(result.Trials.Length>0) proposals=new[]{plan};
+            }
+        }
+#endif
+        foreach(var trial in proposals)
         {
             cancel.ThrowIfCancellationRequested();
             state.Position=0;
@@ -64,7 +151,7 @@ internal sealed partial class CopperScreenGameLongplay
             JourneyTrials++;
             int elapsed=trial.Sum(p=>p.Fields);
             referenceMotion??=motion;
-            if(elapsed>=best || !Journey.Tracks(leader.Path,images) ||
+            if(elapsed>best || elapsed==best && trial!=improved || !Journey.Tracks(leader.Path,images) ||
                Journey.MomentumLoss(referenceMotion,motion)>.20) continue;
             best=elapsed;
             winner=history.ToArray();

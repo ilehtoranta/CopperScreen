@@ -5,11 +5,29 @@
   <PropertyGroup Condition="'$(CopperPlayColdSearch)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_COLD</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsSectionCredit)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_SECTION_CREDIT</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsAdjustmentMemory)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_ADJUSTMENT_MEMORY</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsSectionPilot)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_SECTION_PILOT</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsSectionSearch)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_SECTION_SEARCH</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsPaceFeedback)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_PACE_FEEDBACK</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(CopperPlaySupportsSustainedPace)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_SUSTAINED</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(CopperPlaySupportsPaceLearning)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_NEAR_MISS</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsEncounters)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_ENCOUNTERS</DefineConstants>
   </PropertyGroup>
   <Target Name="CheckProbeSelection" BeforeTargets="CoreCompile"
           Condition="'$(LocalLatencyProbe)' == 'true' and '$(CopperScreenLiveProbe)' == 'true'">

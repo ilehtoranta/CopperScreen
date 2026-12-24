@@ -98,7 +98,12 @@ internal sealed partial class CopperScreenGameLongplay
         Indicator[]? bars=null;
         if(Knowledge!=null && !recallingBoundary)
         {
-            bars=paceReader.Read(Picture(_machine,Width,Height),Width);
+            var pixels=Picture(_machine,Width,Height);
+            bars=paceReader.Read(pixels,Width);
+#if COPPERPLAY_ENCOUNTERS
+            if(Knowledge.Practice || trajectories.Encounters.Effects.Count>0 || trajectories.Encounters.Places.Count>0)
+                encounters.Observe(pixels,Width,action.Frames,bars);
+#endif
             Sustained.Observe(transitions[^1].Input,bars);
         }
 #endif
@@ -109,6 +114,9 @@ internal sealed partial class CopperScreenGameLongplay
             if(nearMiss?.Section!=scope) nearMiss=new(trajectories.Progress.Runs,scope);
 #if COPPERPLAY_SUSTAINED
             if(nearMiss.Supported) nearMiss.Observe(bars!);
+#if COPPERPLAY_PACE_FEEDBACK
+            if(!Knowledge.Practice) nearMiss.Feedback.Observe(transitions[^1].Input,nearMiss.Gauge);
+#endif
 #else
             if(nearMiss.Supported) nearMiss.Observe(VisualMemory.ReadBars(Picture(_machine,Width,Height),Width));
 #endif
@@ -119,6 +127,9 @@ internal sealed partial class CopperScreenGameLongplay
     internal void ResetTransitions()
     {
         transitions.Clear();
+#if COPPERPLAY_ENCOUNTERS
+        encounters=new();
+#endif
 #if COPPERPLAY_NEAR_MISS
         nearMiss=null;
 #if COPPERPLAY_SUSTAINED
@@ -143,9 +154,22 @@ internal sealed partial class CopperScreenGameLongplay
         if(version!=null && Convert.ToHexString(SHA256.HashData(bytes))!=version)
             throw new InvalidDataException("Control memory mismatch.");
         var data=JsonSerializer.Deserialize<TrajectoryControl>(bytes);
+#if COPPERPLAY_ADJUSTMENT_MEMORY
+        if(data?.Adjustments?.Valid()!=true) throw new InvalidDataException("Invalid adjustment memory.");
+#endif
         var menu=GameLongplayAction.Available(IsCd32);
         bool ValidControl(InputSegment p)=>InputMacro.Valid([p],menu,1,120) && p.X==0 && p.Y==0 &&
             new GameLongplayAction("hold",string.Join("+",p.Held),p.Fields).ValidHeld(IsCd32);
+#if COPPERPLAY_ENCOUNTERS
+        if(data?.Encounters?.Places is not {Count:<=EncounterMemory.Limit} || data.Encounters.Places.Any(e=>
+            !EncounterMemory.Valid(e) || e.Section.Length!=64 || e.Source.Length!=64 ||
+            !ValidControl(e.First) || !ValidControl(e.Second)))
+            throw new InvalidDataException("Invalid place evidence.");
+        if(data?.Encounters?.Effects is not {Count:<=EncounterMemory.Limit} || data.Encounters.Effects.Any(e=>
+            !EncounterMemory.Valid(e) || e.Section.Length!=64 || e.Source.Length!=64 ||
+            !ValidControl(e.Approach) || !ValidControl(e.Bypass)))
+            throw new InvalidDataException("Invalid encounter evidence.");
+#endif
         if(data?.Progress?.Runs is not {Count:<=PartialProgress.Limit} || data.Progress.Runs.Any(r=>
             r?.Id?.Length!=64 || r.Section?.Length!=64 || r.Anchors is not {Length:>=3 and <=PartialProgress.Samples} ||
             r.Anchors.Any(a=>a?.Picture?.Length!=SensoryInput.FeatureCount || a.Fields<0 || a.Fields>MaxFields ||
@@ -180,7 +204,14 @@ internal sealed partial class CopperScreenGameLongplay
 
     private void PinTrajectories()
     {
-        if(trajectories.Runs.Count==0) return;
+        if(trajectories.Runs.Count==0
+#if COPPERPLAY_ADJUSTMENT_MEMORY
+            && trajectories.Adjustments.Lessons.Count==0
+#endif
+#if COPPERPLAY_ENCOUNTERS
+            && trajectories.Encounters.Effects.Count==0 && trajectories.Encounters.Places.Count==0
+#endif
+            ) return;
         var bytes=JsonSerializer.SerializeToUtf8Bytes(trajectories);
         var id=Convert.ToHexString(SHA256.HashData(bytes));
         if(!File.Exists(VersionFile(id))) CopperScreenAtomicFile.Write(VersionFile(id),bytes);
@@ -227,7 +258,8 @@ internal sealed partial class CopperScreenGameLongplay
     internal PracticeSearch? LastSearch {get;private set;}
 
     private double[][] Simulate(MemoryStream state,InputSegment[] sequence,int[] times,CancellationToken cancel,
-        List<Indicator[]>? bars=null)
+        List<Indicator[]>? bars=null,Action<int[]>? observe=null,
+        Action<int,IReadOnlyList<double[]>,CopperMod.Amiga.Lightweight.LightweightA500Machine>? beforeHold=null)
     {
         if(state.Length==0)
         {
@@ -238,8 +270,10 @@ internal sealed partial class CopperScreenGameLongplay
         using var branch=_machine.CreateStateCandidate(state);
         List<double[]> images=[];
         int elapsed=0;
-        foreach(var input in sequence)
+        for(int slot=0;slot<sequence.Length;slot++)
         {
+            beforeHold?.Invoke(slot,images,branch);
+            var input=sequence[slot];
             GameLongplayAction action=new("hold",string.Join("+",input.Held),input.Fields);
             if(!action.ValidHeld(IsCd32)) throw new InvalidDataException("Invalid practice input.");
             GameLongplayAction.Latch(branch,action);
@@ -251,6 +285,7 @@ internal sealed partial class CopperScreenGameLongplay
                 {
                     var pixels=Picture(branch,Width,Height);
                     images.Add(SensoryInput.Encode(pixels,Width,Height));
+                    observe?.Invoke(pixels);
 #if COPPERPLAY_SUSTAINED
                     bars?.Add(paceReader.Read(pixels,Width,false));
 #else
@@ -306,6 +341,14 @@ internal sealed partial class CopperScreenGameLongplay
         AvoidableFields=null;
 #endif
 #if COPPERPLAY_NEAR_MISS
+#if COPPERPLAY_ENCOUNTERS
+        if(plan.Length==1 && EncounterControl(plan[0],cancel) is {} selectedRoute)
+        {
+            QueueDirect([selectedRoute]);
+            Knowledge=Knowledge! with {SearchTail=null};
+            return;
+        }
+#endif
         if(nearMiss?.Gauge is {} gauge && nearMiss.Section==PaceScope() && plan.Length==1 &&
            Steps.Count>0 && AnticipatoryControl.Recent(transitions) is {} context)
         {
@@ -341,7 +384,12 @@ internal sealed partial class CopperScreenGameLongplay
                 }
             }
             else if(Knowledge is {Practice:false})
+            {
                 correction=trajectories.Pace.Recall(nearMiss.Section,source,context,gauge,plan[0]);
+#if COPPERPLAY_PACE_FEEDBACK
+                correction=nearMiss.Feedback.Select(plan[0],correction,gauge);
+#endif
+            }
             if(correction!=null)
             {
                 int rest=plan[0].Fields-correction.Fields;
