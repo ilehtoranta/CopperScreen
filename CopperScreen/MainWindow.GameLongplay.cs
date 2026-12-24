@@ -21,7 +21,11 @@ internal sealed partial class MainWindow
         var controls = CreateSettingsGroupForm();
         var status = SettingsNote("Choose a starting point. The active machine and your disks will not be changed. Keep checkpoints, .media folders and .origin files private.");
         var preview = new Image { IsVisible = false, MaxHeight = 285, Stretch = Stretch.Uniform };
+#if COPPERPLAY_PROGRESS_GRAPH
+        var assumedGoal = Box("Gameplay objective", "Play normally or append [route: fast score>=10000], [route: score], [route: bonuses] or [route: lives] for Direct recall.", 700);
+#else
         var assumedGoal = Box("Gameplay objective", "Leave blank to discover the objective.", 700);
+#endif
         var note = Box("Current gameplay note", "Optional: controls, current level, or a hint for the AI", 300);
         var videoCue = Box("Video start cue", "Optional: e.g. when the race countdown appears", 160);
         var guideCue = Box("Guide start cue", "Optional: e.g. when the first race starts", 160);
@@ -49,7 +53,11 @@ internal sealed partial class MainWindow
         string? episodeFile = null;
         string? learningFile = null;
         var direct = new CheckBox { Content = "Luna-direct (persistent controls, locks mode on first use)" };
+#if COPPERPLAY_PROGRESS_GRAPH
+        var semantic = new CheckBox { Content = "Recall observations and verified routes. Practice saves observations and shares comparison pictures." };
+#else
         var semantic = new CheckBox { Content = "Recall observations from this starting state. Practice shares comparison pictures and saves observations." };
+#endif
         var learn = new CheckBox { Content = "Learn navigation with Luna (forward-only performance)" };
         var practice = new CheckBox { Content = "Practice with private alternatives" };
         var cap = _recentSession.AiLongplayLimits;
@@ -112,7 +120,22 @@ internal sealed partial class MainWindow
         controls.Children.Add(episodes);
         controls.Children.Add(direct);
         controls.Children.Add(semantic);
+#if COPPERPLAY_PROGRESS_GRAPH
+        var routes=Button("Progress tree");
+        controls.Children.Add(routes);
+#endif
         var priorObjective=Box("Verified starting objective","Optional exact objective of a previously verified performance",700);
+#if COPPERPLAY_PROGRESS_GRAPH
+        routes.Click+=async (_,_)=>await Work(async token=>
+        {
+            var current=game!;
+            var folder=Path.GetDirectoryName(learningFile!)!;
+            var model=await Task.Run(()=>current.ProgressTree(folder),token);
+            var result=await new LongplayProgressWindow(model).ShowDialog<string?>(dialog);
+            if(result!=null) SetStatus(result);
+        });
+
+#endif
         controls.Children.Add(priorObjective);
         practice.IsCheckedChanged+=(_,_)=>Refresh();
         semantic.IsCheckedChanged += (_,_)=>Refresh();
@@ -186,6 +209,9 @@ internal sealed partial class MainWindow
             swap.IsEnabled = canMove && game is { IsCd32: false };
             direct.IsEnabled=ready && game!.Learning==null && game.Direct==null && learn.IsChecked!=true;
             learn.IsEnabled=ready && game!.Learning==null && direct.IsChecked!=true;
+#if COPPERPLAY_PROGRESS_GRAPH
+            routes.IsEnabled=active==null && game is {SupportsTrials:true,Faulted:false};
+#endif
             semantic.IsEnabled=direct.IsEnabled && direct.IsChecked==true;
             practice.IsEnabled=(learn.IsEnabled && learn.IsChecked==true || semantic.IsEnabled && semantic.IsChecked==true) && game!.SupportsTrials;
             priorObjective.IsVisible=semantic.IsChecked==true && direct.IsChecked==true;

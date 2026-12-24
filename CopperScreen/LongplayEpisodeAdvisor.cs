@@ -64,7 +64,13 @@ internal sealed partial class CopperScreenAiStartup
             return new(answer.ToArray(),reply.RootElement.GetProperty("possible_finish").GetBoolean());
         }
 
+#if COPPERPLAY_PROGRESS_GRAPH
+        public Task<EpisodeReview> Check(string goal,byte[][] images,CancellationToken cancel)=>CheckCore(goal,images,cancel,false);
+        public Task<EpisodeReview> CheckProgress(string goal,byte[][] images,CancellationToken cancel)=>CheckCore(goal,images,cancel,true);
+        private async Task<EpisodeReview> CheckCore(string goal,byte[][] images,CancellationToken cancel,bool progress)
+#else
         public async Task<EpisodeReview> Check(string goal,byte[][] images,CancellationToken cancel)
+#endif
         {
             if(!budget.CanRequest) return new(Review.Uncertain,[],"Review budget exhausted");
             var schema=Schema(new
@@ -85,7 +91,11 @@ internal sealed partial class CopperScreenAiStartup
                     "The final image is a follow-up beyond the recorded end and may corroborate but cannot establish a later victory. ") +
                 "Require convincing evidence by routeEnd. A transition, local progress or counter change alone is insufficient. " +
                 "Cite zero-based replay frame numbers and specific observed evidence. Use uncertain if ambiguous.";
+#if COPPERPLAY_PROGRESS_GRAPH
+            using var reply=await api.SendTrialAsync(key,budget,"episode_completion",instructions+(progress ? " For current read the last frame. Use empty state."+ReadCounters : ""),content,progress ? WithProgress(schema,"current") : schema,cancel).ConfigureAwait(false);
+#else
             using var reply=await api.SendTrialAsync(key,budget,"episode_completion",instructions,content,schema,cancel).ConfigureAwait(false);
+#endif
             var result=reply.RootElement;
             var refs=result.GetProperty("frames").EnumerateArray().Select(i=>i.GetInt32()).ToArray();
             var reason=result.GetProperty("evidence").GetString()??"";
@@ -96,7 +106,13 @@ internal sealed partial class CopperScreenAiStartup
                 "incomplete"=>Review.Incomplete,
                 _=>Review.Uncertain
             };
+#if COPPERPLAY_PROGRESS_GRAPH
+            var reading=progress && result.TryGetProperty("current",out var value)
+                ? System.Text.Json.JsonSerializer.Deserialize<ProgressReport>(value.GetRawText(),System.Text.Json.JsonSerializerOptions.Web) : null;
+            return new(verdict,refs,reason,reading?.Valid()==true ? reading : null);
+#else
             return new(verdict,refs,reason);
+#endif
         }
     }
 }

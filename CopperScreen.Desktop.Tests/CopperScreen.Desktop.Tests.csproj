@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(CopperPlaySupportsProgressGraph)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_PROGRESS_GRAPH</DefineConstants>
+  </PropertyGroup>
+
   <PropertyGroup Condition="'$(CopperPlaySupportsSequenceReview)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_SEQUENCE_REVIEW</DefineConstants>
   </PropertyGroup>

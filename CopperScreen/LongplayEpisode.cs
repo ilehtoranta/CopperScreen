@@ -7,7 +7,11 @@ namespace CopperScreen;
 
 internal sealed record EpisodeProgress(int Attempts, int Time, string Reason);
 internal sealed record EpisodeAnswer(Prediction[] Predictions,bool PossibleFinish);
+#if COPPERPLAY_PROGRESS_GRAPH
+internal sealed record EpisodeReview(Review Verdict,int[] References,string Evidence,ProgressReport? Reading=null);
+#else
 internal sealed record EpisodeReview(Review Verdict,int[] References,string Evidence);
+#endif
 internal interface IEpisodeAdvisor
 {
     Task<EpisodeAnswer> Advise(string goal,byte[] picture,Experiment<GameLongplayAction>[] options,

@@ -73,3 +73,26 @@ within the selected library. The probe uses its own fresh report directory.
 The objective and safety criterion must match for recall. Promotion requires
 safe improvement over the controls at four distinct starts. Agreement
 between two differently ordered reviews checks consistency only.
+
+## Objective progress and Direct strategy
+
+With a CopperPlay package advertising CopperPlaySupportsProgressGraph,
+enable recall in Direct mode. Practice can record intermediate milestones.
+A second reading of the candidate image must agree on its label. Counters
+require matching readings and completion still requires the separate reviewer.
+The local progress-v1.bin file contains input traces and evidence. Keep it
+and one-time route selections private alongside the other game memory.
+
+Append `[route: fast score>=1000 lives>=2]` to the objective to prefer shorter
+verified paths within those constraints. Alternatives are normal, score,
+lives and bonuses. The suffix does not change the stored objective.
+The Progress tree allows selecting a specific verified path for one run.
+Direct preflights it on a copy, checks every replayed input, then pauses
+at the selected endpoint. Automatic recall can continue from a milestone.
+Strategy advice reflects the goal, visual change and recent executed inputs.
+It does not limit the input menu or count as evidence of success.
+
+The offline probe accepts `--offline-progress ROM disk recording fields`
+with additional recording and field-count pairs from the same origin.
+Use exact input boundaries. It checks replay and strategy consistency with
+synthetic milestone reports, without judging actual game success.

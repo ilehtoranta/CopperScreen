@@ -7,6 +7,116 @@ namespace CopperScreen.Tests;
 
 public sealed class AiLongplayTrialTests
 {
+#if COPPERPLAY_PROGRESS_GRAPH
+    [Fact]
+    public void StrategyRebuildsFromExecutedInputsOnly()
+    {
+        var folder=Directory.CreateTempSubdirectory("strategy-");
+        try
+        {
+            using var seed=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Explore",LongplayLimits.Default);
+            seed.UseKnowledge(folder.FullName,false);
+            seed.StartDirect();
+            for(int i=0;i<8;i++)
+            {
+                seed.QueueDirect([new(["joystick/left"],2,0,0)]);
+                if(i==0) Assert.Null(seed.StrategyAdvice);
+                seed.ExecuteDirect(default);
+            }
+            var expected=Assert.IsType<CopperScreenGameLongplay.Advice>(seed.StrategyAdvice);
+            Assert.Equal("Recover",expected.Policy);
+            Assert.NotEmpty(expected.Candidates);
+            Assert.DoesNotContain("joystick/left",expected.Candidates);
+            Assert.All(expected.Candidates,c=>Assert.Contains(c,GameLongplayAction.Available(false)));
+            using var restored=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Explore",LongplayLimits.Default);
+            restored.UseKnowledge(folder.FullName,false);
+            restored.StartDirect();
+            restored.RestoreJournal(seed.Steps,default);
+            Assert.Equal(expected.Policy,restored.StrategyAdvice!.Policy);
+            Assert.Equal(expected.Candidates,restored.StrategyAdvice.Candidates);
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public async Task DirectRecallsConfirmedPrefixThenExploresAfterDeath()
+    {
+        var folder=Directory.CreateTempSubdirectory("progress-");
+        try
+        {
+            var marker=new ProgressReport("Next stage",5500,2,null);
+            using var seed=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish",LongplayLimits.Default);
+            seed.UseKnowledge(folder.FullName,true);
+            using var handler=new ScriptedTrials(
+                ()=>new {status="move",actions=new CopperPlay.InputSegment[]{new(["joystick/fire"],3,0,0)}},
+                ()=>new {status="move",current=marker,actions=new CopperPlay.InputSegment[]{new([],4,0,0)}},
+                ()=>new {status="failed",prior=marker,actions=Array.Empty<CopperPlay.InputSegment>()});
+            using var http=new HttpClient(handler);
+            Assert.Equal("Failure reported",await new CopperScreenAiStartup(http).RunDirect("sk-test-longplay-only",seed,true,default));
+            var path=Directory.GetFiles(folder.FullName,"progress-v1.bin",SearchOption.AllDirectories).Single();
+            var controls=GameLongplayAction.Available(false);
+            var graph=CopperPlay.ProgressGraph.Open(File.ReadAllBytes(path),seed.MemoryScope,controls);
+            Assert.Equal(3,graph.Edges.Length);
+            var milestone=Assert.Single(graph.Edges,e=>e.Verified());
+            Assert.Equal(5500,CopperPlay.RouteReading.Known(milestone.Score));
+            Assert.Equal(milestone.To,graph.Edges.Single(e=>e.Result==CopperPlay.ProgressResult.Failed).From);
+            using var fresh=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish [route: fast score>=5000]",LongplayLimits.Default);
+            fresh.UseKnowledge(folder.FullName,false);
+            using var explore=new ScriptedTrials(()=>new {status="help",actions=Array.Empty<CopperPlay.InputSegment>()});
+            using var next=new HttpClient(explore);
+            Assert.Equal("Help requested",await new CopperScreenAiStartup(next).RunDirect("sk-test-longplay-only",fresh,true,default));
+            Assert.Single(explore.Bodies);
+            Assert.Equal(3,fresh.Fields);
+            Assert.Equal(milestone.To,fresh.SequenceAnchor());
+
+            // Even a checksummed but wrong endpoint must fail before any live input.
+            var bad=graph with {Edges=[milestone with {To=new string('A',64)}]};
+            File.WriteAllBytes(path,bad.Encode(controls));
+            using var guarded=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish",LongplayLimits.Default);
+            guarded.UseKnowledge(folder.FullName,false);
+            guarded.StartDirect();
+            var start=guarded.SequenceAnchor();
+            Assert.Null(guarded.FollowProgress(default));
+            Assert.Equal(start,guarded.SequenceAnchor());
+            Assert.Empty(guarded.Steps);
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Theory]
+    [InlineData(10000,true)]
+    [InlineData(9999,false)]
+    [InlineData(null,false)]
+    public async Task CompletionRequiresMatchingReadingsForConstrainedRecall(int? score,bool qualifies)
+    {
+        var folder=Directory.CreateTempSubdirectory("completion-route-");
+        try
+        {
+            using var seed=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish",LongplayLimits.Default);
+            seed.UseKnowledge(folder.FullName,false);
+            using var handler=new ScriptedTrials(
+                ()=>new {status="move",actions=new CopperPlay.InputSegment[]{new(["joystick/fire"],3,0,0)}},
+                ()=>new {status="goal",current=new ProgressReport("Finished",10000,1,null),actions=Array.Empty<CopperPlay.InputSegment>()},
+                ()=>new {verdict="complete",frames=new[]{1},evidence="Visible confirmation",current=new ProgressReport("",score,1,null)});
+            using var http=new HttpClient(handler);
+            var api=new CopperScreenAiStartup(http);
+            await api.RunDirect("sk-test-longplay-only",seed,true,default);
+            using var fresh=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish [route: fast score>=10000]",LongplayLimits.Default);
+            fresh.UseKnowledge(folder.FullName,false);
+            fresh.StartDirect();
+            if(qualifies)
+            {
+                Assert.Equal("Replayed verified completion.",await api.RunDirect("sk-test-longplay-only",fresh,true,default));
+                Assert.Equal(seed.SequenceAnchor(),fresh.SequenceAnchor());
+            }
+            else Assert.Null(fresh.FollowProgress(default));
+            Assert.Equal(0,fresh.Budget.Requests);
+            Assert.Equal(3,handler.Bodies.Count);
+        }
+        finally {folder.Delete(true);}
+    }
+
+#endif
 #if COPPERPLAY_SEQUENCE_REVIEW
     [Fact]
     public async Task DiscoveryVetoesIdenticalPicturesAndPreservesThePracticeAnchor()
@@ -1218,7 +1328,11 @@ public sealed class AiLongplayTrialTests
 
     private static Func<object> Judge(string verdict, string evidence) => () => new { verdict, evidence, additional_fields = 0 };
 
+#if COPPERPLAY_PROGRESS_GRAPH
+    internal static LightweightA500Machine GuestWithVisibleBoot()
+#else
     private static LightweightA500Machine GuestWithVisibleBoot()
+#endif
     {
         byte[] rom = new byte[256 * 1024];
         BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(), 0x70000);

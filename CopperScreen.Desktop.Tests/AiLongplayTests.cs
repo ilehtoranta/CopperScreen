@@ -284,6 +284,118 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
             if (Directory.Exists(path)) Directory.Delete(path, true);
         }
     }, CancellationToken.None);
+#if COPPERPLAY_PROGRESS_GRAPH
+    [Fact]
+    public void DiagramSeparatesDifferentFirstInputsAndShowsSharedHoldDuration()
+    {
+        CopperPlay.ProgressEdge Edge(char end,int duration,string held)=>
+            new(new string('A',64),new string(end,64),"Play","Stage",CopperPlay.ProgressResult.Milestone,
+                [new(new([held],duration,0,0),new string('F',64))]);
+        var a=Edge('B',10,"left");
+        var b=Edge('C',9,"left");
+        var c=Edge('D',10,"right");
+        var failed=Edge('E',30,"up") with {From=a.To,Result=CopperPlay.ProgressResult.Failed};
+        var tree=new LongplayDiagram(new[]{a,b,c,failed,a with {Result=CopperPlay.ProgressResult.Uncertain}}
+            .ToLookup(e=>e.From),a.From);
+        Assert.Equal(2,tree.Root.Children.Count);
+        var fork=tree.Root.Children.Single(n=>n.Path.Length==0);
+        Assert.Equal(9,fork.Fields);
+        Assert.Equal(2,fork.Children.Count);
+        var end=Assert.Single(fork.Children.Single(n=>n.Fields==10).Children);
+        Assert.Equal(40,end.Fields);
+        Assert.Equal(new[]{a,failed},end.Path);
+    }
+
+    [Fact]
+    public Task ProgressTreeSelectsAnExactContinuationForOneRun() => ui.Session.Dispatch(() =>
+    {
+        var folder=Directory.CreateTempSubdirectory("progress-ui-");
+        try
+        {
+            CopperScreenGameLongplay Open(string goal="Finish [route: fast]")=>
+                new(AiLongplayTrialTests.GuestWithVisibleBoot(),goal,LongplayLimits.Default);
+            using var seed=Open();
+            seed.UseKnowledge(folder.FullName,true);
+            seed.StartDirect();
+            void Move(int fields,string label,int score)
+            {
+                seed.QueueDirect([new([],fields,0,0)]);
+                seed.ExecuteDirect(default);
+                var report=new ProgressReport(label,score,2,null);
+                seed.ObserveProgress("move",report,null,default);
+                seed.ObserveProgress("move",null,report,default);
+            }
+            Move(2,"First",5);
+            Move(4,"Second",10);
+            var expected=seed.SequenceAnchor();
+            Move(3,"Third",20);
+            seed.QueueDirect([new([],1,0,0)]);
+            seed.ExecuteDirect(default);
+            seed.ObserveProgress("failed",null,null,default);
+            var model=seed.ProgressTree(folder.FullName);
+            var dialog=new LongplayProgressWindow(model);
+            dialog.Show();
+            try
+            {
+                var nodes=dialog.GetLogicalDescendants().OfType<Button>().Where(b=>b.Tag is CopperPlay.ProgressEdge[]).ToArray();
+                Assert.Equal(4,nodes.Length);
+                var history=dialog.GetLogicalDescendants().OfType<CheckBox>().Single();
+                history.IsChecked=true;
+                var tree=dialog.GetLogicalDescendants().OfType<TreeView>().Single();
+                var choose=dialog.GetLogicalDescendants().OfType<Button>().Single(b=>Equals(b.Content,"Use on next run"));
+                var first=(TreeViewItem)tree.Items[0]!;
+                tree.SelectedItem=first;
+                Assert.False(choose.IsEnabled);
+                var verified=(TreeViewItem)tree.Items[1]!;
+                verified.IsExpanded=true;
+                var second=(TreeViewItem)verified.Items[1]!;
+                second.IsExpanded=true;
+                var third=(TreeViewItem)second.Items[1]!;
+                third.IsExpanded=true;
+                tree.SelectedItem=(TreeViewItem)third.Items[0]!;
+                Assert.False(choose.IsEnabled);
+                tree.SelectedItem=second;
+                Assert.True(choose.IsEnabled);
+                Assert.Contains(((Control)second.Header!).GetLogicalDescendants().OfType<TextBlock>(),
+                    t=>t.Text?.Contains("Score 10")==true && t.Text.Contains("Lives 2") && t.Text.Contains("6 fields"));
+                history.IsChecked=false;
+                Assert.False(choose.IsEnabled);
+                nodes.Single(b=>b.Tag is CopperPlay.ProgressEdge[] p && p[^1].Evidence=="Second")
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.True(choose.IsEnabled);
+                choose.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            finally { if(dialog.IsVisible) dialog.Close(); }
+            using var blocked=Open("Finish [route: fast score>=15]");
+            blocked.UseKnowledge(folder.FullName,false);
+            blocked.StartDirect();
+            Assert.Equal(CopperScreenGameLongplay.StaleChoice,blocked.FollowProgress(default));
+            Assert.Empty(blocked.Steps);
+            using var fresh=Open();
+            fresh.UseKnowledge(folder.FullName,false);
+            fresh.StartDirect();
+            Assert.NotNull(fresh.ProgressTree(folder.FullName).Selected);
+            Assert.Equal("Selected route replayed. Paused at Second",fresh.FollowProgress(default));
+            Assert.Equal(expected,fresh.SequenceAnchor());
+            Assert.Equal(0,fresh.Budget.Requests);
+            Assert.Null(fresh.ProgressTree(folder.FullName).Selected);
+
+            model.Save([model.Graph.Edges.First(e=>e.Verified())]);
+            var saved=new LongplayProgressWindow(seed.ProgressTree(folder.FullName));
+            saved.Show();
+            try
+            {
+                var clear=saved.GetLogicalDescendants().OfType<Button>().Single(b=>Equals(b.Content,"Clear selection"));
+                Assert.True(clear.IsEnabled);
+                clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Null(seed.ProgressTree(folder.FullName).Selected);
+            }
+            finally { if(saved.IsVisible) saved.Close(); }
+        }
+        finally {folder.Delete(true);}
+    }, CancellationToken.None);
+
+#endif
     [Fact]
     public Task HelpOpensGameIndependentSetupAndDoesNotEnableAiByDefault() => ui.Session.Dispatch(() =>
     {
@@ -300,6 +412,9 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
             var setup = help.OwnedWindows.Single(w => w.Title == "AI longplay");
             var objective = setup.GetLogicalDescendants().OfType<TextBox>()
                 .Single(c => AutomationProperties.GetName(c) == "Gameplay objective");
+#if COPPERPLAY_PROGRESS_GRAPH
+            Assert.Contains(setup.GetLogicalDescendants().OfType<Button>(), c => Equals(c.Content, "Progress tree"));
+#endif
             objective.Text = "Play my own new game until the tutorial is over.";
             Assert.Contains(setup.GetLogicalDescendants().OfType<Button>(), c => Equals(c.Content, "Select game media"));
             Assert.Contains(setup.GetLogicalDescendants().OfType<TextBox>(), c => AutomationProperties.GetName(c) == "Guide start cue");

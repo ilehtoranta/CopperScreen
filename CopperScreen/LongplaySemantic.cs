@@ -57,6 +57,9 @@ internal sealed partial class CopperScreenGameLongplay
             throw new InvalidOperationException("Keep the original direct mode.");
         var scope=Convert.ToHexString(SHA256.HashData(_origin));
         knowledgePath=Path.Combine(directory,"CopperPlay.skills",scope+".semantic.json");
+#if COPPERPLAY_PROGRESS_GRAPH
+        OpenProgress(directory);
+#endif
         if(Knowledge==null) Knowledge=new(practice,ReadMemory());
         OpenTrajectories(scope);
         if(Knowledge.Section is {} section) RestoreSection(scope,section);
