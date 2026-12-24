@@ -44,3 +44,32 @@ no remote requests.
 The app, desktop tests and offline probe enable scoped memory when the
 CopperPlay package declares CopperPlaySupportsScopedMemory. The original
 0.5.0 package retains its previous unscoped behavior.
+
+## Automatic sequence discovery and review
+
+The CopperPlaySupportsSequenceReview package capability enables the Direct
+practice adapter and the following LongplayProbe command. The pinned 0.5.0
+package predates this capability.
+
+    --sequence-auto opening recording ROM disk fresh-directory objective safety profile review-USD
+
+Use a zero review budget for local validation. This mode creates no HTTP
+client and reads no API key. Identical observations veto a sequence locally.
+For differing pictures the offline observer abstains from assigning progress
+or safety. Only an explicitly positive budget enables external visual review.
+That mode sends the supplied criteria and anonymous guest pictures to the
+configured service. Keep the budget at zero for private recordings.
+
+Use an empty opening checkpoint and a Direct journal from the same origin.
+The probe replays the journal and reviews up to four candidates or repeated
+starts. It mines adjacent holds from recent history, tests alternatives for
+the same number of fields and repeats each trial on fresh machine copies.
+The guest recording continues with its original inputs. Review never
+authorizes input or certifies completion. The desktop play loop does not
+automatically start paid reviews.
+
+The practice adapter saves bounded evidence under CopperPlay.skills/games
+within the selected library. The probe uses its own fresh report directory.
+The objective and safety criterion must match for recall. Promotion requires
+safe improvement over the controls at four distinct starts. Agreement
+between two differently ordered reviews checks consistency only.

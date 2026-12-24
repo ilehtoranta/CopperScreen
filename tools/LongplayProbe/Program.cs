@@ -7,6 +7,9 @@ if(args.FirstOrDefault()=="--offline-encounters") return OfflineEncounters.Run(a
 if(args.FirstOrDefault()=="--offline-cold") return OfflineCold.Run(args);
 #endif
 if(args.FirstOrDefault()=="--offline-manoeuvres") return OfflineTrajectories.Manoeuvres(args);
+#if COPPERPLAY_SEQUENCE_REVIEW
+if(args.FirstOrDefault()=="--sequence-auto") return await SequenceAutoProbe.Run(args);
+#endif
 #if COPPERPLAY_SCOPED_MEMORY
 if(args.FirstOrDefault()=="--offline-game-memory") return OfflineGameMemory.Run(args);
 #endif

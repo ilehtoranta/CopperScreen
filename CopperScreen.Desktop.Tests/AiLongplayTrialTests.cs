@@ -7,6 +7,55 @@ namespace CopperScreen.Tests;
 
 public sealed class AiLongplayTrialTests
 {
+#if COPPERPLAY_SEQUENCE_REVIEW
+    [Fact]
+    public async Task DiscoveryVetoesIdenticalPicturesAndPreservesThePracticeAnchor()
+    {
+        var folder=Directory.CreateTempSubdirectory("sequence-review-");
+        try
+        {
+            using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Observe",LongplayLimits.Default);
+            game.UseKnowledge(folder.FullName,true);
+            game.StartDirect();
+            game.QueueDirect([new(["joystick/left"],2,0,0),new(["joystick/right"],2,0,0)]);
+            game.ExecuteDirect(default);
+            var anchor=game.SequenceAnchor();
+            var goal=new CopperPlay.SequenceGoal("Reach the next area","Avoid damage");
+            Task<CopperPlay.SequenceVisualGrade[]> Never(CopperPlay.SequenceReviewRequest request,CancellationToken cancel)
+                =>throw new InvalidOperationException("Identical pictures must not request review.");
+            var tested=await game.DiscoverAndReviewAsync(goal,null,Never,default);
+            Assert.NotNull(tested);
+            Assert.False(tested.Value.Result.Conclusive);
+            Assert.False(tested.Value.Result.Assessment!.Promoted);
+            Assert.Null(await game.DiscoverAndReviewAsync(goal,null,Never,default));
+            Assert.Equal(anchor,game.SequenceAnchor());
+            Assert.Equal(4,game.Fields);
+            Assert.Equal(2,game.Steps.Count);
+            Assert.Equal(0,game.Budget.Requests);
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public async Task AnonymousSequenceAdapterAcceptsAbstentionsWithoutExposingControls()
+    {
+        using var transport=new ScriptedTrials(()=>new
+        {
+            grades=Enumerable.Range(0,3).Select(id=>new {id,progress=(int?)null,safety="unknown",evidence="Outcome unclear"})
+        });
+        using var http=new HttpClient(transport);
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Observe",LongplayLimits.Default);
+        var image=game.Preview();
+        var views=Enumerable.Range(0,3).Select(i=>new CopperPlay.SequenceReviewView(i,image,image)).ToArray();
+        var response=await new CopperScreenAiStartup(http).ReviewSequenceAsync("sk-test-longplay-only",game.Budget,
+            new(new("Advance","Stay safe"),image,views),default);
+        Assert.Equal(3,response.Length);
+        Assert.All(response,grade=>Assert.Null(grade.Progress));
+        string body=Assert.Single(transport.Bodies);
+        Assert.DoesNotContain(game.MemoryScope,body);
+        Assert.DoesNotContain("joystick/",body);
+    }
+#endif
     private sealed class InterruptedAdvice : IEpisodeAdvisor
     {
         public Task<EpisodeAnswer> Advise(string goal,byte[] picture,CopperPlay.Experiment<GameLongplayAction>[] options,
