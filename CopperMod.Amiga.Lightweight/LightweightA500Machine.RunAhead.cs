@@ -39,6 +39,12 @@ public sealed partial class LightweightA500Machine
                 for (int i = 0; i < Source._floppies.Length; i++)
                     if (!_scratch._floppies[i].BindReadOnlyTracks(Source._floppies[i])) return [];
 
+                // Both machines have identical fixed OCS geometry. Copy large
+                // buffers once, retaining even partial lines and inactive pixels.
+                Source._chipRam.CopyTo(_scratch._chipRam, 0);
+                Source._slowRam.CopyTo(_scratch._slowRam, 0);
+                if (Source._fastRam is { } fast) fast.Memory.CopyTo(_scratch._fastRam!.Memory, 0);
+                _scratch._video.CopyPreviewBuffers(Source._video);
                 _state.SetLength(0);
                 Transfer(Source, new(_state, false));
                 _state.Position = 0;
@@ -59,12 +65,8 @@ public sealed partial class LightweightA500Machine
         private static void Transfer(LightweightA500Machine machine, LightweightStatePort port)
         {
             foreach (var drive in machine._floppies) drive.TransferMechanism(port);
-            if (machine._fastRam is { } fast)
-            {
-                fast.TransferBoard(port);
-                port.Block(fast.Memory);
-            }
-            machine.TransferHardware(port);
+            machine._fastRam?.TransferBoard(port);
+            machine.TransferHardware(port, preview: true);
         }
 
         public void Dispose()
@@ -72,6 +74,15 @@ public sealed partial class LightweightA500Machine
             _scratch.Dispose();
             _state.Dispose();
         }
+    }
+}
+
+internal sealed partial class LightweightVideo
+{
+    internal void CopyPreviewBuffers(LightweightVideo source)
+    {
+        source._completed.CopyTo(_completed, 0);
+        source._rendering.CopyTo(_rendering, 0);
     }
 }
 

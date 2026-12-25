@@ -7,6 +7,7 @@ internal sealed partial class CopperScreenRuntime
 {
     private int _runAheadFields;
     private bool _continueRunAhead;
+    private bool _runAheadInput;
     private LightweightA500Machine.RunAheadPreview? _runAhead;
     private volatile string? _runAheadStatus;
     internal string? RunAheadStatus => _runAheadStatus;
@@ -34,6 +35,24 @@ internal sealed partial class CopperScreenRuntime
             machine.RtcEnabled ? "RTC enabled" : machine.HasRunAheadStorageConflict ? "Floppy only" : null;
         if (_runAheadStatus == null) _runAheadFields = fields;
 #endif
+    }
+
+    // A changed input needs a full two-field rebuild. Spend the idle part of
+    // the current audio period on that work. Keep at most one completed field
+    // on the owner and publish only when the sink accepts its ordinary refill.
+    private bool CanPrepareRunAhead() =>
+        _runAheadFields == 2 && _runAheadStatus == "Active" && _audioWaitHandles != null &&
+        _audio is { IsClockRunning: true, NeedsPrefill: false, BufferCapacity: > CriticalQueuedAudioBuffers } &&
+        _emulator is CopperScreenLightweightSession { RunAheadBlocker: null };
+
+    private bool WaitForRunAheadAudioSlot()
+    {
+        while (_running && _audio!.QueuedBufferCount >= TargetBuffers)
+        {
+            if (!_audio.IsClockRunning) return false;
+            WaitHandle.WaitAny(_audioWaitHandles!, 50);
+        }
+        return _running;
     }
 
     // Only the reserved display slot can receive speculative pixels. Recording,

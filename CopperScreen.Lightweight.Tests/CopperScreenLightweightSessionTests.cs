@@ -129,6 +129,69 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
         await finished.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RunAheadPreparesOneInputFieldButWaitsForAudioDemand(bool consume)
+    {
+        var session = new CopperScreenLightweightSession(Options());
+        using var audio = new RunAheadSink(session);
+        using var runtime = CopperScreenRuntime.CreateForTests(session, audio);
+        long number = -1;
+        runtime.TryAcquireNextPresentationFrame(ref number)?.Dispose();
+        int published = 0;
+        var refilled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        runtime.FramePublished += () =>
+        {
+            using var frame = runtime.TryAcquireNextPresentationFrame(ref number);
+            if (frame == null || frame.State.FramesRendered == 0) return;
+            if (++published == audio.BufferCapacity) runtime.MoveMousePort(23, 18);
+            if (published == audio.BufferCapacity + 1) refilled.TrySetResult();
+        };
+        runtime.SetRunAhead(2);
+        runtime.Start();
+        await audio.Prepared.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(audio.BufferCapacity, published);
+        Assert.Equal(published, audio.Submissions);
+        if (consume)
+        {
+            audio.Consume();
+            await refilled.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        runtime.Stop();
+        Assert.Equal(audio.BufferCapacity + 1L, session.Machine.CompletedFrames);
+        Assert.Equal(audio.BufferCapacity + (consume ? 1 : 0), published);
+        Assert.Equal(published, audio.Submissions);
+        Assert.Equal(0, runtime.CurrentState.AudioSubmitFailures);
+    }
+
+    private sealed class RunAheadSink(CopperScreenLightweightSession session) : ICopperScreenAudioOutput
+    {
+        private readonly AutoResetEvent _available = new(false);
+        private int _queued;
+        public int Submissions;
+        public int BufferCapacity => 4;
+        public readonly TaskCompletionSource Prepared = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public WaitHandle BufferAvailable => _available;
+        public int QueuedBufferCount
+        {
+            get
+            {
+                var count = Volatile.Read(ref _queued);
+                if (count == BufferCapacity && session.Machine.CompletedFrames == BufferCapacity + 1)
+                    Prepared.TrySetResult();
+                return count;
+            }
+        }
+        public bool Submit(ReadOnlySpan<float> samples)
+        {
+            Submissions++;
+            return samples.Length > 0 && Interlocked.Increment(ref _queued) <= BufferCapacity;
+        }
+        public void Consume() { Interlocked.Decrement(ref _queued); _available.Set(); }
+        public void Dispose() => _available.Dispose();
+    }
+
     [Fact]
     public async Task RunAheadRecoversAfterWriteProtectionAndSlotRestore()
     {

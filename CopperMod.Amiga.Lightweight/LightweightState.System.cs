@@ -5,7 +5,7 @@ namespace CopperMod.Amiga.Lightweight;
 // crosses the boundary. Device wiring and fitted constants come from construction.
 public sealed partial class LightweightA500Machine
 {
-    private void TransferHardware(LightweightStatePort p)
+    private void TransferHardware(LightweightStatePort p, bool preview = false)
     {
         _adaptiveCpuClockMultiplier = p.Value(_adaptiveCpuClockMultiplier);
         _adaptiveCpuCycleOffset = p.Value(_adaptiveCpuCycleOffset);
@@ -31,8 +31,11 @@ public sealed partial class LightweightA500Machine
         p.Match(_dmaCanAddressSlowRam);
         p.Match(_beamChipIdentification);
         p.Match(_cpuClockShift);
-        p.Block(_chipRam);
-        p.Block(_slowRam);
+        if (!preview)
+        {
+            p.Block(_chipRam);
+            p.Block(_slowRam);
+        }
         _overlayUsesExtension = p.Value(_overlayUsesExtension);
         _clock.Transfer(p);
         _registers.Transfer(p);
@@ -61,7 +64,7 @@ public sealed partial class LightweightA500Machine
         _lightPenLatched = p.Value(_lightPenLatched);
         _lightPenVpos = p.Value(_lightPenVpos);
         _lightPenVhpos = p.Value(_lightPenVhpos);
-        _video.Transfer(p);
+        _video.Transfer(p, preview);
         _input = new(p.Value(_input.JoystickPort0), p.Value(_input.JoystickPort1), p.Value(_input.MouseButtons),
             p.Value(_input.MouseDeltaX), p.Value(_input.MouseDeltaY), p.Value(_input.KeyCode));
         _overlayEnabled = p.Value(_overlayEnabled);
