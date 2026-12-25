@@ -18,6 +18,59 @@ audio slots. Subsequent input after preparation starts applies to the next
 field. Rebuilding the preview copies RAM and both native video buffers
 directly into the scratch machine. The normal save format stays unchanged.
 
+### Lotus Turbo Challenge 2 with continuous steering · 25 December 2026
+
+With fire held and steering alternating every field, two-field run-ahead
+used 89.4% of a logical CPU at `3296bc3`, down from 94.2% at `d91b3e3`.
+The three trials ranged from 93.0% to 95.0% before and 88.4% to 90.4%
+after. Headroom remains limited.
+
+| Lead | CPU before | CPU after | CPU ms per field before → after | Fields/s after | Median / p95 response after (ms) |
+|---|---:|---:|---:|---:|---:|
+| Off | 31.6% | 29.9% | 6.34 → 6.01 | 49.80 | 169.8 / 219.7 |
+| 1 field | 64.5% | 62.2% | 12.96 → 12.50 | 49.79 | 152.0 / 190.0 |
+| 2 fields | 94.2% | 89.4% | 18.88 → 17.90 | 49.92 | 135.7 / 170.1 |
+
+Lotus read JOY1DAT once per emulated field in this replay.
+At two fields of lead each change required one live and two preview fields.
+EventPipe pointed to device stepping and word reads. A separate counter
+build found 95.6% of single-word CPU reads and writes in the fitted
+slow-RAM range. Reads there now avoid peripheral decoding after the
+normal bus grant. Each device reuses its reference for its deadline
+check and step, with disk serial work kept out of the hot loop until due.
+The order of hardware operations and the number of fields are unchanged.
+
+The Windows x64 Ryzen 5 5600X ran at Normal priority on logical CPU 2
+with WASAPI, the 512 + 512 KiB A500 configuration and host-load policy v2.
+The `corpus-lotus2` replay resumed at field 11,521. CPU and throughput
+use `ra-frequent-v5` with 80 warm-up and 240 measured fields per trial.
+The three rotated trials per mode matched the baseline live, preview,
+PCM and clock signatures. Allocation stayed near 56 KB per changed
+field with run-ahead enabled.
+
+Response uses a separate `ra-native-publish-v4` run with a change every
+20 fields. All 90 responses per mode appeared on the expected field.
+Times end at desktop publication, before GUI rendering or display.
+Full-buffer replays in Lotus, Lemmings and Major Motion matched the
+frozen build across 1,440 live fields and 1,422 previews, including
+recovery after omitted presentations.
+
+An extended run (`ra-wasapi-frequent-v1`) held fire and switched direction
+every field for 2,400 measured fields per mode after 80 warm-up fields.
+The diagnostic Release build recorded 2,320 WASAPI callbacks per mode
+including startup, with zero underruns and zero missing sample values.
+All three live histories matched. Timings use only complete runs with
+valid telemetry. Competing jobs and a missing process identity caused
+exclusions and reruns.
+
+An unpaced control swapped only the engine DLL. Four two-trial blocks
+ran in baseline, candidate, candidate, baseline order. Across 960 measured
+publications per build, median owner-thread cycles for live plus preview
+fell 4.9%, from 68.38 million to 65.04 million. The two preview fields
+accounted for about two thirds of the work. Guest clocks and picture
+and audio signatures matched the paced replay. These are local desktop
+measurements, separate from historical engine throughput qualification.
+
 ### Changed input and audio pacing · 25 December 2026
 
 At `2ce2deb` the Lemmings two-field median fell from 25.1 to 14.4 ms
