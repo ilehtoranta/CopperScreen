@@ -1,28 +1,33 @@
 # CopperScreen
 
-CopperScreen is an Amiga emulator with an Avalonia desktop interface,
-a lightweight emulation engine, a disk-image library and a headless runner.
+CopperScreen is an open-source Amiga emulator for Windows, macOS and Linux,
+developed in C# with an Avalonia desktop interface. It combines a lightweight
+emulation engine, a game library, disk-image tools, a 68k debugger and a headless
+runner for repeatable tests. The focus is accurate hardware behaviour, compatibility
+and practical tools for playing, recording and developing Amiga software.
 
-For release features and controls, see the [1.3.0 playing guide](https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/PLAYING.md).
-To build from the current source, see [Build and run](#build-and-run).
-For the experimental desktop mode and measurements, see [Native input latency](tools/LocalLatency/README.md).
+Ordinary emulation, manual longplay recording and debugging work offline without
+an API key. CopperPlay's AI assistance is optional and experimental.
 
-## Download CopperScreen 1.3.1
+[Playing guide](PLAYING.md) · [Getting started](docs/ONBOARDING.md) ·
+[Longplay guide](docs/AI_LONGPLAY.md) · [Build and run](#build-and-run)
 
-The GitHub packages include CopperStart Mini for booting compatible floppy images.
-[Release notes](https://github.com/ilehtoranta/CopperScreen/releases/tag/v1.3.1) · [SHA-256 checksums](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.1/SHA256SUMS.txt)
+## Download CopperScreen 1.4.0
+
+The self-contained GitHub packages include the .NET runtime and CopperStart Mini for booting compatible floppy images. Extract the entire archive before launching. The Windows executable is unsigned; macOS apps are not Developer ID signed or notarized.
+[Release notes](https://github.com/ilehtoranta/CopperScreen/releases/tag/v1.4.0) · [SHA-256 checksums](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.4.0/SHA256SUMS.txt)
 
 | Platform | Download |
 | --- | --- |
-| Windows x64 | [ZIP](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.1/CopperScreen-1.3.1-win-x64.zip) |
-| macOS Apple Silicon | [Arm64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.1/CopperScreen-1.3.1-osx-arm64.tar.gz) |
-| macOS Intel | [x64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.1/CopperScreen-1.3.1-osx-x64.tar.gz) |
-| Linux x64 | [x64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.1/CopperScreen-1.3.1-linux-x64.tar.gz) |
-| Linux Arm64 | [Arm64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.1/CopperScreen-1.3.1-linux-arm64.tar.gz) |
+| Windows x64 | [ZIP](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.4.0/CopperScreen-1.4.0-win-x64.zip) |
+| macOS Apple Silicon | [Arm64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.4.0/CopperScreen-1.4.0-osx-arm64.tar.gz) |
+| macOS Intel | [x64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.4.0/CopperScreen-1.4.0-osx-x64.tar.gz) |
+| Linux x64 | [x64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.4.0/CopperScreen-1.4.0-linux-x64.tar.gz) |
+| Linux Arm64 | [Arm64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.4.0/CopperScreen-1.4.0-linux-arm64.tar.gz) |
 
-CopperStart Full is included in the separate [paid Windows edition on itch.io](https://copperworx.itch.io/copperscreen).
+CopperStart Mini is a compact, compatible replacement ROM, not a complete Kickstart or Workbench replacement. Original Kickstart ROMs and commercial games are not included. See the [CopperStart Mini compatibility table](https://ilehtoranta.github.io/CopperScreen/copperstart-mini.html#compatibility).
 
-## Getting started with 1.3.1
+## Getting started with 1.4.0
 
 1. Extract the download for your platform and open CopperScreen.
 2. Choose **Amiga 500**, **Amiga 500+**, or **Amiga 1200**.
@@ -30,11 +35,11 @@ CopperStart Full is included in the separate [paid Windows edition on itch.io](h
 
 To run Workbench or attach an HDF, use **Choose ROM…** to select an original Kickstart ROM. Use **Use built-in ROM** to switch back to CopperStart Mini.
 
-CopperScreen saves settings per model and ROM. Input, display, volume, and floppy changes apply live. Select **Restart Amiga** to apply pending hardware changes. See the [onboarding guide](https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/docs/ONBOARDING.md) and [ROM and HDF setup](https://github.com/ilehtoranta/CopperScreen/blob/v1.3.0/docs/COPPERSTART_APP.md).
+CopperScreen saves settings per model and ROM. Input, display, volume, and floppy changes apply live. Select **Restart Amiga** to apply pending hardware changes. See the [onboarding guide](docs/ONBOARDING.md) and [ROM and HDF setup](docs/COPPERSTART_APP.md).
 
 See [Compatibility investigations](COMPATIBILITY.md) for tested configurations and workarounds for specific games, demos, and applications.
 
-## Development build
+## Features
 
 - **Game launcher.** [Drop media, review disk order, scan ROMs and import UAE configurations](PLAYING.md#start-a-game). Reopen a game with its own machine and controller assignments.
 - **PAL Amiga 500, 500+, 600, 600HD and 1200.** Includes OCS, ECS, and AGA profiles, configurable Chip and Fast RAM, and an optional A501 RTC. [Machine configurations](CopperMod.Amiga.Lightweight/README.md)
@@ -45,10 +50,13 @@ See [Compatibility investigations](COMPATIBILITY.md) for tested configurations a
 - **Hard disks and shared folders.** Attach raw HDFs and WinUAE VHDs, and share host folders with native Kickstart. Browse, copy, and inspect files in Disk Image Manager. [Storage](docs/HARDDISK_SETUP.md) · [Disk Image Manager](docs/DISK_IMAGE_MANAGER.md)
 - **WHDLoad launcher.** Open an installed `.slave` or preinstalled `.lha` from the launcher using your own Kickstart, Workbench and WHDLoad files. [WHDLoad setup](docs/ONBOARDING.md#whdload-games)
 - **Save states.** [Save and resume](PLAYING.md#save-and-resume) with quick keys and thumbnail slots. After loading, changes to restored disks stay private to that session.
-- **Capture.** Save a native PNG or record synchronized pictures and sound. See [the controls](PLAYING.md).
+- **Capture and longplay.** Save a native PNG or record synchronized video and audio. Open **Help > Longplay** to record a game in a private machine, save and resume a checkpoint, and export a locally verified replay as video or a control guide. [Longplay guide](docs/AI_LONGPLAY.md)
+- **Optional CopperPlay.** Configure your own OpenAI API key to use startup analysis, game hints, guide search and debugger explanations. Explore assisted or autonomous gameplay with local learning, checkpoints, and estimated usage limits. AI requests send selected game pictures and context; API charges may apply. Autonomous play remains experimental and game completion is not guaranteed. [Learning and privacy](docs/COPPERPLAY_MEMORY.md)
+- **Low-latency play.** Experimental one- or two-field run-ahead previews the current input on supported fixed-speed OCS 68000 configurations with write-protected floppies. It is off by default; audio, recording and save states stay with the live machine. [Run-ahead and latency](docs/ONBOARDING.md#everyday-controls-and-storage)
+- **Streaming.** Experimental Sunshine (Windows) and Wolf (Linux) profiles for use with Moonlight; disabled by default. [Windows](packaging/wolf/measure/WINDOWS.md) · [Linux](packaging/wolf/README.md)
 - **Debugger.** [Inspect the CPU and chipset](PLAYING.md#debug-the-running-machine), step through code and compare the executed Copper trace with the list in memory.
 
-See the [qualification record](scripts/qualification/README.md) for the machines, ROMs and scenes exercised in this build. The [replay record](scripts/qualification/REPLAYS.md) includes the observed limits.
+Desktop startup and CopperStart Mini boot have been checked on all five release platforms. Emulation compatibility varies with title, machine and ROM; see the [qualification record](scripts/qualification/README.md) for the machines, ROMs and scenes exercised. The [replay record](scripts/qualification/REPLAYS.md) includes the observed limits.
 
 ## Build and run
 

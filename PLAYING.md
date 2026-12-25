@@ -1,8 +1,8 @@
 # Games, saves and inspection
 
-These instructions cover the development build. See the [build steps](README.md#build-and-run)
-and [qualification record](scripts/qualification/README.md) for the tested versions.
-The release downloads on the front page predate these changes.
+These instructions cover CopperScreen 1.4.0 and the current development build.
+See the [build steps](README.md#build-and-run) and
+[qualification record](scripts/qualification/README.md) for the tested versions.
 
 ## Start a game
 
