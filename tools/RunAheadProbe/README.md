@@ -10,7 +10,61 @@ fire release invalidates reuse. Between changes the owner advances the
 previous preview by one field. With input every field the two-field option
 can still cost two extra field executions.
 
-### Desktop comparison · 25 December 2026
+The desktop owner can start one two-field preview rebuild when an input
+arrives during a full audio period. It holds the field until the sink has
+room. The queue retains its usual depth. This applies only while run-ahead
+is active with a running audio clock, a refill signal and more than two
+audio slots. Subsequent input after preparation starts applies to the next
+field. Rebuilding the preview copies RAM and both native video buffers
+directly into the scratch machine. The normal save format stays unchanged.
+
+### Changed input and audio pacing · 25 December 2026
+
+At `2ce2deb` the Lemmings two-field median fell from 25.1 to 14.4 ms
+and p95 fell from 35.0 to 20.3 ms. In both builds every mouse change
+answered in the first published picture. Previously the owner waited for
+audio demand before rebuilding the preview, adding a field of host work to
+the input interval. The median publication gap after the response grew
+from 14.9 to 25.8 ms. The two gaps together stayed near 40 ms.
+
+Each column lists **Off / 1 field / 2 fields**. Latency uses input every
+20 fields. CPU uses a change every field and reports the percentage of
+one logical processor. The control for frequent input is `8baedf3`, with
+the same runtime sources as `7d98b86`.
+
+| Game | Median latency (ms) | Frequent CPU before (%) | Frequent CPU after (%) |
+|---|---|---|---|
+| Lemmings | 40.1 / 20.3 / 14.4 | 26.1 / 52.8 / 74.6 | 25.8 / 51.6 / 74.0 |
+| Lotus Turbo Challenge 2 | 169.8 / 154.2 / 135.8 | 34.0 / 65.9 / 94.4 | 32.5 / 65.2 / 93.1 |
+| Major Motion | 130.0 / 120.2 / 99.6 | 26.6 / 53.3 / 74.2 | 25.1 / 50.8 / 75.6 |
+
+The new timing runs kept the Windows host, pinned placement, game states,
+WASAPI demand and host-load policy below. The isolated-input rerun
+(`ra-native-publish-v4`) started a fresh process for each rotated round.
+The three longer Lotus audio checks (`ra-wasapi-extended-v4`) ran separately.
+Frequent input (`ra-frequent-v5`) used 80 warm-up and 240 measured fields
+per trial, with three trials per mode, game and build. Changed controls
+every field require full preview execution. The copy and validation changes
+saved 11,520 managed bytes per input field. CPU differences were small
+relative to run variation. Major Motion two-field CPU rose 1.4 points.
+Two-field Lotus had little headroom under continuous steering.
+
+A separate paired diagnostic measured just the restore operation, using
+the same state-port checks in both cases. Both previews ran two complete
+fields, alternating which ran first. Median host thread cycles for restore
+fell by 38–42%. All 720 pairs produced the same picture. Whole-process
+results include executing every emulated field.
+
+All 810 isolated inputs retained their original response field or lack of
+response. The 54 frequent-input trials matched live cycle counts, picture
+and PCM signatures and corresponding previews. No accepted trial reported
+an underrun. The extended Lotus tests had no shortages in 7,017 WASAPI
+callbacks. We excluded and reran attempts with competing work, excessive
+load, unavailable audio or incomplete telemetry. The fixed input phase
+leaves time for early preparation. Input arriving after preparation starts
+affects the next field.
+
+### Previous desktop comparison · 25 December 2026
 
 The `ra-native-publish-v1` development runs compare the initial desktop
 implementation (`31178cd`) with preview reuse (`7d98b86`). Each row lists
