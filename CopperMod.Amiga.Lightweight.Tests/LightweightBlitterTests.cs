@@ -1508,10 +1508,13 @@ public sealed class LightweightBlitterTests
         Assert.False(machine.BlitterEffectiveNasty);
     }
 
-    [Fact]
-    public void CopperBfdWaitObservesFinalPhysicalBlitterDrain()
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371, 1)]
+    [InlineData(LightweightAgnusModel.Mos8372A, 5)]
+    public void CopperBfdWaitPreservesLastWriteAndFetchesAtTheFittedSlot(
+        LightweightAgnusModel agnus, int clocksAfterLastWrite)
     {
-        using var machine = new LightweightA500Machine();
+        using var machine = new LightweightA500Machine(new() { AgnusModel = agnus });
         using var debugger = machine.OpenDebugger();
         debugger.RecordTrace(256);
         const uint list = 0x2000;
@@ -1547,9 +1550,11 @@ public sealed class LightweightBlitterTests
         Assert.Equal((ushort)0x0F00, machine.GetCustomRegister(0x180));
         var firstMoveWord = Assert.Single(debugger.RecentTransfers(256),
             x => x.Owner == LightweightDmaOwner.Copper && x.Address == list + 4);
-        // The WAIT comparison gets out of the way before the final D slot.
-        // The first actual Copper transfer then uses the next eligible slot.
-        Assert.Equal(machine.BlitterLastTerminationCycle + LightweightClock.CpuCyclesPerColorClock,
+        // On 8371 the WAIT can wake at main completion, before the queued D
+        // write drains. On 8372A the Copper samples before the blitter on
+        // the drain CCK, wakes two clocks later, then requests the word on
+        // the next Copper slot. The transfer appears one clock after that.
+        Assert.Equal(machine.BlitterLastTerminationCycle + clocksAfterLastWrite * LightweightClock.CpuCyclesPerColorClock,
             firstMoveWord.Beam.Cycle);
         Assert.True(machine.CopperLastMoveCycle > firstMoveWord.Beam.Cycle);
         for (var word = 0; word < 4; word++)

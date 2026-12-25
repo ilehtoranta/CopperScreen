@@ -90,6 +90,47 @@ the standard speed drive. Inputs in the [scene script](verify-title-regressions.
 and [floppy manifest](qualification_media.py) refer to emulated fields,
 independent of host presentation rate. Field numbers below are one-based.
 
+## Desert Dream on PAL OCS
+
+Use the [1.4.0 reference](../../CopperScreen.Lightweight.Tests/Workloads/desert-dream-1.4.0.json)
+for this case only. The media directory must contain
+`Desert Dream (Kefrens).zip` with both disk images named in the manifest.
+Use a fresh output directory and the native Kickstart 1.3 ROM.
+
+```powershell
+dotnet build CopperScreen.slnx -c Release
+python scripts/native_regression.py run --cases desert-dream --rom "$rom" --media-root "$media" --output "$out" --baseline CopperScreen.Lightweight.Tests/Workloads/desert-dream-1.4.0.json
+```
+
+The September six-case baseline is preserved. The release comparison used
+v1.3.1 (`87c1b2d`), `a9372b5` and a diagnostic copy of the latter with only
+`LightweightCopper.cs` restored from v1.3.1. On the 8371, commit `749bfdd`
+allows a blitter-dependent WAIT to wake when the blitter finishes its main
+work. The queued final destination write still owns its bus slot. The old
+path held WAIT until that write drained. The synthetic
+`CopperBfdWaitPreservesLastWriteAndFetchesAtTheFittedSlot` check covers both
+8371 and 8372A fetch placement and verifies every destination word.
+
+Across 72,000 fields the first end-of-field PC difference was at 23,850.
+Full PCM hashes differed on 79 fields starting at 23,922. The runner's
+sampled output differed on 17 fields starting at 24,725. Every one of
+these fields differed in PCM and matched in full framebuffer SHA-256.
+The cumulative output changed from `89244BE8A45E26B3` to `35BD01E01FD2A528`.
+
+Full framebuffer hashes across the same 72,000 fields also exposed two
+changes outside the runner's pixel samples. At 908 × 313, field 43,699
+differed at 6,184 pixels and field 43,923 at 5,424 pixels, within rows
+256–304. The following field matched in each case. Reverting just the
+WAIT change restored both pictures and every recorded end-of-field PC,
+PCM hash and per-field sampled output to v1.3.1.
+
+The reference checks the normal and scalar summaries and all 365 checkpoint
+files. The files, final cycle, CPU and hardware checksums matched v1.3.1.
+The extra per-field probes ran only in diagnostic copies. The standard
+1,000-field capture interval does not cover those two transient pictures.
+This is a release compatibility control. Exact agreement with physical
+hardware remains unverified.
+
 ## Sleepwalker AGA
 
 The four disks booted on a 68EC020 with 2 MiB Chip RAM, Alice, Lisa and

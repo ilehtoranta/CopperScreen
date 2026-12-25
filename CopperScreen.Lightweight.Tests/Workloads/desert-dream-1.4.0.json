@@ -1,0 +1,1554 @@
+{
+  "schemaVersion": 1,
+  "kind": "reviewed-native-regression-baseline",
+  "scope": "Bounded replay regression evidence. Matching scalar execution is a control, not independent hardware proof. Captured PCM covers checkpoint fields. Elapsed time includes diagnostics and is not a performance measurement.",
+  "sourceReportSha256": "B3F4C7765FEA229F0DB21D634170E477E441941A897299EC5A8A571355A6C701",
+  "binaries": {
+    "Copper68k.dll": "2CEFC1C3EF813F6E45E86CFF78E3C30D48AC374912F7DA78EA32D4900B62E302",
+    "CopperDisk.dll": "D545429E74077D3C6BA02B45AE0E28E6C5BF478467BE223465A8B17FC3FD6896",
+    "CopperDisk.pdb": "AE03A661031051899E8166A295A6AC51073F378E230BD15531664AD4CF9D8F9C",
+    "CopperDisk.xml": "B685418FE2609F84DFFFE3792597E61DD7C16AC468C541C25561E497DEE6FE9B",
+    "CopperFloat.dll": "4DCCA673E38589763D9488DD38C34034780944D4DA9BFDA943A34DC1A64AD235",
+    "CopperMod.Amiga.Lightweight.dll": "BD8B58E58451DCC9361CE234FD5FBFB6518137B406AFE872DA0F2B555A13DDDF",
+    "CopperMod.Amiga.Lightweight.pdb": "78FB0E90617931D7F1D680604E9639F6DCEDA7BF2B2D32F33C4A08670AF50783",
+    "CopperMod.Amiga.Lightweight.Runner.deps.json": "4DC971C0DCE0B114952E5BE2D1B78FFA6A0D9D026FB4512230E47BA9810E5A41",
+    "CopperMod.Amiga.Lightweight.Runner.dll": "D81340FB7EED24C5F406BA55396539AA52741CFBD27997C82123EAFEFC772F5E",
+    "CopperMod.Amiga.Lightweight.Runner.exe": "645497A80ED0F68D22DB203712C2AA59789D161DF79FE1DF7D434E661D8994C9",
+    "CopperMod.Amiga.Lightweight.Runner.pdb": "CED21A78131D3534A404CBF3DBE4F14B9ABC22B940C55C988EE64B6DBCFE667E",
+    "CopperMod.Amiga.Lightweight.Runner.runtimeconfig.json": "C230A317A54DD960BCBEB5F347F52E18DC665A26F7EFDA2159FCED9A5AC7E097",
+    "CopperMod.Amiga.Lightweight.xml": "275A872FE88AA3BAF537EDABE14AA333588852BD221E6FADBA6DA0FCAC5EC188",
+    "NLayer.dll": "44A481F08D0437B135C78E102FDAAC25ABE122203AF87AC63528FCA859F7A498",
+    "SharpCompress.dll": "9F09A204487711D3FC6FEFE06A7CB12F60A481DA512C5136BEF2FC4188B192AF",
+    "ThirdParty/PLMpegSharp/LICENSE": "CBB91F443FD0EB6F73C96C9C005EA4D1086B981B42AA5217158B2DBC16B24DA9"
+  },
+  "runtimeInfo": ".NET SDK:\n Version:           10.0.301\n Commit:            96856fd726\n Workload version:  10.0.300-manifests.b0c14421\n MSBuild version:   18.6.4+96856fd72\n\nRuntime Environment:\n OS Name:     Windows\n OS Version:  10.0.26300\n OS Platform: Windows\n RID:         win-x64\n Base Path:   %USERPROFILE%\\.dotnet\\sdk\\10.0.301\\\n\n.NET workloads installed:\n [maui-windows]\n   Installation Source: VS 18.13.12514.329\n   Manifest Version:    10.0.0/10.0.100\n   Manifest Path:       %USERPROFILE%\\.dotnet\\sdk-manifests\\10.0.100\\microsoft.net.sdk.maui\\10.0.0\\WorkloadManifest.json\n   Install Type:        FileBased\n\n [maccatalyst]\n   Installation Source: VS 18.13.12514.329\n   Manifest Version:    26.0.11017/10.0.100\n   Manifest Path:       %USERPROFILE%\\.dotnet\\sdk-manifests\\10.0.100\\microsoft.net.sdk.maccatalyst\\26.0.11017\\WorkloadManifest.json\n   Install Type:        FileBased\n\n [ios]\n   Installation Source: VS 18.13.12514.329\n   Manifest Version:    26.0.11017/10.0.100\n   Manifest Path:       %USERPROFILE%\\.dotnet\\sdk-manifests\\10.0.100\\microsoft.net.sdk.ios\\26.0.11017\\WorkloadManifest.json\n   Install Type:        FileBased\n\n [android]\n   Installation Source: VS 18.13.12514.329\n   Manifest Version:    36.1.2/10.0.100\n   Manifest Path:       %USERPROFILE%\\.dotnet\\sdk-manifests\\10.0.100\\microsoft.net.sdk.android\\36.1.2\\WorkloadManifest.json\n   Install Type:        FileBased\n\nConfigured to use workload sets when installing new manifests.\nNo workload sets are installed. Run \"dotnet workload restore\" to install a workload set.\n\nHost:\n  Version:      11.0.0\n  Architecture: x64\n  Commit:       297acf930f\n\n.NET SDKs installed:\n  10.0.301 [%USERPROFILE%\\.dotnet\\sdk]\n  11.0.100 [%USERPROFILE%\\.dotnet\\sdk]\n\n.NET runtimes installed:\n  Microsoft.AspNetCore.App 10.0.9 [%USERPROFILE%\\.dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.AspNetCore.App 11.0.0 [%USERPROFILE%\\.dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.NETCore.App 10.0.9 [%USERPROFILE%\\.dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 11.0.0 [%USERPROFILE%\\.dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.WindowsDesktop.App 10.0.9 [%USERPROFILE%\\.dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 11.0.0 [%USERPROFILE%\\.dotnet\\shared\\Microsoft.WindowsDesktop.App]\n\nOther architectures found:\n  x86   [C:\\Program Files (x86)\\dotnet]\n    registered at [HKLM\\SOFTWARE\\dotnet\\Setup\\InstalledVersions\\x86\\InstallLocation]\n\nEnvironment variables:\n  DOTNET_ROOT                              [%USERPROFILE%\\.dotnet]\n\nglobal.json file:\n  %REPOSITORY%\\global.json\n\nLearn more:\n  https://aka.ms/dotnet/info\n\nDownload .NET:\n  https://aka.ms/dotnet/download\n",
+  "cases": {
+    "desert-dream": {
+      "contractSha256": "2387D85478E91BE518FB57BCE4E0498CB81087C2640BA38160784CD02C0402CD",
+      "contract": {
+        "profile": "pal-ocs-a500-68000-512k-chip-512k-slow-ks13",
+        "romSha256": "EE05862D8102A08436AC4056DA7D549DB31625C7D47B24DFB7B3C9A5C113CA53",
+        "bootMedia": "25738C042EFDF2202E67A5BD5A40A08766384DFC31A92ED8E248D1B12E26E1E3",
+        "script": [
+          {
+            "frame": 36000,
+            "ejectAdf": true
+          },
+          {
+            "frame": 36120,
+            "diskPath": {
+              "media": "dream-2",
+              "sha256": "3E34D376C9805E0E64A3227B04E0D0BCE0C1531F3E90938329BF5079CD214F97"
+            }
+          }
+        ],
+        "frames": 72000,
+        "captureInterval": 1000,
+        "captureFormat": "native-boot-probe-extended-v1",
+        "wideOutput": true,
+        "drives": 1
+      },
+      "files": {
+        "frame-000001.json": {
+          "sha256": "12633CFF6D6C1E36C872A0C5BD1FBF994F2474EB03E6470BC0342AB45BC61799",
+          "bytes": 1152
+        },
+        "frame-000001.chipram": {
+          "sha256": "39161BC532FEB140FAF1AC405C9B10A663EEFFC5BA3E15DDC6EA134BF285FA35",
+          "bytes": 524288
+        },
+        "frame-000001.slowram": {
+          "sha256": "07854D2FEF297A06BA81685E660C332DE36D5D18D546927D30DAAD6D7FDA1541",
+          "bytes": 524288
+        },
+        "frame-000001.bmp": {
+          "sha256": "3FE7C52F12EC7DEBEA1CAAF422E968055F974127935A12DF80391AF775807A24",
+          "bytes": 1136870
+        },
+        "frame-000001.pcm": {
+          "sha256": "CD0BE5D97737AC0989F2DAFD999DBD5756352921BE8A1C138D5713D80AACCB64",
+          "bytes": 3832
+        },
+        "frame-001000.json": {
+          "sha256": "3B87941A452B141FB2665955D39830DD4854516E47773219C5B6570D4268BA6E",
+          "bytes": 1177
+        },
+        "frame-001000.chipram": {
+          "sha256": "617B8B5FC600B3FC3E84F7864F2DBB9E17CE0E6CC6044FD405B1BA48A2B2D028",
+          "bytes": 524288
+        },
+        "frame-001000.slowram": {
+          "sha256": "BAB3C1458B417F9DB574621138DC37B5AA08F8CD5FA817CA0A2877102C0ADB23",
+          "bytes": 524288
+        },
+        "frame-001000.bmp": {
+          "sha256": "6411CFE7A845EFAAEDF3D1C1FA3D79665DB3EC4189B19034999D7009A4D8FE4C",
+          "bytes": 1136870
+        },
+        "frame-001000.pcm": {
+          "sha256": "6E95A12B948493E2398DE7E6F7AFD3176C44277B4241EE992508FB3B81DA8D66",
+          "bytes": 3844
+        },
+        "frame-002000.json": {
+          "sha256": "083D8277621D847991F56D2B567368E573644A6EB5A045C67B49107F39D1583D",
+          "bytes": 1178
+        },
+        "frame-002000.chipram": {
+          "sha256": "AEF0CA4DE75CEDCBD65E8466B25B08FF4E954E678E485D14885023C679F01649",
+          "bytes": 524288
+        },
+        "frame-002000.slowram": {
+          "sha256": "BAB3C1458B417F9DB574621138DC37B5AA08F8CD5FA817CA0A2877102C0ADB23",
+          "bytes": 524288
+        },
+        "frame-002000.bmp": {
+          "sha256": "C01C08B131FCE317AF3B8910B2860A0773D2751CA38A011322D1D9ED6F6BF600",
+          "bytes": 1136870
+        },
+        "frame-002000.pcm": {
+          "sha256": "73825C25CF705AE983E3A1A5B7D8E750845089C2A266E27B5041BB9AAE4645C4",
+          "bytes": 3848
+        },
+        "frame-003000.json": {
+          "sha256": "01AA31632E62F1A93C976153CD86A1FE2235934C586DB629B4979DF5E1402771",
+          "bytes": 1178
+        },
+        "frame-003000.chipram": {
+          "sha256": "6EC5411FD9D10755E81960B1D4D6D5010EDA425F9FA0B3166D61AFEAFF16ED04",
+          "bytes": 524288
+        },
+        "frame-003000.slowram": {
+          "sha256": "BAB3C1458B417F9DB574621138DC37B5AA08F8CD5FA817CA0A2877102C0ADB23",
+          "bytes": 524288
+        },
+        "frame-003000.bmp": {
+          "sha256": "0018076468EC27A232F0F8C27335712CEB50B1B3C2D2F7C654BD5413C89963DC",
+          "bytes": 1136870
+        },
+        "frame-003000.pcm": {
+          "sha256": "7A7DF4C8DE16C8A984F037A944491A98FB2BCE2350477AB90D58A2A8EA11E0DF",
+          "bytes": 3844
+        },
+        "frame-004000.json": {
+          "sha256": "C986B26DDEFAC5D79F68B617B21B2CF30C7584FBE503DDF5FF4624EEF2001F05",
+          "bytes": 1178
+        },
+        "frame-004000.chipram": {
+          "sha256": "176361AEDDDB5A6700E7C6E80E6C78198675E662E1E677C71F4D052B0FAC4FE3",
+          "bytes": 524288
+        },
+        "frame-004000.slowram": {
+          "sha256": "BAB3C1458B417F9DB574621138DC37B5AA08F8CD5FA817CA0A2877102C0ADB23",
+          "bytes": 524288
+        },
+        "frame-004000.bmp": {
+          "sha256": "6DD8039B6EF903660CE3AC76A3017C277A825F310EDE4CCFC73E21C3EEFCDB73",
+          "bytes": 1136870
+        },
+        "frame-004000.pcm": {
+          "sha256": "57C1B6414407B39135415480C0262077C0DFF4B0D91D0A9205D4B6BF7E464645",
+          "bytes": 3848
+        },
+        "frame-005000.json": {
+          "sha256": "5622BA941E885322E25EBF9C719DF7E22FAA5DE6DD498DE5EF2265215C933250",
+          "bytes": 1178
+        },
+        "frame-005000.chipram": {
+          "sha256": "3A2156C0D481876CAFDBA930C166860FCBE6F3D6686944FC4D21D64B9E95B2CA",
+          "bytes": 524288
+        },
+        "frame-005000.slowram": {
+          "sha256": "BAB3C1458B417F9DB574621138DC37B5AA08F8CD5FA817CA0A2877102C0ADB23",
+          "bytes": 524288
+        },
+        "frame-005000.bmp": {
+          "sha256": "504621BB3B6143BF7A497F7936426BF93B677456CA3422E0FDBE877795A2806A",
+          "bytes": 1136870
+        },
+        "frame-005000.pcm": {
+          "sha256": "77478E392F5725BE09C3ED51726932839D018FBC251C6DA6A28979818406E365",
+          "bytes": 3844
+        },
+        "frame-006000.json": {
+          "sha256": "E666E286DA32BCA4AE69828690A31C91B9545D36FD2DDAA5215101D1FFD4E527",
+          "bytes": 1149
+        },
+        "frame-006000.chipram": {
+          "sha256": "0662EC90FB19871C3F4E9812287999157DF9A85A95CB6AD48BA208A6461648C4",
+          "bytes": 524288
+        },
+        "frame-006000.slowram": {
+          "sha256": "19EFEE5873335D26EE4B0CB4DFE620BDCB438A4FA8BD16392DCCF98F08448D20",
+          "bytes": 524288
+        },
+        "frame-006000.bmp": {
+          "sha256": "6AE2F145EAB5EB3A18AA9B5D4EC1F0F2790719C16C771A3A76F1A252EB54E1A8",
+          "bytes": 1136870
+        },
+        "frame-006000.pcm": {
+          "sha256": "84293D9B34C202DA3287968011CE4BA474E9ABE5998009E1A996568A4C154057",
+          "bytes": 3848
+        },
+        "frame-007000.json": {
+          "sha256": "DEED71960BF7A4FDB7828C3643285BDA146E98813557DB2DFC7B32CF5468A71B",
+          "bytes": 1179
+        },
+        "frame-007000.chipram": {
+          "sha256": "F8300D1E7550B594765828629676A066B7E32220D392BFDE95555B1B2A7D33D2",
+          "bytes": 524288
+        },
+        "frame-007000.slowram": {
+          "sha256": "BC150D1275F3B42C4971886A1F69577A2A925406EDF040ECDAB7205950D407D9",
+          "bytes": 524288
+        },
+        "frame-007000.bmp": {
+          "sha256": "B25B1E84F27F0A4FA355D860BE4DC15C08B29A941B7ACDA2F1D1BA6A21D33942",
+          "bytes": 1136870
+        },
+        "frame-007000.pcm": {
+          "sha256": "356F14A46E2E87F97AB2360221F38EF4DC4344C81DCA8A2BC244974AF9B9CCF8",
+          "bytes": 3848
+        },
+        "frame-008000.json": {
+          "sha256": "B7393199387D20477398E035B44B1F384654B354DBC1609DF9AFA786FF1C459A",
+          "bytes": 1181
+        },
+        "frame-008000.chipram": {
+          "sha256": "197DAB971F5998AD42B2826901216AFF1F74826C6F227CAEF5EA7246085DE453",
+          "bytes": 524288
+        },
+        "frame-008000.slowram": {
+          "sha256": "BC150D1275F3B42C4971886A1F69577A2A925406EDF040ECDAB7205950D407D9",
+          "bytes": 524288
+        },
+        "frame-008000.bmp": {
+          "sha256": "C994B37EF8C6AF9912C000B902BAB4A870B7E363CECC60870A18A425427F3355",
+          "bytes": 1136870
+        },
+        "frame-008000.pcm": {
+          "sha256": "FB5518D27D02296AE8A57242B0B3BFE86E1642DB853CC63049C2D1713D803598",
+          "bytes": 3844
+        },
+        "frame-009000.json": {
+          "sha256": "18971285E3BF94C3AD2E5DB5D7248AC7A46264D1261FC3375ACB5DD5B535FB7B",
+          "bytes": 1181
+        },
+        "frame-009000.chipram": {
+          "sha256": "AFC0ECCEA8543EB835CA6E664AB4E7664FB42C856E23EFEA87931BF4222516DA",
+          "bytes": 524288
+        },
+        "frame-009000.slowram": {
+          "sha256": "BC150D1275F3B42C4971886A1F69577A2A925406EDF040ECDAB7205950D407D9",
+          "bytes": 524288
+        },
+        "frame-009000.bmp": {
+          "sha256": "CB9D85F8C4C7B52274EBBBF62A1812F22EF3D6A6F1F74B434F57957A175F1B09",
+          "bytes": 1136870
+        },
+        "frame-009000.pcm": {
+          "sha256": "14CB3D9FE33788B67CD3D5ECD22E6869961953DB07D4B4949F12154071991B98",
+          "bytes": 3848
+        },
+        "frame-010000.json": {
+          "sha256": "BECE18BE75A69BAC478DBA6B704CCB4957A4BA01DEBCCB97E91F664F414702D6",
+          "bytes": 1181
+        },
+        "frame-010000.chipram": {
+          "sha256": "D2AA9F3EC23EC53730F78E06C46C142A3EE851FADF776156D16BC63BF7EB0667",
+          "bytes": 524288
+        },
+        "frame-010000.slowram": {
+          "sha256": "BC150D1275F3B42C4971886A1F69577A2A925406EDF040ECDAB7205950D407D9",
+          "bytes": 524288
+        },
+        "frame-010000.bmp": {
+          "sha256": "32343679713B750EC27F772BD3268F248E327DBA0282BEC5A4BC99792AF723BA",
+          "bytes": 1136870
+        },
+        "frame-010000.pcm": {
+          "sha256": "75C13CFFB169B73103D77E48235A8AF03A7A89961CDFEE90210890F8548B15A4",
+          "bytes": 3844
+        },
+        "frame-011000.json": {
+          "sha256": "282828E810525C35B3807C96E44D2D9BDCA196F9C33D3F42F3990BE0516079C8",
+          "bytes": 1184
+        },
+        "frame-011000.chipram": {
+          "sha256": "090A1FF47CD016A40DCD8DCDEB1031A802D588CD3FF1F8CD22B4A03C5C09F3E9",
+          "bytes": 524288
+        },
+        "frame-011000.slowram": {
+          "sha256": "BC150D1275F3B42C4971886A1F69577A2A925406EDF040ECDAB7205950D407D9",
+          "bytes": 524288
+        },
+        "frame-011000.bmp": {
+          "sha256": "550BBCF51F69CA2C37A2E8D66D3A216AA51F7AE0DD5D58C6E83DBC2915ABECCF",
+          "bytes": 1136870
+        },
+        "frame-011000.pcm": {
+          "sha256": "93484AB0A966184C72D5B0764BE0C50145BD0EB7EF9422D406E4C56623A40424",
+          "bytes": 3848
+        },
+        "frame-012000.json": {
+          "sha256": "9A8C4887F2984A10803D55AABCA1AB3FF11033F4DD93D9A2BC7264800911AD79",
+          "bytes": 1182
+        },
+        "frame-012000.chipram": {
+          "sha256": "30E0D3D4A285A58BEC884A510869351A22DB2665A69C07E5E46C2F4272824D15",
+          "bytes": 524288
+        },
+        "frame-012000.slowram": {
+          "sha256": "BC150D1275F3B42C4971886A1F69577A2A925406EDF040ECDAB7205950D407D9",
+          "bytes": 524288
+        },
+        "frame-012000.bmp": {
+          "sha256": "DCB40C8FCE44801A3EC3138FC666E6DB32F170C8572416779FD627BAAC844B4B",
+          "bytes": 1136870
+        },
+        "frame-012000.pcm": {
+          "sha256": "99AF0DA8FB298B0C8333D74374895A04DB46D86A37FF47DE387710AAFB6B9A01",
+          "bytes": 3844
+        },
+        "frame-013000.json": {
+          "sha256": "F90F88E794C9C79CB2198E451634711A73D84EF488743882A1EC923631CD74C4",
+          "bytes": 1182
+        },
+        "frame-013000.chipram": {
+          "sha256": "7B22B5FC116D4D7A6AD87B3B689F07085988EF54C6FEB1C734DF441E547395A3",
+          "bytes": 524288
+        },
+        "frame-013000.slowram": {
+          "sha256": "BC150D1275F3B42C4971886A1F69577A2A925406EDF040ECDAB7205950D407D9",
+          "bytes": 524288
+        },
+        "frame-013000.bmp": {
+          "sha256": "4BD4E85BE0D4FF5EEEB7DF99DC5C3C4C1C5938600928A860F1028005DF9798FD",
+          "bytes": 1136870
+        },
+        "frame-013000.pcm": {
+          "sha256": "07495844D39061DAC70D1368F973402E50237230C0D075CCE23FA1F0FD55DA36",
+          "bytes": 3848
+        },
+        "frame-014000.json": {
+          "sha256": "8F8B4207E72EB4195780F69356978856F951BDCF1A3B86349638756169C18934",
+          "bytes": 1156
+        },
+        "frame-014000.chipram": {
+          "sha256": "0B3ABB084AB23AD17D2D3E82D2F0E6B39C57901FDED4531635F188E0B03C1FE3",
+          "bytes": 524288
+        },
+        "frame-014000.slowram": {
+          "sha256": "3704C5A2E9E361A01EB570D618FB7D2516C1EF611E6DD361432F1A17851C2CFE",
+          "bytes": 524288
+        },
+        "frame-014000.bmp": {
+          "sha256": "3FBC389198CA4A12115DD9DFA1CFA55E0DDA59AD6C0B521CEC1455A89A897421",
+          "bytes": 1136870
+        },
+        "frame-014000.pcm": {
+          "sha256": "C06A42A0C7C72972F433735F2E66880B46ED84B00C560EA11D65F84E3A4314B2",
+          "bytes": 3848
+        },
+        "frame-015000.json": {
+          "sha256": "095BA7643F44985773828FF73D47C965894B797F70CDCA6BE79BE827F5C152DA",
+          "bytes": 1183
+        },
+        "frame-015000.chipram": {
+          "sha256": "FE6F3E9F2E587469439BC1773973BB3D758DDD5F8E8635AF8E6146E3FE703F50",
+          "bytes": 524288
+        },
+        "frame-015000.slowram": {
+          "sha256": "4EA966D0781AF43BF513911600BAF7618CB95119AF7F5A602B63471B6288360E",
+          "bytes": 524288
+        },
+        "frame-015000.bmp": {
+          "sha256": "1199244B65929004B9160B388B87957B53BB4CED5AA56E1C696D2B38373934EA",
+          "bytes": 1136870
+        },
+        "frame-015000.pcm": {
+          "sha256": "7838DEAF68ADA1CDCA7AC75F932FDA4D891132AE649117493D58B141D96552AD",
+          "bytes": 3832
+        },
+        "frame-016000.json": {
+          "sha256": "9B738BEEC60B5A063B37989195766978A1F7744624053709DEC82780163D09AB",
+          "bytes": 1188
+        },
+        "frame-016000.chipram": {
+          "sha256": "F32134657BABF25B4DC2280F053889330463B05C23DC560E64DDBCD887C89623",
+          "bytes": 524288
+        },
+        "frame-016000.slowram": {
+          "sha256": "4EA966D0781AF43BF513911600BAF7618CB95119AF7F5A602B63471B6288360E",
+          "bytes": 524288
+        },
+        "frame-016000.bmp": {
+          "sha256": "F03F57D2217C400C4AD5F02791104AFF05EBEC6DCBC4A0D8FB30442464FADC58",
+          "bytes": 1136870
+        },
+        "frame-016000.pcm": {
+          "sha256": "7F35AE3179342E23D99FE29DC25C0D3215F71BFC1D06FE08E9D709A50D298BCC",
+          "bytes": 3844
+        },
+        "frame-017000.json": {
+          "sha256": "304F549CAAB53EA76E213A793E429A1498B73889A035BA22E616D656A1A5BBD2",
+          "bytes": 1157
+        },
+        "frame-017000.chipram": {
+          "sha256": "8C78BA4F7C59112C36CD0E5252EAB0634F97CECF91CF1852C908CD4D1EAEE372",
+          "bytes": 524288
+        },
+        "frame-017000.slowram": {
+          "sha256": "4EA966D0781AF43BF513911600BAF7618CB95119AF7F5A602B63471B6288360E",
+          "bytes": 524288
+        },
+        "frame-017000.bmp": {
+          "sha256": "574F7F5CB1D6DF1222AF55A785B6F0E26EEA36430CDC54DB3A40C6C5D369F062",
+          "bytes": 1136870
+        },
+        "frame-017000.pcm": {
+          "sha256": "1B3626BC0EFDFFBCFF33B5C43C79C72E808BAF43B97EDC16D931F46815D73760",
+          "bytes": 3848
+        },
+        "frame-018000.json": {
+          "sha256": "705F5A52ACC1063C86DB586B0BA876237587C8F291BF68AE1DA6361887085FCB",
+          "bytes": 1153
+        },
+        "frame-018000.chipram": {
+          "sha256": "F8C2B2CF0E1F27E1D5AAE463288C0C4FC96D1CADE8A8DB5D470F06535FEE1A0C",
+          "bytes": 524288
+        },
+        "frame-018000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-018000.bmp": {
+          "sha256": "F695A08B3BEEFC035B2C6FF247ACAB8CB6B41B94FB867FC3FD89E8D4D133FD61",
+          "bytes": 1136870
+        },
+        "frame-018000.pcm": {
+          "sha256": "2B2A7662CF828C8365A6D6BC4C40965A2F327E3DBE3CC49D5854C23B9CEFE39C",
+          "bytes": 3848
+        },
+        "frame-019000.json": {
+          "sha256": "8C5A81A7FB1F5B07A6C189067EB0CBB6EF567AD179F20374D7B39ACA155BBB3F",
+          "bytes": 1180
+        },
+        "frame-019000.chipram": {
+          "sha256": "C35FD27E4EC10575601AA1B42B3C16985450E6CC07A2918D9ABFA70A2A376C6B",
+          "bytes": 524288
+        },
+        "frame-019000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-019000.bmp": {
+          "sha256": "0F2B89C6A1F4434D83A14B4D9A3233497FD7BC2DF1A59CBA68E777809BB680CB",
+          "bytes": 1136870
+        },
+        "frame-019000.pcm": {
+          "sha256": "5E04C3AF5CEBAE6CA0B7E9D211C1101013CA3CD31697F5B76735D421C0C4CCE9",
+          "bytes": 3844
+        },
+        "frame-020000.json": {
+          "sha256": "C44E135EC65C9AB87443829C8A8A7AC3404952D4751407E5B0AB27108F00D1E4",
+          "bytes": 1184
+        },
+        "frame-020000.chipram": {
+          "sha256": "73E78690714AA14F47FA2E9E773C1C676F297518AD30BD3A247BBB4C57FA17D4",
+          "bytes": 524288
+        },
+        "frame-020000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-020000.bmp": {
+          "sha256": "FF061B9D57F8C05D5DCF5CBAEB4E7B6AADC56F9B54BBB8C75814EF029214D57C",
+          "bytes": 1136870
+        },
+        "frame-020000.pcm": {
+          "sha256": "53FC9476039DEB1793FB8E24E3E17C073FC8EDDA8EA6254330096A083D3D9059",
+          "bytes": 3848
+        },
+        "frame-021000.json": {
+          "sha256": "40ABAB3A38F217DFCB029E015C6A4E9867D935D130013BA3473168612D031BBE",
+          "bytes": 1185
+        },
+        "frame-021000.chipram": {
+          "sha256": "1A0C5B3BBFE74AFDF8B190F1FE0C6F5D47019179E3B3B3443AC6AE2FAEEDEF90",
+          "bytes": 524288
+        },
+        "frame-021000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-021000.bmp": {
+          "sha256": "2F5E485C68A09CC72688AF3162D622F35C24D85A1D3490BB87971E2155A9AC58",
+          "bytes": 1136870
+        },
+        "frame-021000.pcm": {
+          "sha256": "6FD1090CCD852FAB282DE4C6DD4CE061331EDEC6CCDE6D119DFF405F42427155",
+          "bytes": 3844
+        },
+        "frame-022000.json": {
+          "sha256": "D89F954580FD3A60A288139651FAC01A13F2E2261372BBBD8B4DABD5551BDBB7",
+          "bytes": 1181
+        },
+        "frame-022000.chipram": {
+          "sha256": "535C2B0AAE1A14720615535D22DD7AABDE5E4D184A487F511B4A0B19405908EF",
+          "bytes": 524288
+        },
+        "frame-022000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-022000.bmp": {
+          "sha256": "427F128B1C0A191512543CA51E55A8CDD2F81E820A9BC429F120E2BCF118C6E6",
+          "bytes": 1136870
+        },
+        "frame-022000.pcm": {
+          "sha256": "53155FF9BB93535142BE10340F127097F3C949DC75E8516D1B66175D0DC06BED",
+          "bytes": 3848
+        },
+        "frame-023000.json": {
+          "sha256": "82AA35F33CACBCFC5E0FBF2D7518A3B5DFE31AED7A9C3E32AA015C3399351D8E",
+          "bytes": 1181
+        },
+        "frame-023000.chipram": {
+          "sha256": "90DBA4A47F9D166654A2A45E86CC203DFBC53476027D878059C9D7F03E6E1B8E",
+          "bytes": 524288
+        },
+        "frame-023000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-023000.bmp": {
+          "sha256": "F89F0B1A8581145CEAE2E1DFB52943EB70F77DCC09C2AC27F9CCD5BF0E56B7C6",
+          "bytes": 1136870
+        },
+        "frame-023000.pcm": {
+          "sha256": "9EC187793BA306E4109B22C1587D9B4F971C0D292BCF3858AE03500F0A7D3276",
+          "bytes": 3844
+        },
+        "frame-024000.json": {
+          "sha256": "3405685D9DC42615EA15DA06526BAAA4F97A3A088C18C55C78990FEC441544AC",
+          "bytes": 1186
+        },
+        "frame-024000.chipram": {
+          "sha256": "275F342427C66E613E80E0428E0F2C30C872652EC1D6C863658F3743D746991E",
+          "bytes": 524288
+        },
+        "frame-024000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-024000.bmp": {
+          "sha256": "738CD0DAE133E3D502C2CC8D67EAD5A81863E003C6EADF37CE63FBB7B5B11B77",
+          "bytes": 1136870
+        },
+        "frame-024000.pcm": {
+          "sha256": "267E3274659A158741259156C7C439871DB11A367C0E875EC7D885558B3630CC",
+          "bytes": 3844
+        },
+        "frame-025000.json": {
+          "sha256": "8F0203CA42C97B0ED09F6C40CB490891F47C736EE52EBD59F0596F60714562BF",
+          "bytes": 1186
+        },
+        "frame-025000.chipram": {
+          "sha256": "7213525FDCC7ED71722DC66D332C56CAFF2DE8E994CDFFEA6F1B4C1879065312",
+          "bytes": 524288
+        },
+        "frame-025000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-025000.bmp": {
+          "sha256": "8C0507315FEC6EB7931C7C03FC3E39374150174D62EED32D256FBDE14EB0DFD7",
+          "bytes": 1136870
+        },
+        "frame-025000.pcm": {
+          "sha256": "2F3EDCB57E9F8244DF37A1D6480B8E2BD533ACAD35412B9D4411850BD421BF2B",
+          "bytes": 3848
+        },
+        "frame-026000.json": {
+          "sha256": "D5A0F634D73B44A3FB23EAA453DE4768611B9C09410886461D05444EE5025C40",
+          "bytes": 1155
+        },
+        "frame-026000.chipram": {
+          "sha256": "964049606F1363FE2ED0DC26018B3666E94B5D56C501E2D453AB7F2637205657",
+          "bytes": 524288
+        },
+        "frame-026000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-026000.bmp": {
+          "sha256": "C9A597D427B18EEE73F78012FC0475304DD4D1AE5FA56A5C575F3E4762C04017",
+          "bytes": 1136870
+        },
+        "frame-026000.pcm": {
+          "sha256": "8DF0A3B430ABFD12175E652733C53D7BADD0C9859EA109AA41B196AED4193AA9",
+          "bytes": 3844
+        },
+        "frame-027000.json": {
+          "sha256": "68D334B55A4732F0125F58D2F399454A797DDD48F22916AC942264C7C66F6E4D",
+          "bytes": 1179
+        },
+        "frame-027000.chipram": {
+          "sha256": "C543F089B6D662A95C0879E548AC5D7321E56E4623A56B13D795AC24B9A99ECB",
+          "bytes": 524288
+        },
+        "frame-027000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-027000.bmp": {
+          "sha256": "CEE6B2B9C7C6B889D3179008CDD9085B5846CC725429C06197CB08669C9B2A07",
+          "bytes": 1136870
+        },
+        "frame-027000.pcm": {
+          "sha256": "01ECA2AC88A17C467EC82DBD1E69F7DD7268B9570493929FE2A6FB6EE8B676F0",
+          "bytes": 3848
+        },
+        "frame-028000.json": {
+          "sha256": "5D3C81E726A6C978DA04D4E05149198B93032E3D9250B5EEAB48EBC0040C99F0",
+          "bytes": 1179
+        },
+        "frame-028000.chipram": {
+          "sha256": "C8AFB654EFEA71032007F4082F56712FA7899E6AD3CB97B689B6D7811AD7A913",
+          "bytes": 524288
+        },
+        "frame-028000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-028000.bmp": {
+          "sha256": "CEE6B2B9C7C6B889D3179008CDD9085B5846CC725429C06197CB08669C9B2A07",
+          "bytes": 1136870
+        },
+        "frame-028000.pcm": {
+          "sha256": "6E95A12B948493E2398DE7E6F7AFD3176C44277B4241EE992508FB3B81DA8D66",
+          "bytes": 3844
+        },
+        "frame-029000.json": {
+          "sha256": "51F696F6BF41C3716DC9D5627C4D827FDEEFED32AC465B5F3F9A203068B4BBA9",
+          "bytes": 1179
+        },
+        "frame-029000.chipram": {
+          "sha256": "3BA74CF70ADC4566ADCEE900C8255A584C45AA1673E404AE1113AD4BB07AB8AF",
+          "bytes": 524288
+        },
+        "frame-029000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-029000.bmp": {
+          "sha256": "CEE6B2B9C7C6B889D3179008CDD9085B5846CC725429C06197CB08669C9B2A07",
+          "bytes": 1136870
+        },
+        "frame-029000.pcm": {
+          "sha256": "01ECA2AC88A17C467EC82DBD1E69F7DD7268B9570493929FE2A6FB6EE8B676F0",
+          "bytes": 3848
+        },
+        "frame-030000.json": {
+          "sha256": "8F591F497DCB8636A8FD18EFFFE4A650300BEED23F8D489A3B6849658C4928A6",
+          "bytes": 1180
+        },
+        "frame-030000.chipram": {
+          "sha256": "8F708C97BA9D63CD660CB5CD70CA51D2710CD5C40400978A53943D8DE8BF4BA2",
+          "bytes": 524288
+        },
+        "frame-030000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-030000.bmp": {
+          "sha256": "CEE6B2B9C7C6B889D3179008CDD9085B5846CC725429C06197CB08669C9B2A07",
+          "bytes": 1136870
+        },
+        "frame-030000.pcm": {
+          "sha256": "01ECA2AC88A17C467EC82DBD1E69F7DD7268B9570493929FE2A6FB6EE8B676F0",
+          "bytes": 3848
+        },
+        "frame-031000.json": {
+          "sha256": "81DDBD6C77D5B1452E46957BFF9261E33E58936897B23F6247E82E00DA156C33",
+          "bytes": 1180
+        },
+        "frame-031000.chipram": {
+          "sha256": "179358E038F5DD25D6FFF03C9F392318A2FD96753DC3C7367AD64CBEDC82FEDB",
+          "bytes": 524288
+        },
+        "frame-031000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-031000.bmp": {
+          "sha256": "CEE6B2B9C7C6B889D3179008CDD9085B5846CC725429C06197CB08669C9B2A07",
+          "bytes": 1136870
+        },
+        "frame-031000.pcm": {
+          "sha256": "6E95A12B948493E2398DE7E6F7AFD3176C44277B4241EE992508FB3B81DA8D66",
+          "bytes": 3844
+        },
+        "frame-032000.json": {
+          "sha256": "818FD129FE23DC9468AC5D0EBC6DC44242D53D555A8BEF08AF6EB45BF0D385F0",
+          "bytes": 1179
+        },
+        "frame-032000.chipram": {
+          "sha256": "38F8FC688B1AB9A3F1246C8556D4D45DB01B38E1B6706761ACD980D4389D84BE",
+          "bytes": 524288
+        },
+        "frame-032000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-032000.bmp": {
+          "sha256": "CEE6B2B9C7C6B889D3179008CDD9085B5846CC725429C06197CB08669C9B2A07",
+          "bytes": 1136870
+        },
+        "frame-032000.pcm": {
+          "sha256": "01ECA2AC88A17C467EC82DBD1E69F7DD7268B9570493929FE2A6FB6EE8B676F0",
+          "bytes": 3848
+        },
+        "frame-033000.json": {
+          "sha256": "3750D7FAA9D051750FBA637757AB1B73B561CA1AD016CDDEFA8FFD01B445D750",
+          "bytes": 1179
+        },
+        "frame-033000.chipram": {
+          "sha256": "8D625E7756A087CD4CCB99A359F0B39F08BC1FEE06ECE5CC37998DB1F2548C5C",
+          "bytes": 524288
+        },
+        "frame-033000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-033000.bmp": {
+          "sha256": "CEE6B2B9C7C6B889D3179008CDD9085B5846CC725429C06197CB08669C9B2A07",
+          "bytes": 1136870
+        },
+        "frame-033000.pcm": {
+          "sha256": "6E95A12B948493E2398DE7E6F7AFD3176C44277B4241EE992508FB3B81DA8D66",
+          "bytes": 3844
+        },
+        "frame-034000.json": {
+          "sha256": "54A44E7C301807A908E5E3FB180147B7F0B76E1A4176334CBF388861839F0447",
+          "bytes": 1179
+        },
+        "frame-034000.chipram": {
+          "sha256": "AB9CDB88DBB7B5ED63AE01F2C6E27B8CBE9F4CB2264D733BAD6B0F3417B6A641",
+          "bytes": 524288
+        },
+        "frame-034000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-034000.bmp": {
+          "sha256": "CEE6B2B9C7C6B889D3179008CDD9085B5846CC725429C06197CB08669C9B2A07",
+          "bytes": 1136870
+        },
+        "frame-034000.pcm": {
+          "sha256": "01ECA2AC88A17C467EC82DBD1E69F7DD7268B9570493929FE2A6FB6EE8B676F0",
+          "bytes": 3848
+        },
+        "frame-035000.json": {
+          "sha256": "A66E9C036D63FF56413B2CBE79F4344A9289D51632F0D59249DD7969D043FDF3",
+          "bytes": 1179
+        },
+        "frame-035000.chipram": {
+          "sha256": "5B9C7D489BEEE07E5FBD63BE40C84295608DD8A95EE43CB76C74BD89C75C9F40",
+          "bytes": 524288
+        },
+        "frame-035000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-035000.bmp": {
+          "sha256": "CEE6B2B9C7C6B889D3179008CDD9085B5846CC725429C06197CB08669C9B2A07",
+          "bytes": 1136870
+        },
+        "frame-035000.pcm": {
+          "sha256": "6E95A12B948493E2398DE7E6F7AFD3176C44277B4241EE992508FB3B81DA8D66",
+          "bytes": 3844
+        },
+        "frame-036000.json": {
+          "sha256": "79356A62D490A2F1C0A7DFA0C32D556F52D63CF51F0469DD47610E51B557C0B2",
+          "bytes": 1179
+        },
+        "frame-036000.chipram": {
+          "sha256": "D184315FFD85B092BC4FA1658A35FD3A0FB305F631EFC65B456ADF936CB969DF",
+          "bytes": 524288
+        },
+        "frame-036000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-036000.bmp": {
+          "sha256": "CEE6B2B9C7C6B889D3179008CDD9085B5846CC725429C06197CB08669C9B2A07",
+          "bytes": 1136870
+        },
+        "frame-036000.pcm": {
+          "sha256": "01ECA2AC88A17C467EC82DBD1E69F7DD7268B9570493929FE2A6FB6EE8B676F0",
+          "bytes": 3848
+        },
+        "frame-037000.json": {
+          "sha256": "B94EB1FEB731215C5296BF9809A6CE31FD383369239D9E5327B7BE72D8D9B92E",
+          "bytes": 1183
+        },
+        "frame-037000.chipram": {
+          "sha256": "C3755D08987E0ADDAA2C39F2DBD9F9D5C9F5649004C4450A9740AE0DA186EE77",
+          "bytes": 524288
+        },
+        "frame-037000.slowram": {
+          "sha256": "0AA78B04C00761AE85E52C5522402A4E13CE118DE0E19BD8F0124B350C8E3AD7",
+          "bytes": 524288
+        },
+        "frame-037000.bmp": {
+          "sha256": "E2E9F229A34BD55FE31B0E9FDB1D703E6C601FA62BCFC1DB4DDC52CF35CDDF1A",
+          "bytes": 1136870
+        },
+        "frame-037000.pcm": {
+          "sha256": "240CDFA0158FD06C883F1A165BED42C149BAD5E81DB16EC4F2798F4586CF32B1",
+          "bytes": 3848
+        },
+        "frame-038000.json": {
+          "sha256": "B6918F100A9A7A3EFB3278878243771C46F45AA3C3A2FC229AF6B5245C1BD869",
+          "bytes": 1182
+        },
+        "frame-038000.chipram": {
+          "sha256": "49D6663263CCCEDB86D23439023D5AF407C335CCAF18A83C64E5458B018FBB5D",
+          "bytes": 524288
+        },
+        "frame-038000.slowram": {
+          "sha256": "A76CA1FA7A72BC589E35E6339C742F931D60DC44D50170E61B3A128DB77C2E1D",
+          "bytes": 524288
+        },
+        "frame-038000.bmp": {
+          "sha256": "3574EAC362BF603173A749DCD842E1DE44F804B79D79BA8EABE868A0A229792E",
+          "bytes": 1136870
+        },
+        "frame-038000.pcm": {
+          "sha256": "0293B504B971921B3BED6491718B725A5B34020C50186754124911FC737A9D2D",
+          "bytes": 3844
+        },
+        "frame-039000.json": {
+          "sha256": "28ACA85E1BE7939B41B43D92CD8A35105CB28F6CB806706CE4D8BCE471B20D63",
+          "bytes": 1181
+        },
+        "frame-039000.chipram": {
+          "sha256": "D9AD7F0A94590EEA34107989677BFE59B9ABA8ADB871744C2D12A4AB52E5CC25",
+          "bytes": 524288
+        },
+        "frame-039000.slowram": {
+          "sha256": "A76CA1FA7A72BC589E35E6339C742F931D60DC44D50170E61B3A128DB77C2E1D",
+          "bytes": 524288
+        },
+        "frame-039000.bmp": {
+          "sha256": "78B863AB2B1F735A86CAFC3119B0A8BCB1B12366569C178CFB647D7EAA43D279",
+          "bytes": 1136870
+        },
+        "frame-039000.pcm": {
+          "sha256": "34E058CA48D1258F0BE525C1BA696DE17D834FE1DAA0EC7B3F2CDB37D3F2866F",
+          "bytes": 3848
+        },
+        "frame-040000.json": {
+          "sha256": "900CEF3348213437EDE4DD0B6C456784A5698352D40D5016DCB876669F4E4E32",
+          "bytes": 1180
+        },
+        "frame-040000.chipram": {
+          "sha256": "5B83926ACE06BE52994B0CBC44F6EEA138863110610528516AEADEA7775CE5D3",
+          "bytes": 524288
+        },
+        "frame-040000.slowram": {
+          "sha256": "A76CA1FA7A72BC589E35E6339C742F931D60DC44D50170E61B3A128DB77C2E1D",
+          "bytes": 524288
+        },
+        "frame-040000.bmp": {
+          "sha256": "645B68110CF4F85E8729F85B53CA32EF113DBDE4A863BAA3D65B76B4C97B7B5A",
+          "bytes": 1136870
+        },
+        "frame-040000.pcm": {
+          "sha256": "B3088E894AC4486B9F4D74C76F997567252F7A582DF4DAB6758FA10673B06130",
+          "bytes": 3844
+        },
+        "frame-041000.json": {
+          "sha256": "9E8143A1B0E902522B6C5F06AC631C49B4D1F7A79909C95AE7DC4177EFAED231",
+          "bytes": 1180
+        },
+        "frame-041000.chipram": {
+          "sha256": "50556DC69CD971DFAC8638247C7692BA1E5A62A2139C70E88D5B928071664A12",
+          "bytes": 524288
+        },
+        "frame-041000.slowram": {
+          "sha256": "A76CA1FA7A72BC589E35E6339C742F931D60DC44D50170E61B3A128DB77C2E1D",
+          "bytes": 524288
+        },
+        "frame-041000.bmp": {
+          "sha256": "A7F15C307F7A3DFC9984E8097C0575ECA14C47E58248BB6B4CAAC144BB6A285B",
+          "bytes": 1136870
+        },
+        "frame-041000.pcm": {
+          "sha256": "F1F5E9B377638479BBF4A8EDBE1833C9F9BF56A631E75772709909605353126D",
+          "bytes": 3848
+        },
+        "frame-042000.json": {
+          "sha256": "FAE9085A341A042E5CC17F7509D4114A695E5CB235BD45AC3E213D24AC3DA40D",
+          "bytes": 1182
+        },
+        "frame-042000.chipram": {
+          "sha256": "B0215D78625BF7C3D9DFBE01D8CC1E6B4F73B8E38786502D64BB31A0914C3158",
+          "bytes": 524288
+        },
+        "frame-042000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-042000.bmp": {
+          "sha256": "0781995E5C9F9F304D7A30C719972515F96408634DD51743BEFE207D6E33BEF7",
+          "bytes": 1136870
+        },
+        "frame-042000.pcm": {
+          "sha256": "80D8F584226C60A9E50D50F3D127AD6AD534E36BEB2C8BEE065B82081E17B7FC",
+          "bytes": 3844
+        },
+        "frame-043000.json": {
+          "sha256": "3D81FDF58BB9F51D91FE7640DE61EEC025DA144C8B2D99318D1483EA3366FE56",
+          "bytes": 1183
+        },
+        "frame-043000.chipram": {
+          "sha256": "B921F2617C04E68775132E1812B2087321FBCC759CF59A9781E0784AA57D5C76",
+          "bytes": 524288
+        },
+        "frame-043000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-043000.bmp": {
+          "sha256": "32FA5B787463374B763C0837931691426B5BC0735E907AC49C24D2AD64E81897",
+          "bytes": 1136870
+        },
+        "frame-043000.pcm": {
+          "sha256": "996EFAA2447A6EC98C7421ED91CD9FD6073DF8909CFC01E4B0316AF963833F69",
+          "bytes": 3844
+        },
+        "frame-044000.json": {
+          "sha256": "EF2CCC01C410F3545CEB95764B4830996E20C5D9641928802657E79C53B15585",
+          "bytes": 1187
+        },
+        "frame-044000.chipram": {
+          "sha256": "6C125A656582C3989BECCABB407E4A3CC885844C4AAA6ACFBE02C97A9944C33C",
+          "bytes": 524288
+        },
+        "frame-044000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-044000.bmp": {
+          "sha256": "0E940C36CBEAE10F67D7204A253C12E994F097056EA07AFDE1295C03E534238D",
+          "bytes": 1136870
+        },
+        "frame-044000.pcm": {
+          "sha256": "F7E7FCD6CDB1659E969E6C08AB07D0536D07DB355B494F1B0452119ECD30C977",
+          "bytes": 3848
+        },
+        "frame-045000.json": {
+          "sha256": "867343A27C2B297A7F0C9B2578BB27E2AD0AD4525AD0F1B3E05132AD213162D7",
+          "bytes": 1186
+        },
+        "frame-045000.chipram": {
+          "sha256": "8B030C610C46760102D27ED679396A0BFA64A50EF8891EC25C653AEACB7777A3",
+          "bytes": 524288
+        },
+        "frame-045000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-045000.bmp": {
+          "sha256": "B0A999452BAF7269A090D846906C37A6CC9BD6DA68FA2A6849360A9F11DCE8AC",
+          "bytes": 1136870
+        },
+        "frame-045000.pcm": {
+          "sha256": "3AE9FDA9219A689F9EA2C54C0321242F39EB4227EA58B1388C371B1C82A116C3",
+          "bytes": 3844
+        },
+        "frame-046000.json": {
+          "sha256": "8EB5C628E24FCADCDCBB2ACAC233D7C83B517BD09B24738E255FEF2495053D94",
+          "bytes": 1183
+        },
+        "frame-046000.chipram": {
+          "sha256": "F7590AB6004691BF15CA63416E988893958E476162A0CFAC2BC8ABDF9D177A45",
+          "bytes": 524288
+        },
+        "frame-046000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-046000.bmp": {
+          "sha256": "E3CCF0C2D430C3651F032D399771AC0D93B12A26BB522F003244833C804D2C54",
+          "bytes": 1136870
+        },
+        "frame-046000.pcm": {
+          "sha256": "BC94F5CE29CD41096DBAE37236C522CD2A06DC01A030BD66078FD56A0BF43331",
+          "bytes": 3848
+        },
+        "frame-047000.json": {
+          "sha256": "57EBD099F86D98F64D2369128A598D02855AC50F431EF751C6FE9462DBC2C542",
+          "bytes": 1183
+        },
+        "frame-047000.chipram": {
+          "sha256": "D32442FB236BD6A02838BC3F4C3AB5810B742603E01FABF14B3BD358FEB6B39C",
+          "bytes": 524288
+        },
+        "frame-047000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-047000.bmp": {
+          "sha256": "0C717858B88B6F668FC2B7C483DB8B337554BD393F8C6B029C62FFC9C21D02B5",
+          "bytes": 1136870
+        },
+        "frame-047000.pcm": {
+          "sha256": "02E0A4B1A12510A04ECD24D20F465011A2F47AC7E45349A39E3BE5111C521B43",
+          "bytes": 3844
+        },
+        "frame-048000.json": {
+          "sha256": "40FB4E1A059EAF89699D0B1D27C4355D9EAF137D64E1B6C93889CC1073B68EBC",
+          "bytes": 1182
+        },
+        "frame-048000.chipram": {
+          "sha256": "EC7250E697ECB32507AEA5D086953E8754A115522E21226A3E689370F294C4FF",
+          "bytes": 524288
+        },
+        "frame-048000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-048000.bmp": {
+          "sha256": "5D01A5B607890E996F092219F2A1B23608FA5CC99557C94B70735DB6ADD2827C",
+          "bytes": 1136870
+        },
+        "frame-048000.pcm": {
+          "sha256": "6797718A0C73A84E273E9A59AC77D092B38ADDE3949375A4FF897EF01C535ED0",
+          "bytes": 3844
+        },
+        "frame-049000.json": {
+          "sha256": "C9B4FC017A0EB5A802D78F62F10D792BD81E80F0F0950C031F58F2BC496873B1",
+          "bytes": 1182
+        },
+        "frame-049000.chipram": {
+          "sha256": "E8295BD189BDE41DE3C4ADB89A51E0FAF225B53EB2BC13D1B99FE7386D96BC93",
+          "bytes": 524288
+        },
+        "frame-049000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-049000.bmp": {
+          "sha256": "87EDD27AB9F7A5815826C9BF1C4031B36E3BA88BFD8289821C24DD3A028281D4",
+          "bytes": 1136870
+        },
+        "frame-049000.pcm": {
+          "sha256": "1295F05B460F1BEE265D135B0271AB0A1C6C30FE2E0F9A607810A54DCC128258",
+          "bytes": 3848
+        },
+        "frame-050000.json": {
+          "sha256": "9CB585864069E9D00BA6415A111DF2E482B7C06E8F19A88A3CB909D099A415F4",
+          "bytes": 1182
+        },
+        "frame-050000.chipram": {
+          "sha256": "E552A65C3FCE81CA0909E0CB24F6EAA73F98D494C729AD88117C6622624640EF",
+          "bytes": 524288
+        },
+        "frame-050000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-050000.bmp": {
+          "sha256": "32B4DE2046A81E550D8972996CBB11F862F20E02B6428544485611A3545E7F6E",
+          "bytes": 1136870
+        },
+        "frame-050000.pcm": {
+          "sha256": "537478A18A7BD2BAE0332FF4BC785EAC1B7439A2ED564863F27C62577DE8ACEF",
+          "bytes": 3844
+        },
+        "frame-051000.json": {
+          "sha256": "2652DAD1F66712D6F637D47B3C9916FE71D0279CF10ED7C57FF93C8A89250450",
+          "bytes": 1182
+        },
+        "frame-051000.chipram": {
+          "sha256": "62FA80513A0A9CBE511B6C4BAC8A85421B295137C1A4BD3CBCAFF5C2B9BE5B02",
+          "bytes": 524288
+        },
+        "frame-051000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-051000.bmp": {
+          "sha256": "AEC39EEAA8632606D0CA48FF82EAF6D011A9983EC959396046FB46EEE3671FB0",
+          "bytes": 1136870
+        },
+        "frame-051000.pcm": {
+          "sha256": "C05F47CC6564C51441B4E1B80C38BC65DF84E7CB6FEF5E39FF5C65F522DED4DC",
+          "bytes": 3844
+        },
+        "frame-052000.json": {
+          "sha256": "955F515E27B3D5BFB9A6F9BBF86C21A06EDF5B6D7FF809D3B3BB36065E20B216",
+          "bytes": 1183
+        },
+        "frame-052000.chipram": {
+          "sha256": "F8051EFCCDF7D5F5E6556EEEB6FFD7EFA4773653492B4596F0007C8EDE3FE175",
+          "bytes": 524288
+        },
+        "frame-052000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-052000.bmp": {
+          "sha256": "11DCE7F33178F3A7AE21AF3788D19285E19654C85B303D63DC820AD1E0EBD314",
+          "bytes": 1136870
+        },
+        "frame-052000.pcm": {
+          "sha256": "8D4C3F02CC04352E47A3382EB7BB669C186868A481B6E9C5F25B3699A48D48B7",
+          "bytes": 3848
+        },
+        "frame-053000.json": {
+          "sha256": "DA8D85A4A32EFA64D920B5E27F8D98D132BFE74A2F95E4EBF91EC28361C6FF81",
+          "bytes": 1182
+        },
+        "frame-053000.chipram": {
+          "sha256": "5D90E5F5BDA594562EE215C52E3D60EB915606FCF71F54FFDC1BF4646D407588",
+          "bytes": 524288
+        },
+        "frame-053000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-053000.bmp": {
+          "sha256": "A563B4D0B10E6A17C12CC3A645E18AE4A13C72BF10FC3D4723589D41ADB61870",
+          "bytes": 1136870
+        },
+        "frame-053000.pcm": {
+          "sha256": "6F66B83A42395782C368D2E386057FB5DD56AAD13D505FAA3647664F9CD8632A",
+          "bytes": 3844
+        },
+        "frame-054000.json": {
+          "sha256": "E3EC1DE5CDF4E7FF67CCEA2081361642743B5F1EB9370D9EC3787369079A46D8",
+          "bytes": 1182
+        },
+        "frame-054000.chipram": {
+          "sha256": "49CECEBBAE8A3A102AD6BC18804D315BF8AACFAA60C2048B16E5A86CB0560E7F",
+          "bytes": 524288
+        },
+        "frame-054000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-054000.bmp": {
+          "sha256": "B57BC569E1B599DB855C52D6CC3CF3ED4DE86967AF2F2C6D817130FAB9A3634A",
+          "bytes": 1136870
+        },
+        "frame-054000.pcm": {
+          "sha256": "51195B28219E65249047AA1F8775870B2A49C03BE6ABE58FA9189388B1AD1920",
+          "bytes": 3848
+        },
+        "frame-055000.json": {
+          "sha256": "4DF2944CEE50977893D2E82AC894F79E78D635FD05817E2C05601ED6507D32CE",
+          "bytes": 1182
+        },
+        "frame-055000.chipram": {
+          "sha256": "F1A141959E28365330BD54DE1A616651286FD3FCF42A6056C433731371591601",
+          "bytes": 524288
+        },
+        "frame-055000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-055000.bmp": {
+          "sha256": "2F55978D112AFBAFB3F2D01A436E361CDFD94F1F9D784C09EA36FD042EA12235",
+          "bytes": 1136870
+        },
+        "frame-055000.pcm": {
+          "sha256": "8B87C27C735B777CDA9BF7BEBDA26BC3008AC610DAFFA3813F72154E9250D4D0",
+          "bytes": 3844
+        },
+        "frame-056000.json": {
+          "sha256": "19DD9F2E03556B0AAA057298CE682B7636E559AD9D50A0EDF804A6219E610EFE",
+          "bytes": 1182
+        },
+        "frame-056000.chipram": {
+          "sha256": "6BDE7C92BCB0DC4BF2EF8977479A7B38922A1A9841BCE1E67B65C9E771378204",
+          "bytes": 524288
+        },
+        "frame-056000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-056000.bmp": {
+          "sha256": "3D7C28E6ECFCE8ADB0BD54BC2A399291EB7C15498EB67E634A235711BB0F5E5F",
+          "bytes": 1136870
+        },
+        "frame-056000.pcm": {
+          "sha256": "81CF5C466EC7A32BC5D46CF26991FA5A995230A6EE9A58813DD555F934C10BF1",
+          "bytes": 3848
+        },
+        "frame-057000.json": {
+          "sha256": "B5CB1DCA161B3A42654E086748E0C815532B399AD26F207F297543244FA810AE",
+          "bytes": 1182
+        },
+        "frame-057000.chipram": {
+          "sha256": "614F97496696BE228E18AC908055F6590B95F300BEA9F58D8E3D520B35E0B56B",
+          "bytes": 524288
+        },
+        "frame-057000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-057000.bmp": {
+          "sha256": "CF8034FA3FFA449D8D261EEB9E42FAF0D8A97AB6405C67204FEE8747AEB8B16F",
+          "bytes": 1136870
+        },
+        "frame-057000.pcm": {
+          "sha256": "0C9442477412CA6AE1F5851FD77DA697C1D40C02DD25947442FA7287892F4739",
+          "bytes": 3848
+        },
+        "frame-058000.json": {
+          "sha256": "0C6F04363449712CECBE2E922BA105006D9179E31CD74CBD38539B04EDD35245",
+          "bytes": 1183
+        },
+        "frame-058000.chipram": {
+          "sha256": "910E99DBADB704B132EB6A6DEF23C7875E75CC14DFE34EEC7B122F9688DBD57B",
+          "bytes": 524288
+        },
+        "frame-058000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-058000.bmp": {
+          "sha256": "40819CFB46088DC33C3DFE3CAEBF2BF1E8C2035522E558F3811C38485CDD1E7E",
+          "bytes": 1136870
+        },
+        "frame-058000.pcm": {
+          "sha256": "A003D2B26E647EDB44FE91D6F43CC45421B45EDB2B808AD0C738C45C9D8D5963",
+          "bytes": 3844
+        },
+        "frame-059000.json": {
+          "sha256": "C0DB2EA341A100B093476A6E7D01F0F698FA07AF15E5A3BA6B9C95E4EE0B8416",
+          "bytes": 1182
+        },
+        "frame-059000.chipram": {
+          "sha256": "8710BFCA67EA3227C2F9F8AE892C6DA703288B2BDCE9547B273425739EB71FB2",
+          "bytes": 524288
+        },
+        "frame-059000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-059000.bmp": {
+          "sha256": "CFB261F70E5628A63B487A1A90FB50CEE0206936786AD4DE8FDD97D22916EB68",
+          "bytes": 1136870
+        },
+        "frame-059000.pcm": {
+          "sha256": "FC9F4214AE42AE536D793B747F451DC8267EBA72592B3E178E03E0654297F975",
+          "bytes": 3848
+        },
+        "frame-060000.json": {
+          "sha256": "1D9E9B77211C65E96001C7A1F2FAB676FF517523BE098AA2A89DA11D80A53B6D",
+          "bytes": 1182
+        },
+        "frame-060000.chipram": {
+          "sha256": "B0F88315557E70ECF88E6DBFFAF3ECF6FF654A26B645A621FEC16FF4317413B6",
+          "bytes": 524288
+        },
+        "frame-060000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-060000.bmp": {
+          "sha256": "02DEB9EE9CD26DE8C6A4AABD3FC24A4D68D9020CE3F5C1FC9FFDF9454D8EF2E8",
+          "bytes": 1136870
+        },
+        "frame-060000.pcm": {
+          "sha256": "4FBD2AF27B1C8B3A2E73881126624DB215B8756B4A83B67C018F45F969607B76",
+          "bytes": 3844
+        },
+        "frame-061000.json": {
+          "sha256": "6ED7DDF710EC7379F53858CC2ED733E154F98085C30387B52564CE27D9362ABC",
+          "bytes": 1183
+        },
+        "frame-061000.chipram": {
+          "sha256": "8D7238B7EBF61D0B274730FED5CDE7AA9C648F099535BFC95AC7E990F5D5012F",
+          "bytes": 524288
+        },
+        "frame-061000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-061000.bmp": {
+          "sha256": "12FF11F69E78318323E7611D440D3C8804494EE25F5ACF6584E68011693CA6F5",
+          "bytes": 1136870
+        },
+        "frame-061000.pcm": {
+          "sha256": "FAA8029A37EF8AC0A996357C7E48F3644AA0916DE1715EA3F00D22F84E5DDB2D",
+          "bytes": 3848
+        },
+        "frame-062000.json": {
+          "sha256": "1376F817F0C117D6DF07D046974D391247FA247DAA5B55699C7F1344F5BD82E3",
+          "bytes": 1182
+        },
+        "frame-062000.chipram": {
+          "sha256": "2CD3C4492AE8B5B3F45454B87902A9309F22A6ABB39E6BC81CFC4CE82B6020D2",
+          "bytes": 524288
+        },
+        "frame-062000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-062000.bmp": {
+          "sha256": "B52007429BEF159A0AFCAB69BDEE3253DAB3907950127DE063065E8845B0813F",
+          "bytes": 1136870
+        },
+        "frame-062000.pcm": {
+          "sha256": "665E1D295AD3E93E887866D8B322C91184E8E2D47DEBF79D334D9F00FE0EB264",
+          "bytes": 3844
+        },
+        "frame-063000.json": {
+          "sha256": "3B8328D433A17FE8D1490309E8B0AEBE2A37FBBBB969B14C3ED57124438C1265",
+          "bytes": 1183
+        },
+        "frame-063000.chipram": {
+          "sha256": "52D5974E159088CBC55DB777DDA6D082D39E38808DD7EB777B25BDDEC1BA56E7",
+          "bytes": 524288
+        },
+        "frame-063000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-063000.bmp": {
+          "sha256": "4E9F310E3FA37A001F529D85B70BD07E9B2F995EC80BB6AEF4108459B55CA717",
+          "bytes": 1136870
+        },
+        "frame-063000.pcm": {
+          "sha256": "9C731615A455F59BA920A8E81EA146518D5A5DECB47EC7D565D761D0D4BA2999",
+          "bytes": 3844
+        },
+        "frame-064000.json": {
+          "sha256": "90DF1BA8DE0A67D13219AAAB00F1400CBEA075BEF2AD47F7816C898D5370B936",
+          "bytes": 1183
+        },
+        "frame-064000.chipram": {
+          "sha256": "E31320D6086E1F4975E64B9D159A6945666DAE82AB6E03BCFE30B537EF5F33F9",
+          "bytes": 524288
+        },
+        "frame-064000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-064000.bmp": {
+          "sha256": "3B7E1EE3329F31DDBF697885388ADE3B142B58502FAE02EC981B4086893CBA93",
+          "bytes": 1136870
+        },
+        "frame-064000.pcm": {
+          "sha256": "4D8A84290B249182532AC58CCB9A537CA7861844263D5AE8F8FA11B07E8B4F3E",
+          "bytes": 3848
+        },
+        "frame-065000.json": {
+          "sha256": "5F6D922E4136796E3BBAC97BE4997434FE8211342D57D8D873A59736FB530DAD",
+          "bytes": 1183
+        },
+        "frame-065000.chipram": {
+          "sha256": "3416B03E0365669A795796BD36D88C35F93C5D8A1817F5632B1DCDD61E272B34",
+          "bytes": 524288
+        },
+        "frame-065000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-065000.bmp": {
+          "sha256": "5F79EEA02386D7E740ED1272384816F9239CD75778A4B2A4D91BE4E8EDED7C80",
+          "bytes": 1136870
+        },
+        "frame-065000.pcm": {
+          "sha256": "F3100A47F69FC9FBE05F58BE2D62F7A995529D50CAB31AF2A945E812CC1EE327",
+          "bytes": 3844
+        },
+        "frame-066000.json": {
+          "sha256": "59724E280B3D7A0318A05586E855C736FE3A183DEC363758A8C55F7BC61C342C",
+          "bytes": 1183
+        },
+        "frame-066000.chipram": {
+          "sha256": "30444D00D9AC51F597BF2A7F6B5CF5C64EE561A5C4439368B557BFAE587AEAA5",
+          "bytes": 524288
+        },
+        "frame-066000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-066000.bmp": {
+          "sha256": "E6931F0BCEB6E46C658CA5AF05B706FC05BB56065DD8E90E0CBCA6A99130D3D8",
+          "bytes": 1136870
+        },
+        "frame-066000.pcm": {
+          "sha256": "25931D86F9B1991B484F1304CF765C3F3283B00525A8D884F0484F8E8A3A7A31",
+          "bytes": 3848
+        },
+        "frame-067000.json": {
+          "sha256": "757A20CB7F189DFEABCA9EA0AFB047BFB4610793ED74FD9CF346802872AC755E",
+          "bytes": 1182
+        },
+        "frame-067000.chipram": {
+          "sha256": "C00DA6540B530796F6772BE2EE2354EA4D547BD23C99C6DA75423E919B798040",
+          "bytes": 524288
+        },
+        "frame-067000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-067000.bmp": {
+          "sha256": "6D647CE0865DBC0CB3B0FAA4B7B60B6E2C0C5F3A84A71A47D3D27D40B094A1B5",
+          "bytes": 1136870
+        },
+        "frame-067000.pcm": {
+          "sha256": "36BC08E02AD62E30C9C4614ABA3B1A198FCBC7C8F9B6F516F65E4D550A8297CC",
+          "bytes": 3844
+        },
+        "frame-068000.json": {
+          "sha256": "1175301C702D9794AC5095B660AC7885708CC1F67A5651A7B64B7DA9B4426922",
+          "bytes": 1182
+        },
+        "frame-068000.chipram": {
+          "sha256": "4B0E0697440C82DDB3A2FC0D041BDD569EFF0FC99CB2693EEA39E7BC330474B7",
+          "bytes": 524288
+        },
+        "frame-068000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-068000.bmp": {
+          "sha256": "E393C368E26ADDC8A857FF770E19F1D0BEADF34DCC7E55AC8A817DE44AE61761",
+          "bytes": 1136870
+        },
+        "frame-068000.pcm": {
+          "sha256": "ACC37F5DC5BEDFE0A1737A7AF63975DCA99ED09BB5ED418EF79C72DF4DA3615D",
+          "bytes": 3848
+        },
+        "frame-069000.json": {
+          "sha256": "03AE699E2020C3E58430E9B9FF96AC3FDA79E027124FF603CD32FD410BF53BB4",
+          "bytes": 1183
+        },
+        "frame-069000.chipram": {
+          "sha256": "FE102F4EF756C4E95B1B3AA5AED682D71A5D47DF35E51E8A68BBC9C0336FED88",
+          "bytes": 524288
+        },
+        "frame-069000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-069000.bmp": {
+          "sha256": "55248080681A60EA77FCA03FCEA34BB2F690554D11409A38E3A94EA37C4C6C95",
+          "bytes": 1136870
+        },
+        "frame-069000.pcm": {
+          "sha256": "768659B2474492786E0ED34FC7854796232E646F9A7A669C45FD929611F29FA2",
+          "bytes": 3848
+        },
+        "frame-070000.json": {
+          "sha256": "3AF280D709087F62019DACC9258EE4B950275F9185D6EF2E34859E84EDE421AB",
+          "bytes": 1183
+        },
+        "frame-070000.chipram": {
+          "sha256": "86736FAA8E69B8EB8281E14E7E8AC581DF6996B6393C74B594584FB636A134D9",
+          "bytes": 524288
+        },
+        "frame-070000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-070000.bmp": {
+          "sha256": "592CF692FAC148EDE9A5F97EBF8A5B14AFAB1B2C35701B3535134A2CEA65C8F8",
+          "bytes": 1136870
+        },
+        "frame-070000.pcm": {
+          "sha256": "B1BF39AA7371DEC179E2FA86681F07E85B4A4740AE3CAAD31338DB99C70C0B51",
+          "bytes": 3844
+        },
+        "frame-071000.json": {
+          "sha256": "EC249A4527D5D2E7F659EA8C174463BF8C8C4E6E5B0A299BADB302E05705924A",
+          "bytes": 1185
+        },
+        "frame-071000.chipram": {
+          "sha256": "DA739E7222C866AB79EC5C68350723D34FDACF2D4FE0F710826B423BFBD459D6",
+          "bytes": 524288
+        },
+        "frame-071000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-071000.bmp": {
+          "sha256": "F71A3501DF5302AA82402C84A25DA1A8D2025202C9762D2512464DE1AD8B7C6D",
+          "bytes": 1136870
+        },
+        "frame-071000.pcm": {
+          "sha256": "AA81EA5C18D8D2DD5F1DE6720F45B941BEE438342AA8394B1B24B37613080386",
+          "bytes": 3848
+        },
+        "frame-072000.json": {
+          "sha256": "1B9DF293864ED4628BE84F4C04F4651C5B60A7C78A75CE8F20F6D70D8AB64642",
+          "bytes": 1184
+        },
+        "frame-072000.chipram": {
+          "sha256": "2CFCDCF5680BD006C03316EE5EEB05791B49E07D905F2C6B4660D2BE87F3D91F",
+          "bytes": 524288
+        },
+        "frame-072000.slowram": {
+          "sha256": "A7804C84FF92A3759F2617BEB2CE6CCA65B91C72E1E77A08E190159BCE4BFDE3",
+          "bytes": 524288
+        },
+        "frame-072000.bmp": {
+          "sha256": "7185283E5D146D069A782DC08078182DF79438A1C3118BCCF2E9150922925DCA",
+          "bytes": 1136870
+        },
+        "frame-072000.pcm": {
+          "sha256": "0F3AE5EA5C7F8C83F3AC91104954A84381481DC5B6D2C121E91F7988106DBCC4",
+          "bytes": 3844
+        }
+      },
+      "summary": {
+        "engine": "lightweight-a500",
+        "workload": "image-wide",
+        "warmup": "0",
+        "frames": "72000",
+        "completed": "72000",
+        "cycle": "10225514140",
+        "cpu": "0x6B099100C0330B8D",
+        "hardware": "0x5081AA023691AAEE",
+        "output": "0x35BD01E01FD2A528",
+        "pixels": "284204",
+        "audioSamples": "1922",
+        "pcm": "real",
+        "adf": "True",
+        "unsupported": "none"
+      },
+      "review": {
+        "frames": [
+          24000,
+          52000,
+          72000
+        ],
+        "evidence": "PAL OCS 8371 and Kickstart 1.3. Reviewed the three milestone images against v1.3.1 and compared 365 files, both CPU modes and an isolated pre-749bfdd WAIT control. See scripts/qualification/REPLAYS.md.",
+        "assessment": "The cyan shape on black at 24000 gives way to second-disk credits at 52000 and 72000. The OCS WAIT timing change accounts for all 17 sampled output differences. Independent full-frame probes found two transient picture differences outside the sampled checksum. No physical hardware equivalence claim."
+      },
+      "milestones": [
+        {
+          "frame": 24000,
+          "description": "Main sequence beyond the former execution failure"
+        },
+        {
+          "frame": 52000,
+          "description": "Second-disk closing credits"
+        },
+        {
+          "frame": 72000,
+          "description": "Closing credits continue"
+        }
+      ]
+    }
+  }
+}
