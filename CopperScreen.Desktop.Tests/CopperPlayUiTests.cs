@@ -1,0 +1,206 @@
+using System.Reflection;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Avalonia.Platform.Storage;
+using CopperScreen;
+
+namespace CopperScreen.Tests;
+
+internal static class CopperPlayUi
+{
+    internal static Button Command(Window window, string name) => window.GetLogicalDescendants().OfType<Button>()
+        .Single(b => Equals(b.Content, name) || b.Content is TextBlock t && t.Text == name);
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    internal static Window Open(MainWindow window)
+    {
+        typeof(MainWindow).GetMethod("ShowSettingsWindow", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
+        var settings = window.OwnedWindows.Single(w => w.Title == "CopperScreen Settings");
+        Click(Command(settings, "CopperPlay"));
+        return settings;
+    }
+
+    internal static void UseSessionKey(Window settings)
+    {
+        var key = settings.GetLogicalDescendants().OfType<TextBox>().Single(b => AutomationProperties.GetName(b) == "OpenAI API key");
+        key.Text = "sk-test-local-preview-only";
+        var use = Command(settings, "Use key");
+        Assert.True(use.IsEnabled);
+        Click(use);
+        Assert.True(string.IsNullOrEmpty(key.Text));
+    }
+
+    internal static void Configure(MainWindow window)
+    {
+        var settings = Open(window);
+        UseSessionKey(settings);
+        settings.Close();
+    }
+}
+
+public sealed partial class LaunchWorkflowTests
+{
+    [Fact]
+    public Task CopperPlayHidesOnlineCommandsUntilConfiguredAndAfterForget() => Ui(() =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            Window Help()
+            {
+                Click(Named<Button>(window, "Help"));
+                return window.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
+            }
+            void Offline(Window help)
+            {
+                Assert.True(help.GetLogicalDescendants().OfType<Expander>().Single().IsExpanded);
+                Assert.DoesNotContain(help.GetLogicalDescendants().OfType<Button>(), b =>
+                    b.Content is "Analyze startup problem" or "Search game guides" or "Preview question" or "Preview game picture");
+                Assert.True(CopperPlayUi.Command(help, "Longplay").IsEnabled);
+            }
+            var help = Help();
+            Offline(help);
+            Capture(help, "copperplay-offline-help");
+            Click(CopperPlayUi.Command(help, "Configure CopperPlay…"));
+            var settings = SettingsField<Window>(window, "_settingsWindow");
+            Assert.True(settings.IsVisible);
+            var status = Named<TextBlock>(settings, "Status");
+            var forget = CopperPlayUi.Command(settings, "Forget key");
+            var models = settings.GetLogicalDescendants().OfType<Expander>().Single(e => e.Header is "Models");
+            Assert.Equal("Not configured", status.Text);
+            Assert.False(forget.IsVisible);
+            Assert.False(models.IsVisible);
+            Capture(settings, "copperplay-empty");
+            Named<TextBox>(settings, "OpenAI API key").Text = "invalid";
+            Click(CopperPlayUi.Command(settings, "Use key"));
+            Assert.False(models.IsVisible);
+            CopperPlayUi.UseSessionKey(settings);
+            Assert.Equal("Session only", status.Text);
+            Assert.True(models.IsVisible);
+            Assert.True(forget.IsVisible);
+            Assert.True(CopperPlayUi.Command(window, "Explain selection").IsVisible);
+            Assert.False(SettingsField<TextBlock>(window, "_settingsStatus").IsVisible);
+            Capture(settings, "copperplay-session");
+            settings.Close();
+            help = Help();
+            Assert.True(CopperPlayUi.Command(help, "Search game guides").IsEnabled);
+            Capture(help, "copperplay-help");
+            help.Close();
+            CopperPlayUi.Open(window);
+            Click(forget);
+            Assert.Equal("Not configured", status.Text);
+            Assert.False(CopperPlayUi.Command(window, "Explain selection").IsVisible);
+            Assert.True(CopperPlayUi.Command(window, "Mark baseline").IsVisible);
+            settings.Close();
+            help = Help();
+            Offline(help);
+            help.Close();
+            Assert.DoesNotContain("sk-test-", File.ReadAllText(Path.Combine(_root, "recent-session.json")));
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task CopperPlaySessionOverridePreservesRememberedKeyUntilForget() => Ui(() =>
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var vault = new CopperScreenAiKeyVault("CopperScreen/tests/" + Guid.NewGuid().ToString("N"));
+        var window = new MainWindow([], new CopperScreenRecentSession(_root), vault);
+        window.Show();
+        try
+        {
+            var settings = CopperPlayUi.Open(window);
+            Named<CheckBox>(settings, "Remember key").IsChecked = true;
+            Named<TextBox>(settings, "OpenAI API key").Text = "sk-test-remembered-key";
+            Click(CopperPlayUi.Command(settings, "Use key"));
+            Assert.True(vault.HasKey);
+            Assert.Equal("Remembered", Named<TextBlock>(settings, "Status").Text);
+            CopperPlayUi.UseSessionKey(settings);
+            Assert.Contains("Session only", Named<TextBlock>(settings, "Status").Text);
+            Assert.Equal("sk-test-remembered-key", vault.Read());
+            Click(CopperPlayUi.Command(settings, "Forget key"));
+            Assert.False(vault.HasKey);
+            Assert.Null(vault.Read());
+        }
+        finally { window.Close(); vault.Forget(); }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task CopperPlayManualRunAndConsentAreIndependent(bool configured) => UiAsync(async () =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            if (configured) CopperPlayUi.Configure(window);
+            window.SelectOriginalRom(InspectorRom());
+            Click(Button(window, "Start Amiga"));
+            await Until(() => Named<Button>(window, "Pause").IsEnabled);
+            Click(Named<Button>(window, "Help"));
+            var help = window.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
+            Click(CopperPlayUi.Command(help, "Longplay"));
+            var run = Assert.Single(help.OwnedWindows);
+            Button Action(string label) => CopperPlayUi.Command(run, label);
+            var folder = DispatchProxy.Create<IStorageFolder, PickerProxy>();
+            ((PickerProxy)folder).Handle = m => m.Name == "get_Path" ? new Uri(_root) : throw new NotSupportedException(m.Name);
+            var provider = DispatchProxy.Create<IStorageProvider, PickerProxy>();
+            ((PickerProxy)provider).Handle = m => m.Name == "OpenFolderPickerAsync"
+                ? Task.FromResult<IReadOnlyList<IStorageFolder>>([folder]) : throw new NotSupportedException(m.Name);
+            typeof(TopLevel).GetField("_storageProvider", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(run, provider);
+            Click(Action("Choose output folder"));
+            run.GetLogicalDescendants().OfType<CheckBox>().Single(c => c.Content is "Write guide from start").IsChecked = true;
+            Click(Action("Create private run"));
+            await Until(() => Action("Close").IsEnabled);
+            var status = Named<TextBlock>(run, "Game longplay status");
+            Assert.Contains("Private run ready", status.Text);
+            var apply = Action("Apply manual move");
+            Assert.True(apply.IsEnabled);
+            if (configured)
+            {
+                var mode = Named<ComboBox>(run, "Longplay mode");
+                var consent = run.GetLogicalDescendants().OfType<CheckBox>().Single(c => c.Content is "Allow AI planning");
+                Assert.Equal("Manual", mode.SelectedItem);
+                mode.SelectedItem = "Direct";
+                Assert.False(Action("Play with AI").IsEnabled);
+                consent.IsChecked = true;
+                Assert.True(Action("One AI move").IsEnabled);
+                Assert.False(apply.IsEnabled);
+                consent.IsChecked = false;
+                Assert.Equal("Manual", mode.SelectedItem);
+                mode.SelectedItem = "AI assisted";
+                consent.IsChecked = true;
+                mode.SelectedItem = "Navigation";
+                Assert.False(consent.IsChecked);
+                Assert.Contains("Spending limit only", Named<TextBlock>(run, "Run limits").Text);
+                Capture(run, "copperplay-navigation");
+                mode.SelectedItem = "Manual";
+            }
+            else
+            {
+                Assert.DoesNotContain(run.GetLogicalDescendants().OfType<Button>(), b => b.Content is "One AI move" or "Play with AI");
+                Capture(run, "copperplay-manual");
+            }
+            Assert.True(apply.IsEnabled);
+            Click(apply);
+            await Until(() => Action("Close").IsEnabled);
+            Assert.Contains("Wait 20 fields", status.Text);
+            Assert.True(Action("Export checked replay").IsEnabled);
+            Click(Action("Export checked replay"));
+            await Until(() => Action("Close").IsEnabled);
+            Assert.Contains("Replay verified", status.Text);
+            var checkpoint = GameLongplayCheckpoint.Read(Assert.Single(Directory.GetFiles(_root, "*.game-longplay")));
+            Assert.Equal(0, checkpoint.Journal.Requests);
+            Assert.Single(checkpoint.Journal.Steps);
+            run.Close();
+            help.Close();
+        }
+        finally { window.Close(); }
+    });
+}

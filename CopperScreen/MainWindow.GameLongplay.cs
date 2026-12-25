@@ -13,29 +13,27 @@ internal sealed partial class MainWindow
     {
         var dialog = new Window
         {
-            Title = "AI longplay", Width = 720, Height = 820, MinWidth = 390, MinHeight = 440,
+            Title = "Longplay", Width = 720, Height = 820, MinWidth = 390, MinHeight = 440,
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
         var body = new StackPanel { Margin = new Thickness(18), Spacing = 9 };
         var setup = CreateSettingsGroupForm();
         var controls = CreateSettingsGroupForm();
-        var status = SettingsNote("Choose a starting point. The active machine and your disks will not be changed. Keep checkpoints, .media folders and .origin files private.");
-        var preview = new Image { IsVisible = false, MaxHeight = 285, Stretch = Stretch.Uniform };
-#if COPPERPLAY_PROGRESS_GRAPH
-        var assumedGoal = Box("Gameplay objective", "Play normally or append [route: fast score>=10000], [route: score], [route: bonuses] or [route: lives] for Direct recall.", 700);
-#else
-        var assumedGoal = Box("Gameplay objective", "Leave blank to discover the objective.", 700);
-#endif
-        var note = Box("Current gameplay note", "Optional: controls, current level, or a hint for the AI", 300);
-        var videoCue = Box("Video start cue", "Optional: e.g. when the race countdown appears", 160);
-        var guideCue = Box("Guide start cue", "Optional: e.g. when the first race starts", 160);
+        bool configured = CopperPlayConfigured;
+        var status = SettingsNote("");
+        var statusArea = new ScrollViewer { MaxHeight = 100, Content = status };
+        var preview = new Image { IsVisible = false, MaxHeight = 245, Stretch = Stretch.Uniform };
+        var assumedGoal = Box("Gameplay objective", "Objective (optional)", 700);
+        var note = Box("Current gameplay note", "Gameplay note", 300);
+        var videoCue = Box("Video start cue", "Video start cue", 160);
+        var guideCue = Box("Guide start cue", "Guide start cue", 160);
         var pick = Button("Select game media");
         var restore = Button("Open longplay checkpoint");
         var output = Button("Choose output folder");
-        var fresh = new CheckBox { Content = "Boot selected game media in the private copy" };
-        var consent = new CheckBox { Content = "Allow AI planning using my API key" };
-        var videoNow = new CheckBox { Content = "Video from the starting point" };
-        var guideNow = new CheckBox { Content = "Guide from the starting point" };
+        var fresh = new CheckBox { Content = "Boot from media", IsChecked = _runtime == null };
+        var consent = new CheckBox { Content = "Allow AI planning" };
+        var videoNow = new CheckBox { Content = "Record video from start" };
+        var guideNow = new CheckBox { Content = "Write guide from start" };
         var start = Button("Create private run");
         var auto = Button("Play with AI");
         var one = Button("One AI move");
@@ -47,30 +45,29 @@ internal sealed partial class MainWindow
         var clearVideo = Button("No video");
         var clearGuide = Button("No guide");
         var close = Button("Close");
-        var shareContext = new CheckBox { Content = "Include extra gameplay context in AI requests" };
-        var verifiedTrials = new CheckBox { Content = "Try actions privately and keep only visually verified progress" };
-        var episodes = new CheckBox { Content = "Explore the whole level privately with Luna during Play with AI" };
+        var mode = new ComboBox { ItemsSource = new[] { "Manual", "AI assisted", "Direct", "Navigation" }, SelectedIndex = 0 };
+        var shareContext = new CheckBox { Content = "Share extra context" };
+        var verifiedTrials = new CheckBox { Content = "Verify progress" };
+        var episodes = new CheckBox { Content = "Explore whole level" };
         string? episodeFile = null;
         string? learningFile = null;
-        var direct = new CheckBox { Content = "Luna-direct (persistent controls, locks mode on first use)" };
+        var semantic = new CheckBox { Content = "Recall verified routes" };
 #if COPPERPLAY_PROGRESS_GRAPH
-        var semantic = new CheckBox { IsChecked = true, Content = "Recall observations and verified routes. Practice saves observations and shares comparison pictures." };
-#else
-        var semantic = new CheckBox { Content = "Recall observations from this starting state. Practice shares comparison pictures and saves observations." };
+        semantic.IsChecked = true;
 #endif
-        var learn = new CheckBox { Content = "Learn navigation with Luna (forward-only performance)" };
-        var practice = new CheckBox { Content = "Practice with private alternatives" };
+        var practice = new CheckBox { Content = "Practice" };
         var cap = _recentSession.AiLongplayLimits;
         var renew = Button($"Authorize another estimated USD {cap.BudgetUsd:F2}");
+        ToolTip.SetTip(renew, "Renew the run budget. Continuing still requires consent.");
         var trialNotes = SettingsNote("");
-        var clearProbes = Button("Clear failed probes at this position");
-        var milestoneMode = new CheckBox { Content = "Work toward visible gameplay milestones", IsChecked = true };
-        var attemptNotes = Box("Previous attempt notes", "What did you try, what happened, and what should change?", LongplayContext.MaxAttempts);
-        var verification = Box("Verification criterion", "Optional: visible evidence to check before proceeding", LongplayContext.MaxVerify);
-        var labelView = Box("Guest view label", "e.g. Left route, inventory, or the result of an earlier move", LongplayContext.MaxLabel);
+        var clearProbes = Button("Clear failed trials");
+        var milestoneMode = new CheckBox { Content = "Track milestones", IsChecked = true };
+        var attemptNotes = Box("Previous attempt notes", "Previous attempts", LongplayContext.MaxAttempts);
+        var verification = Box("Verification criterion", "Verification criterion", LongplayContext.MaxVerify);
+        var labelView = Box("Guest view label", "View name", LongplayContext.MaxLabel);
         var remember = Button("Remember current view");
         var clearViews = Button("Clear saved views");
-        var confirmVerification = Button("I verified the criterion");
+        var confirmVerification = Button("Confirm criterion");
         var savedViews = SettingsNote("");
         bool waitingForVerification = false;
 
@@ -89,43 +86,96 @@ internal sealed partial class MainWindow
         var swap = Button("Swap DF0 (.adf)");
         AutomationProperties.SetName(status, "Game longplay status");
 
-        setup.Children.Add(SettingsNote("Continue the current game or boot your chosen media in a copy of the running Amiga profile. Use floppy, CD32, HDF or installed WHDLoad media. No fixed games or ROM lists."));
-        setup.Children.Add(assumedGoal);
-        setup.Children.Add(fresh);
+        setup.Children.Add(WithPopupHint(assumedGoal, "Gameplay objective", configured
+            ? "Describe your goal. For Direct recall, append [route: fast score>=10000], [route: score], [route: bonuses] or [route: lives]."
+            : "Name the goal of this local recording. You can leave this blank."));
+        setup.Children.Add(WithPopupHint(fresh, "Boot from media",
+            "Boot a floppy, CD32 disc, HDF or installed game in a private copy. Uncheck to copy the running Amiga."));
         setup.Children.Add(Row(pick, restore));
         setup.Children.Add(Row(videoNow, guideNow));
-        setup.Children.Add(output);
+        setup.Children.Add(WithPopupHint(output, "Choose output folder",
+            "Keep checkpoints, .media folders and .origin files together and private. Exports are verified by replay."));
         setup.Children.Add(start);
         body.Children.Add(setup);
-        body.Children.Add(status);
         body.Children.Add(preview);
-        controls.Children.Add(note);
-        controls.Children.Add(videoCue);
-        controls.Children.Add(guideCue);
-        controls.Children.Add(Row(markVideo, clearVideo, markGuide, clearGuide));
-        var contextPanel = new StackPanel { Spacing = 6 };
-        contextPanel.Children.Add(SettingsNote("Pan or navigate with manual controls and remember up to four named views. Record previous failures as notes you can copy to a retry. Only the live guest image is current; no automatic map stitching."));
+        if (configured)
+            controls.Children.Add(CreateSettingsRow("Mode", WithPopupHint(mode, "Longplay mode",
+                "Manual uses local controls. AI assisted suggests moves. Direct holds inputs. Navigation learns controls. Direct and Navigation lock after first use.")));
+        static void Describe(Control field, string label)
+        {
+            AutomationProperties.SetName(field, label);
+            ToolTip.SetTip(field, label);
+        }
+        Describe(kind, "Input type");
+        Describe(control, "Key, button or direction");
+        Describe(frames, "Duration in fields");
+        Describe(x, "Horizontal movement");
+        Describe(y, "Vertical movement");
+        var fieldLabel = new TextBlock { Text = "Fields", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        var manual = WithPopupHint(Row(kind, control, fieldLabel, frames, x, y, apply, swap), "Manual controls",
+            "Choose an input and its duration in guest fields. Wait advances without input. Mouse values are relative X and Y movements.");
+        controls.Children.Add(manual);
+        var recording = CreateSettingsGroupForm();
+        recording.Children.Add(Row(markVideo, clearVideo, markGuide, clearGuide));
+        if (configured)
+        {
+            recording.Children.Add(videoCue);
+            recording.Children.Add(guideCue);
+        }
+        var contextPanel = CreateSettingsGroupForm();
+        contextPanel.Children.Add(note);
         contextPanel.Children.Add(labelView);
         contextPanel.Children.Add(Row(remember, clearViews));
         contextPanel.Children.Add(savedViews);
         contextPanel.Children.Add(attemptNotes);
-        contextPanel.Children.Add(verification);
-        contextPanel.Children.Add(confirmVerification);
-        contextPanel.Children.Add(shareContext);
-        controls.Children.Add(new Expander { Header = "Gameplay context and verification", Content = contextPanel });
-        controls.Children.Add(SettingsNote($"AI receives your objective, optional notes/cues, recent controls and the current guest image. If enabled above, it also receives attempt notes, the verification criterion, up to four saved views and the view before the last move. No ROMs, disks or state files. New runs use an estimated USD {cap.BudgetUsd:F2} limit. Luna-direct shares the previous and current images, objective and recent inputs. Direct and navigation use spending limits. Other modes allow up to {cap.MaxRequests} calls. AI cannot certify that a game is complete."));
-        controls.Children.Add(consent);
-        controls.Children.Add(verifiedTrials);
-        controls.Children.Add(milestoneMode);
-        controls.Children.Add(episodes);
-        controls.Children.Add(direct);
-        controls.Children.Add(semantic);
+        if (configured)
+        {
+            contextPanel.Children.Add(verification);
+            contextPanel.Children.Add(confirmVerification);
+            contextPanel.Children.Add(WithPopupHint(shareContext, "Share extra context",
+                "Send previous attempts, a criterion, up to four saved views and the picture before the last move."));
+        }
+        var assistance = CreateSettingsGroupForm();
+        var trials = CreateSettingsGroupForm();
+        trials.Children.Add(WithPopupHint(verifiedTrials, "Verify progress",
+            "Test actions privately on floppy or CD32. Keep visually verified results. Mark video and guide starts manually."));
+        trials.Children.Add(milestoneMode);
+        var explore = WithPopupHint(episodes, "Explore whole level",
+            "Play with AI explores alternative routes and checks the result independently.");
+        trials.Children.Add(explore);
+        trials.Children.Add(trialNotes);
+        trials.Children.Add(clearProbes);
+        var checks = SettingsHelp("Verification", trials);
+        var learning = CreateSettingsGroupForm();
+        var recall = WithPopupHint(semantic, "Recall verified routes",
+            "Use observations and verified routes from the same starting state.");
+        learning.Children.Add(recall);
+        var priorObjective = Box("Verified starting objective", "Previous objective (optional)", 700);
+        learning.Children.Add(priorObjective);
+        learning.Children.Add(WithPopupHint(practice, "Practice",
+            "Try private alternatives, save observations locally and share comparison pictures. Available on floppy and CD32."));
+        var training = SettingsHelp("Learning and practice", learning);
+        var disclosure = SettingsNote("");
+        var limits = SettingsNote("");
+        AutomationProperties.SetName(limits, "Run limits");
+        assistance.Children.Add(checks);
+        assistance.Children.Add(training);
+        assistance.Children.Add(disclosure);
+        assistance.Children.Add(limits);
+        assistance.Children.Add(WithPopupHint(consent, "Allow AI planning",
+            "Requests can include cues, recent inputs, previous and current images, extra pictures and motion estimates for verification. " +
+            "No ROMs, disk images or state files are sent."));
+        assistance.Children.Add(Row(auto, one));
+        if (configured)
+        {
+            controls.Children.Add(assistance);
+            controls.Children.Add(renew);
+        }
+        controls.Children.Add(SettingsHelp("Notes and saved views", contextPanel));
+        controls.Children.Add(SettingsHelp("Recording", recording));
 #if COPPERPLAY_PROGRESS_GRAPH
-        var routes=Button("Progress tree");
+        var routes = Button("Progress tree");
         controls.Children.Add(routes);
-#endif
-        var priorObjective=Box("Verified starting objective","Optional exact objective of a previously verified performance",700);
-#if COPPERPLAY_PROGRESS_GRAPH
         routes.Click+=async (_,_)=>await Work(async token=>
         {
             var current=game!;
@@ -136,14 +186,25 @@ internal sealed partial class MainWindow
         });
 
 #endif
-        controls.Children.Add(priorObjective);
-        practice.IsCheckedChanged+=(_,_)=>Refresh();
-        semantic.IsCheckedChanged += (_,_)=>Refresh();
-        direct.IsCheckedChanged += (_,_)=>Refresh();
-        controls.Children.Add(learn);
-        controls.Children.Add(practice);
-        controls.Children.Add(renew);
-        learn.IsCheckedChanged += (_,_)=>Refresh();
+        bool Locked() => game?.Direct != null || game?.Learning != null;
+        bool Assisted() => configured && mode.SelectedItem is "AI assisted";
+        bool Direct() => configured && mode.SelectedItem is "Direct";
+        bool Navigation() => configured && mode.SelectedItem is "Navigation";
+        bool changingMode = false;
+        mode.SelectionChanged += (_, _) =>
+        {
+            changingMode = true;
+            consent.IsChecked = false;
+            changingMode = false;
+            if (!Locked()) practice.IsChecked = false;
+            Refresh();
+        };
+        practice.IsCheckedChanged += (_,_) => Refresh();
+        semantic.IsCheckedChanged += (_,_) =>
+        {
+            if (semantic.IsChecked != true && Direct()) practice.IsChecked = false;
+            Refresh();
+        };
         renew.Click += async (_,_)=>await Work(_=>
         {
             game!.Budget.AttachLedger();
@@ -152,19 +213,24 @@ internal sealed partial class MainWindow
             SetStatus("Renewed. Select Play with AI to continue.");
             return Task.CompletedTask;
         });
-        controls.Children.Add(SettingsNote("Verified trials share recent observations and guest pictures, including a comparison without the final click. Milestones can also share measured pointer and motion estimates, two idle forecasts, one picture during a wait and a follow-up picture for checking stability. Planning and checking share the same limits. Available for floppy and CD32. Mark output starts manually."));
-        controls.Children.Add(trialNotes);
-        controls.Children.Add(clearProbes);
-        controls.Children.Add(Row(auto, one, stop));
-        controls.Children.Add(new Expander { Header = "Manual guest controls", Content = Row(kind, control, frames, x, y, apply, swap) });
-        controls.Children.Add(Row(save, export));
         body.Children.Add(controls);
-        body.Children.Add(close);
-        dialog.Content = new ScrollViewer { Content = body };
+        var footer = CreateSettingsGroupForm();
+        footer.Margin = new Thickness(18, 4, 18, 12);
+        footer.Children.Add(statusArea);
+        footer.Children.Add(Row(save, export, stop, close));
+        var page = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
+        page.Children.Add(new ScrollViewer { Content = body });
+        Grid.SetRow(footer, 1);
+        page.Children.Add(footer);
+        dialog.Content = page;
 
         void Refresh()
         {
+            setup.IsVisible = game == null;
             setup.IsEnabled = game == null && active == null;
+            fresh.IsEnabled = _runtime != null;
+            save.IsVisible = export.IsVisible = game != null;
+            stop.IsVisible = active != null;
             assumedGoal.IsEnabled = selectedCheckpoint == null;
             videoNow.IsEnabled = guideNow.IsEnabled = selectedCheckpoint == null;
             pick.IsEnabled = fresh.IsChecked == true;
@@ -177,7 +243,28 @@ internal sealed partial class MainWindow
             bool canMove = ready && game!.HasRecordingRoom;
             bool verificationBlocked = waitingForVerification && shareContext.IsChecked == true &&
                 verification.Text?.Trim() == game?.Context.Verify;
-            auto.IsEnabled = one.IsEnabled = canMove && !verificationBlocked && consent.IsChecked == true && game!.Budget.CanRequest;
+            bool online = configured && mode.SelectedIndex > 0;
+            bool canEdit = ready && !Locked();
+            mode.IsEnabled = canEdit;
+            manual.IsVisible = !Locked() && (!online || Assisted() || consent.IsChecked != true);
+            assistance.IsVisible = online;
+            checks.IsVisible = Assisted() && game is { SupportsTrials: true };
+            training.IsVisible = Direct() || Navigation();
+            recall.IsVisible = Direct();
+            videoCue.IsVisible = guideCue.IsVisible = Assisted();
+            bool verifying = Assisted() && verifiedTrials.IsChecked == true;
+            disclosure.Text = "OpenAI receives the objective, notes, controls and game pictures. Charges may apply." +
+                (shareContext.IsChecked == true ? " Includes saved views, attempts and verification details." : "") +
+                (verifying || practice.IsChecked == true ? " Includes comparison pictures and observations." : "");
+            if (game != null && online)
+            {
+                var budget = game.Budget;
+                limits.Text = $"Estimated USD {budget.EstimatedUsd:F2} / {budget.Ceiling:F2}" +
+                    (Direct() || Navigation() || budget.SpendingOnly ? " · Spending limit only" :
+                        $" · {budget.Requests} / {budget.Limits.MaxRequests} requests");
+                ToolTip.SetTip(limits, budget.Summary);
+            }
+            auto.IsEnabled = one.IsEnabled = online && canMove && !verificationBlocked && consent.IsChecked == true && game!.Budget.CanRequest;
             shareContext.IsEnabled = attemptNotes.IsEnabled = verification.IsEnabled = labelView.IsEnabled = ready;
             remember.IsEnabled = ready && CopperScreenGameLongplay.ValidText(labelView.Text?.Trim() ?? "", LongplayContext.MaxLabel);
             clearViews.IsEnabled = ready && game!.Context.Views.Length > 0;
@@ -186,11 +273,11 @@ internal sealed partial class MainWindow
                 (game!.Context.Verify != verification.Text.Trim() || !game.VerificationConfirmed);
             savedViews.Text = game?.Context.Views is { Length: > 0 } views
                 ? string.Join("\n", views.Select(v => $"After move {v.Step}: {v.Label}")) : "No saved views.";
-            consent.IsEnabled = ready;
+            consent.IsEnabled = ready && online;
             verifiedTrials.IsEnabled = ready && game!.SupportsTrials;
             milestoneMode.IsVisible = verifiedTrials.IsChecked == true;
             milestoneMode.IsEnabled = ready;
-            episodes.IsVisible = verifiedTrials.IsChecked == true;
+            explore.IsVisible = verifiedTrials.IsChecked == true;
             episodes.IsEnabled = ready && game!.SupportsTrials;
             trialNotes.IsVisible = verifiedTrials.IsChecked == true;
             clearProbes.IsVisible = trialNotes.IsVisible && game?.TrialLimitReached == true;
@@ -198,39 +285,42 @@ internal sealed partial class MainWindow
             trialNotes.Text = game?.TrialMemory is { Count: > 0 } trials
                 ? string.Join("\n", trials.TakeLast(3).Select(t => $"{t.Verdict}: {t.Evidence}")) : "No trials yet.";
             stop.IsEnabled = active != null;
-            export.IsEnabled = ready && (game!.VideoStart < game.Steps.Count || game.GuideStart < game.Steps.Count);
+            export.IsEnabled = active == null && !savedAndStopped && game is { Faulted: false } &&
+                (game.VideoStart != null || game.GuideStart != null) &&
+                (game.VideoStart == null || game.VideoStart < game.Steps.Count) &&
+                (game.GuideStart == null || game.GuideStart < game.Steps.Count);
             if (milestoneMode.IsChecked == true && game?.Milestones.Active is { } stage)
                 trialNotes.Text = $"Milestone: {stage.Goal}\nEvidence needed: {stage.Proof}\n" + trialNotes.Text;
             save.IsEnabled = ready || savedAndStopped;
-            save.Content = savedAndStopped ? "Resume paused run" : "Save and stop";
+            save.Content = savedAndStopped ? "Resume" : "Save and stop";
             markVideo.IsEnabled = clearVideo.IsEnabled = markGuide.IsEnabled = clearGuide.IsEnabled =
                 note.IsEnabled = videoCue.IsEnabled = guideCue.IsEnabled = ready;
-            apply.IsEnabled = canMove;
-            swap.IsEnabled = canMove && game is { IsCd32: false };
-            direct.IsEnabled=ready && game!.Learning==null && game.Direct==null && learn.IsChecked!=true;
-            learn.IsEnabled=ready && game!.Learning==null && direct.IsChecked!=true;
+            apply.IsEnabled = canMove && manual.IsVisible;
+            swap.IsEnabled = apply.IsEnabled && game is { IsCd32: false };
 #if COPPERPLAY_PROGRESS_GRAPH
-            routes.IsEnabled=active==null && game is {SupportsTrials:true,Faulted:false};
+            routes.IsEnabled = active == null && game is { SupportsTrials: true, Faulted: false };
 #endif
-            semantic.IsEnabled=direct.IsEnabled && direct.IsChecked==true;
-            practice.IsEnabled=(learn.IsEnabled && learn.IsChecked==true || semantic.IsEnabled && semantic.IsChecked==true) && game!.SupportsTrials;
-            priorObjective.IsVisible=semantic.IsChecked==true && direct.IsChecked==true;
-            priorObjective.IsEnabled=semantic.IsEnabled && game?.Steps.Count==0;
-            renew.IsVisible=game?.Budget.Paused==true;
-            renew.IsEnabled=active==null && game?.Budget.State is {Uncertain:false} s &&
-                (s.Outstanding==null || s.Pending!=null);
-            if(learn.IsChecked==true || direct.IsChecked==true)
-                apply.IsEnabled=swap.IsEnabled=verifiedTrials.IsEnabled=episodes.IsEnabled=false;
+            semantic.IsEnabled = canEdit && Direct();
+            practice.IsEnabled = canEdit && (Navigation() || Direct() && semantic.IsChecked == true) && game!.SupportsTrials;
+            priorObjective.IsVisible = Direct() && semantic.IsChecked == true;
+            priorObjective.IsEnabled = canEdit && game?.Steps.Count == 0;
+            renew.IsVisible = configured && game?.Budget.Paused == true;
+            renew.IsEnabled = active == null && game?.Budget.State is { Uncertain: false } s &&
+                (s.Outstanding == null || s.Pending != null);
             close.IsEnabled = active == null;
         }
 
         void SetStatus(string detail)
         {
+            statusArea.Offset = default;
             if (game is not { } current) { status.Text = detail; return; }
-            string Mark(int? start) => start is int n ? $"after move {n}" : "not marked";
-            if(current.Budget.Paused) detail+=current.Budget.State is {Uncertain:true} or {Outstanding:not null,Pending:null}
-                ? " Paused for reconciliation. No automatic retry." : " Reasoning paused. No further play until renewal.";
-            status.Text = $"{detail}\nObjective: {current.Goal}\nMoves: {current.Steps.Count}; fields: {current.Fields}; AI calls: {current.Budget.Requests}; allocated USD {current.Budget.EstimatedUsd:F6} of {current.Budget.Ceiling:F2}. {current.Budget.Summary}\nVideo: {Mark(current.VideoStart)}. Guide: {Mark(current.GuideStart)}.";
+            string Mark(int? start) => start switch { null => "off", 0 => "from start", _ => $"after move {start}" };
+            if (current.Budget.Paused) detail += !configured ? " Checkpoint paused." :
+                current.Budget.State is { Uncertain: true } or { Outstanding: not null, Pending: null }
+                    ? " Usage needs reconciliation." : " Renew to continue.";
+            else if (!configured && Locked()) detail += " Locked checkpoint · replay only.";
+            status.Text = $"{detail}\n{current.Steps.Count} moves · {current.Fields} fields · Video {Mark(current.VideoStart)} · Guide {Mark(current.GuideStart)}";
+            ToolTip.SetTip(status, string.IsNullOrEmpty(current.Goal) ? null : current.Goal);
         }
 
         void Present()
@@ -272,7 +362,11 @@ internal sealed partial class MainWindow
 
         assumedGoal.TextChanged += (_, _) => Refresh();
         fresh.IsCheckedChanged += (_, _) => Refresh();
-        consent.IsCheckedChanged += (_, _) => Refresh();
+        consent.IsCheckedChanged += (_, _) =>
+        {
+            if (!changingMode && consent.IsChecked != true && !Locked() && (Direct() || Navigation())) mode.SelectedItem = "Manual";
+            Refresh();
+        };
         verifiedTrials.IsCheckedChanged += (_, _) => Refresh();
         milestoneMode.IsCheckedChanged += (_, _) => Refresh();
         shareContext.IsCheckedChanged += (_, _) => Refresh();
@@ -314,7 +408,7 @@ internal sealed partial class MainWindow
             current.VerificationConfirmed = true;
             waitingForVerification = false;
             SaveCheckpoint();
-            SetStatus("Criterion confirmed by the player. AI remains paused until you continue.");
+            SetStatus("Criterion confirmed.");
             return Task.CompletedTask;
         });
         pick.Click += async (_, _) => await Work(async _ =>
@@ -422,7 +516,7 @@ internal sealed partial class MainWindow
             checkpointLock = leaseHolder.Detach();
             episodeFile = path + ".episode";
             learningFile = path;
-            direct.IsChecked=created.Direct!=null;
+            mode.SelectedItem = !configured ? "Manual" : created.Direct != null ? "Direct" : created.Learning != null ? "Navigation" : "Manual";
 #if COPPERPLAY_PROGRESS_GRAPH
             semantic.IsChecked=resume==null || created.Knowledge!=null;
 #else
@@ -431,7 +525,6 @@ internal sealed partial class MainWindow
             practice.IsChecked=created.Knowledge?.Practice==true;
             if(created.Learning!=null)
             {
-                learn.IsChecked=true;
                 practice.IsChecked=resume!.Journal.Practice;
             }
             persist = () => created.Save(path, replace: true);
@@ -442,7 +535,7 @@ internal sealed partial class MainWindow
             attemptNotes.Text = game.Context.Attempts;
             verification.Text = game.Context.Verify;
             Present();
-            SetStatus(resume == null ? "Private run ready." : "Restored and paused. No AI request was sent.");
+            SetStatus(resume == null ? "Private run ready." : "Restored and paused.");
         });
         auto.Click += async (_, _) => await Play(true);
         one.Click += async (_, _) => await Play(false);
@@ -454,14 +547,14 @@ internal sealed partial class MainWindow
             if (savedAndStopped)
             {
                 savedAndStopped = false;
-                SetStatus("Ready. Use manual controls or allow AI planning and continue.");
+                SetStatus("Ready.");
                 return Task.CompletedTask;
             }
             ReadGuidance(game);
             SaveCheckpoint();
             savedAndStopped = true;
             consent.IsChecked = false;
-            SetStatus("Saved and stopped. Keep the .game-longplay checkpoint and its .media folder together and private.");
+            SetStatus("Saved and stopped.");
             return Task.CompletedTask;
         });
         export.Click += async (_, _) => await Work(async token =>
@@ -523,12 +616,16 @@ internal sealed partial class MainWindow
 
         async Task Play(bool continuous) => await Work(async token =>
         {
-            if (game is not { } current || consent.IsChecked != true) return;
-            if (ReadAiKey(out var error) is not { } key) { SetStatus(error); return; }
+            if (game is not { } current || !configured || mode.SelectedIndex <= 0 || consent.IsChecked != true) return;
+            if (ReadAiKey(out var error) is not { } key)
+            {
+                consent.IsChecked = false;
+                SetStatus(error);
+                return;
+            }
             ReadGuidance(current);
             string vc = current.VideoCue, gc = current.GuideCue;
-            var planner = new CopperScreenAiStartup(AiHttp.Value);
-            if(direct.IsChecked==true)
+            if (Direct())
             {
                 if(current.ShareContext && current.Context.Verify.Length!=0 && !current.VerificationConfirmed)
                 {
@@ -550,10 +647,10 @@ internal sealed partial class MainWindow
                     },token);
                 }
                 finally { Present(); }
-                SetStatus($"Luna-direct. {result} Held [{string.Join(", ",current.Steps.LastOrDefault()?.Action.Held()??[])}]");
+                SetStatus($"Direct. {result} Held [{string.Join(", ",current.Steps.LastOrDefault()?.Action.Held()??[])}]");
                 return;
             }
-            if(learn.IsChecked==true)
+            if (Navigation())
             {
                 current.Budget.AttachLedger();
                 bool training=practice.IsChecked==true;
@@ -569,7 +666,8 @@ internal sealed partial class MainWindow
                 SetStatus($"Navigation saved. {result}. Prior estimated USD {current.Budget.State?.PreviousUsd:F2}.");
                 return;
             }
-            if (verifiedTrials.IsChecked == true)
+            var planner = new CopperScreenAiStartup(AiHttp.Value);
+            if (Assisted() && current.SupportsTrials && verifiedTrials.IsChecked == true)
             {
                 if (continuous && episodes.IsChecked == true && current.SupportsTrials)
                 {
@@ -677,7 +775,8 @@ internal sealed partial class MainWindow
                 "mouse" => new[] { "move", "left", "right" }, _ => new[] { "" }
             };
             control.SelectedIndex = 0;
-            x.IsEnabled = y.IsEnabled = k == "mouse";
+            control.IsVisible = k != "wait";
+            x.IsVisible = y.IsVisible = x.IsEnabled = y.IsEnabled = k == "mouse";
             frames.Maximum = k == "wait" ? 650 : k == "joystick" ? 240 : 120;
         }
 

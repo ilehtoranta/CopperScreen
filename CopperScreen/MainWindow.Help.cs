@@ -9,6 +9,7 @@ internal sealed partial class MainWindow
     private Task ShowCopperScreenHelpAsync()
     {
         ReleaseInteractiveInput();
+        RefreshCopperPlay();
         var dialog = new Window
         {
             Title = "CopperScreen Help", Width = 660, Height = 535, MinWidth = 390, MinHeight = 350,
@@ -17,18 +18,44 @@ internal sealed partial class MainWindow
         var body = new StackPanel { Spacing = 12, Margin = new Thickness(18) };
         dialog.Content = new ScrollViewer { Content = body };
 
-        body.Children.Add(CreateGameHintHelp(dialog));
-        body.Children.Add(CreateGameGuideSearchHelp(dialog));
-        body.Children.Add(CreatePanelButton("AI longplay", () => _ = OpenGameLongplayAsync(dialog)));
-        body.Children.Add(new Expander { Header = "Longplay qualification example",
-            Content = CreatePanelButton("AI longplay: Lemmings", () => _ = OpenLemmingsLongplayAsync(dialog)) });
+        var quick = CreateSettingsGroupForm();
+        foreach (var (action, shortcut) in new[]
+        {
+            ("Start a game", "Drop it on the launcher"),
+            ("Joystick mode", "Num Lock"),
+            ("Release mouse", "F10"),
+            ("Shortcuts", "F1"),
+            ("Save slots", "More → Save states"),
+            ("Bug report", "More → Report a bug")
+        })
+            quick.Children.Add(CreateSettingsRow(action, new TextBlock { Text = shortcut, TextWrapping = Avalonia.Media.TextWrapping.Wrap }));
+        var offline = SettingsHelp("Quick help (offline)", quick);
+        offline.IsExpanded = !CopperPlayConfigured;
+        body.Children.Add(offline);
+        body.Children.Add(CommandGroup(
+            CreatePanelButton("Longplay", () => _ = OpenGameLongplayAsync(dialog)),
+            CreatePanelButton("Lemmings longplay", () => _ = OpenLemmingsLongplayAsync(dialog))));
+        if (CopperPlayConfigured) AddCopperPlayHelp(dialog, body);
+        else body.Children.Add(CreatePanelButton("Configure CopperPlay…", () =>
+        {
+            dialog.Close();
+            ShowSettingsWindow();
+            SelectSettingsPage(CopperPlayPage);
+        }));
+        body.Children.Add(CreatePanelButton("Close", dialog.Close));
+        return dialog.ShowDialog(this);
+    }
+
+    private void AddCopperPlayHelp(Window dialog, StackPanel body)
+    {
+        body.Children.Add(SettingsHelp("Game hint", CreateGameHintHelp(dialog)));
+        body.Children.Add(SettingsHelp("Game guides", CreateGameGuideSearchHelp(dialog)));
         var startup = CreateSettingsGroupForm();
         var symptom = new ComboBox { ItemsSource = DiagnosticSymptoms.Select(s => s.Label).ToArray(), SelectedIndex = 0 };
         startup.Children.Add(CreateSettingsRow("Observed symptom", symptom));
         var review = new Button { Content = "Analyze startup problem" };
-        var startupNote = SettingsNote(_runtime?.IsCd32 == true
-            ? "Startup analysis currently covers Amiga computer profiles, not CD32."
-            : "Preview a small machine report before deciding whether to send it to OpenAI.");
+        var startupHint = _runtime?.IsCd32 == true ? "Unavailable for CD32." :
+            "Preview a small machine report before deciding whether to send it to OpenAI.";
         review.IsEnabled = _runtime?.IsCd32 != true;
         review.Click += async (_, _) =>
         {
@@ -40,12 +67,10 @@ internal sealed partial class MainWindow
                 return new CopperScreenAiStartup(AiHttp.Value).AnalyzeAsync(key, payload, token);
             });
         };
-        startup.Children.Add(startupNote);
-        startup.Children.Add(review);
-        body.Children.Add(CreateSettingsGroup("Startup analysis", startup));
+        startup.Children.Add(WithPopupHint(review, "Analyze startup problem", startupHint));
+        body.Children.Add(SettingsHelp("Startup analysis", startup));
 
         var usage = CreateSettingsGroupForm();
-        usage.Children.Add(SettingsNote("For example: How do I swap floppy disks, release the mouse, or load a save state? Do not include passwords, API keys, or private paths."));
         var question = new TextBox
         {
             PlaceholderText = "Ask how to use CopperScreen", AcceptsReturn = true, MinHeight = 65,
@@ -69,19 +94,11 @@ internal sealed partial class MainWindow
                 return new CopperScreenAiStartup(AiHttp.Value).AskUsageAsync(key, payload, token);
             });
         };
-        usage.Children.Add(question);
+        usage.Children.Add(WithPopupHint(question, "Question about CopperScreen",
+            "Ask about controls, disks or save states. Leave out passwords, API keys and private paths."));
         usage.Children.Add(ask);
         usage.Children.Add(questionStatus);
-        body.Children.Add(CreateSettingsGroup("Ask about CopperScreen", usage));
-
-        body.Children.Add(new Expander
-        {
-            Header = "Quick help (offline)",
-            Content = SettingsNote("Drop a game on the launcher to start. Use Inputs to check controls and Num Lock to switch keyboard joystick mode. F10 releases the mouse. More > Save states opens save slots. More > Report a bug copies a local draft.")
-        });
-        body.Children.Add(SettingsNote("Analyze with AI and Search with AI send their preview using your API key. The longplay experiment requests separate consent for its run. Manage the key in Settings > AI."));
-        body.Children.Add(CreatePanelButton("Close", dialog.Close));
-        return dialog.ShowDialog(this);
+        body.Children.Add(SettingsHelp("Ask about CopperScreen", usage));
     }
 
     internal static Task OpenUsageQuestionAsync(Window owner, CopperScreenUsageQuestion question,

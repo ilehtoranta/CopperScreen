@@ -22,7 +22,7 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(MainWindow).GetMethod("ShowSettingsWindow", flags)!.Invoke(app, null);
             var settings = (Window)typeof(MainWindow).GetField("_settingsWindow", flags)!.GetValue(app)!;
-            Click(Command(settings, "AI"));
+            Click(Command(settings, "CopperPlay"));
             var input = Named<TextBox>(settings, "OpenAI API key");
             Assert.NotEqual('\0', input.PasswordChar);
             Assert.False(input.IsUndoEnabled);
@@ -37,7 +37,7 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
     }, CancellationToken.None);
 
     [Fact]
-    public Task AdvancedModelChoicesAreOptInAndPersistWithoutAnApiKey() => ui.Session.Dispatch(() =>
+    public Task ModelChoicesAppearWithASessionKeyAndSaveImmediately() => ui.Session.Dispatch(() =>
     {
         var path = Path.Combine(Path.GetTempPath(), "copperscreen-ai-model-ui-" + Guid.NewGuid().ToString("N"));
         var session = new CopperScreenRecentSession(path);
@@ -48,9 +48,10 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(MainWindow).GetMethod("ShowSettingsWindow", flags)!.Invoke(app, null);
             var settings = (Window)typeof(MainWindow).GetField("_settingsWindow", flags)!.GetValue(app)!;
-            Click(Command(settings, "AI"));
+            Click(Command(settings, "CopperPlay"));
+            CopperPlayUi.UseSessionKey(settings);
             var advanced = settings.GetLogicalDescendants().OfType<Expander>()
-                .Single(c => Equals(c.Header, "Advanced model settings"));
+                .Single(c => Equals(c.Header, "Models"));
             Assert.False(advanced.IsExpanded);
             advanced.IsExpanded = true;
             var hint = Named<ComboBox>(settings, "Game hint model");
@@ -61,16 +62,12 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
             Assert.Equal(0, debug.SelectedIndex);
             hint.SelectedIndex = 1;
             debug.SelectedIndex = 1;
-            Assert.Equal(CopperScreenAiStartup.Model, session.AiModels.Debugger.Id);
-            // Do not touch the user's session key or Credential Manager.
-            Click(Command(settings, "Save model choices"));
-            Assert.Equal("Model choices saved.", Named<TextBlock>(settings, "Model settings status").Text);
+            Assert.Equal("gpt-5.4", session.AiModels.Debugger.Id);
             var reloaded = new CopperScreenRecentSession(path);
             Assert.Equal("gpt-6-luna", reloaded.AiModels.GameHint.Id);
             Assert.Equal("gpt-5.4", reloaded.AiModels.Debugger.Id);
             hint.SelectedIndex = 0;
             debug.SelectedIndex = 0;
-            Click(Command(settings, "Save model choices"));
             Assert.Equal(CopperScreenAiStartup.Model, new CopperScreenRecentSession(path).AiModels.GameHint.Id);
             Assert.Equal(CopperScreenAiStartup.Model, new CopperScreenRecentSession(path).AiModels.Debugger.Id);
         }
@@ -202,9 +199,11 @@ public sealed class AiStartupUiTests(LaunchUiFixture ui)
         app.Show();
         try
         {
+            CopperPlayUi.Configure(app);
             Click(Named<Button>(app, "Help"));
-            var help = Assert.Single(app.OwnedWindows);
+            var help = app.OwnedWindows.Single(w => w.IsVisible);
             Assert.Equal("CopperScreen Help", help.Title);
+            foreach (var group in help.GetLogicalDescendants().OfType<Expander>()) group.IsExpanded = true;
             Assert.False(Command(help, "Preview game picture").IsEnabled);
             Assert.True(Command(help, "Search game guides").IsEnabled);
             Click(Command(help, "Search game guides"));

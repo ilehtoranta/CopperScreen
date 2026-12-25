@@ -177,6 +177,7 @@ public sealed partial class LaunchWorkflowTests
         window.Show();
         try
         {
+            CopperPlayUi.Configure(window);
             var disk = Path.Combine(_root, "explain.adf");
             File.WriteAllBytes(disk, new byte[901120]);
             window.SelectOriginalRom(InspectorRom());
@@ -197,6 +198,7 @@ public sealed partial class LaunchWorkflowTests
                 var help = window.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
                 try
                 {
+                    help.GetLogicalDescendants().OfType<Expander>().Single(e => e.Header is "Game hint").IsExpanded = true;
                     Named<TextBox>(help, "Optional game question").Text = "What is on screen?";
                     var review = help.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, "Preview game picture"));
                     Assert.True(review.IsEnabled);
@@ -273,6 +275,7 @@ public sealed partial class LaunchWorkflowTests
         window.Show();
         try
         {
+            CopperPlayUi.Configure(window);
             var disk = Path.Combine(_root, "stops.adf");
             File.WriteAllBytes(disk, new byte[901120]);
             window.SelectOriginalRom(InspectorRom());
@@ -314,6 +317,16 @@ public sealed partial class LaunchWorkflowTests
                 Assert.DoesNotContain("stops.adf", root.GetRawText());
                 Assert.Same(second, runtime.CurrentState.DebugSnapshot);
             }
+            var settings = CopperPlayUi.Open(window);
+            Click(CopperPlayUi.Command(settings, "Forget key"));
+            settings.Close();
+            Assert.False(Action("Explain this stop").IsVisible);
+            Assert.False(Action("Explain selection").IsVisible);
+            Assert.True(Action("Compare two stops").IsEnabled);
+            Click(Action("Compare two stops"));
+            var local = window.OwnedWindows.Single(w => w.Title == "Debugger stop comparison");
+            Assert.Contains("changedCpuFields", Assert.IsType<TextBox>(local.Content).Text);
+            local.Close();
             Click(Action("Clear baseline"));
             Assert.False(Action("Compare two stops").IsEnabled);
 

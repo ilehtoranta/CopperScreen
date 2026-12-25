@@ -13,29 +13,39 @@ internal sealed class CopperScreenAiKeyVault(string target)
 
     internal static bool IsAvailable => OperatingSystem.IsWindows();
 
-    internal string? Read()
+    internal bool HasKey => TryRead(includeKey: false, out _);
+
+    internal string? Read() => TryRead(includeKey: true, out var key) ? key : null;
+
+    private bool TryRead(bool includeKey, out string? key)
     {
+        key = null;
         EnsureAvailable();
         if (!CredRead(target, Generic, 0, out var pointer))
         {
             var error = Marshal.GetLastWin32Error();
-            if (error == NotFound) return null;
+            if (error == NotFound) return false;
             throw new Win32Exception(error);
         }
 
         try
         {
             var credential = Marshal.PtrToStructure<Credential>(pointer);
-            if (credential.BlobSize is 0 or > 512 || credential.Blob == IntPtr.Zero) return null;
+            if (credential.BlobSize is 0 or > 512 || credential.Blob == IntPtr.Zero) return false;
             var bytes = new byte[credential.BlobSize];
+            Span<char> chars = stackalloc char[bytes.Length];
             try
             {
                 Marshal.Copy(credential.Blob, bytes, 0, bytes.Length);
-                var value = Encoding.UTF8.GetString(bytes);
-                return CopperScreenAiStartup.IsValidKey(value) ? value : null;
+                // Menu visibility checks should not leave a managed copy of the key.
+                var value = chars[..Encoding.UTF8.GetChars(bytes, chars)];
+                if (!CopperScreenAiStartup.IsValidKey(value)) return false;
+                if (includeKey) key = new string(value);
+                return true;
             }
             finally
             {
+                chars.Clear();
                 Array.Clear(bytes);
                 Marshal.Copy(bytes, 0, credential.Blob, bytes.Length);
             }

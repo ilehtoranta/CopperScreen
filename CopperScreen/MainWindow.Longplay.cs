@@ -15,24 +15,23 @@ internal sealed partial class MainWindow
     {
         var dialog = new Window
         {
-            Title = "AI longplay: Lemmings", Width = 700, Height = 820, MinWidth = 390, MinHeight = 440,
+            Title = "Lemmings longplay", Width = 700, Height = 820, MinWidth = 390, MinHeight = 440,
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
         var body = new StackPanel { Margin = new Thickness(18), Spacing = 10 };
         var setup = CreateSettingsGroupForm();
-        body.Children.Add(SettingsNote("Start a separate read-only Lemmings run or copy the current playfield. Your active game and disks stay untouched."));
-        body.Children.Add(SettingsNote("CopperScreen checkpoints each decision locally. Keep a copied game's .origin file with its checkpoint. Outputs are saved only after replay verification."));
+        bool configured = CopperPlayConfigured;
         var limits = _recentSession.AiLongplayLimits;
         var limitNote = SettingsNote("");
         AutomationProperties.SetName(limitNote, "Longplay run limits");
-        body.Children.Add(limitNote);
+        if (configured) body.Children.Add(limitNote);
         body.Children.Add(setup);
         var status = SettingsNote("Select the two original floppy images and an output folder.");
         AutomationProperties.SetName(status, "Longplay status");
 
         var preview = new Image { IsVisible = false, MaxHeight = 280, Stretch = Stretch.Uniform };
         AutomationProperties.SetName(preview, "Isolated game preview");
-        var run = new Button { Content = "Start AI longplay", IsEnabled = false };
+        var run = new Button { Content = "Start longplay", IsEnabled = false };
         var cancel = new Button { Content = "Close" };
         var takeOver = new Button { Content = "Take over", IsVisible = false };
         var consent = new CheckBox { Content = "Allow AI planning" };
@@ -44,12 +43,11 @@ internal sealed partial class MainWindow
         AutomationProperties.SetName(launchPrompt, "Longplay launch prompt");
         var launchSummary = SettingsNote("");
         AutomationProperties.SetName(launchSummary, "Longplay plan preview");
-        setup.Children.Add(launchPrompt);
-        setup.Children.Add(SettingsNote("Try: Continue Lemmings Fun 2–3, video from Fun 2 and guide from Fun 3. Use your actual current Fun level. The launch prompt is interpreted locally."));
+        setup.Children.Add(WithPopupHint(launchPrompt, "Longplay launch prompt",
+            "Play a private copy. Start with Continue to copy a running Fun level. Keep the .origin file with its checkpoint."));
         setup.Children.Add(launchSummary);
         var noteBoxes = Enumerable.Range(1, 3).Select(n => NoteBox($"Fun {n} gameplay note")).ToArray();
         var noteForm = CreateSettingsGroupForm();
-        noteForm.Children.Add(SettingsNote("Optional tips for the AI, saved in the local checkpoint, not in the video or input replay. Leave a field blank for no guidance."));
         for (int i = 0; i < noteBoxes.Length; i++)
             noteForm.Children.Add(CreateSettingsRow($"Fun {i + 1}", noteBoxes[i]));
         setup.Children.Add(new Expander { Header = "Level notes", Content = noteForm });
@@ -93,18 +91,20 @@ internal sealed partial class MainWindow
         var position = SettingsNote("Click the preview to pick a target.");
         var apply = new Button { Content = "Apply move" };
         var restart = new Button { Content = "Restart level" };
-        var aiContinue = new Button { Content = "Continue with AI" };
+        var aiContinue = new Button { Content = "Continue with AI", IsVisible = configured };
         var finish = new Button { Content = "End attempt (nuke)" };
         var pausedNote = NoteBox("Current level gameplay note");
         var saveNote = new Button { Content = "Save level note" };
         (int X, int Y)? point = null;
         LongplayIntervention? decision = null;
 
+        var newRun = new Button { Content = "New recording" };
         void Update()
         {
             bool validPlan = LongplayPlan.TryParse(launchPrompt.Text, out var suggested, out var planError);
             selectedPlan = resume?.Plan ?? (resume == null ? suggested : LongplayPlan.Default);
             launchPrompt.IsEnabled = resume == null;
+            newRun.IsVisible = resume != null;
             if (resume != null) validPlan = true;
             if (validPlan && selectedPlan.Current && resume == null && _runtime == null)
             {
@@ -113,12 +113,10 @@ internal sealed partial class MainWindow
             }
             launchSummary.Text = validPlan ? selectedPlan.Describe() : planError;
             run.IsEnabled = active == null && validPlan && disk1 != null && disk2 != null && folder != null && (hasBundled || rom != null);
-            run.Content = resume == null ? "Start AI longplay" : "Resume longplay";
+            run.Content = resume == null ? "Start longplay" : "Resume longplay";
             var cap = resume?.Limits ?? limits;
-            limitNote.Text = $"GPT-6.3 Astra: up to {cap.MaxRequests} planning requests and an estimated {cap.BudgetUsd:F2} USD at standard rates." +
-                (resume == null ? " Change new-run limits in Settings > AI." :
-                    $" This checkpoint has used {resume.Requests} requests and allocated {resume.EstimatedUsd:F6} USD.") +
-                " Firmware, disks, filenames and saved states are never uploaded.";
+            if (configured) limitNote.Text = $"GPT-6.3 Astra · {cap.MaxRequests} planning requests · estimated USD {cap.BudgetUsd:F2}" +
+                (resume == null ? "" : $" · {resume.Requests} used · USD {resume.EstimatedUsd:F2} allocated");
         }
 
         launchPrompt.PropertyChanged += (_, e) =>
@@ -128,9 +126,12 @@ internal sealed partial class MainWindow
 
         Button FileChoice(string label, string pattern, Action<string> assign)
         {
-            var button = new Button { Content = "Choose." };
+            var button = new Button { Content = "Choose…" };
             AutomationProperties.SetName(button, label);
-            setup.Children.Add(CreateSettingsRow(label, button));
+            setup.Children.Add(CreateSettingsRow(label, label == "CopperStart Full ROM"
+                ? WithPopupHint(button, label, hasBundled ? "Use the bundled Full ROM for new recordings. Choose the original for older checkpoints."
+                    : "Choose the matching CopperStart Full firmware you own.")
+                : button));
             button.Click += async (_, _) =>
             {
                 try
@@ -150,7 +151,7 @@ internal sealed partial class MainWindow
             return button;
         }
 
-        var chooseFolder = new Button { Content = "Choose." };
+        var chooseFolder = new Button { Content = "Choose…" };
         var chooseCheckpoint = FileChoice("Resume a saved longplay", "*.longplay.json", path =>
         {
             var saved = LongplaySave.Read(path);
@@ -164,22 +165,18 @@ internal sealed partial class MainWindow
             }
             status.Text = $"Fun {saved.Level}, field {saved.Field}. Select the same local game disks and firmware to resume.";
         });
-        var newRun = new Button { Content = "Start a new recording instead" };
         newRun.Click += (_, _) =>
         {
             checkpoint = null;
             resume = null;
             SetNotes(null);
-            chooseCheckpoint.Content = "Choose.";
+            chooseCheckpoint.Content = "Choose…";
             status.Text = "Select the two original floppy images and an output folder.";
             Update();
         };
         setup.Children.Add(newRun);
         FileChoice("Lemmings disk 1", "*.adf", path => disk1 = path);
         FileChoice("Lemmings disk 2", "*.adf", path => disk2 = path);
-        setup.Children.Add(SettingsNote(hasBundled
-            ? "Use the bundled Full ROM for new recordings. For older checkpoints, select the original Full ROM."
-            : "Select the matching CopperStart Full firmware you already own."));
         var selectRom = FileChoice("CopperStart Full ROM", "*.rom", path => rom = path);
         if (hasBundled)
         {
@@ -187,7 +184,7 @@ internal sealed partial class MainWindow
             useBundle.Click += (_, _) =>
             {
                 rom = null;
-                selectRom.Content = "Choose.";
+                selectRom.Content = "Choose…";
                 Update();
             };
             setup.Children.Add(useBundle);
@@ -207,8 +204,12 @@ internal sealed partial class MainWindow
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             { status.Text = "Could not open that picker. Select a local folder."; }
         };
-        setup.Children.Add(consent);
-        setup.Children.Add(SettingsNote("AI planning sends the cropped game image, action summary and only the active level's note to OpenAI. Don't include personal information or API keys in level notes. Leave planning off to play by hand."));
+        if (configured)
+        {
+            setup.Children.Add(WithPopupHint(consent, "Allow AI planning",
+                "Leave unchecked to play manually. Only the current level note is shared. Omit private information."));
+            setup.Children.Add(SettingsNote("OpenAI receives the cropped picture, actions and level note. Charges may apply."));
+        }
         body.Children.Add(status);
         var row = new WrapPanel();
         row.Children.Add(run);
@@ -221,7 +222,8 @@ internal sealed partial class MainWindow
         manual.Children.Add(CreateSettingsRow("Wait after the move (fields)", remaining));
         manual.Children.Add(CreateSettingsRow("Wait before clicking (fields)", delay));
         var controls = new WrapPanel();
-        foreach (var b in new[] { apply, restart, finish, aiContinue }) controls.Children.Add(b);
+        foreach (var b in new[] { apply, restart, finish }) controls.Children.Add(b);
+        if (configured) controls.Children.Add(aiContinue);
         manual.Children.Add(controls);
         manual.Children.Add(CreateSettingsRow("Current level note", pausedNote));
         manual.Children.Add(saveNote);
@@ -325,7 +327,7 @@ internal sealed partial class MainWindow
                 SetPreview(prompt.Observation.Png);
                 status.Text = $"Fun {prompt.Observation.Level}, field {prompt.Observation.Field}. {prompt.Reason}";
                 manual.IsVisible = true;
-                aiContinue.IsEnabled = prompt.CanUseAi;
+                aiContinue.IsVisible = aiContinue.IsEnabled = configured && prompt.CanUseAi;
                 takeOver.IsEnabled = false;
                 RefreshMove();
             });
@@ -363,7 +365,7 @@ internal sealed partial class MainWindow
                 return;
             }
             string? key = null;
-            if (consent.IsChecked == true && (key = ReadAiKey(out string message)) == null)
+            if (configured && consent.IsChecked == true && (key = ReadAiKey(out string message)) == null)
             {
                 status.Text = message + " Uncheck AI planning to continue by hand.";
                 return;
@@ -377,7 +379,7 @@ internal sealed partial class MainWindow
             bool succeeded = false, opened = false;
             setup.IsEnabled = run.IsEnabled = false;
             setup.IsVisible = false;
-            takeOver.IsVisible = takeOver.IsEnabled = true;
+            takeOver.IsVisible = takeOver.IsEnabled = key != null;
             Interlocked.Exchange(ref takeoverRequested, 0);
             cancel.Content = "Save and stop";
             status.Text = "Validating the local disks and firmware.";
@@ -423,7 +425,7 @@ internal sealed partial class MainWindow
                 string outputs = string.Join(", ", new[] { result.Video, result.Guide, result.Replay }
                     .Where(p => !string.IsNullOrEmpty(p)).Select(p => Path.GetFileName(p)));
                 status.Text = $"Verified {result.Checks} replay checkpoints. Saved {outputs}. " +
-                    $"{result.Fields} fields, {result.Calls} model requests. {budget.Summary}";
+                    $"{result.Fields} fields." + (key == null ? "" : $" {result.Calls} model requests. {budget.Summary}");
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             { status.Text = "Longplay stopped. No unfinished video was kept."; }
@@ -446,7 +448,7 @@ internal sealed partial class MainWindow
                         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
                         { status.Text += " The checkpoint could not be reopened."; }
                     }
-                    if (budget.Requests > 0)
+                    if (key != null && budget.Requests > 0)
                         status.Text += $" Requests made: {budget.Requests}. {budget.Summary}";
                 }
                 pendingMove = null;

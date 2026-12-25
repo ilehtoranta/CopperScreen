@@ -404,7 +404,7 @@ internal sealed partial class CopperScreenAiStartup
     private async Task<JsonDocument> SendTrialAsync(string key, LongplayBudget budget, string name, string instructions,
         List<object> content, object schema, CancellationToken token)
     {
-        if (!IsValidKey(key)) throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
+        if (!IsValidKey(key)) throw new CopperScreenAiException(MissingKeyMessage);
         using var request = JsonContent.Create(new
         {
             model = TrialModel.Id, instructions, input = new[] { new { role = "user", content } },

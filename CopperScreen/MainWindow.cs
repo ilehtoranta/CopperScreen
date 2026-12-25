@@ -43,7 +43,7 @@ internal sealed partial class MainWindow : Window
 		"Display",
 		"Audio",
 		"Input",
-		"AI"
+		"CopperPlay"
 	];
 	private readonly Button?[] _driveSaveAdfButtons = new Button?[4];
 	private readonly Button?[] _driveEjectButtons = new Button?[4];
@@ -189,13 +189,14 @@ internal sealed partial class MainWindow : Window
 	private readonly CrtPhosphorComposer _crtPhosphor = new();
 	private bool _crtPhosphorAnimationQueued;
 
-	public MainWindow(string[] args, CopperScreenRecentSession? recentSession = null)
+	public MainWindow(string[] args, CopperScreenRecentSession? recentSession = null, CopperScreenAiKeyVault? aiVault = null)
 	{
         var whdLoadFile = args is [var game] && CopperScreenWhdLoadLaunch.IsGame(game) ? game : null;
         if (whdLoadFile != null) args = [];
         _frameNotification = new(PostFramePresentation);
 		_frameTurnTimer = new System.Threading.Timer(_ => CheckFrameTurn(), null, Timeout.Infinite, Timeout.Infinite);
 		_recentSession = recentSession ?? new(CopperScreenRecentSession.DefaultDirectory);
+        _aiVault = aiVault;
         StartupHardDiskBackupCleanup = CopperScreenHardDiskBackupCleanup.Cleanup(_recentSession.DataDirectory);
 		Title = "CopperScreen";
 		FontSize = 14;
@@ -2021,6 +2022,8 @@ internal sealed partial class MainWindow : Window
 
 		_settingsPageIndex = pageIndex;
 		_settingsPageHost.Content = _settingsPages[pageIndex];
+        if (pageIndex == CopperPlayPage) RefreshCopperPlay();
+        UpdateSettingsFooter();
 		RefreshSettingsNavigation();
 	}
 
@@ -2700,6 +2703,7 @@ internal sealed partial class MainWindow : Window
 			: ReadSettingsDraft().NeedsRestartComparedWith(_committedSettings)
 				? "Saved · Restart required: " + ReadSettingsDraft().RestartChangeSummary(_committedSettings)
 				: "Saved · Changes apply immediately");
+		UpdateSettingsFooter();
 		UpdateWelcomeStatus(valid, error);
 		UpdateRestartNotice(valid);
 		UpdateShellStatus(_latestState);
@@ -3390,6 +3394,7 @@ internal sealed partial class MainWindow : Window
 	private void SetSettingsError(string error)
 	{
 		_settingsStartupError = error;
+		_settingsStatus.IsVisible = true;
 		_settingsStatus.Text = error;
 		_settingsStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 194, 194));
 		UpdateWelcomeStatus(false, error);
@@ -4420,7 +4425,11 @@ internal sealed partial class MainWindow : Window
         var priorInstruction = _visibleDebugSnapshot?.InstructionAddresses.FirstOrDefault();
         var openingDebugger = _visibleDebugSnapshot == null && snapshot != null;
 		_visibleDebugSnapshot = snapshot;
-        if (openingDebugger) ReleaseInteractiveInput();
+        if (openingDebugger)
+        {
+            RefreshCopperPlay();
+            ReleaseInteractiveInput();
+        }
 		_debuggerPanel.IsVisible = snapshot != null;
 		_benchPanel.IsVisible = _bench.IsOverlayVisible && snapshot == null;
 		if (snapshot == null)

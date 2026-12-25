@@ -39,14 +39,14 @@ internal sealed partial class LongplayProgressWindow : Window
             selected.Length==0 ? CopperScreenGameLongplay.StaleChoice :
             $"Next run → {selected[^1].Evidence}   ·   {Time(selected.Sum(e=>e.Fields()))}");
         var history=new CheckBox { Content="Show history and other starts" };
-        var header=new StackPanel {Spacing=5,Children={heading,summary,
-            Note("Follow the lines from the start. Times are cumulative.  — unknown    ? tentative"),history}};
+        ToolTip.SetTip(history, "Follow the lines from the start. Times are cumulative. A dash means unknown and ? means tentative.");
+        var header=new StackPanel {Spacing=5,Children={heading,summary,history}};
         var close=new Button {Content="Close"};
         close.Click+=(_,_)=>Close();
         var buttons=new WrapPanel { Children={choose,clear,close} };
         foreach(var button in buttons.Children) button.Margin=new Thickness(0,0,8,4);
-        var footer=new StackPanel {Spacing=8,Children={details,
-            Note("Use the same start, objective and output folder with Luna-direct and Recall. Play with AI pauses at your selection. Practice explores independently."),buttons}};
+        ToolTip.SetTip(choose, "Use the same start, objective and folder. A matching run with recall pauses at your selection.");
+        var footer=new StackPanel {Spacing=8,Children={details,buttons}};
         var body=new DockPanel {Margin=new Thickness(18)};
         DockPanel.SetDock(header,Dock.Top);
         DockPanel.SetDock(footer,Dock.Bottom);
@@ -122,7 +122,7 @@ internal sealed partial class LongplayProgressWindow : Window
         try
         {
             data.Save(path);
-            Close(path.Length==0 ? "Automatic selection restored." : "Saved for the next matching Direct run.");
+            Close(path.Length==0 ? "Automatic selection restored." : "Saved for the next matching run.");
         }
         catch(Exception ex) when(ex is IOException or InvalidOperationException or InvalidDataException or
             UnauthorizedAccessException or System.Text.Json.JsonException)

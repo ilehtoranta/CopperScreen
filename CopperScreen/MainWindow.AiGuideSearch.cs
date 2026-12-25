@@ -11,7 +11,6 @@ internal sealed partial class MainWindow
     private Control CreateGameGuideSearchHelp(Window owner)
     {
         var group = CreateSettingsGroupForm();
-        group.Children.Add(SettingsNote("Search selected Amiga guide sites for one hint with a source. No game picture is sent."));
         var title = new TextBox { PlaceholderText = "For example: Lemmings", MaxLength = CopperScreenAiGuideQuery.MaxTitleLength };
         var question = new TextBox
         {
@@ -42,11 +41,12 @@ internal sealed partial class MainWindow
             }
             finally { open.IsEnabled = true; }
         };
-        group.Children.Add(title);
+        group.Children.Add(WithPopupHint(title, "Game name for guide search",
+            "Search Amiga guides for a sourced hint. Only the name and question are sent. Search may cost extra."));
         group.Children.Add(question);
         group.Children.Add(open);
         group.Children.Add(status);
-        return CreateSettingsGroup("Game guides", group);
+        return group;
     }
 
     internal static Task OpenGameGuideSearchAsync(Window owner, CopperScreenAiGuideQuery query,

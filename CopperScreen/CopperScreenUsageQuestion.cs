@@ -32,7 +32,7 @@ internal sealed partial class CopperScreenUsageQuestion
         for optional AI explanation; only their confirmed preview is sent.
         docs/ONBOARDING.md — Optional AI startup analysis: Help offers a startup report or general
         usage question, or a hint from a reviewed game picture. A confirmed AI request uses the user's own OpenAI API key configured in
-        Settings > AI. Ordinary emulation and More > Report a bug do not use AI or require a key.
+        Settings > CopperPlay. Ordinary emulation and More > Report a bug do not use AI or require a key.
         """;
 
     private CopperScreenUsageQuestion(string text) => Text = text;

@@ -10,7 +10,7 @@ internal sealed partial class CopperScreenAiStartup
     internal async Task<GameLongplayDecision> PlanGameLongplayAsync(string key, CopperScreenGameLongplay game,
         string videoCue, string guideCue, CancellationToken token)
     {
-        if (!IsValidKey(key)) throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
+        if (!IsValidKey(key)) throw new CopperScreenAiException(MissingKeyMessage);
         if (!CopperScreenGameLongplay.ValidText(game.Goal, 700) || !CopperScreenGameLongplay.ValidText(game.Note, 300, true) ||
             !CopperScreenGameLongplay.ValidText(videoCue, 160, true) || !CopperScreenGameLongplay.ValidText(guideCue, 160, true))
             throw new InvalidDataException("Review the gameplay text. Remove any API keys or control characters.");

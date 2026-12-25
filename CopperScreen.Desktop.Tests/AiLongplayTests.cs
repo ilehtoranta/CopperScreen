@@ -208,25 +208,25 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
             Button Find(Window w, string caption) => w.GetLogicalDescendants().OfType<Button>().Single(c =>
                 Equals(c.Content, caption) || c.Content is TextBlock t && t.Text == caption);
             void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Click(Find(settings, "AI"));
+            Click(Find(settings, "CopperPlay"));
+            CopperPlayUi.UseSessionKey(settings);
             var expander = settings.GetLogicalDescendants().OfType<Expander>().Single(c => Equals(c.Header, "Usage limits"));
             expander.IsExpanded = true;
             var fields = settings.GetLogicalDescendants().OfType<NumericUpDown>().ToArray();
             Assert.Equal(28m, fields.Single(c => AutomationProperties.GetName(c) == "Maximum longplay requests").Value);
             fields.Single(c => AutomationProperties.GetName(c) == "Maximum longplay requests").Value = 7m;
             fields.Single(c => AutomationProperties.GetName(c) == "Estimated longplay budget in USD").Value = .45m;
-            Click(Find(settings, "Save usage limits"));
             Assert.Equal(new LongplayLimits(7, .45m), new CopperScreenRecentSession(path).AiLongplayLimits);
             settings.Close();
             var helpButton = app.GetLogicalDescendants().OfType<Button>().Single(c => AutomationProperties.GetName(c) == "Help");
             Click(helpButton);
             var help = app.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
-            Click(Find(help, "AI longplay: Lemmings"));
-            var dialog = help.OwnedWindows.Single(w => w.Title == "AI longplay: Lemmings");
+            Click(Find(help, "Lemmings longplay"));
+            var dialog = help.OwnedWindows.Single(w => w.Title == "Lemmings longplay");
             var note = dialog.GetLogicalDescendants().OfType<TextBlock>().Single(c => AutomationProperties.GetName(c) == "Longplay run limits");
             Assert.Contains("7 planning requests", note.Text);
             Assert.Contains(.45m.ToString("F2"), note.Text);
-            Assert.False(Find(dialog, "Start AI longplay").IsEnabled);
+            Assert.False(Find(dialog, "Start longplay").IsEnabled);
             dialog.Close();
             help.Close();
         }
@@ -249,15 +249,13 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
             helpButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var help = app.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
             var launch = help.GetLogicalDescendants().OfType<Button>().Single(c =>
-                Equals(c.Content, "AI longplay: Lemmings") || c.Content is TextBlock t && t.Text == "AI longplay: Lemmings");
+                Equals(c.Content, "Lemmings longplay") || c.Content is TextBlock t && t.Text == "Lemmings longplay");
             launch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var dialog = help.OwnedWindows.Single(w => w.Title == "AI longplay: Lemmings");
-            var run = dialog.GetLogicalDescendants().OfType<Button>().Single(c => Equals(c.Content, "Start AI longplay"));
+            var dialog = help.OwnedWindows.Single(w => w.Title == "Lemmings longplay");
+            var run = dialog.GetLogicalDescendants().OfType<Button>().Single(c => Equals(c.Content, "Start longplay"));
             Assert.False(run.IsEnabled);
-            var agree = Assert.Single(dialog.GetLogicalDescendants().OfType<CheckBox>());
-            Assert.NotEqual(true, agree.IsChecked);
-            agree.IsChecked = true;
-            Assert.False(run.IsEnabled); // Still needs the selected local inputs and output.
+            Assert.DoesNotContain(dialog.GetLogicalDescendants().OfType<CheckBox>(), b => b.Content is "Allow AI planning");
+            Assert.DoesNotContain(dialog.GetLogicalDescendants().OfType<Button>(), b => b.IsVisible && b.Content is "Continue with AI");
             var notes = dialog.GetLogicalDescendants().OfType<Expander>().Single(c => Equals(c.Header, "Level notes"));
             notes.IsExpanded = true;
             var inputs = Assert.IsAssignableFrom<Control>(notes.Content).GetLogicalDescendants().OfType<TextBox>().ToArray();
@@ -407,22 +405,20 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
             var helpButton = app.GetLogicalDescendants().OfType<Button>().Single(c => AutomationProperties.GetName(c) == "Help");
             helpButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var help = app.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
-            help.GetLogicalDescendants().OfType<Button>().Single(c => Equals(c.Content, "AI longplay"))
+            help.GetLogicalDescendants().OfType<Button>().Single(c => Equals(c.Content, "Longplay"))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var setup = help.OwnedWindows.Single(w => w.Title == "AI longplay");
+            var setup = help.OwnedWindows.Single(w => w.Title == "Longplay");
             var objective = setup.GetLogicalDescendants().OfType<TextBox>()
                 .Single(c => AutomationProperties.GetName(c) == "Gameplay objective");
 #if COPPERPLAY_PROGRESS_GRAPH
             Assert.Contains(setup.GetLogicalDescendants().OfType<Button>(), c => Equals(c.Content, "Progress tree"));
-            var recall = setup.GetLogicalDescendants().OfType<CheckBox>()
-                .Single(c => c.Content is string label && label.StartsWith("Recall observations", StringComparison.Ordinal));
-            Assert.True(recall.IsChecked);
+            Assert.DoesNotContain(setup.GetLogicalDescendants().OfType<CheckBox>(), c => c.Content is "Recall verified routes");
 #endif
             objective.Text = "Play my own new game until the tutorial is over.";
             Assert.Contains(setup.GetLogicalDescendants().OfType<Button>(), c => Equals(c.Content, "Select game media"));
-            Assert.Contains(setup.GetLogicalDescendants().OfType<TextBox>(), c => AutomationProperties.GetName(c) == "Guide start cue");
-            Assert.Contains(setup.GetLogicalDescendants().OfType<TextBox>(), c => AutomationProperties.GetName(c) == "Video start cue");
-            Assert.False(setup.GetLogicalDescendants().OfType<Button>().Single(c => Equals(c.Content, "Play with AI")).IsEnabled);
+            Assert.DoesNotContain(setup.GetLogicalDescendants().OfType<TextBox>(), c => AutomationProperties.GetName(c) is "Guide start cue" or "Video start cue");
+            Assert.DoesNotContain(setup.GetLogicalDescendants().OfType<Button>(), c => c.Content is "Play with AI" or "One AI move");
+            Assert.Contains(setup.GetLogicalDescendants().OfType<Button>(), c => c.Content is "Apply manual move");
             setup.Close();
             help.Close();
         }

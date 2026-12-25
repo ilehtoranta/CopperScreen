@@ -19,103 +19,142 @@ internal sealed partial class MainWindow
         (CopperScreenBootSymptom.Other, "Other problem")
     ];
 
-    private static readonly CopperScreenAiKeyVault AiKeyVault = new("CopperScreen/OpenAI/ApiKey");
+    private const int CopperPlayPage = 7;
     private static readonly Lazy<HttpClient> AiHttp = new(CopperScreenAiStartup.CreateClient);
+    private readonly CopperScreenAiKeyVault? _aiVault;
     private string? _sessionAiKey;
+    private bool _hasSavedKey;
+    private bool CopperPlayConfigured => _sessionAiKey != null || _hasSavedKey;
     private TextBox _aiKeyBox = null!;
+    private TextBlock _aiKeyStatus = null!;
+    private Button _forgetKey = null!;
+    private Control _modelSettings = null!, _limitSettings = null!;
+
+    private void UpdateSettingsFooter()
+    {
+        if (_settingsStatus != null)
+            _settingsStatus.IsVisible = _settingsPageIndex != CopperPlayPage || _settingsStartupError != null ||
+                _recentSession.LastError != null || _settingsRevertButton.IsEnabled;
+    }
 
     private Control CreateAiSettingsPage()
     {
         var layout = CreateSettingsPageLayout();
-        var keyForm = CreateSettingsGroupForm();
-        _aiKeyBox = new TextBox { PasswordChar = '●', IsUndoEnabled = false, MaxLength = 512, PlaceholderText = "Paste your own OpenAI API key" };
-        AutomationProperties.SetName(_aiKeyBox, "OpenAI API key");
-        _aiKeyBox.DetachedFromVisualTree += (_, _) => _aiKeyBox.Clear();
-        keyForm.Children.Add(CreateSettingsRow("OpenAI API key", _aiKeyBox));
-        var remember = new CheckBox { Content = "Remember in Windows Credential Manager", IsVisible = CopperScreenAiKeyVault.IsAvailable };
-        keyForm.Children.Add(remember);
-        var status = SettingsNote("Enter a key for this session, or use one you previously remembered.");
-        keyForm.Children.Add(SettingsNote(CopperScreenAiKeyVault.IsAvailable
-            ? "Saving a key does not test it or send anything. Only a confirmed analysis uses the OpenAI API."
-            : "On this platform the key is kept for this session only. Nothing is written to app settings."));
-        var keyButtons = new WrapPanel();
-        keyButtons.Children.Add(CreatePanelButton("Use API key", () =>
+        var form = CreateSettingsGroupForm();
+        _aiKeyStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = CopperScreenAppearance.Accent };
+        form.Children.Add(CreateSettingsRow("Status", _aiKeyStatus));
+        _aiKeyBox = new TextBox { PasswordChar = '●', IsUndoEnabled = false, MaxLength = 512, PlaceholderText = "OpenAI API key" };
+        var remember = new CheckBox { Content = "Remember key" };
+        _aiKeyBox.DetachedFromVisualTree += (_, _) =>
+        {
+            _aiKeyBox.Clear();
+            remember.IsChecked = false;
+        };
+        form.Children.Add(CreateSettingsRow("API key", WithPopupHint(_aiKeyBox, "OpenAI API key",
+            "Use your own OpenAI key. Saving checks the format locally. Sending requests may incur charges.")));
+        if (_aiVault != null)
+            form.Children.Add(WithPopupHint(remember, "Remember key",
+                "Store this key in Windows Credential Manager. Leave unchecked to use it for this session and keep any saved key."));
+        var use = CreatePanelButton("Use key", () =>
         {
             var key = (_aiKeyBox.Text ?? "").Trim();
             if (!CopperScreenAiStartup.IsValidKey(key))
             {
-                status.Text = "Paste a valid OpenAI API key.";
+                _aiKeyStatus.Text = CopperPlayConfigured ? "Invalid format · previous key active" : "Invalid key format";
                 return;
             }
-
             try
             {
-                if (CopperScreenAiKeyVault.IsAvailable)
+                if (_aiVault != null && remember.IsChecked == true)
                 {
-                    if (remember.IsChecked == true) AiKeyVault.Save(key);
-                    else AiKeyVault.Forget();
+                    _aiVault.Save(key);
+                    _sessionAiKey = null;
                 }
-                _sessionAiKey = key;
-                status.Text = remember.IsChecked == true ? "Key saved in Windows Credential Manager." : "Key set for this session only.";
+                else _sessionAiKey = key;
+                remember.IsChecked = false;
+                RefreshCopperPlay();
             }
-            catch (Win32Exception)
-            {
-                status.Text = "Windows could not update Credential Manager. The existing key was not changed.";
-            }
+            catch (Win32Exception) { _aiKeyStatus.Text = "Could not save key"; }
             finally { _aiKeyBox.Clear(); }
-        }));
-        keyButtons.Children.Add(CreatePanelButton("Forget key", () =>
+        });
+        use.IsEnabled = false;
+        _aiKeyBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != TextBox.TextProperty) return;
+            use.IsEnabled = !string.IsNullOrWhiteSpace(_aiKeyBox.Text);
+            if (!use.IsEnabled) remember.IsChecked = false;
+        };
+        _forgetKey = CreatePanelButton("Forget key", () =>
         {
             _aiKeyBox.Clear();
             _sessionAiKey = null;
-            try
+            remember.IsChecked = false;
+            try { _aiVault?.Forget(); RefreshCopperPlay(); }
+            catch (Win32Exception)
             {
-                if (CopperScreenAiKeyVault.IsAvailable) AiKeyVault.Forget();
-                status.Text = "Key removed.";
+                RefreshCopperPlay();
+                _aiKeyStatus.Text = "Could not remove saved key";
             }
-            catch (Win32Exception) { status.Text = "Windows could not remove the saved key. Remove it in Credential Manager."; }
-        }));
-        keyForm.Children.Add(keyButtons);
-        keyForm.Children.Add(status);
-        layout.Children.Add(CreateSettingsGroup("OpenAI API key", keyForm));
-        layout.Children.Add(CreateAiModelSettings());
-        layout.Children.Add(CreateAiLongplayLimitSettings());
-
-        layout.Children.Add(SettingsNote("Open Help on the main screen for game hints, startup analysis, and usage questions."));
+        });
+        ToolTip.SetTip(_forgetKey, "Remove both the session key and the remembered key.");
+        form.Children.Add(CommandGroup(use, _forgetKey));
+        layout.Children.Add(CreateSettingsGroup("CopperPlay", form));
+        _modelSettings = CreateAiModelSettings();
+        _limitSettings = CreateAiLongplayLimitSettings();
+        layout.Children.Add(_modelSettings);
+        layout.Children.Add(_limitSettings);
+        RefreshCopperPlay();
         return CreateScrollableSettingsPage(layout);
+    }
+
+    private void RefreshCopperPlay()
+    {
+        bool vaultError = false;
+        try { _hasSavedKey = _aiVault?.HasKey == true; }
+        catch (Win32Exception) { _hasSavedKey = false; vaultError = true; }
+        _aiKeyStatus.Text = _sessionAiKey != null ? (_hasSavedKey ? "Session only · saved key retained" : "Session only") :
+            vaultError ? "Cannot read saved key" : _hasSavedKey ? "Remembered" : "Not configured";
+        _forgetKey.IsVisible = CopperPlayConfigured || vaultError;
+        _modelSettings.IsVisible = _limitSettings.IsVisible = CopperPlayConfigured;
+        if (_explainSelection != null) _explainSelection.IsVisible = CopperPlayConfigured;
+        if (_explainStop != null) _explainStop.IsVisible = CopperPlayConfigured;
     }
 
     private Control CreateAiModelSettings()
     {
         var form = CreateSettingsGroupForm();
         var current = _recentSession.AiModels;
-        ComboBox AddChoice(string label, IReadOnlyList<CopperScreenAiModel> options, CopperScreenAiModel selected)
+        ComboBox AddChoice(string label, IReadOnlyList<CopperScreenAiModel> options, CopperScreenAiModel selected, string hint)
         {
             var choice = new ComboBox { ItemsSource = options, SelectedItem = selected };
-            AutomationProperties.SetName(choice, label);
-            form.Children.Add(CreateSettingsRow(label, choice));
+            form.Children.Add(CreateSettingsRow(label, WithPopupHint(choice, label + " model", hint)));
             return choice;
         }
 
-        var gameHint = AddChoice("Game hint model", CopperScreenAiModels.GameHintOptions, current.GameHint);
-        var debugger = AddChoice("Debugger model", CopperScreenAiModels.DebuggerOptions, current.Debugger);
-        form.Children.Add(SettingsNote("Startup analysis, usage questions and game guide search use GPT-5.4 mini. Game guide search may incur a separate search charge."));
-        form.Children.Add(SettingsNote("Selections apply to future previews. Saving does not contact OpenAI or test model access."));
+        var gameHint = AddChoice("Game hint", CopperScreenAiModels.GameHintOptions, current.GameHint,
+            "Applies to game pictures. Startup, usage questions and guide searches use GPT-5.4 mini. Search may cost extra.");
+        var debugger = AddChoice("Debugger", CopperScreenAiModels.DebuggerOptions, current.Debugger,
+            "Applies to future debugger previews. Saving a choice does not test access.");
         var status = SettingsNote("");
+        status.IsVisible = false;
         AutomationProperties.SetName(status, "Model settings status");
-        form.Children.Add(CreatePanelButton("Save model choices", () =>
-        {
-            if (gameHint.SelectedItem is not CopperScreenAiModel hint || debugger.SelectedItem is not CopperScreenAiModel debug) return;
-            status.Text = _recentSession.RememberAiModels(new(hint.Id, debug.Id))
-                ? "Model choices saved." : "Could not save model choices. The previous choices are still in use.";
-        }));
         form.Children.Add(status);
-        return new Expander
+        bool updating = false;
+        void Save()
         {
-            Header = "Advanced model settings",
-            Content = form,
-            HorizontalAlignment = HorizontalAlignment.Stretch
-        };
+            if (updating || gameHint.SelectedItem is not CopperScreenAiModel hint ||
+                debugger.SelectedItem is not CopperScreenAiModel debug) return;
+            status.IsVisible = !_recentSession.RememberAiModels(new(hint.Id, debug.Id));
+            if (!status.IsVisible) return;
+            status.Text = "Could not save models.";
+            updating = true;
+            gameHint.SelectedItem = _recentSession.AiModels.GameHint;
+            debugger.SelectedItem = _recentSession.AiModels.Debugger;
+            updating = false;
+        }
+        gameHint.SelectionChanged += (_, _) => Save();
+        debugger.SelectionChanged += (_, _) => Save();
+        return new Expander { Header = "Models", Content = form, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
     private Control CreateAiLongplayLimitSettings()
@@ -124,61 +163,50 @@ internal sealed partial class MainWindow
         var form = CreateSettingsGroupForm();
         var requests = new NumericUpDown
         {
-            Value = current.MaxRequests,
-            Minimum = 1, Maximum = LongplayLimits.MaximumRequests, Increment = 1, FormatString = "0"
+            Minimum = 1, Maximum = LongplayLimits.MaximumRequests, Increment = 1, FormatString = "0", Value = current.MaxRequests
         };
         var usd = new NumericUpDown
         {
-            Value = current.BudgetUsd,
-            Minimum = LongplayLimits.RequestReserve, Maximum = LongplayLimits.MaximumUsd, Increment = .05m, FormatString = "0.00"
+            Minimum = LongplayLimits.RequestReserve, Maximum = LongplayLimits.MaximumUsd, Increment = .05m, FormatString = "0.00",
+            Value = current.BudgetUsd
         };
-        form.Children.Add(CreateSettingsRow("Requests per run", requests));
-        form.Children.Add(CreateSettingsRow("Estimated USD per run", usd));
-        AutomationProperties.SetName(requests, "Maximum longplay requests");
-        AutomationProperties.SetName(usd, "Estimated longplay budget in USD");
-        form.Children.Add(SettingsNote("Applies to each future Lemmings longplay run. CopperScreen stops before either limit; it does not change your OpenAI project limits or control billing for other apps."));
+        form.Children.Add(CreateSettingsRow("Requests per run", WithPopupHint(requests, "Maximum longplay requests",
+            "Applies to assisted play and Lemmings. Direct and Navigation use the spending limit only.")));
+        form.Children.Add(CreateSettingsRow("Estimated USD", WithPopupHint(usd, "Estimated longplay budget in USD",
+            "Estimated spending per new run or renewal, including checks. Checkpoints retain their limits. Provider charges may differ.")));
         var status = SettingsNote("");
+        status.IsVisible = false;
         AutomationProperties.SetName(status, "Longplay limits status");
-        form.Children.Add(CreatePanelButton("Save usage limits", () =>
+        form.Children.Add(status);
+        void Save()
         {
             if (requests.Value is not { } count || usd.Value is not { } money ||
                 count != decimal.Truncate(count) || count < 1 || count > LongplayLimits.MaximumRequests ||
-                money < LongplayLimits.RequestReserve || money > LongplayLimits.MaximumUsd)
+                money < LongplayLimits.RequestReserve || money > LongplayLimits.MaximumUsd || decimal.Round(money, 2) != money)
             {
-                status.Text = "Enter a whole request count and a budget within the shown ranges.";
+                status.IsVisible = true;
+                status.Text = "Enter whole requests and up to two decimal places for USD.";
                 return;
             }
-
-            var limits = LongplayLimits.Normalize((int)count, money);
-            if (_recentSession.RememberAiLongplayLimits(limits))
-            {
-                requests.Value = limits.MaxRequests;
-                usd.Value = limits.BudgetUsd;
-                status.Text = "Longplay limits saved.";
-            }
-            else status.Text = "Could not save. The previous longplay limits are still in use.";
-        }));
-        form.Children.Add(status);
-        return new Expander
-        {
-            Header = "Usage limits",
-            Content = form,
-            HorizontalAlignment = HorizontalAlignment.Stretch
-        };
+            status.IsVisible = !_recentSession.RememberAiLongplayLimits(new((int)count, money));
+            if (status.IsVisible) status.Text = "Could not save limits.";
+        }
+        requests.ValueChanged += (_, _) => Save();
+        usd.ValueChanged += (_, _) => Save();
+        return new Expander { Header = "Usage limits", Content = form, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
     private string? ReadAiKey(out string message)
     {
+        message = CopperScreenAiStartup.MissingKeyMessage;
+        if (_sessionAiKey != null) return _sessionAiKey;
         try
         {
-            message = "Set an OpenAI API key in Settings > AI first.";
-            return _sessionAiKey ?? (CopperScreenAiKeyVault.IsAvailable ? AiKeyVault.Read() : null);
+            if (_aiVault?.Read() is { } saved) return saved;
         }
-        catch (Win32Exception)
-        {
-            message = "The saved key could not be read. Enter a key in Settings > AI or check Credential Manager.";
-            return null;
-        }
+        catch (Win32Exception) { message = "Cannot read the saved key. Check Settings → CopperPlay."; }
+        RefreshCopperPlay();
+        return null;
     }
 
     internal static Task OpenStartupAnalysisAsync(Window owner, CopperScreenAiReport report,

@@ -113,7 +113,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
         _machine = NewOriginMachine();
         _originField = checked((int)_machine.CompletedFrames);
         bool automatic = decide != null && resume == null;
-        string? guidance = resume == null ? null : "Checkpoint restored. Take a step or continue with AI.";
+        string? guidance = resume == null ? null : "Checkpoint restored.";
         try
         {
             if (resume == null && _origin != null)
@@ -204,7 +204,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                     if (!automatic)
                     {
                         string reason = guidance ?? (lost ? "This attempt ended. Restart the level to take another route." :
-                            decide == null ? "Manual mode. No game images will be sent." :
+                            decide == null ? "Manual mode." :
                             !budget.CanRequest ? "The AI limit is reached. You can finish the level by hand." :
                             "The game is paused. Choose a move or hand control back to AI.");
                         var choice = intervene(new(observation, reason, !lost && decide != null && budget.CanRequest, lost,
@@ -220,7 +220,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                             Save();
                             if (!choice.UseAi && choice.Action == null)
                             {
-                                guidance = "Level note saved. Continue by hand or hand control back to AI.";
+                                guidance = "Level note saved.";
                                 continue;
                             }
                         }
@@ -321,7 +321,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
 
             Advance(65); // Keep the final score on screen.
             progress(new(_plan.LastLevel, budget.Requests,
-                _plan.Current ? "Replaying from the local game copy without the model." : "Replaying from power-on without the model.",
+                _plan.Current ? "Replaying the local copy." : "Replaying from power-on.",
                 Exporting: true));
             return Export(output, budget.Requests);
         }

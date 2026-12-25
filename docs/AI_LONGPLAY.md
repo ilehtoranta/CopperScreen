@@ -1,8 +1,18 @@
-# AI longplay (development branch)
+# Longplay
 
-Open **Help → AI longplay**. The general workflow does not select games from a
-catalog or require named titles, disk checksums, game-specific controls, or
-fixed levels. The Lemmings qualification example is a separate test workflow.
+Open **Help → Longplay**. The separate **Lemmings longplay** workflow
+covers a specific two-disk release.
+
+Manual play, notes, recording, checkpoints and replay export work offline.
+Set a key in **Settings → CopperPlay** to reveal the mode selector.
+New runs start in **Manual**. Select **AI assisted**, **Direct** or
+**Navigation** and allow planning before requesting a move. Changing
+modes clears consent. Direct and Navigation lock once their state is recorded.
+Restoring a locked checkpoint keeps those restrictions, including offline.
+
+**Usage limits** sets the estimated spending limit for new runs and renewals.
+Assisted play and Lemmings also use the request limit. Direct and Navigation
+use the spending limit alone. Review your selection before authorizing a run.
 
 1. Enter a free-form gameplay goal, such as “reach the first checkpoint.”
    Continue from the current emulator frame, or select game media and boot it
@@ -12,7 +22,7 @@ fixed levels. The Lemmings qualification example is a separate test workflow.
    profile in the main window. The active machine and original media are not
    changed. The base media are read-only; guest hard-disk writes stay in the private run.
 2. Select a local output folder and create the private run. At this point no
-   OpenAI request has been sent. Use **Manual guest controls** or opt in and
+   OpenAI request has been sent. Use the manual controls or opt in and
    select **One AI move** or **Play with AI**. The guest pauses during requests.
    **Pause** stops the loop at the next safe point. Add or change the current
    gameplay note at any pause. If a floppy game asks for the other disk, use
@@ -35,25 +45,25 @@ fixed levels. The Lemmings qualification example is a separate test workflow.
 
 ## Gameplay context and verification
 
-- Pause and pan or navigate with **Manual guest controls**. Use **Remember
+- Pause and pan or navigate with the manual controls. Use **Remember
   current view** to label a visible area or an important result. The four most
   recent saved views survive save/resume. These are views of the guest at named
   points, not an automatically stitched map.
-- Record what happened in **Previous attempt notes**. Write observed outcomes,
+- Record what happened in **Previous attempts**. Write observed outcomes,
   not just the intended moves. The notes stay in this checkpoint; copy them
   into a separate retry if you want to carry them over. CopperScreen does not
   read other runs automatically.
 - If the next phase depends on something you can see, set a **Verification
   criterion**, such as "the counter is at least one." With extra context
   enabled, the model can stop for review. Check the actual guest picture and
-  choose **I verified the criterion** before continuing. This is a supervised
+  choose **Confirm criterion** before continuing. This is a supervised
   check, not an automatic assertion about the game. It does not prevent manual
   inputs. Confirmation is cleared when the criterion changes or a run is
   reopened.
 
 ## Verified trials (experimental)
 
-Enable **Try actions privately and keep only visually verified progress**.
+Enable **AI assisted → Verification → Verify progress**.
 This mode is currently available for floppy and CD32 sessions, not HDF,
 WHDLoad or shared folders. It uses a fresh guest-state copy for each short
 probe: at most four guest inputs, 650 emulated fields including releases.
@@ -79,7 +89,7 @@ This works with multi-step tool selection and aiming. Only a distinct
 visible effect goes to the checker.
 A repeated input sequence or four inconclusive probes at the same anchor stops
 automatic playback. After four failures, you can revise the gameplay note
-and choose **Clear failed probes at this position**. This removes those
+and choose **Clear failed trials**. This removes those
 observations and their last discarded picture. The guest stays paused,
 the milestone stays fixed, and no calls are sent or refunded.
 Planning and checking share the existing request and
@@ -87,7 +97,7 @@ estimated cost limits. Mark video and guide starts manually in this mode.
 
 ## Gameplay milestones
 
-With **Work toward visible gameplay milestones**, the planner derives the next
+With **Track milestones**, the planner derives the next
 intermediate objective and its visible proof from the current guest and the
 player's overall goal. It can group up to eight inputs in one disposable test
 (up to 1,400 emulated fields). The checker evaluates the whole sequence:
@@ -165,8 +175,7 @@ unchanged.
   budget limits and also has a fixed limit of 256 moves and 30,000 fields.
 - After opt-in, each API request includes the paused guest picture, free-form
   goal, current note, active output cues, and a short history of controls. It
-  includes the extra text and reference images only if **Include extra
-  gameplay context in AI requests** is checked for this session. A request
+  includes the extra text and reference images only if **Share extra context** is checked for this session. A request
   includes at most four remembered views and one before-move image in
   addition to the current view. Additional images may use more API quota.
   It does not send ROMs, mounted files, host paths, state files, or credentials as
@@ -179,8 +188,7 @@ unchanged.
 
 ## Whole-level exploration
 
-In **Help → AI longplay**, enable verified trials and **Explore the whole
-level privately with Luna during Play with AI**, then use **Play with AI**.
+In **AI assisted → Verification**, enable **Verify progress** and **Explore whole level**, then use **Play with AI**.
 The checkbox is optional. **One AI move** still uses the short trial path.
 This mode uses the existing planning consent and private floppy or CD32
 guest. Clear or complete any supervised verification first. The desktop

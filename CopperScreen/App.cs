@@ -46,7 +46,8 @@ internal sealed class App : Application
 				else if (CopperScreenInstalledSoak.ActiveSession != null) CopperScreenInstalledSoak.Observe((MainWindow)desktop.MainWindow);
 				else CopperScreenInstalledProbe.Observe(desktop.MainWindow);
 #else
-				desktop.MainWindow = new MainWindow(Program.StartupArgs);
+				desktop.MainWindow = new MainWindow(Program.StartupArgs, aiVault:
+					CopperScreenAiKeyVault.IsAvailable ? new CopperScreenAiKeyVault("CopperScreen/OpenAI/ApiKey") : null);
 #endif
 			}
 		}

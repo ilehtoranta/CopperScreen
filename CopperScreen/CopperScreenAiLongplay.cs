@@ -180,7 +180,7 @@ internal sealed partial class CopperScreenAiStartup
     internal async Task<LongplayAction[]> PlanLongplayAsync(string key, LongplayObservation observation, LongplayBudget budget,
         CancellationToken token)
     {
-        if (!IsValidKey(key)) throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
+        if (!IsValidKey(key)) throw new CopperScreenAiException(MissingKeyMessage);
         if (observation.Png.Length is 0 or > 512 * 1024 || observation.Level is < 1 or > 3 ||
             observation.Prior.Length > 240 || !LongplayGuidance.ValidNote(observation.LevelNote))
             throw new InvalidDataException("Invalid bounded longplay observation.");

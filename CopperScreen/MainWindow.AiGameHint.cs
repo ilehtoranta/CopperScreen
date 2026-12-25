@@ -10,9 +10,8 @@ internal sealed partial class MainWindow
     private Control CreateGameHintHelp(Window owner)
     {
         var group = CreateSettingsGroupForm();
-        group.Children.Add(SettingsNote(_runtime == null
-            ? "Start a game to ask for a hint."
-            : "Get one spoiler-free hint from the current game picture. Add the game name or a question if it helps."));
+        var hintText = _runtime == null ? "Start a game to ask for a hint." :
+            "Preview the current game picture for a spoiler-free hint. Add the game name or a question if useful.";
         var question = new TextBox
         {
             PlaceholderText = "Optional: What should I try here?",
@@ -56,10 +55,10 @@ internal sealed partial class MainWindow
             }
             finally { review.IsEnabled = _runtime != null; }
         };
-        group.Children.Add(question);
+        group.Children.Add(WithPopupHint(question, "Optional game question", hintText));
         group.Children.Add(review);
         group.Children.Add(status);
-        return CreateSettingsGroup("Ask for a hint", group);
+        return group;
     }
 
     internal static async Task OpenGameHintAsync(Window owner, CopperScreenAiGameHint hint,

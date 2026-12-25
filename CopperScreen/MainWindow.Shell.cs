@@ -143,7 +143,7 @@ internal sealed partial class MainWindow
         DecorateShellButton(_volumeButton, "Sound", "sound");
         DecorateShellButton(_settingsButton, "Settings", "settings");
         DecorateShellButton(_moreButton, "More", "more");
-        var help = CreateToolbarButton("Help", () => _ = ShowCopperScreenHelpAsync(), "Startup analysis and help using CopperScreen");
+        var help = CreateToolbarButton("Help", () => _ = ShowCopperScreenHelpAsync(), "Quick help, longplay and CopperPlay");
         DecorateShellButton(help, "Help", "help");
         StyleShellCommand(help);
         StyleShellCommand(_pauseButton, primary: true);

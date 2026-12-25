@@ -120,9 +120,9 @@ internal sealed partial class MainWindow
         Button("Trace", "trace", "Toggle bounded CPU, DMA, Copper and Paula recording");
         Button("Clear stops", "clear", "Remove breakpoints and watchpoints");
         buttons.Children.Add(CreatePanelButton("Copy report", CopyDebuggerReport));
-        var explain = CreatePanelButton("Explain selection", () => _ = ExplainDebuggerSelectionAsync());
-        ToolTip.SetTip(explain, "Preview selected disassembly or Copper trace lines for optional AI explanation.");
-        buttons.Children.Add(explain);
+        _explainSelection = CreatePanelButton("Explain selection", () => _ = ExplainDebuggerSelectionAsync());
+        ToolTip.SetTip(_explainSelection, "Preview selected disassembly or Copper trace lines for optional AI explanation.");
+        buttons.Children.Add(_explainSelection);
         AddDebuggerStopActions(buttons);
         buttons.Children.Add(CreatePanelButton("Reset", async () => await ResetRuntimeAsync()));
         Button("Detach", "close", "Release probes and resume (Esc)");

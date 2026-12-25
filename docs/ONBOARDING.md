@@ -215,9 +215,17 @@ only in-app guidance, including real file pickers, Shell/Demo, keyboard-only
 navigation and supported DPI/window sizes. Headless controls do not establish
 Windows picker/accessibility behavior or that manual installed walkthrough.
 
-## Optional AI longplay: Lemmings
+## Longplay and offline help
 
-In **Help > AI longplay: Lemmings**, choose the supported original uncompressed
+Without a key, **Help** opens with offline shortcuts. **Longplay** starts
+a private recording with manual controls, checkpoints and verified replay
+export. [Longplay controls](AI_LONGPLAY.md) covers the optional modes.
+The debugger can mark and compare stops locally. **Configure CopperPlay…**
+opens the key settings.
+
+## Lemmings longplay
+
+In **Help > Lemmings longplay**, choose the supported original uncompressed
 two-disk ADF set, the qualified CopperStart Full ROM if it is not bundled, and
 an output folder. The tool currently covers only the first three Fun levels of
 that specific release. It runs a separate read-only PAL Amiga 500. It does not
@@ -226,13 +234,13 @@ picture and stereo sound (which can approach a gigabyte).
 
 After explicit consent, GPT-6.3 Astra receives cropped guest frames and short
 game-only action summaries, never disks, credentials in prompts, save states,
-or filenames. Under **Settings > AI > Usage limits**, set the maximum planning
+or filenames. Under **Settings > CopperPlay > Usage limits**, set the maximum planning
 requests (1–28) and estimated standard-rate budget (0.20–3.00 USD) for each future
 run. The defaults remain 28 and 3.00 USD. Before each request CopperScreen reserves
 0.20 USD, then replaces it with the estimate from reported token usage when
 available. It stops before either limit would be exceeded. This is a local
 estimate, not a provider billing cap, and does not apply to other AI actions
-or applications. Stop at any time with **Cancel run**. There is no model fallback.
+or applications. Stop at any time with **Save and stop**. There is no model fallback.
 
 The model can use limited restarts. A local game-screen check must confirm every
 level. CopperScreen then verifies the successful path from power-on without AI
@@ -260,22 +268,21 @@ redistribute those alongside a replay.
 
 ## Optional AI startup analysis
 
-Open **Settings > AI**, paste your own OpenAI API key, and select **Use API
-key**. By default it lasts for this application session. Windows can
-optionally remember it in Credential Manager. Linux and macOS keep it only
-for the session. **Forget key** clears the session and, on Windows, removes
-the saved credential if present. Keys are not included in profile exports.
+Open **Settings > CopperPlay**, paste your own OpenAI API key and choose
+**Use key**. The status shows where the key is held. A format check runs
+locally. It does not confirm API access. Windows can **Remember key** in
+Credential Manager. A temporary key leaves any saved key intact. **Forget key**
+clears both. Linux and macOS support session keys only. Keys stay out of profiles.
 
-GPT-5.4 mini is the default for all AI requests. To change only the game hint
-or debugger model, open **Settings > AI > Advanced model settings** and select
-**Save model choices**. The game-hint alternative uses lower token rates and
-the debugger alternative uses higher token rates. The selection is saved
+With a key configured, **Models** and **Usage limits** appear. Changes save
+automatically. Game hints and the debugger default to GPT-5.4 mini.
+Choose a different model for either under **Models**. Each choice is saved
 locally, separate from the key, without an API call. Each request preview
 shows its model before you send. If the project cannot use that model,
 CopperScreen reports the failure and does not retry with another model.
 Startup analysis, usage questions and web guide search stay on GPT-5.4 mini.
 
-On the main screen, open **Help**, choose an observed symptom and select
+On the main screen, open **Help > Startup analysis**, choose an observed symptom and select
 **Analyze startup problem**. The report
 is previewed locally. Only **Analyze with AI** submits it to OpenAI. The report
 contains the app version, a selected symptom, the machine configuration and
@@ -293,7 +300,7 @@ configuration. Avoid adding secrets or private paths to your question.
 
 ### Optional game hints
 
-While a game is running, open **Help > Ask for a hint**. Optionally type the
+While a game is running, open **Help > Game hint**. Optionally type the
 game name or a short question, then choose **Preview game picture**. CopperScreen
 captures one guest frame in memory, not your desktop or the CopperScreen UI.
 Review the picture and question. Only **Analyze with AI** sends them to OpenAI

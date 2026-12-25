@@ -114,9 +114,15 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http, CopperScree
         "A Copper MOVE marked inhibited did not write the register. Do not invent unshown register values or state. " +
         "Do not give commands, patches, or emulator state changes. Use concise plain English.";
 
-    internal static bool IsValidKey(string key) =>
-        key is { Length: >= 12 and <= 512 } && key.StartsWith("sk-", StringComparison.Ordinal) &&
-        key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+    internal const string MissingKeyMessage = "Set an OpenAI API key in Settings → CopperPlay.";
+
+    internal static bool IsValidKey(ReadOnlySpan<char> key)
+    {
+        if (key.Length is < 12 or > 512 || !key.StartsWith("sk-", StringComparison.Ordinal)) return false;
+        foreach (char c in key)
+            if (!char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')) return false;
+        return true;
+    }
 
     internal async Task<CopperScreenAiDiagnosis> AnalyzeAsync(
         string key, CopperScreenAiReport report, CancellationToken cancellationToken)
@@ -164,7 +170,7 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http, CopperScree
         string key, CopperScreenAiGameHint hint, CancellationToken cancellationToken)
     {
         if (!IsValidKey(key))
-            throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
+            throw new CopperScreenAiException(MissingKeyMessage);
         const string instructions =
             "Give the player one short, spoiler-free hint for the current Amiga game screen. " +
             "State one visible clue, then suggest one small next action. Do not give a walkthrough, spoilers, passwords, cheat codes, " +
@@ -200,7 +206,7 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http, CopperScree
         bool allowDecline = false, CopperScreenAiModel? model = null)
     {
         if (!IsValidKey(key))
-            throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
+            throw new CopperScreenAiException(MissingKeyMessage);
         var properties = new Dictionary<string, object>
         {
             ["observation"] = new { type = "string" },
@@ -240,7 +246,7 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http, CopperScree
         CopperScreenAiModel? model = null, bool modelCanBeChanged = true, int maxResponseBytes = MaxResponseBytes)
     {
         if (!IsValidKey(key))
-            throw new CopperScreenAiException("Paste a valid OpenAI API key in AI settings.");
+            throw new CopperScreenAiException(MissingKeyMessage);
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         request.Content = body;
@@ -249,11 +255,11 @@ internal sealed partial class CopperScreenAiStartup(HttpClient http, CopperScree
         if (!response.IsSuccessStatusCode)
             throw new CopperScreenAiException(response.StatusCode switch
             {
-                HttpStatusCode.Unauthorized => "OpenAI did not accept the API key. Replace it in AI settings.",
+                HttpStatusCode.Unauthorized => "OpenAI did not accept the key. Replace it in Settings → CopperPlay.",
                 HttpStatusCode.Forbidden or HttpStatusCode.NotFound =>
                     $"Your OpenAI project could not use {(model ?? CopperScreenAiModels.Default).Name}. Check project access." +
                     (model is null ? "" : modelCanBeChanged
-                        ? " You can change the model in Settings > AI > Advanced model settings. No other model was tried."
+                        ? " You can change the model in Settings → CopperPlay → Models. No other model was tried."
                         : " This feature requires access to that model. No other model was tried."),
                 HttpStatusCode.TooManyRequests => "OpenAI rejected the request due to a rate or quota limit. Check your API project.",
                 _ => "OpenAI could not complete the request. Try again later."

@@ -13,6 +13,23 @@ internal sealed partial class MainWindow
     private TextBlock _bootSettingsHelp = null!;
 
     // Presentation only: help never participates in the settings draft or save workflow.
+    private static Control WithPopupHint(Control field, string label, string hint)
+    {
+        TextBlock Hint() => new() { Text = hint, MaxWidth = 310, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        ToolTip.SetTip(field, Hint());
+        AutomationProperties.SetName(field, label);
+        AutomationProperties.SetHelpText(field, hint);
+        field.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var help = new Button
+        {
+            Content = "?", Width = 28, Height = 28, CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center, Flyout = new Flyout { Content = Hint() }
+        };
+        AutomationProperties.SetName(help, label + " help");
+        return WithAction(field, help);
+    }
+
     private static Expander SettingsHelp(string title, string text) => SettingsHelp(title, SettingsNote(text));
 
     private static Expander SettingsHelp(string title, Control content)

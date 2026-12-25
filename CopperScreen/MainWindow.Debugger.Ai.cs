@@ -7,7 +7,7 @@ namespace CopperScreen;
 internal sealed partial class MainWindow
 {
     private const string CopperTraceView = "Copper trace";
-    private Button? _explainStop, _markDebugBaseline, _compareStops, _clearDebugBaseline;
+    private Button? _explainSelection, _explainStop, _markDebugBaseline, _compareStops, _clearDebugBaseline;
     private TextBlock? _debugBaselineStatus;
     private (CopperScreenRuntime Runtime, CopperScreenDebugStopContext Stop, CopperScreenAiDebuggerStop Data)? _debugBaseline;
 
@@ -66,13 +66,25 @@ internal sealed partial class MainWindow
 
     private async Task ReviewDebuggerStopAsync(bool compare)
     {
-        if (_executingDebugCommand || _runtime is not { } runtime ||
+        if ((!compare && !CopperPlayConfigured) || _executingDebugCommand || _runtime is not { } runtime ||
             _visibleDebugSnapshot is not { StopContext: { } stop } snapshot ||
             CopperScreenAiDebuggerStop.Capture(snapshot) is not { } current) return;
 
         if (compare && (_debugBaseline is not { } baseline || baseline.Runtime != runtime ||
             ReferenceEquals(baseline.Stop, stop))) return;
         var input = compare ? _debugBaseline!.Value.Data.CompareWith(current) : current.Explain();
+        if (!CopperPlayConfigured)
+        {
+            var comparison = new Window
+            {
+                Title = "Debugger stop comparison", Width = 660, Height = 500,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new TextBox { Text = input.Preview, IsReadOnly = true, AcceptsReturn = true,
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(12) }
+            };
+            await comparison.ShowDialog(this);
+            return;
+        }
         var models = _recentSession.AiModels;
         await OpenDebuggerStopPreviewAsync(this, input, (reviewed, token) =>
         {
@@ -96,7 +108,7 @@ internal sealed partial class MainWindow
 
     private async Task ExplainDebuggerSelectionAsync()
     {
-        if (_visibleDebugSnapshot is not { } snapshot) return;
+        if (!CopperPlayConfigured || _visibleDebugSnapshot is not { } snapshot) return;
 
         CopperScreenAiDebuggerExcerpt? excerpt = (_debugView.SelectedItem as string) switch
         {
