@@ -1,12 +1,59 @@
-# Phase 19 Â· Parallel run-ahead allocation and recovery
+# Phase 19 · Parallel run-ahead allocation and recovery
+
+## Desktop preview
 
 The [desktop Run-ahead setting](../../docs/ONBOARDING.md#everyday-controls-and-storage)
-uses a separate, synchronous video preview. The owner restores a reusable
-scratch machine from each live field and renders one or two future fields with
-the current input. Only the reserved display buffer receives preview pixels.
-The extra state copies, CPU checkpoint allocations and field work have no
-latency or throughput qualification. The probe results below apply only to the
-parallel experiments.
+uses a synchronous video preview on the execution owner. Only the reserved
+display buffer receives predicted pixels. Audio, recordings and save slots
+follow the live machine. A missed field, command, machine change or automatic
+fire release invalidates reuse. Between changes the owner advances the
+previous preview by one field. With input every field the two-field option
+can still cost two extra field executions.
+
+### Desktop comparison · 25 December 2026
+
+The `ra-native-publish-v1` development runs compare the initial desktop
+implementation (`31178cd`) with preview reuse (`7d98b86`). Each row lists
+**Off / 1 field / 2 fields**. CPU is mean process time as a percentage of one
+logical processor. Latency is median input-to-picture publication in ms.
+
+| Game | CPU before (%) | CPU after (%) | Latency after (ms) | Visible responses per mode |
+|---|---|---|---|---|
+| Lemmings | 26.3 / 53.0 / 76.5 | 26.2 / 48.7 / 48.3 | 40.0 / 20.5 / 25.1 | 90 of 90 |
+| Lotus Turbo Challenge 2 | 32.7 / 66.5 / 96.0 | 32.9 / 63.2 / 65.2 | 169.8 / 152.5 / 136.5 | 90 of 90 |
+| Major Motion | 26.5 / 53.5 / 76.3 | 26.0 / 51.3 / 51.7 | 130.1 / 120.3 / 99.6 | 45 of 90 |
+
+The Release runtime used Windows x64, Ryzen 5 5600X logical CPU 2 at Normal
+priority, PAL OCS 68000, Kickstart 1.3, 512 KiB each of Chip and Slow RAM,
+read-only floppies and 48 kHz WASAPI. Each game used three rotated rounds
+of all modes with 100 warm-up and 600 measured fields per trial. Input
+arrived immediately after publication every 20 fields. Each response was
+the first visible difference within 12 fields from a replay holding the
+previous input. Major Motion sometimes ignores steering during recovery.
+Unanswered inputs are excluded from latency. All response field indices
+and live picture, audio and cycle checks matched the reference.
+
+Two fields saved 32–37% CPU relative to the original two-field mode.
+Lemmings two-field median latency rose from 19.8 to 25.1 ms. One field
+was faster there. In the two driving games, two fields gave the quickest
+median response. Default to Off and measure with the intended input rate.
+
+A separate comparison with rapid and held controls, timed fire and skipped
+presentations matched all 1,440 live fields and 1,422 requested previews
+against the original implementation. No production trial reported audio
+starvation. The longer Lotus check covered 2,500 fields per mode.
+Across 7,017 WASAPI callbacks it recorded zero underruns and no missing
+samples.
+
+We excluded and repeated one Lemmings series after incomplete host
+telemetry and one audio preflight after a competing build or test.
+
+This protocol uses host-load policy v2 on a homogeneous CPU. It measures
+the desktop runtime without the window or physical input and display path.
+It provides no engine throughput qualification. The results below cover
+the separate parallel experiments.
+
+## Parallel probe
 
 This standalone Release probe measures the cost of making a disposable machine
 from a field-boundary checkpoint. It never publishes predicted video or audio.
