@@ -1,5 +1,167 @@
 # Phase 19 · Parallel run-ahead allocation and recovery
 
+## Desktop preview
+
+The [desktop Run-ahead setting](../../docs/ONBOARDING.md#everyday-controls-and-storage)
+uses a synchronous video preview on the execution owner. Only the reserved
+display buffer receives predicted pixels. Audio, recordings and save slots
+follow the live machine. A missed field, command, machine change or automatic
+fire release invalidates reuse. Between changes the owner advances the
+previous preview by one field. With input every field the two-field option
+can still cost two extra field executions.
+
+The desktop owner can start one two-field preview rebuild when an input
+arrives during a full audio period. It holds the field until the sink has
+room. The queue retains its usual depth. This applies only while run-ahead
+is active with a running audio clock, a refill signal and more than two
+audio slots. Subsequent input after preparation starts applies to the next
+field. Rebuilding the preview copies RAM and both native video buffers
+directly into the scratch machine. The normal save format stays unchanged.
+
+### Lotus Turbo Challenge 2 with continuous steering · 25 December 2026
+
+With fire held and steering alternating every field, two-field run-ahead
+used 89.4% of a logical CPU at `3296bc3`, down from 94.2% at `d91b3e3`.
+The three trials ranged from 93.0% to 95.0% before and 88.4% to 90.4%
+after. Headroom remains limited.
+
+| Lead | CPU before | CPU after | CPU ms per field before → after | Fields/s after | Median / p95 response after (ms) |
+|---|---:|---:|---:|---:|---:|
+| Off | 31.6% | 29.9% | 6.34 → 6.01 | 49.80 | 169.8 / 219.7 |
+| 1 field | 64.5% | 62.2% | 12.96 → 12.50 | 49.79 | 152.0 / 190.0 |
+| 2 fields | 94.2% | 89.4% | 18.88 → 17.90 | 49.92 | 135.7 / 170.1 |
+
+Lotus read JOY1DAT once per emulated field in this replay.
+At two fields of lead each change required one live and two preview fields.
+EventPipe pointed to device stepping and word reads. A separate counter
+build found 95.6% of single-word CPU reads and writes in the fitted
+slow-RAM range. Reads there now avoid peripheral decoding after the
+normal bus grant. Each device reuses its reference for its deadline
+check and step, with disk serial work kept out of the hot loop until due.
+The order of hardware operations and the number of fields are unchanged.
+
+The Windows x64 Ryzen 5 5600X ran at Normal priority on logical CPU 2
+with WASAPI, the 512 + 512 KiB A500 configuration and host-load policy v2.
+The `corpus-lotus2` replay resumed at field 11,521. CPU and throughput
+use `ra-frequent-v5` with 80 warm-up and 240 measured fields per trial.
+The three rotated trials per mode matched the baseline live, preview,
+PCM and clock signatures. Allocation stayed near 56 KB per changed
+field with run-ahead enabled.
+
+Response uses a separate `ra-native-publish-v4` run with a change every
+20 fields. All 90 responses per mode appeared on the expected field.
+Times end at desktop publication, before GUI rendering or display.
+Full-buffer replays in Lotus, Lemmings and Major Motion matched the
+frozen build across 1,440 live fields and 1,422 previews, including
+recovery after omitted presentations.
+
+An extended run (`ra-wasapi-frequent-v1`) held fire and switched direction
+every field for 2,400 measured fields per mode after 80 warm-up fields.
+The diagnostic Release build recorded 2,320 WASAPI callbacks per mode
+including startup, with zero underruns and zero missing sample values.
+All three live histories matched. Timings use only complete runs with
+valid telemetry. Competing jobs and a missing process identity caused
+exclusions and reruns.
+
+An unpaced control swapped only the engine DLL. Four two-trial blocks
+ran in baseline, candidate, candidate, baseline order. Across 960 measured
+publications per build, median owner-thread cycles for live plus preview
+fell 4.9%, from 68.38 million to 65.04 million. The two preview fields
+accounted for about two thirds of the work. Guest clocks and picture
+and audio signatures matched the paced replay. These are local desktop
+measurements, separate from historical engine throughput qualification.
+
+### Changed input and audio pacing · 25 December 2026
+
+At `2ce2deb` the Lemmings two-field median fell from 25.1 to 14.4 ms
+and p95 fell from 35.0 to 20.3 ms. In both builds every mouse change
+answered in the first published picture. Previously the owner waited for
+audio demand before rebuilding the preview, adding a field of host work to
+the input interval. The median publication gap after the response grew
+from 14.9 to 25.8 ms. The two gaps together stayed near 40 ms.
+
+Each column lists **Off / 1 field / 2 fields**. Latency uses input every
+20 fields. CPU uses a change every field and reports the percentage of
+one logical processor. The control for frequent input is `8baedf3`, with
+the same runtime sources as `7d98b86`.
+
+| Game | Median latency (ms) | Frequent CPU before (%) | Frequent CPU after (%) |
+|---|---|---|---|
+| Lemmings | 40.1 / 20.3 / 14.4 | 26.1 / 52.8 / 74.6 | 25.8 / 51.6 / 74.0 |
+| Lotus Turbo Challenge 2 | 169.8 / 154.2 / 135.8 | 34.0 / 65.9 / 94.4 | 32.5 / 65.2 / 93.1 |
+| Major Motion | 130.0 / 120.2 / 99.6 | 26.6 / 53.3 / 74.2 | 25.1 / 50.8 / 75.6 |
+
+The new timing runs kept the Windows host, pinned placement, game states,
+WASAPI demand and host-load policy below. The isolated-input rerun
+(`ra-native-publish-v4`) started a fresh process for each rotated round.
+The three longer Lotus audio checks (`ra-wasapi-extended-v4`) ran separately.
+Frequent input (`ra-frequent-v5`) used 80 warm-up and 240 measured fields
+per trial, with three trials per mode, game and build. Changed controls
+every field require full preview execution. The copy and validation changes
+saved 11,520 managed bytes per input field. CPU differences were small
+relative to run variation. Major Motion two-field CPU rose 1.4 points.
+Two-field Lotus had little headroom under continuous steering.
+
+A separate paired diagnostic measured just the restore operation, using
+the same state-port checks in both cases. Both previews ran two complete
+fields, alternating which ran first. Median host thread cycles for restore
+fell by 38–42%. All 720 pairs produced the same picture. Whole-process
+results include executing every emulated field.
+
+All 810 isolated inputs retained their original response field or lack of
+response. The 54 frequent-input trials matched live cycle counts, picture
+and PCM signatures and corresponding previews. No accepted trial reported
+an underrun. The extended Lotus tests had no shortages in 7,017 WASAPI
+callbacks. We excluded and reran attempts with competing work, excessive
+load, unavailable audio or incomplete telemetry. The fixed input phase
+leaves time for early preparation. Input arriving after preparation starts
+affects the next field.
+
+### Previous desktop comparison · 25 December 2026
+
+The `ra-native-publish-v1` development runs compare the initial desktop
+implementation (`31178cd`) with preview reuse (`7d98b86`). Each row lists
+**Off / 1 field / 2 fields**. CPU is mean process time as a percentage of one
+logical processor. Latency is median input-to-picture publication in ms.
+
+| Game | CPU before (%) | CPU after (%) | Latency after (ms) | Visible responses per mode |
+|---|---|---|---|---|
+| Lemmings | 26.3 / 53.0 / 76.5 | 26.2 / 48.7 / 48.3 | 40.0 / 20.5 / 25.1 | 90 of 90 |
+| Lotus Turbo Challenge 2 | 32.7 / 66.5 / 96.0 | 32.9 / 63.2 / 65.2 | 169.8 / 152.5 / 136.5 | 90 of 90 |
+| Major Motion | 26.5 / 53.5 / 76.3 | 26.0 / 51.3 / 51.7 | 130.1 / 120.3 / 99.6 | 45 of 90 |
+
+The Release runtime used Windows x64, Ryzen 5 5600X logical CPU 2 at Normal
+priority, PAL OCS 68000, Kickstart 1.3, 512 KiB each of Chip and Slow RAM,
+read-only floppies and 48 kHz WASAPI. Each game used three rotated rounds
+of all modes with 100 warm-up and 600 measured fields per trial. Input
+arrived immediately after publication every 20 fields. Each response was
+the first visible difference within 12 fields from a replay holding the
+previous input. Major Motion sometimes ignores steering during recovery.
+Unanswered inputs are excluded from latency. All response field indices
+and live picture, audio and cycle checks matched the reference.
+
+Two fields saved 32–37% CPU relative to the original two-field mode.
+Lemmings two-field median latency rose from 19.8 to 25.1 ms. One field
+was faster there. In the two driving games, two fields gave the quickest
+median response. Default to Off and measure with the intended input rate.
+
+A separate comparison with rapid and held controls, timed fire and skipped
+presentations matched all 1,440 live fields and 1,422 requested previews
+against the original implementation. No production trial reported audio
+starvation. The longer Lotus check covered 2,500 fields per mode.
+Across 7,017 WASAPI callbacks it recorded zero underruns and no missing
+samples.
+
+We excluded and repeated one Lemmings series after incomplete host
+telemetry and one audio preflight after a competing build or test.
+
+This protocol uses host-load policy v2 on a homogeneous CPU. It measures
+the desktop runtime without the window or physical input and display path.
+It provides no engine throughput qualification. The results below cover
+the separate parallel experiments.
+
+## Parallel probe
+
 This standalone Release probe measures the cost of making a disposable machine
 from a field-boundary checkpoint. It never publishes predicted video or audio.
 It is outside the solution and adds no dependency, callback or polling to the

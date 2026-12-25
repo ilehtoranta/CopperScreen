@@ -107,8 +107,11 @@ internal sealed class LightweightStatePort(Stream stream, bool loading)
         return result;
     }
 
-    internal void Match<T>(T expected, string item = "hardware") where T : unmanaged =>
-        Check(EqualityComparer<T>.Default.Equals(Value(expected), expected), $"Save state {item} mismatch.");
+    internal void Match<T>(T expected, string item = "hardware") where T : unmanaged
+    {
+        if (!EqualityComparer<T>.Default.Equals(Value(expected), expected))
+            throw new InvalidDataException($"Save state {item} mismatch.");
+    }
 
     internal void Identity(ReadOnlySpan<byte> digest, string item)
     {

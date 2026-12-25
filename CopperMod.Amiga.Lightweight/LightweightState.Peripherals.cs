@@ -307,6 +307,11 @@ internal sealed partial class LightweightFloppyDrive
     internal void Transfer(LightweightStatePort p, LightweightFloppyDrive source, ReadOnlySpan<byte> managedBase)
     {
         TransferDisk(p, source, managedBase);
+        TransferMechanism(p);
+    }
+
+    internal void TransferMechanism(LightweightStatePort p)
+    {
         p.Match(_highDensityDrive);
         _highDensityMedia = p.Value(_highDensityMedia);
         _idBit = p.Value(_idBit);

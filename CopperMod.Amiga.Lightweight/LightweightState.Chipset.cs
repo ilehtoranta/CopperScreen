@@ -379,7 +379,7 @@ internal sealed partial class LightweightSprites
 
 internal sealed partial class LightweightVideo
 {
-    internal void Transfer(LightweightStatePort p)
+    internal void Transfer(LightweightStatePort p, bool preview = false)
     {
         p.Match(_aga);
         p.Match(_outputScale switch { 4 => 0, 2 => 1, _ => 2 });
@@ -408,8 +408,11 @@ internal sealed partial class LightweightVideo
         _pixelShiftersLow = p.Value(_pixelShiftersLow);
         _pixelShiftersHigh = p.Value(_pixelShiftersHigh);
         p.Block(_palette);
-        _completed = p.Buffer(_completed, 16 * 1024 * 1024);
-        _rendering = p.Buffer(_rendering, 16 * 1024 * 1024);
+        if (!preview)
+        {
+            _completed = p.Buffer(_completed, 16 * 1024 * 1024);
+            _rendering = p.Buffer(_rendering, 16 * 1024 * 1024);
+        }
         _effectiveBplcon0 = p.Value(_effectiveBplcon0);
         _effectiveBplcon1 = p.Value(_effectiveBplcon1);
         _effectiveScrolls = p.Value(_effectiveScrolls);

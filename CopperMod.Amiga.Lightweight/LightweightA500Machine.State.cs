@@ -116,13 +116,7 @@ public sealed partial class LightweightA500Machine
         p.Identity(SHA256.HashData(source._extensionRom), "extension ROM");
         if (p.Loading)
         {
-            source._rom.CopyTo(_rom, 0);
-            source._extensionRom.CopyTo(_extensionRom, 0);
-            _romLoaded = source._romLoaded;
-            _romImageOffset = source._romImageOffset;
-            _romImageLength = source._romImageLength;
-            _extensionRomLoaded = source._extensionRomLoaded;
-            _extensionRomImageLength = source._extensionRomImageLength;
+            CopyFirmware(source);
             if (_akiko is not null) _akiko.Cd.Reopen(source._akiko!.Cd);
         }
         p.Match(_floppies.Length, "drive count");
@@ -151,6 +145,17 @@ public sealed partial class LightweightA500Machine
         var cpu = p.Buffer(p.Loading ? [] : M68kCheckpoint.Capture(_cpu), 4 * 1024 * 1024);
         if (p.Loading) M68kCheckpoint.Restore(_cpu, cpu);
         return p.Buffer(presentation, 16 * 1024 * 1024);
+    }
+
+    private void CopyFirmware(LightweightA500Machine source)
+    {
+        source._rom.CopyTo(_rom, 0);
+        source._extensionRom.CopyTo(_extensionRom, 0);
+        _romLoaded = source._romLoaded;
+        _romImageOffset = source._romImageOffset;
+        _romImageLength = source._romImageLength;
+        _extensionRomLoaded = source._extensionRomLoaded;
+        _extensionRomImageLength = source._extensionRomImageLength;
     }
 
     private void TransferStorage(LightweightStatePort p)

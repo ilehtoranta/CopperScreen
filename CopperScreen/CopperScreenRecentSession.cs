@@ -28,6 +28,7 @@ internal sealed class CopperScreenRecentSession
             AiModels = new(models.GameHint.Id, models.Debugger.Id);
             AiLongplayLimits = LongplayLimits.Normalize(history.AiLongplayMaxRequests, history.AiLongplayBudgetUsd);
             LowLatency = history.LowLatency;
+            RunAheadFields = history.RunAheadFields is 1 or 2 ? history.RunAheadFields : 0;
             Streaming = history.Streaming.Normalize(CopperScreenStreaming.Host);
             foreach (var path in (history.RecentDisks ?? []).Reverse()) RememberDisk(path);
             foreach (var entry in history.KickstartRoms ?? [])
@@ -77,6 +78,7 @@ internal sealed class CopperScreenRecentSession
     }
 
     internal bool LowLatency { get; set; }
+    internal int RunAheadFields { get; set; }
     internal CopperScreenStreaming Streaming { get; set; } = default(CopperScreenStreaming).Normalize(CopperScreenStreaming.Host);
     public IReadOnlyList<string> RecentDisks => _recentDisks;
 
@@ -120,6 +122,7 @@ internal sealed class CopperScreenRecentSession
             if (machine != null) RememberConfiguration(machine, baseDirectory ?? AppContext.BaseDirectory);
             if (machine != null) CopperScreenProfileStore.SaveToPath(machine, MachinePath, baseDirectory: baseDirectory);
             CopperScreenUserData.WriteAtomically(HistoryPath, JsonSerializer.Serialize(new History { LowLatency = LowLatency, Streaming = Streaming,
+                RunAheadFields = RunAheadFields,
                 Volume = Volume, Muted = Muted, RecentDisks = _recentDisks.ToArray(), KickstartRoms = _kickstartRoms, ModelDisks = _modelDisks, ModelUsesMini = _modelUsesMini,
                 AiGameHintModel = AiModels.GameHint.Id, AiDebuggerModel = AiModels.Debugger.Id,
                 AiLongplayMaxRequests = AiLongplayLimits.MaxRequests, AiLongplayBudgetUsd = AiLongplayLimits.BudgetUsd }));
@@ -257,6 +260,7 @@ internal sealed class CopperScreenRecentSession
         public double Volume { get; set; } = 100;
         public bool Muted { get; set; }
         public bool LowLatency { get; set; }
+        public int RunAheadFields { get; set; }
         public CopperScreenStreaming Streaming { get; set; }
         public string[]? RecentDisks { get; set; }
         public Dictionary<string, NativeRom>? KickstartRoms { get; set; }

@@ -9,11 +9,11 @@ namespace CopperScreen.Tests;
 
 public sealed partial class LaunchWorkflowTests
 {
-    private static Window OpenStreaming(MainWindow window)
+    private static Window OpenHostPage(MainWindow window, string title)
     {
         Click(Button(window, "Configure Amiga…"));
         var navigation = SettingsField<Button[]>(window, "_settingsNavigationButtons");
-        Click(navigation.Single(b => b.Content is TextBlock { Text: "Streaming" }));
+        Click(navigation.Single(b => b.Content is TextBlock label && label.Text == title));
         var settings = SettingsField<Window>(window, "_settingsWindow");
         settings.UpdateLayout();
         return settings;
@@ -27,7 +27,7 @@ public sealed partial class LaunchWorkflowTests
         try
         {
             window.SelectOriginalRom(DefaultRomFixture(0, "streaming"));
-            var settings = OpenStreaming(window);
+            var settings = OpenHostPage(window, "Streaming");
             var profile = SettingsNamed<ComboBox>(settings, "Host profile");
             var buffer = SettingsNamed<ComboBox>(settings, "Audio buffer");
             var video = SettingsNamed<ComboBox>(settings, "Video mode");
@@ -78,7 +78,7 @@ public sealed partial class LaunchWorkflowTests
         reopened.Show();
         try
         {
-            var settings = OpenStreaming(reopened);
+            var settings = OpenHostPage(reopened, "Streaming");
             Assert.Equal(OperatingSystem.IsWindows() ? "Sunshine" : "Wolf", SettingsNamed<ComboBox>(settings, "Host profile").SelectedItem);
             Assert.Equal("Latest frame", SettingsNamed<ComboBox>(settings, "Video mode").SelectedItem);
         }
@@ -103,7 +103,7 @@ public sealed partial class LaunchWorkflowTests
             Click(Button(window, "Start Amiga"));
             await Until(() => Named<Button>(window, "Pause").IsEnabled);
             var original = SettingsField<CopperScreenRuntime>(window, "_runtime");
-            var settings = OpenStreaming(window);
+            var settings = OpenHostPage(window, "Streaming");
             var profile = SettingsNamed<ComboBox>(settings, "Host profile");
             profile.SelectedIndex = 1;
             Assert.Contains("Restart required: streaming", SettingsField<TextBlock>(window, "_settingsStatus").Text);

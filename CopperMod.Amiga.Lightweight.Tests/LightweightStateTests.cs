@@ -34,6 +34,77 @@ public sealed class LightweightStateTests
         Assert.Equal(Capture(m), Capture(loaded));
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public void RunAheadRebuildsFromLiveInputWithoutChangingTheOwner(bool ntsc, int fields)
+    {
+        var config = new LightweightA500Configuration
+        {
+            AgnusModel = LightweightAgnusModel.Mos8372A, NtscFloppy = ntsc,
+            FramebufferWidth = 908, FramebufferHeight = ntsc ? 263 : 313, FastRamBytes = 512 * 1024
+        };
+        using var machine = new LightweightA500Machine(config);
+        var rom = new byte[262144];
+        // Vectors and a loop changing COLOR00 using JOY0DAT and a counter.
+        Convert.FromHexString("0007000000FC0100").CopyTo(rom, 0);
+        Convert.FromHexString("323900DFF00AB14133C100DFF180524060EE").CopyTo(rom, 0x100);
+        machine.LoadKickstart(rom);
+        machine.MountAdf(new byte[901120]);
+        machine.SetDriveWriteProtected(0, true);
+        machine.ExecuteFrame();
+        using var preview = new LightweightA500Machine.RunAheadPreview(machine);
+        for (int i = 0; i < 3; i++)
+        {
+            var previous = preview.Render(fields).ToArray();
+            machine.SubmitInput(new(0, 0, 0, 23, 18, 0));
+            machine.SetKeyState(17, i % 2 == 0);
+            var state = Capture(machine);
+            var pixels = preview.Render(fields).ToArray();
+            Assert.Equal(state, Capture(machine));
+            Assert.False(pixels.AsSpan().SequenceEqual(previous));
+            Assert.False(pixels.AsSpan().SequenceEqual(machine.Framebuffer.Span));
+            for (int step = 0; step < fields; step++) machine.ExecuteFrame();
+            Assert.True(pixels.AsSpan().SequenceEqual(machine.Framebuffer.Span));
+        }
+        machine.SetDriveWriteProtected(0, false);
+        Assert.True(preview.Render(fields).IsEmpty);
+        Assert.False(machine.IsDriveDirty(0));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public void RunAheadMatchesFreshPreviewsAndReseedsAfterSkippedFields(bool ntsc, int fields)
+    {
+        using var machine = new LightweightA500Machine(new()
+        {
+            AgnusModel = LightweightAgnusModel.Mos8372A, NtscFloppy = ntsc,
+            FramebufferWidth = 908, FramebufferHeight = ntsc ? 263 : 313
+        });
+        var rom = new byte[262144];
+        Convert.FromHexString("0007000000FC0100").CopyTo(rom, 0);
+        Convert.FromHexString("33C000DFF180524060F6").CopyTo(rom, 0x100);
+        machine.LoadKickstart(rom);
+        using var preview = new LightweightA500Machine.RunAheadPreview(machine);
+        using var reference = new LightweightA500Machine.RunAheadPreview(machine);
+        for (int i = 0; i < 12; i++)
+        {
+            machine.ExecuteFrame();
+            if (i == 7) continue;
+            var expected = reference.Render(fields);
+            Assert.False(expected.IsEmpty);
+            Assert.True(expected.SequenceEqual(preview.Render(fields, uninterrupted: i > 0)));
+        }
+    }
+
+    [Fact]
+    public void RunAheadRejectsUnsupportedHardware()
+    {
+        using var machine = new LightweightA500Machine(new() { RtcEnabled = true });
+        Assert.Throws<NotSupportedException>(() => new LightweightA500Machine.RunAheadPreview(machine));
+    }
+
     [Fact]
     public void ManagedDf0ReplaysCommittedTracksAcrossRestartsWithoutAcceptingOtherBases()
     {

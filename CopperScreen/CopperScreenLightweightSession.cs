@@ -525,12 +525,21 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
             Framebuffer = new int[Width * Height];
             _haveFrame = false;
         }
+        CopyField(pixels, Framebuffer, interlaced, field);
+        IsInterlaced = interlaced;
+        CompletedInterlaceField = field;
+        _haveFrame = _audioAvailable = true;
+        if (!ReferenceEquals(destination, Framebuffer) && destination.Length == Framebuffer.Length) Framebuffer.CopyTo(destination, 0);
+    }
+
+    private void CopyField(ReadOnlySpan<int> pixels, int[] target, bool interlaced, int field)
+    {
         var rightOverscan = RightOverscanSamples;
         var shortLinePadding = rightOverscan != 0 && _machine.IsAga ? Width - PalAgaRasterWidth : 0;
         for (var y = 0; y < _machine.FramebufferHeight; y++)
         {
             var row = pixels.Slice(y * Width, Width);
-            var output = Framebuffer.AsSpan((y * 2 + (interlaced ? field : 0)) * Width, Width);
+            var output = target.AsSpan((y * 2 + (interlaced ? field : 0)) * Width, Width);
             var padding = (y & 1) == 0 ? shortLinePadding : 0;
             row[rightOverscan..^padding].CopyTo(output);
             if (rightOverscan != 0)
@@ -541,12 +550,8 @@ internal sealed partial class CopperScreenLightweightSession : ICopperScreenSess
                 pixels.Slice(next * Width, tail).CopyTo(output[^tail..]);
             }
             if (!interlaced || !_haveFrame || !IsInterlaced)
-                output.CopyTo(Framebuffer.AsSpan((y * 2 + (interlaced ? 1 - field : 1)) * Width, Width));
+                output.CopyTo(target.AsSpan((y * 2 + (interlaced ? 1 - field : 1)) * Width, Width));
         }
-        IsInterlaced = interlaced;
-        CompletedInterlaceField = field;
-        _haveFrame = _audioAvailable = true;
-        if (!ReferenceEquals(destination, Framebuffer) && destination.Length == Framebuffer.Length) Framebuffer.CopyTo(destination, 0);
     }
 
     public int RenderAudio(Span<float> destination, int sampleRate, int channels)

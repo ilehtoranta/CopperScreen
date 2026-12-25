@@ -44,7 +44,8 @@ internal sealed partial class MainWindow : Window
 		"Audio",
 		"Input",
 		"CopperPlay",
-		"Streaming"
+		"Streaming",
+		"Run-ahead"
 	];
 	private readonly Button?[] _driveSaveAdfButtons = new Button?[4];
 	private readonly Button?[] _driveEjectButtons = new Button?[4];
@@ -243,7 +244,7 @@ internal sealed partial class MainWindow : Window
 			try
 			{
 				_runtime = CopperScreenRuntime.Create(_initialStartupOptions, lowLatency: _recentSession.LowLatency,
-					streamingPreferences: _recentSession.Streaming);
+					streamingPreferences: _recentSession.Streaming, runAheadFields: _recentSession.RunAheadFields);
 				_activeStreaming = _recentSession.Streaming;
 				_latestState = _runtime.CurrentState;
 			}
@@ -1138,6 +1139,7 @@ internal sealed partial class MainWindow : Window
 		{
 			_lastStatusUpdateTick = now;
 			UpdateToolbarStatus(state);
+			if (_settingsVisible && _recentSession.RunAheadFields != 0) UpdateRunAheadStatus(_settingsDraft);
 			Title = "CopperScreen — " + state.ProfileName;
 			CopperScreenCrashLog.Heartbeat(() => BuildCrashLogState(state));
 		}
@@ -1773,7 +1775,8 @@ internal sealed partial class MainWindow : Window
 			CreateAudioSettingsPage(),
 			CreateInputSettingsPage(),
 			CreateAiSettingsPage(),
-			CreateStreamingPage()
+			CreateStreamingPage(),
+			CreateRunAheadPage()
 		];
 		_settingsPageIndex = Math.Clamp(_settingsPageIndex, 0, _settingsPages.Length - 1);
 
@@ -1962,6 +1965,7 @@ internal sealed partial class MainWindow : Window
 		AddNavigationButton(5, SettingsPageTitles[5]);
 		AddNavigationButton(6, SettingsPageTitles[6]);
 		AddNavigationButton(8, SettingsPageTitles[8]);
+		AddNavigationButton(9, SettingsPageTitles[9]);
 		AddNavigationButton(7, SettingsPageTitles[7]);
 		_settingsNavigationButtons = buttons.OrderBy(button => (int)button.Tag!).ToArray();
 
@@ -2697,6 +2701,7 @@ internal sealed partial class MainWindow : Window
 		catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException or ArgumentException or FormatException or OverflowException or System.Text.Json.JsonException) { }
 		var pendingSettings = draft == null || StreamingPending || draft.NeedsRestartComparedWith(_committedSettings);
 		UpdateStreamingStatus(draft ?? _settingsDraft);
+		UpdateRunAheadStatus(draft ?? _settingsDraft);
 		_settingsRevertButton.IsEnabled = _runtime != null && pendingSettings && !_applyingSettings && !_checkingDiskChanges && !_applyingLiveMedia;
 		UpdateMachineControls();
 		_settingsStartButton.IsEnabled = valid && !_applyingSettings;
@@ -2842,7 +2847,7 @@ internal sealed partial class MainWindow : Window
 			}
 			CopperScreenRuntime replacement;
             try { replacement = CopperScreenRuntime.Create(options, previous, _initialStartupOptions.LowLatencyOverride ?? _recentSession.LowLatency,
-                _recentSession.Streaming); }
+                _recentSession.Streaming, _recentSession.RunAheadFields); }
 			catch
 			{
 				if (resumePreviousOnFailure) await previous!.TogglePausedAsync();

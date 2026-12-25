@@ -28,6 +28,204 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
             new[] { "--profile", "lightweight-a500-kickstart13", "--engine", "Lightweight", "--rom", _rom }.Concat(extra).ToArray(),
             AppContext.BaseDirectory);
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public async Task RunAheadChangesOnlyThePublishedPicture(int fields, bool writable)
+    {
+        var rom = File.ReadAllBytes(_rom);
+        // Increment the background color continuously so adjacent fields are distinct.
+        Convert.FromHexString("33C000DFF180524060F6").CopyTo(rom, 0x100);
+        File.WriteAllBytes(_rom, rom);
+        var disk = Path.Combine(_directory, "preview.adf");
+        File.WriteAllBytes(disk, new byte[901120]);
+        var draft = CopperScreenSettingsDraft.FromStartupOptions(Options(disk));
+        draft.DriveWriteProtected[0] = !writable;
+        var options = draft.ToStartupOptions(_directory);
+        using var reference = new CopperScreenLightweightSession(options);
+        reference.RenderNextFrame(reference.Framebuffer);
+        var live = reference.Framebuffer.ToArray();
+        var cycles = reference.Machine.Cycle;
+        var pcm = reference.Machine.AudioSamples.ToArray();
+        for (int i = 0; i < fields && !writable; i++) reference.RenderNextFrame(reference.Framebuffer);
+
+        var session = new CopperScreenLightweightSession(options);
+        using var runtime = CopperScreenRuntime.CreateForTests(session);
+        long number = -1;
+        runtime.TryAcquireNextPresentationFrame(ref number)?.Dispose();
+        var first = new TaskCompletionSource<(int[] Display, int[] Live, long Cycle, short[] Pcm)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        runtime.FramePublished += () =>
+        {
+            if (first.Task.IsCompleted) return;
+            using var frame = runtime.TryAcquireNextPresentationFrame(ref number);
+            if (frame == null || frame.State.FramesRendered == 0) return;
+            first.TrySetResult((frame.Framebuffer.ToArray(), session.Framebuffer.ToArray(),
+                session.Machine.Cycle, session.Machine.AudioSamples.ToArray()));
+        };
+        runtime.SetRunAhead(fields);
+        runtime.Start();
+        var actual = await first.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        runtime.Stop();
+        Assert.Equal(fields == 0 ? null : writable ? "Writable floppy" : "Active", runtime.RunAheadStatus);
+        Assert.Equal(cycles, actual.Cycle);
+        Assert.Equal(pcm, actual.Pcm);
+        Assert.True(live.AsSpan().SequenceEqual(actual.Live));
+        Assert.True(reference.Framebuffer.AsSpan().SequenceEqual(actual.Display));
+        Assert.Equal(fields == 0 || writable, live.AsSpan().SequenceEqual(actual.Display));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task RunAheadTracksMouseAndTimedFireAcrossConsecutiveFields(int fields)
+    {
+        var rom = File.ReadAllBytes(_rom);
+        // Mix JOY0DAT, CIA-A fire and a running counter into COLOR00.
+        Convert.FromHexString("323900DFF00A143900BFE001B541B14133C100DFF180524060E6").CopyTo(rom, 0x100);
+        File.WriteAllBytes(_rom, rom);
+        var options = Options();
+        const int count = 10;
+        var expected = new int[count][];
+        for (int n = 1; n <= count; n++)
+        {
+            // Each reference starts cold and holds the input at the preview boundary.
+            using var reference = new CopperScreenLightweightSession(options);
+            for (int i = 1; i <= n; i++)
+            {
+                if (i == 3) reference.MoveMousePort(23, 18);
+                if (i == 6) reference.PulsePrimaryFire(2);
+                reference.RenderNextFrame(reference.Framebuffer);
+            }
+            if (n == 6) reference.PulsePrimaryFire(fields + 1);
+            for (int i = 0; i < fields; i++) reference.RenderNextFrame(reference.Framebuffer);
+            expected[n - 1] = reference.Framebuffer.ToArray();
+        }
+
+        using var runtime = CopperScreenRuntime.CreateForTests(new CopperScreenLightweightSession(options));
+        long number = -1;
+        runtime.TryAcquireNextPresentationFrame(ref number)?.Dispose();
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int completed = 0;
+        runtime.FramePublished += () =>
+        {
+            if (finished.Task.IsCompleted) return;
+            using var frame = runtime.TryAcquireNextPresentationFrame(ref number);
+            if (frame == null || frame.State.FramesRendered == 0) return;
+            if (!frame.Framebuffer.AsSpan().SequenceEqual(expected[completed]))
+            {
+                finished.TrySetException(new InvalidOperationException($"Mismatch on field {completed + 1}"));
+                return;
+            }
+            completed++;
+            if (completed == 2) runtime.MoveMousePort(23, 18);
+            if (completed == 5) _ = runtime.PulsePrimaryFireAsync(2);
+            if (completed == count) finished.TrySetResult();
+        };
+        runtime.SetRunAhead(fields);
+        runtime.Start();
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RunAheadPreparesOneInputFieldButWaitsForAudioDemand(bool consume)
+    {
+        var session = new CopperScreenLightweightSession(Options());
+        using var audio = new RunAheadSink(session);
+        using var runtime = CopperScreenRuntime.CreateForTests(session, audio);
+        long number = -1;
+        runtime.TryAcquireNextPresentationFrame(ref number)?.Dispose();
+        int published = 0;
+        var refilled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        runtime.FramePublished += () =>
+        {
+            using var frame = runtime.TryAcquireNextPresentationFrame(ref number);
+            if (frame == null || frame.State.FramesRendered == 0) return;
+            if (++published == audio.BufferCapacity) runtime.MoveMousePort(23, 18);
+            if (published == audio.BufferCapacity + 1) refilled.TrySetResult();
+        };
+        runtime.SetRunAhead(2);
+        runtime.Start();
+        await audio.Prepared.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(audio.BufferCapacity, published);
+        Assert.Equal(published, audio.Submissions);
+        if (consume)
+        {
+            audio.Consume();
+            await refilled.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        runtime.Stop();
+        Assert.Equal(audio.BufferCapacity + 1L, session.Machine.CompletedFrames);
+        Assert.Equal(audio.BufferCapacity + (consume ? 1 : 0), published);
+        Assert.Equal(published, audio.Submissions);
+        Assert.Equal(0, runtime.CurrentState.AudioSubmitFailures);
+    }
+
+    private sealed class RunAheadSink(CopperScreenLightweightSession session) : ICopperScreenAudioOutput
+    {
+        private readonly AutoResetEvent _available = new(false);
+        private int _queued;
+        public int Submissions;
+        public int BufferCapacity => 4;
+        public readonly TaskCompletionSource Prepared = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public WaitHandle BufferAvailable => _available;
+        public int QueuedBufferCount
+        {
+            get
+            {
+                var count = Volatile.Read(ref _queued);
+                if (count == BufferCapacity && session.Machine.CompletedFrames == BufferCapacity + 1)
+                    Prepared.TrySetResult();
+                return count;
+            }
+        }
+        public bool Submit(ReadOnlySpan<float> samples)
+        {
+            Submissions++;
+            return samples.Length > 0 && Interlocked.Increment(ref _queued) <= BufferCapacity;
+        }
+        public void Consume() { Interlocked.Decrement(ref _queued); _available.Set(); }
+        public void Dispose() => _available.Dispose();
+    }
+
+    [Fact]
+    public async Task RunAheadRecoversAfterWriteProtectionAndSlotRestore()
+    {
+        var disk = Path.Combine(_directory, "protected.adf");
+        File.WriteAllBytes(disk, new byte[901120]);
+        var session = new CopperScreenLightweightSession(Options(disk));
+        using var runtime = CopperScreenRuntime.CreateForTests(session);
+        var directory = runtime.StateDirectory(_directory)!;
+        long number = -1;
+        async Task CheckNextPicture(string status, CopperScreenCommandResult? command = null)
+        {
+            if (command.HasValue) Assert.True(command.Value.Success, command.Value.Message);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            while (true)
+            {
+                using var frame = runtime.TryAcquireNextPresentationFrame(ref number);
+                if (frame?.State.FramesRendered > 0 && frame.State.FrameNumber > (command?.State.FrameNumber ?? -1))
+                {
+                    Assert.Equal(status, runtime.RunAheadStatus);
+                    return;
+                }
+                await Task.Delay(5, timeout.Token);
+            }
+        }
+
+        runtime.SetRunAhead(1);
+        runtime.Start();
+        await CheckNextPicture("Active");
+        Assert.True((await runtime.SaveSlotAsync(directory, 0)).Success);
+        await CheckNextPicture("Writable floppy", await runtime.SetDriveWriteProtectedAsync(0, false));
+        await CheckNextPicture("Active", await runtime.SetDriveWriteProtectedAsync(0, true));
+        await CheckNextPicture("Active", await runtime.LoadSlotAsync(directory, 0));
+    }
+
     [Fact]
     public void StartupDiagnosticsSurviveProfileSaveAndApplyOnStartAndReset()
     {

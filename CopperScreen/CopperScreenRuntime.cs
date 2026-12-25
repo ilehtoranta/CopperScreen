@@ -249,7 +249,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		=> Create(CopperScreenStartupOptions.Parse(args, baseDirectory));
 
 	public static CopperScreenRuntime Create(CopperScreenStartupOptions startupOptions, CopperScreenRuntime? previous = null,
-		bool lowLatency = false, CopperScreenStreaming streamingPreferences = default)
+		bool lowLatency = false, CopperScreenStreaming streamingPreferences = default, int runAheadFields = 0)
 	{
 		var (reserve, latest, cadence, streaming) = StreamingLaunch.Read().Resolve(startupOptions, streamingPreferences);
 #if COPPERSCREEN_LIVE_PROBE
@@ -260,6 +260,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		bool local = UseLocalLowLatency(startupOptions, lowLatency, streaming);
 		var runtime = Create(CopperScreenSession.Create(startupOptions, previous?._emulator), reserve, latest, local);
 		runtime.PresentOnAnimationFrame = runtime._audio != null && cadence;
+		if (runAheadFields != 0) runtime.ConfigureRunAhead(runAheadFields);
 		return runtime;
 	}
 
@@ -545,10 +546,10 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 	}
 
 	public void KeyDown(AmigaRawKey key)
-		=> Post(emulator => emulator.KeyDown(key));
+		=> Post(emulator => emulator.KeyDown(key), interactive: true);
 
 	public void KeyUp(AmigaRawKey key)
-		=> Post(emulator => emulator.KeyUp(key));
+		=> Post(emulator => emulator.KeyUp(key), interactive: true);
 
     public void ReleaseInteractiveInput(AmigaRawKey[] keys)
         => Post(session => ReleaseInteractiveInput(session, keys));
@@ -567,7 +568,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		=> Post(emulator => emulator.QueueHostClipboardImage(image));
 
 	public void MoveMousePort(int deltaX, int deltaY)
-		=> Post(emulator => emulator.MoveMousePort(deltaX, deltaY));
+		=> Post(emulator => emulator.MoveMousePort(deltaX, deltaY), interactive: true);
 
 	public void SetMousePortPosition(int x, int y)
 		=> Post(emulator => emulator.SetMousePortPosition(x, y));
@@ -582,7 +583,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 #if LOCAL_LATENCY
             LocalLatency.Mark("apply");
 #endif
-        });
+        }, interactive: true);
 
 	internal void SetJoystickActions(int port, CopperScreenJoystickActions actions)
 		=> Post(emulator =>
@@ -591,13 +592,13 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 #if LOCAL_LATENCY
             LocalLatency.Mark("apply");
 #endif
-        });
+        }, interactive: true);
 
 	public void SetJoystickPort(bool up, bool down, bool left, bool right, bool primaryFirePressed, bool secondFirePressed)
-		=> Post(emulator => emulator.SetJoystickPort(up, down, left, right, primaryFirePressed, secondFirePressed));
+		=> Post(emulator => emulator.SetJoystickPort(up, down, left, right, primaryFirePressed, secondFirePressed), interactive: true);
 
 	public void SetJoystickPort(int portIndex, bool up, bool down, bool left, bool right, bool primaryFirePressed, bool secondFirePressed)
-		=> Post(emulator => emulator.SetJoystickPort(portIndex, up, down, left, right, primaryFirePressed, secondFirePressed));
+		=> Post(emulator => emulator.SetJoystickPort(portIndex, up, down, left, right, primaryFirePressed, secondFirePressed), interactive: true);
 
 	public void SetInputOptions(CopperScreenInputOptions inputOptions)
 		=> Post(emulator => emulator.SetInputOptions(inputOptions));
@@ -834,6 +835,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		_recording = null;
 		while (_commands.TryDequeue(out var command))
 			command.Completion?.TrySetResult(StoppedCommandResult());
+		_runAhead?.Dispose();
 		try { _emulator.Dispose(); }
 		finally
 		{
@@ -850,12 +852,12 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 			return new CopperScreenCommandResult(false, message, CaptureState(framesRendered: 0, queuedAudioBuffers: _audio?.QueuedBufferCount ?? 0));
 		});
 
-	private void Post(Action<ICopperScreenSession> action, bool publishAfterExecute = false)
+	private void Post(Action<ICopperScreenSession> action, bool publishAfterExecute = false, bool interactive = false)
 	{
 		lock (_commandSync)
 		{
 			if (_disposed) return;
-			_commands.Enqueue(new CopperScreenCommand(action, null, publishAfterExecute));
+			_commands.Enqueue(new CopperScreenCommand(action, null, publishAfterExecute, interactive));
 			_wake.Set();
 		}
 	}
@@ -965,8 +967,13 @@ internal sealed partial class CopperScreenRuntime : IDisposable
                 (_emulator as CopperScreenLightweightSession)?.Prediction?.RefillNow() != true)
                 framesToRender = 0;
 #endif
-            if (framesToRender <= 0)
+			if (framesToRender <= 0)
 			{
+				if (_runAheadInput && CanPrepareRunAhead())
+				{
+					RenderFrames(1, queued, prepareEarly: true);
+					continue;
+				}
 				if (_audioWaitHandles != null)
 				{
 #if COPPERSCREEN_INSTALLED_TESTS
@@ -1001,6 +1008,9 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 #endif
 			try
 			{
+				// Commands can change input, media or machine state between fields.
+				_continueRunAhead = false;
+				_runAheadInput = command.Interactive;
 				command.Execute(_emulator);
 				if (command.PublishAfterExecute)
 				{
@@ -1025,7 +1035,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		return new CopperScreenCommandResult(false, message, CurrentState);
 	}
 
-	private void RenderFrames(int framesToRender, int queuedAudioBuffers, bool submitAudio = true)
+	private void RenderFrames(int framesToRender, int queuedAudioBuffers, bool submitAudio = true, bool prepareEarly = false)
 	{
 		for (var frame = 0; frame < framesToRender && _running; frame++)
 		{
@@ -1037,6 +1047,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
             long guestDone = 0;
 #endif
 			ProcessCommands();
+			_runAheadInput = false;
 			if (_emulator.IsPaused)
 			{
 				PublishCurrentFrame(framesRendered: 0, queuedAudioBuffers);
@@ -1055,7 +1066,9 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 				out var reservedFrameNumber);
 			if (reservedBufferIndex >= 0 && _frameBuffers[reservedBufferIndex].Length != _emulator.Framebuffer.Length)
 				_frameBuffers[reservedBufferIndex] = new int[_emulator.Framebuffer.Length];
-			var presentationFramebuffer = reservedBufferIndex >= 0
+			// Preview fills the reserved slot after audio and recording. Avoid
+			// copying the live picture there only to overwrite it immediately.
+			var presentationFramebuffer = reservedBufferIndex >= 0 && _runAheadFields == 0
 				? _frameBuffers[reservedBufferIndex]
 				: _emulator.Framebuffer;
 			var startTimestamp = Stopwatch.GetTimestamp();
@@ -1117,7 +1130,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 				var audioStartTimestamp = Stopwatch.GetTimestamp();
 				audioFrames = _emulator.RenderAudio(_audioBuffer, _audioSampleRate, AudioChannels);
 				if (_recording != null)
-					_recording.Submit(reservedBufferIndex >= 0 ? _frameBuffers[reservedBufferIndex] : _emulator.Framebuffer,
+					_recording.Submit(reservedBufferIndex >= 0 && _runAheadFields == 0 ? _frameBuffers[reservedBufferIndex] : _emulator.Framebuffer,
 						_emulator.Width, _emulator.Height, _audioBuffer.AsSpan(0, audioFrames * AudioChannels));
 #if COPPERSCREEN_INSTALLED_TESTS
                 Interlocked.Add(ref _diagnosticGuestSampleValues, audioFrames * AudioChannels);
@@ -1150,6 +1163,13 @@ internal sealed partial class CopperScreenRuntime : IDisposable
                 (_emulator as CopperScreenLightweightSession)?.Prediction?.Reserve.BeforeSubmit(
                     _lastEmulationFrameMilliseconds, sink.LowPalReserve);
 #endif
+			if (prepareEarly)
+			{
+				if (reservedBufferIndex >= 0 && _runAheadFields != 0)
+					RenderRunAhead(_frameBuffers[reservedBufferIndex]);
+				submitAudio = WaitForRunAheadAudioSlot();
+				if (!_running) return;
+			}
             if (_audio != null && submitAudio && !_audio.Submit(_audioBuffer.AsSpan(0, audioFrames * AudioChannels)))
 			{
 				_audioSubmitFailures++;
@@ -1161,6 +1181,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 
 			if (reservedBufferIndex >= 0)
 			{
+				if (!prepareEarly && _runAheadFields != 0) RenderRunAhead(_frameBuffers[reservedBufferIndex]);
 				PublishRenderedFrame(
 					reservedBufferIndex,
 					reservedFrameNumber,
@@ -1550,11 +1571,13 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		public CopperScreenCommand(
 			Action<ICopperScreenSession> execute,
 			TaskCompletionSource<CopperScreenCommandResult>? completion,
-			bool publishAfterExecute)
+			bool publishAfterExecute,
+			bool interactive = false)
 		{
 			Execute = execute;
 			Completion = completion;
 			PublishAfterExecute = publishAfterExecute;
+			Interactive = interactive;
 		}
 
 		public Action<ICopperScreenSession> Execute { get; }
@@ -1562,6 +1585,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		public TaskCompletionSource<CopperScreenCommandResult>? Completion { get; }
 
 		public bool PublishAfterExecute { get; }
+		public bool Interactive { get; }
 	}
 
 	private readonly record struct PresentationFrameEntry(int BufferIndex, long FrameNumber, CopperScreenState State);
