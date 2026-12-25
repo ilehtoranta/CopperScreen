@@ -6,6 +6,7 @@ namespace CopperScreen;
 internal sealed partial class CopperScreenRuntime
 {
     private int _runAheadFields;
+    private bool _continueRunAhead;
     private LightweightA500Machine.RunAheadPreview? _runAhead;
     private volatile string? _runAheadStatus;
     internal string? RunAheadStatus => _runAheadStatus;
@@ -16,6 +17,7 @@ internal sealed partial class CopperScreenRuntime
     {
         _runAhead?.Dispose();
         _runAhead = null;
+        _continueRunAhead = false;
         _runAheadFields = 0;
         _runAheadStatus = null;
         if (fields is not (1 or 2)) return;
@@ -45,30 +47,40 @@ internal sealed partial class CopperScreenRuntime
             {
                 _runAhead.Dispose();
                 _runAhead = null;
+                _continueRunAhead = false;
             }
             if (session.RunAheadBlocker is { } blocker)
-            {
                 _runAheadStatus = blocker;
-                return;
+            else
+            {
+                _runAhead ??= new(session.Machine);
+                var pixels = _runAhead.Render(_runAheadFields, _continueRunAhead);
+                if (!pixels.IsEmpty)
+                {
+                    session.CopyPreview(pixels, destination);
+                    _runAheadStatus = "Active";
+                    _continueRunAhead = session.CanContinueRunAhead;
+                    return;
+                }
+                _runAheadStatus = "Video mode unavailable";
             }
-            _runAhead ??= new(session.Machine);
-            var pixels = _runAhead.Render(_runAheadFields);
-            if (pixels.IsEmpty) { _runAheadStatus = "Video mode unavailable"; return; }
-            session.CopyPreview(pixels, destination);
-            _runAheadStatus = "Active";
         }
         catch (Exception ex)
         {
-            session.Framebuffer.CopyTo(destination, 0);
             System.Diagnostics.Debug.WriteLine(ex);
             ConfigureRunAhead(0);
             _runAheadStatus = "Preview failed";
         }
+        _continueRunAhead = false;
+        session.Framebuffer.CopyTo(destination, 0);
     }
 }
 
 internal sealed partial class CopperScreenLightweightSession
 {
+    // A timed fire release in CompleteField can change input without a command.
+    internal bool CanContinueRunAhead => _fireFrames == 0 && !UsesAdaptiveCpuClock;
+
     internal string? RunAheadBlocker
     {
         get

@@ -77,6 +77,58 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
         Assert.Equal(fields == 0 || writable, live.AsSpan().SequenceEqual(actual.Display));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task RunAheadTracksMouseAndTimedFireAcrossConsecutiveFields(int fields)
+    {
+        var rom = File.ReadAllBytes(_rom);
+        // Mix JOY0DAT, CIA-A fire and a running counter into COLOR00.
+        Convert.FromHexString("323900DFF00A143900BFE001B541B14133C100DFF180524060E6").CopyTo(rom, 0x100);
+        File.WriteAllBytes(_rom, rom);
+        var options = Options();
+        const int count = 10;
+        var expected = new int[count][];
+        for (int n = 1; n <= count; n++)
+        {
+            // Each reference starts cold and holds the input at the preview boundary.
+            using var reference = new CopperScreenLightweightSession(options);
+            for (int i = 1; i <= n; i++)
+            {
+                if (i == 3) reference.MoveMousePort(23, 18);
+                if (i == 6) reference.PulsePrimaryFire(2);
+                reference.RenderNextFrame(reference.Framebuffer);
+            }
+            if (n == 6) reference.PulsePrimaryFire(fields + 1);
+            for (int i = 0; i < fields; i++) reference.RenderNextFrame(reference.Framebuffer);
+            expected[n - 1] = reference.Framebuffer.ToArray();
+        }
+
+        using var runtime = CopperScreenRuntime.CreateForTests(new CopperScreenLightweightSession(options));
+        long number = -1;
+        runtime.TryAcquireNextPresentationFrame(ref number)?.Dispose();
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int completed = 0;
+        runtime.FramePublished += () =>
+        {
+            if (finished.Task.IsCompleted) return;
+            using var frame = runtime.TryAcquireNextPresentationFrame(ref number);
+            if (frame == null || frame.State.FramesRendered == 0) return;
+            if (!frame.Framebuffer.AsSpan().SequenceEqual(expected[completed]))
+            {
+                finished.TrySetException(new InvalidOperationException($"Mismatch on field {completed + 1}"));
+                return;
+            }
+            completed++;
+            if (completed == 2) runtime.MoveMousePort(23, 18);
+            if (completed == 5) _ = runtime.PulsePrimaryFireAsync(2);
+            if (completed == count) finished.TrySetResult();
+        };
+        runtime.SetRunAhead(fields);
+        runtime.Start();
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
     [Fact]
     public async Task RunAheadRecoversAfterWriteProtectionAndSlotRestore()
     {

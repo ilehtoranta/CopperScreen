@@ -1003,6 +1003,8 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 #endif
 			try
 			{
+				// Commands can change input, media or machine state between fields.
+				_continueRunAhead = false;
 				command.Execute(_emulator);
 				if (command.PublishAfterExecute)
 				{
@@ -1057,7 +1059,9 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 				out var reservedFrameNumber);
 			if (reservedBufferIndex >= 0 && _frameBuffers[reservedBufferIndex].Length != _emulator.Framebuffer.Length)
 				_frameBuffers[reservedBufferIndex] = new int[_emulator.Framebuffer.Length];
-			var presentationFramebuffer = reservedBufferIndex >= 0
+			// Preview fills the reserved slot after audio and recording. Avoid
+			// copying the live picture there only to overwrite it immediately.
+			var presentationFramebuffer = reservedBufferIndex >= 0 && _runAheadFields == 0
 				? _frameBuffers[reservedBufferIndex]
 				: _emulator.Framebuffer;
 			var startTimestamp = Stopwatch.GetTimestamp();
@@ -1119,7 +1123,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 				var audioStartTimestamp = Stopwatch.GetTimestamp();
 				audioFrames = _emulator.RenderAudio(_audioBuffer, _audioSampleRate, AudioChannels);
 				if (_recording != null)
-					_recording.Submit(reservedBufferIndex >= 0 ? _frameBuffers[reservedBufferIndex] : _emulator.Framebuffer,
+					_recording.Submit(reservedBufferIndex >= 0 && _runAheadFields == 0 ? _frameBuffers[reservedBufferIndex] : _emulator.Framebuffer,
 						_emulator.Width, _emulator.Height, _audioBuffer.AsSpan(0, audioFrames * AudioChannels));
 #if COPPERSCREEN_INSTALLED_TESTS
                 Interlocked.Add(ref _diagnosticGuestSampleValues, audioFrames * AudioChannels);

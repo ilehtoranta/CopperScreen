@@ -7,8 +7,8 @@ public sealed partial class LightweightA500Machine
 {
     internal bool HasRunAheadStorageConflict => _hdf != null || _a1200Io != null || _akiko != null;
 
-    // Owner-thread only. The scratch machine never survives as an independent
-    // timeline. Restore every field from the stopped owner, including live input.
+    // Owner-thread only. Scratch produces pixels and never feeds state back
+    // to the live machine. Only the owner can confirm uninterrupted execution.
     internal sealed class RunAheadPreview : IDisposable
     {
         internal LightweightA500Machine Source { get; }
@@ -25,21 +25,27 @@ public sealed partial class LightweightA500Machine
             _scratch.CopyFirmware(source);
         }
 
-        // Reuse the device checkpoint layout in memory. No file format, disk
-        // conversion, storage commits, shared controllers or speculative I/O.
-        internal ReadOnlySpan<int> Render(int fields)
+        // The prior preview already includes the first (fields - 1) future
+        // fields after one uninterrupted live step. A gap requires a fresh copy.
+        internal ReadOnlySpan<int> Render(int fields, bool uninterrupted = false)
         {
             Source.ThrowIfDisposed();
             if (fields is not (1 or 2)) throw new ArgumentOutOfRangeException(nameof(fields));
             if (Source.InterlaceEnabled || Source.ProgrammableBeamEnabled) return [];
-            for (int i = 0; i < Source._floppies.Length; i++)
-                if (!_scratch._floppies[i].BindReadOnlyTracks(Source._floppies[i])) return [];
+            if (uninterrupted && _scratch.CompletedFrames == Source.CompletedFrames + fields - 1)
+                fields = 1;
+            else
+            {
+                for (int i = 0; i < Source._floppies.Length; i++)
+                    if (!_scratch._floppies[i].BindReadOnlyTracks(Source._floppies[i])) return [];
 
-            _state.SetLength(0);
-            Transfer(Source, new(_state, false));
-            _state.Position = 0;
-            Transfer(_scratch, new(_state, true));
-            M68kCheckpoint.Restore(_scratch._cpu, M68kCheckpoint.Capture(Source._cpu));
+                _state.SetLength(0);
+                Transfer(Source, new(_state, false));
+                _state.Position = 0;
+                Transfer(_scratch, new(_state, true));
+                M68kCheckpoint.Restore(_scratch._cpu, M68kCheckpoint.Capture(Source._cpu));
+            }
+
             for (int i = 0; i < fields; i++)
             {
                 _scratch.ExecuteFrame();
