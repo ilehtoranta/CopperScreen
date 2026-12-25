@@ -145,6 +145,24 @@ public sealed class LightweightAgnusMemoryTests
         Assert.Equal(0x1234, m.ReadChipWordDma(0x2000));
     }
 
+    [Theory]
+    [InlineData(LightweightAgnusModel.Mos8371)]
+    [InlineData(LightweightAgnusModel.Mos8372A)]
+    public void FittedSlowRamEndsBeforeTheNextGaryMirror(LightweightAgnusModel model)
+    {
+        using var machine = Machine(model, 512, 512);
+        long cycle = 100;
+        machine.WriteWord(0xC00000, 0x1234, ref cycle, M68kBusAccessKind.CpuDataWrite);
+        machine.WriteWord(0xC7FFFE, 0xABCD, ref cycle, M68kBusAccessKind.CpuDataWrite);
+
+        Assert.Equal(0x1234, machine.ReadWord(0xC00000, ref cycle, M68kBusAccessKind.CpuInstructionFetch));
+        Assert.Equal(106, cycle);
+        // The second word is the BLTDDAT mirror, with no preceding DMA.
+        Assert.Equal(0xABCDFFFFu, machine.ReadLong(0xC7FFFE, ref cycle, M68kBusAccessKind.CpuDataRead));
+        Assert.Equal(112, cycle);
+        Assert.Equal(cycle, machine.Cycle);
+    }
+
     [Fact]
     public void EcsA19DmaSelectsTheSlowBankInTheUnmodified512KiBLayout()
     {

@@ -1723,30 +1723,24 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
             AdvanceCiasTo(cycle);
         }
 
-        if (cycle == _video.NextCycle)
+        // Keep the receiver of each deadline check for the matching step.
+        // Earlier devices may reschedule later ones within this same CCK.
+        var video = _video;
+        if (cycle == video.NextCycle)
         {
-            _video.Step<TPath>(cycle, this);
+            video.Step<TPath>(cycle, this);
         }
 
         // A value driven on the previous CCK reaches Denise now. Retire it
         // after this cycle's pixels and before DMA or Copper can drive the
         // next value into the single pending input latch.
-        if (cycle == _sprites.NextCycle)
+        var sprites = _sprites;
+        if (cycle == sprites.NextCycle)
         {
-            _sprites.Step(cycle, this);
+            sprites.Step(cycle, this);
         }
 
-        if (cycle == _nextDiskCycle)
-        {
-            if (_diskSerial.NextRecoveredCycle(this) == cycle) _diskSerial.AdvanceReceiver(cycle, this);
-            if (_selectedReaders > 1 && !_diskDma.Writing)
-                _diskSerial.StepSharedReadLine(cycle, _floppies, this);
-            else
-                foreach (var drive in _floppies)
-                    if (cycle == drive.NextBitCycle)
-                        _diskSerial.Step(cycle, drive, this, receive: !_diskDma.Writing);
-            RefreshDiskSchedule();
-        }
+        if (cycle == _nextDiskCycle) TickDiskSerial(cycle);
 
         if (cycle == _diskDma.NextCycle)
         {
@@ -1755,29 +1749,34 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
 
         // Fixed audio address phases publish ownership before lower-priority
         // DMA can accept the same output CCK.
-        if (cycle == _paula.NextCycle)
+        var paula = _paula;
+        if (cycle == paula.NextCycle)
         {
-            _paula.Step(cycle, this);
+            paula.Step(cycle, this);
         }
 
-        if (cycle == _bitplanes.NextCycle)
+        var bitplanes = _bitplanes;
+        if (cycle == bitplanes.NextCycle)
         {
-            _bitplanes.Step<TPath>(cycle, this);
+            bitplanes.Step<TPath>(cycle, this);
         }
 
-        if (cycle == _spriteDma.NextCycle)
+        var spriteDma = _spriteDma;
+        if (cycle == spriteDma.NextCycle)
         {
-            _spriteDma.Step<TPath>(cycle, this);
+            spriteDma.Step<TPath>(cycle, this);
         }
 
-        if (cycle == _copper.NextCycle)
+        var copper = _copper;
+        if (cycle == copper.NextCycle)
         {
-            _copper.Step<TPath>(cycle, this);
+            copper.Step<TPath>(cycle, this);
         }
 
-        if (cycle == _blitter.NextCycle)
+        var blitter = _blitter;
+        if (cycle == blitter.NextCycle)
         {
-            _blitter.Step(cycle, this);
+            blitter.Step(cycle, this);
         }
 
         if (TPath.Trace)
@@ -1801,6 +1800,19 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         }
 
         RefreshNextDeviceCycle(afterDeviceTick: true);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TickDiskSerial(long cycle)
+    {
+        if (_diskSerial.NextRecoveredCycle(this) == cycle) _diskSerial.AdvanceReceiver(cycle, this);
+        if (_selectedReaders > 1 && !_diskDma.Writing)
+            _diskSerial.StepSharedReadLine(cycle, _floppies, this);
+        else
+            foreach (var drive in _floppies)
+                if (cycle == drive.NextBitCycle)
+                    _diskSerial.Step(cycle, drive, this, receive: !_diskDma.Writing);
+        RefreshDiskSchedule();
     }
 
     [System.Runtime.CompilerServices.MethodImpl(
@@ -2156,6 +2168,21 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         => IsAga && _copper.LastOutputCycle == _clock.Cycle - LightweightBusArbiter.SlotCycles
             ? _copper.LastBusWord : (ushort)_chipBusLatch;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryReadSlowRamWord(uint address, out ushort value)
+    {
+        // Both bytes must be fitted. With no bank the upper bound is -1.
+        var offset = unchecked(address - 0x00C00000u);
+        if (offset < _slowRam.Length - 1)
+        {
+            value = BinaryPrimitives.ReadUInt16BigEndian(_slowRam.AsSpan((int)offset, 2));
+            return true;
+        }
+
+        value = 0;
+        return false;
+    }
+
     private ushort ReadWordRaw(uint address)
     {
         address &= 0x00FF_FFFFu;
@@ -2168,11 +2195,7 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
                 ? BinaryPrimitives.ReadUInt16BigEndian(_chipRam.AsSpan((int)chipAddress, 2))
                 : (ushort)0xFFFF;
         }
-        if (address >= 0x00C00000 && address + 1 < 0x00C00000 + _slowRam.Length)
-        {
-            var offset = (int)(address - 0x00C00000);
-            return BinaryPrimitives.ReadUInt16BigEndian(_slowRam.AsSpan(offset, 2));
-        }
+        if (TryReadSlowRamWord(address, out var word)) return word;
         if (IsCustomAddress(address))
         {
             var offset = (ushort)(address & 0x1FE);
@@ -2229,7 +2252,17 @@ public sealed partial class LightweightA500Machine : IM68kBus, IM68000BusCycleTi
         return 0xFFFF;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private ushort ReadWordAt(uint address, long cycle)
+    {
+        // Fitted slow RAM replaces the Gary custom mirrors on the A500.
+        // Leave storage and Gayle mappings on their normal strobe path.
+        if (!_hasClockedStorage && _a1200Io is null && TryReadSlowRamWord(address, out var word))
+            return word;
+        return ReadMappedWordAt(address, cycle);
+    }
+
+    private ushort ReadMappedWordAt(uint address, long cycle)
     {
         if (IsAkikoAddress(address)) return (ushort)ReadAkiko(address, 2, cycle);
         if (_hasClockedStorage && address >= 0x200000)
