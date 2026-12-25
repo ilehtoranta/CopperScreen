@@ -82,14 +82,16 @@ public sealed class AiLongplayTests
     [Fact]
     public async Task ForbiddenAccessStopsAfterOneCallAndKeepsReservation()
     {
-        using var handler = new Planner((_, _) => new(HttpStatusCode.Forbidden));
+        int payloadBytes=0;
+        using var handler = new Planner((_, root) => { payloadBytes=System.Text.Encoding.UTF8.GetByteCount(root.GetRawText()); return new(HttpStatusCode.Forbidden); });
         using var http = new HttpClient(handler);
         var budget = new LongplayBudget();
         var error = await Assert.ThrowsAsync<CopperScreenAiException>(() => new CopperScreenAiStartup(http).PlanLongplayAsync(
             Key, new(1, 13850, 0, 160, 100, "", [1]), budget, default));
         Assert.Contains("Astra", error.Message);
         Assert.Equal(1, handler.Count);
-        Assert.Equal(.20m, budget.EstimatedUsd);
+        Assert.Equal(LongplayPricing.For(CopperScreenAiStartup.LongplayModel).Reserve(payloadBytes,LongplayPricing.AstraOutputLimit),budget.EstimatedUsd);
+        Assert.Equal(budget.EstimatedUsd,budget.Usage!.Reserved);
     }
 
     [Fact]
@@ -103,7 +105,7 @@ public sealed class AiLongplayTests
 
     [Theory]
     [InlineData(1, 3.00)]
-    [InlineData(8, 0.20)]
+    [InlineData(8, 0.45)]
     public async Task ConfiguredLimitsStopBeforeASecondRequest(int maxRequests, double usd)
     {
         using var handler = new Planner((_, _) =>

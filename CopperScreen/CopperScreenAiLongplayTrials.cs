@@ -401,14 +401,38 @@ internal sealed partial class CopperScreenAiStartup
     internal CopperScreenAiModel TrialModel { get; init; } =
         new(LongplayModel, "GPT-6.3 Astra", "GPT-6.3 Astra");
 
+    // One bounded retry is allowed only after a token-limited request is
+    // durably settled and discarded. No guest action has been committed.
+    private sealed class SettledOutputLimitException : Exception;
+
     private async Task<JsonDocument> SendTrialAsync(string key, LongplayBudget budget, string name, string instructions,
         List<object> content, object schema, CancellationToken token)
     {
+        for(int attempt=0;;attempt++)
+        {
+            try { return await SendTrialAttemptAsync(key,budget,name,instructions,content,schema,token).ConfigureAwait(false); }
+            catch(SettledOutputLimitException)
+            {
+                token.ThrowIfCancellationRequested();
+                if(attempt!=0 || !budget.CanRequest)
+                    throw new CopperScreenAiException("AI reached its output token limit. The settled response was discarded; the game is unchanged. Resume to try again if the budget allows.");
+            }
+        }
+    }
+
+    private async Task<JsonDocument> SendTrialAttemptAsync(string key, LongplayBudget budget, string name, string instructions,
+        List<object> content, object schema, CancellationToken token)
+    {
         if (!IsValidKey(key)) throw new CopperScreenAiException(MissingKeyMessage);
+        // Old checkpoints may contain a valid reserved 1,800-token reply.
+        // Recreate its original fingerprint rather than changing the pending request.
+        int outputLimit=budget.State is {Outstanding:not null,Pending:not null}
+            ? budget.Usage?.Last?.MaxOutputTokens??LongplayPricing.LegacyOutputLimit
+            : LongplayPricing.OutputLimitFor(TrialModel.Id);
         using var request = JsonContent.Create(new
         {
             model = TrialModel.Id, instructions, input = new[] { new { role = "user", content } },
-            store = false, max_output_tokens = 1800, reasoning = new { effort = "low" },
+            store = false, max_output_tokens = outputLimit, reasoning = new { effort = "low" },
             text = new { format = new { type = "json_schema", name, strict = true, schema } }
         });
         token.ThrowIfCancellationRequested();
@@ -430,12 +454,19 @@ internal sealed partial class CopperScreenAiStartup
                 return saved;
             }
         }
-        budget.Begin(fingerprint,payloadBytes,TrialModel.Id);
+        budget.Begin(fingerprint,payloadBytes,TrialModel.Id,outputLimit);
         // The Responses envelope includes the input schema and can contain reasoning
         // metadata in addition to the bounded structured answer.
         using var response = await SendAsync(key, request, token,
             TrialModel, modelCanBeChanged: false,
             maxResponseBytes: 256 * 1024).ConfigureAwait(false);
+        if(LongplayBudget.IsOutputTokenLimit(response.RootElement))
+        {
+            bool discarded=budget.Complete(response.RootElement,discardTokenLimited:true);
+            token.ThrowIfCancellationRequested();
+            if(discarded) throw new SettledOutputLimitException();
+            throw Unusable();
+        }
         string? body = null;
         try
         {

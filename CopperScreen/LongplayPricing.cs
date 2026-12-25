@@ -15,28 +15,35 @@ internal readonly record struct LongplayPricing(decimal Input,decimal Cached,dec
 
     internal decimal Cost(int input,int cached,int output)=>
         ((input-cached)*Input+cached*Cached+output*Output)/1_000_000m;
-    internal decimal Reserve(int bytes)=>Cost((int)Math.Min(272000L,bytes<=0 ? 272000L : bytes+2048L),0,1800);
+    internal const int LegacyOutputLimit = 1800, AstraOutputLimit = 10_000;
+    internal static int OutputLimitFor(string model) =>
+        model == CopperScreenAiStartup.LongplayModel ? AstraOutputLimit : LegacyOutputLimit;
+    internal decimal Reserve(int bytes,int outputLimit=LegacyOutputLimit) =>
+        Cost((int)Math.Min(272000L,bytes<=0 ? 272000L : bytes+2048L),0,outputLimit);
     internal decimal Minimum=>LongplayLimits.RequestReserve*Input/8m;
 }
 
 internal sealed record RequestUsage(string Model,decimal Reservation,int? Input=null,int? Cached=null,
-    int? Output=null,decimal? EstimatedCost=null,string? ResponseId=null);
+    int? Output=null,decimal? EstimatedCost=null,string? ResponseId=null,int MaxOutputTokens=LongplayPricing.LegacyOutputLimit);
 
 internal sealed record LongplayUsage(decimal Legacy=0,decimal Reserved=0,decimal EstimatedCost=0,
     long Input=0,long Cached=0,long Output=0,int Settled=0,RequestUsage[]? Recent=null)
 {
     internal RequestUsage? Last=>Recent?.LastOrDefault();
 
-    internal LongplayUsage Start(string model,decimal amount)=>this with
+    internal LongplayUsage Start(string model,decimal amount,int outputLimit=LongplayPricing.LegacyOutputLimit)=>this with
     {
-        Reserved=Reserved+amount,Recent=[..(Recent??[]).TakeLast(27),new(model,amount)]
+        Reserved=Reserved+amount,Recent=[..(Recent??[]).TakeLast(27),new(model,amount,MaxOutputTokens:outputLimit)]
     };
 
     internal LongplayUsage? Settle(JsonElement root)
     {
         if(Last is not {EstimatedCost:null} request || root.ValueKind!=JsonValueKind.Object ||
            !root.TryGetProperty("usage",out var u) || u.ValueKind!=JsonValueKind.Object ||
-           !Count(u,"input_tokens",272000,out int input) || !Count(u,"output_tokens",1800,out int output))
+           !Count(u,"input_tokens",272000,out int input) ||
+           request.MaxOutputTokens is <LongplayPricing.LegacyOutputLimit or >LongplayPricing.AstraOutputLimit ||
+           request.MaxOutputTokens>LongplayPricing.OutputLimitFor(request.Model) ||
+           !Count(u,"output_tokens",request.MaxOutputTokens,out int output))
             return null;
         int cached=0;
         if(u.TryGetProperty("input_tokens_details",out var details) && details.ValueKind!=JsonValueKind.Null &&

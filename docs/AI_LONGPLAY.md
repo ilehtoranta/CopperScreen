@@ -14,6 +14,16 @@ Restoring a locked checkpoint keeps those restrictions, including offline.
 Assisted play and Lemmings also use the request limit. Direct and Navigation
 use the spending limit alone. Review your selection before authorizing a run.
 
+Astra gameplay requests permit up to 10,000 output tokens (including reasoning);
+Luna trial requests retain the 1,800-token cap. The cost estimate reserves the
+actual per-request maximum before sending and reconciles reported usage afterwards.
+A small spending limit may therefore prevent an Astra request from starting.
+For structured trial/direct/navigation requests, a token-limited response with
+fully settled usage and a matching response ID is discarded without advancing
+the guest, then retried at most once if the spending limit still permits it.
+Missing or ambiguous usage, or a request interrupted before a receipt, remains
+paused; the application does not guess the charge or resend it automatically.
+
 1. Enter a free-form gameplay goal, such as “reach the first checkpoint.”
    Continue from the current emulator frame, or select game media and boot it
    in a private machine. A new Amiga floppy game can use the configured profile

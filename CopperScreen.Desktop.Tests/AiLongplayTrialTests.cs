@@ -1728,8 +1728,8 @@ public sealed class AiLongplayTrialTests
     [Fact]
     public async Task DirectBudgetPauseRetainsResponseBeforeAnyInput()
     {
-        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"",new LongplayLimits(2,.40m));
-        using var handler=new ScriptedTrials(()=>new {Status="move",Actions=new CopperPlay.InputSegment[]{new(["joystick/fire"],3,0,0)}});
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"",new LongplayLimits(2,.80m));
+        using var handler=new RawTrialResponses(()=>CompleteMove("pending",10_000));
         using var client=new HttpClient(handler);
         var api=new CopperScreenAiStartup(client);
         await api.RunDirect("sk-test-longplay-only",game,false,default);
@@ -2140,6 +2140,183 @@ public sealed class AiLongplayTrialTests
             Assert.Empty(fresh.Direct!);
         }
         finally {folder.Delete(true);}
+    }
+
+    // Raw Responses envelopes let the regression exercise the real Direct
+    // entry point, including transport, accounting and replay journal.
+    private sealed class RawTrialResponses(params Func<object>[] replies) : HttpMessageHandler
+    {
+        internal List<string> Bodies {get;}=[];
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+        {
+            Bodies.Add(await request.Content!.ReadAsStringAsync(token));
+            return new(System.Net.HttpStatusCode.OK)
+            {
+                Content=new StringContent(JsonSerializer.Serialize(replies[Bodies.Count-1]()))
+            };
+        }
+    }
+
+    private static object TokenLimited(string id,bool withUsage=true) => new
+    {
+        id,status="incomplete",incomplete_details=new {reason="max_output_tokens"},
+        // Even a syntactically valid move in the incomplete body must not run.
+        output=new[]{new {type="message",content=new[]{new {type="output_text",
+            text=JsonSerializer.Serialize(new {Status="move",Actions=new CopperPlay.InputSegment[]{new(["joystick/left"],99,0,0)}})}}}},
+        usage=withUsage ? new {input_tokens=1689,output_tokens=10_000} : null
+    };
+
+    private static object CompleteMove(string id,int outputTokens=15) => new
+    {
+        id,status="completed",
+        output=new[]{new {type="message",content=new[]{new {type="output_text",
+            text=JsonSerializer.Serialize(new {Status="move",Actions=new CopperPlay.InputSegment[]{new(["joystick/fire"],3,0,0)}})}}}},
+        usage=new {input_tokens=20,output_tokens=outputTokens}
+    };
+
+    [Fact]
+    public async Task AstraTokenLimitSettlesOnceAndRetriesFromIdenticalGuestState()
+    {
+        var folder=Directory.CreateTempSubdirectory("astra-token-limit-");
+        try
+        {
+            using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Explore",LongplayLimits.Default);
+            string checkpoint=Path.Combine(folder.FullName,"test.game-longplay");
+            string ledger=Path.Combine(folder.FullName,"ledger");
+            game.Save(checkpoint,false);
+            var b=game.Budget;
+            b.AttachLedger(ledger);
+            b.Changed=()=>game.Save(checkpoint,true);
+            var picture=game.Preview();
+            using var transport=new RawTrialResponses(
+                ()=>TokenLimited("first"),
+                ()=>{
+                    Assert.Empty(game.Steps);
+                    Assert.Equal(0,game.Fields);
+                    Assert.Equal(picture,game.Preview());
+                    Assert.Equal(.413512m,b.Usage!.EstimatedCost);
+                    Assert.Equal(1,b.Usage.Settled);
+                    return CompleteMove("second");
+                });
+            using var http=new HttpClient(transport);
+            var api=new CopperScreenAiStartup(http);
+            Assert.Equal("Macro complete",await api.RunDirect("sk-test-longplay-only",game,false,default));
+            Assert.Equal(2,transport.Bodies.Count);
+            Assert.Equal(transport.Bodies[0],transport.Bodies[1]);
+            foreach(string body in transport.Bodies)
+            {
+                using var json=JsonDocument.Parse(body);
+                Assert.Equal(10_000,json.RootElement.GetProperty("max_output_tokens").GetInt32());
+            }
+            Assert.Equal(3,game.Fields);
+            Assert.Single(game.Steps);
+            Assert.Equal("joystick/fire",game.Steps[0].Action.Control);
+            Assert.Equal(2,b.Requests);
+            Assert.Equal(.414272m,b.EstimatedUsd);
+            Assert.Equal(0,b.Usage!.Reserved);
+            Assert.Equal(10_015,b.Usage.Output);
+            Assert.Null(b.State!.Outstanding);
+            Assert.False(b.Paused);
+            var saved=GameLongplayCheckpoint.Read(checkpoint).Journal;
+            Assert.Equal(2,saved.Requests);
+            Assert.Equal(b.EstimatedUsd,saved.EstimatedUsd);
+            Assert.Null(saved.Reasoning!.Outstanding);
+            Assert.Equal(10_000,saved.Usage!.Recent![0].MaxOutputTokens);
+            Assert.Equal(2,Directory.GetFiles(ledger,"*.json",SearchOption.AllDirectories).Count(f=>Path.GetFileName(f) is "1.json" or "2.json"));
+            var restored=new LongplayBudget(b.Limits,saved.Requests,saved.EstimatedUsd){State=saved.Reasoning,Usage=saved.Usage};
+            restored.AttachLedger(ledger);
+            Assert.True(restored.CanRequest);
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public async Task TokenLimitWithoutUsageRemainsLockedAndNeverRetries()
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Explore",LongplayLimits.Default);
+        var picture=game.Preview();
+        using var transport=new RawTrialResponses(()=>TokenLimited("unknown",false));
+        using var http=new HttpClient(transport);
+        var api=new CopperScreenAiStartup(http);
+        await Assert.ThrowsAsync<CopperScreenAiException>(()=>api.RunDirect("sk-test-longplay-only",game,false,default));
+        Assert.Single(transport.Bodies);
+        Assert.Equal(1,game.Budget.Requests);
+        Assert.True(game.Budget.Paused);
+        Assert.True(game.Budget.State!.Uncertain);
+        Assert.NotNull(game.Budget.State.Outstanding);
+        Assert.True(game.Budget.Usage!.Reserved>0);
+        Assert.Empty(game.Steps);
+        Assert.Equal(picture,game.Preview());
+    }
+
+    [Fact]
+    public async Task RepeatedTokenLimitStopsAfterOneRetryButRemainsResumable()
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Explore",LongplayLimits.Default);
+        using var transport=new RawTrialResponses(()=>TokenLimited("first"),()=>TokenLimited("second"),()=>CompleteMove("third"));
+        using var http=new HttpClient(transport);
+        var api=new CopperScreenAiStartup(http);
+        await Assert.ThrowsAsync<CopperScreenAiException>(()=>api.RunDirect("sk-test-longplay-only",game,false,default));
+        Assert.Equal(2,transport.Bodies.Count);
+        Assert.Empty(game.Steps);
+        Assert.Equal(.827024m,game.Budget.EstimatedUsd);
+        Assert.Null(game.Budget.State!.Outstanding);
+        Assert.True(game.Budget.CanRequest);
+        Assert.Equal("Macro complete",await api.RunDirect("sk-test-longplay-only",game,false,default));
+        Assert.Equal(3,transport.Bodies.Count);
+        Assert.Single(game.Steps);
+        Assert.Equal(3,game.Fields);
+        Assert.Equal(.827784m,game.Budget.EstimatedUsd);
+    }
+
+    [Fact]
+    public async Task AstraLargeOutputReservationBlocksSmallBudgetBeforeDispatch()
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Explore",new(28,.40m));
+        using var transport=new RawTrialResponses(()=>throw new InvalidOperationException("Must not dispatch"));
+        using var http=new HttpClient(transport);
+        await Assert.ThrowsAsync<CopperScreenAiException>(()=>new CopperScreenAiStartup(http).RunDirect("sk-test-longplay-only",game,false,default));
+        Assert.Empty(transport.Bodies);
+        Assert.Equal(0,game.Budget.Requests);
+        Assert.Equal(0,game.Budget.EstimatedUsd);
+        Assert.Empty(game.Steps);
+    }
+
+    [Fact]
+    public async Task LegacyPendingDirectReplyKeepsItsOriginal1800TokenFingerprint()
+    {
+        using var sample=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Explore",LongplayLimits.Default);
+        using var transport=new RawTrialResponses(()=>CompleteMove("sample"));
+        using var http=new HttpClient(transport);
+        await new CopperScreenAiStartup(http).RunDirect("sk-test-longplay-only",sample,false,default);
+        string oldRequest=Assert.Single(transport.Bodies).Replace("\"max_output_tokens\":10000","\"max_output_tokens\":1800",StringComparison.Ordinal);
+        Assert.NotEqual(transport.Bodies[0],oldRequest);
+        var bytes=System.Text.Encoding.UTF8.GetBytes(oldRequest);
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Explore",LongplayLimits.Default);
+        game.StartDirect();
+        game.Budget.Begin(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)),bytes.Length);
+        game.Budget.Complete(JsonSerializer.SerializeToElement(new {id="old",usage=new {input_tokens=20,output_tokens=15}}),
+            JsonSerializer.Serialize(new {Status="move",Actions=new CopperPlay.InputSegment[]{new(["joystick/fire"],3,0,0)}}));
+        using var neverSend=new RawTrialResponses(()=>throw new InvalidOperationException("Legacy reply must not be sent twice"));
+        using var offline=new HttpClient(neverSend);
+        Assert.Equal("Macro complete",await new CopperScreenAiStartup(offline).RunDirect("sk-test-longplay-only",game,false,default));
+        Assert.Empty(neverSend.Bodies);
+        Assert.Equal(1,game.Budget.Requests);
+        Assert.Equal(3,game.Fields);
+        Assert.Null(game.Budget.State!.Outstanding);
+    }
+
+    [Fact]
+    public async Task LunaDoesNotInheritAstrasOutputLimit()
+    {
+        using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Explore",LongplayLimits.Default);
+        using var transport=new RawTrialResponses(()=>CompleteMove("luna"));
+        using var http=new HttpClient(transport);
+        var api=new CopperScreenAiStartup(http){TrialModel=CopperScreenAiModels.GameHintOptions.Single(m=>m.Id=="gpt-6-luna")};
+        Assert.Equal("Macro complete",await api.RunDirect("sk-test-longplay-only",game,false,default));
+        using var json=JsonDocument.Parse(Assert.Single(transport.Bodies));
+        Assert.Equal(1800,json.RootElement.GetProperty("max_output_tokens").GetInt32());
+        Assert.Equal(1800,game.Budget.Usage!.Last!.MaxOutputTokens);
     }
 
     private sealed class ScriptedTrials(params Func<object>[] replies) : HttpMessageHandler

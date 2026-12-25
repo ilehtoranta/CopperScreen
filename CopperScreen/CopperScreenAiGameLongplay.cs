@@ -53,7 +53,7 @@ internal sealed partial class CopperScreenAiStartup
                 "Use video or guide true only if the corresponding nonempty user cue is visible in this very image. These request a pause before inputs, never control files. " +
                 "For help, verify, or goal return wait with control empty and one field, the input will not run. Available keys: " + string.Join(", ", GameLongplayAction.Keys) +
                 ". Available joystick controls: " + string.Join(", ", GameLongplayAction.DirectionsFor(game.IsCd32)) + ". Mouse controls: move, left, right.",
-            input = new[] { new { role = "user", content } }, store = false, max_output_tokens = 1800,
+            input = new[] { new { role = "user", content } }, store = false, max_output_tokens = LongplayPricing.AstraOutputLimit,
             reasoning = new { effort = "low" },
             text = new { format = new
             {
@@ -75,7 +75,7 @@ internal sealed partial class CopperScreenAiStartup
             } }
         });
         token.ThrowIfCancellationRequested();
-        game.Budget.Begin(null,(await request.ReadAsByteArrayAsync(token).ConfigureAwait(false)).Length,LongplayModel);
+        game.Budget.Begin(null,(await request.ReadAsByteArrayAsync(token).ConfigureAwait(false)).Length,LongplayModel,LongplayPricing.AstraOutputLimit);
         using var response = await SendAsync(key, request, token,
             new(LongplayModel, "GPT-6.3 Astra", "GPT-6.3 Astra"), modelCanBeChanged: false).ConfigureAwait(false);
         game.Budget.Complete(response.RootElement);

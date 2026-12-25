@@ -115,13 +115,16 @@ internal sealed class LongplayBudget(LongplayLimits? selected = null)
     internal int Requests { get; private set; }
 
     internal void Begin() => Begin(null);
-    internal void Begin(string? fingerprint,int payloadBytes=0,string model=CopperScreenAiStartup.LongplayModel)
+    internal void Begin(string? fingerprint,int payloadBytes=0,string model=CopperScreenAiStartup.LongplayModel,int outputLimit=LongplayPricing.LegacyOutputLimit)
     {
         if (Paused || State?.Outstanding != null)
             throw new InvalidOperationException("Reasoning paused. Preserve the current checkpoint.");
         var pricing=LongplayPricing.For(model);
-        decimal reserved=State!=null && State.Experiment!=Guid.Empty ? pricing.Reserve(payloadBytes) :
-            payloadBytes>0 ? Math.Max(pricing.Minimum,pricing.Reserve(payloadBytes)) : pricing.Minimum;
+        if(outputLimit<LongplayPricing.LegacyOutputLimit || outputLimit>LongplayPricing.OutputLimitFor(model))
+            throw new ArgumentOutOfRangeException(nameof(outputLimit));
+        decimal reserved=State!=null && State.Experiment!=Guid.Empty ? pricing.Reserve(payloadBytes,outputLimit) :
+            payloadBytes>0 ? Math.Max(pricing.Minimum,pricing.Reserve(payloadBytes,outputLimit)) :
+            Math.Max(pricing.Minimum,pricing.Cost(0,0,outputLimit));
         if(State!=null && EstimatedUsd+reserved+pricing.Minimum>Ceiling)
         {
             State=State with {RequiredUsd=reserved,RequiredReviewUsd=pricing.Minimum,PricingModel=model};
@@ -134,12 +137,12 @@ internal sealed class LongplayBudget(LongplayLimits? selected = null)
             throw new CopperScreenAiException("The estimated longplay budget does not cover another request. No further request was sent.");
         if (State != null && fingerprint != null) State = State with { Outstanding = fingerprint, ResponseId=null, PricingModel=model };
         Requests=checked(Requests+1);
-        Usage=(Usage??new LongplayUsage(EstimatedUsd+(State?.PreviousUsd??0))).Start(model,reserved);
+        Usage=(Usage??new LongplayUsage(EstimatedUsd+(State?.PreviousUsd??0))).Start(model,reserved,outputLimit);
         EstimatedUsd += reserved;
         Persist();
     }
 
-    internal void Complete(JsonElement root, string? reply = null)
+    internal bool Complete(JsonElement root, string? reply = null, bool discardTokenLimited = false)
     {
         if(Usage?.Last is not {EstimatedCost:null}) throw new InvalidOperationException("No unsettled request.");
         if (State?.Outstanding != null)
@@ -149,13 +152,30 @@ internal sealed class LongplayBudget(LongplayLimits? selected = null)
         if (Usage?.Settle(root) is not {} settled)
         {
             if (State != null) Persist();
-            return;
+            return false;
         }
         if (State != null) State = State with { Uncertain = false };
         Usage=settled;
         EstimatedUsd += settled.Last!.EstimatedCost!.Value-settled.Last.Reservation;
+        // A terminal, token-limited response has no action to consume. Discard
+        // only after its exact usage and response ID have been settled; the
+        // original charge and request count stay in the same durable revision.
+        bool discarded = discardTokenLimited && reply == null &&
+            IsOutputTokenLimit(root) && settled.Last.ResponseId is {Length:>0} responseId &&
+            (State == null || State is {Outstanding:not null,Pending:null,Uncertain:false} s &&
+                s.ResponseId == responseId);
+        if (discarded && State is {} state)
+            State=state with {Outstanding=null,Pending=null};
         Persist();
+        return discarded;
     }
+    internal static bool IsOutputTokenLimit(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object &&
+        root.TryGetProperty("status",out var status) && status.ValueKind == JsonValueKind.String &&
+        status.GetString() == "incomplete" &&
+        root.TryGetProperty("incomplete_details",out var details) && details.ValueKind == JsonValueKind.Object &&
+        details.TryGetProperty("reason",out var reason) && reason.ValueKind == JsonValueKind.String &&
+        reason.GetString() == "max_output_tokens";
 }
 
 internal sealed partial class CopperScreenAiStartup
@@ -215,7 +235,7 @@ internal sealed partial class CopperScreenAiStartup
                 content
             } },
             store = false,
-            max_output_tokens = 1800,
+            max_output_tokens = LongplayPricing.AstraOutputLimit,
             reasoning = new { effort = "low" },
             text = new { format = new
             {
@@ -228,7 +248,7 @@ internal sealed partial class CopperScreenAiStartup
             } }
         });
         token.ThrowIfCancellationRequested();
-        budget.Begin(null,(await request.ReadAsByteArrayAsync(token).ConfigureAwait(false)).Length,LongplayModel);
+        budget.Begin(null,(await request.ReadAsByteArrayAsync(token).ConfigureAwait(false)).Length,LongplayModel,LongplayPricing.AstraOutputLimit);
         using var document = await SendAsync(key, request, token, new(LongplayModel, "GPT-6.3 Astra", "GPT-6.3 Astra"),
             modelCanBeChanged: false).ConfigureAwait(false);
         var root = document.RootElement;

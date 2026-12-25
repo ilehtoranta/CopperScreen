@@ -98,4 +98,24 @@ public sealed class LongplayPricingTests
         Assert.Equal(.00015m,b.Usage.EstimatedCost);
         Assert.Equal(.75015m,b.EstimatedUsd);
     }
+    [Fact]
+    public void AstraReserveAndReceiptUseActualOutputCapAndOldCheckpointsStayCompatible()
+    {
+        var old=JsonSerializer.Deserialize<RequestUsage>("""{"Model":"gpt-6.3-astra","Reservation":0.2}""")!;
+        Assert.Equal(1800,old.MaxOutputTokens);
+        var older=new LongplayUsage(Reserved:old.Reservation,Recent:[old]);
+        Assert.Null(older.Settle(JsonSerializer.SerializeToElement(new {usage=new {input_tokens=100,output_tokens=1801}})));
+        var b=new LongplayBudget {State=new(Experiment:Guid.NewGuid())};
+        b.Begin("large",10000,CopperScreenAiStartup.LongplayModel,LongplayPricing.AstraOutputLimit);
+        Assert.Equal(.496384m,b.EstimatedUsd);
+        Assert.Equal(10_000,b.Usage!.Last!.MaxOutputTokens);
+        Assert.Null(b.Usage.Settle(JsonSerializer.SerializeToElement(new {usage=new {input_tokens=100,output_tokens=10_001}})));
+        b.Complete(JsonSerializer.SerializeToElement(new {id="large",usage=new {input_tokens=100,output_tokens=10_000}}),"{}");
+        Assert.Equal(.4008m,b.EstimatedUsd);
+        Assert.Equal(0,b.Usage.Reserved);
+        Assert.Equal(10_000,b.Usage.Output);
+        var restored=JsonSerializer.Deserialize<LongplayUsage>(JsonSerializer.Serialize(b.Usage))!;
+        Assert.Equal(10_000,restored.Last!.MaxOutputTokens);
+    }
+
 }
