@@ -3,11 +3,11 @@
        another feed on the command line. Keep that caller's sources too. -->
   <PropertyGroup>
     <Copper68kBoundaryVersion Condition="'$(Copper68kBoundaryVersion)' == ''">1.5.37</Copper68kBoundaryVersion>
-    <CopperPlayBoundaryVersion Condition="'$(CopperPlayBoundaryVersion)' == ''">0.5.0</CopperPlayBoundaryVersion>
-    <CopperPlayColdSearch Condition="'$(CopperPlayColdSearch)' == '' and ('$(CopperPlayBoundaryVersion)' == '0.2.0' or '$(CopperPlayBoundaryVersion)' == '0.3.0' or '$(CopperPlayBoundaryVersion)' == '0.4.0' or '$(CopperPlayBoundaryVersion)' == '0.5.0')">true</CopperPlayColdSearch>
-    <CopperPlayProgress Condition="'$(CopperPlayProgress)' == '' and ('$(CopperPlayBoundaryVersion)' == '0.2.0' or '$(CopperPlayBoundaryVersion)' == '0.3.0' or '$(CopperPlayBoundaryVersion)' == '0.4.0' or '$(CopperPlayBoundaryVersion)' == '0.5.0')">true</CopperPlayProgress>
-    <CopperPlayAdaptiveRecovery Condition="'$(CopperPlayAdaptiveRecovery)' == '' and ('$(CopperPlayBoundaryVersion)' == '0.3.0' or '$(CopperPlayBoundaryVersion)' == '0.4.0' or '$(CopperPlayBoundaryVersion)' == '0.5.0')">true</CopperPlayAdaptiveRecovery>
-    <CopperPlayColdProgress Condition="'$(CopperPlayColdProgress)' == '' and ('$(CopperPlayBoundaryVersion)' == '0.4.0' or '$(CopperPlayBoundaryVersion)' == '0.5.0')">true</CopperPlayColdProgress>
+    <CopperPlayBoundaryVersion Condition="'$(CopperPlayBoundaryVersion)' == ''">0.6.0</CopperPlayBoundaryVersion>
+    <CopperPlayColdSearch Condition="'$(CopperPlayColdSearch)' == '' and ('$(CopperPlayBoundaryVersion)' == '0.2.0' or '$(CopperPlayBoundaryVersion)' == '0.3.0' or '$(CopperPlayBoundaryVersion)' == '0.4.0' or '$(CopperPlayBoundaryVersion)' == '0.5.0' or '$(CopperPlayBoundaryVersion)' == '0.6.0')">true</CopperPlayColdSearch>
+    <CopperPlayProgress Condition="'$(CopperPlayProgress)' == '' and ('$(CopperPlayBoundaryVersion)' == '0.2.0' or '$(CopperPlayBoundaryVersion)' == '0.3.0' or '$(CopperPlayBoundaryVersion)' == '0.4.0' or '$(CopperPlayBoundaryVersion)' == '0.5.0' or '$(CopperPlayBoundaryVersion)' == '0.6.0')">true</CopperPlayProgress>
+    <CopperPlayAdaptiveRecovery Condition="'$(CopperPlayAdaptiveRecovery)' == '' and ('$(CopperPlayBoundaryVersion)' == '0.3.0' or '$(CopperPlayBoundaryVersion)' == '0.4.0' or '$(CopperPlayBoundaryVersion)' == '0.5.0' or '$(CopperPlayBoundaryVersion)' == '0.6.0')">true</CopperPlayAdaptiveRecovery>
+    <CopperPlayColdProgress Condition="'$(CopperPlayColdProgress)' == '' and ('$(CopperPlayBoundaryVersion)' == '0.4.0' or '$(CopperPlayBoundaryVersion)' == '0.5.0' or '$(CopperPlayBoundaryVersion)' == '0.6.0')">true</CopperPlayColdProgress>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreAdditionalProjectSources Condition="Exists('$(MSBuildThisFileDirectory)artifacts/filesystem-service-feed')">$(RestoreAdditionalProjectSources);$(MSBuildThisFileDirectory)artifacts/filesystem-service-feed</RestoreAdditionalProjectSources>
   </PropertyGroup>

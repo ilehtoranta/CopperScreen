@@ -414,6 +414,9 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
                 .Single(c => AutomationProperties.GetName(c) == "Gameplay objective");
 #if COPPERPLAY_PROGRESS_GRAPH
             Assert.Contains(setup.GetLogicalDescendants().OfType<Button>(), c => Equals(c.Content, "Progress tree"));
+            var recall = setup.GetLogicalDescendants().OfType<CheckBox>()
+                .Single(c => c.Content is string label && label.StartsWith("Recall observations", StringComparison.Ordinal));
+            Assert.True(recall.IsChecked);
 #endif
             objective.Text = "Play my own new game until the tutorial is over.";
             Assert.Contains(setup.GetLogicalDescendants().OfType<Button>(), c => Equals(c.Content, "Select game media"));

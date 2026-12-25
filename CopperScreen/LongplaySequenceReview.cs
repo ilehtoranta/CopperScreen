@@ -41,11 +41,33 @@ internal sealed partial class CopperScreenGameLongplay
     {
         if(memory.Scope!=MemoryScope || Knowledge?.Practice!=true || Direct is not {Length:0} ||
            !SupportsTrials || Faulted || Budget.Paused) return null;
-        var recent=Steps.Skip(Knowledge.TrajectoryStart).Reverse().Take(32)
+        return SequenceAutomation.NextCandidate(memory,goal,SequenceAnchor(),RecentSequenceInputs(),GameLongplayAction.Available(IsCd32));
+    }
+
+    private IEnumerable<InputSegment> RecentSequenceInputs()=>
+        Steps.Skip(Knowledge!.TrajectoryStart).Reverse().Take(32)
             .TakeWhile(s=>s.Swap==null && s.Action.ValidHeld(IsCd32)).Reverse()
             .Select(s=>new InputSegment(s.Action.Held(),s.Action.Frames,s.Action.X,s.Action.Y));
-        return SequenceAutomation.NextCandidate(memory,goal,SequenceAnchor(),recent,GameLongplayAction.Available(IsCd32));
+
+#if COPPERPLAY_PROGRESS_GRAPH
+    // Use the ordinary persisted comparison and budget path. Its interaction
+    // sheet tests two distinct controls with equal exposure and a shared release.
+    internal bool TryRecoveryComparison()
+    {
+        if(StrategyAdvice?.Policy!="Recover" || Knowledge is not
+           {Practice:true,Pending:null,Reviewing:false,Refinement:null,SetupAttempts:null} ||
+           !SupportsTrials || Faulted || TimeTrial || Direct is not {Length:0} ||
+           Budget.Paused || Budget.State?.Outstanding!=null || ProgressPicture!=null ||
+           MaxFields-Fields<InputMacro.MaxDuration) return false;
+        var recent=RecentSequenceInputs();
+        var pair=SequenceExperiment.Candidates(recent,GameLongplayAction.Available(IsCd32),limit:64)
+            .FirstOrDefault(s=>s.Segments.Length==2 && DirectKnowledge.ValidPlan(s.Segments,IsCd32));
+        if(pair==null) return false;
+        BeginComparison(pair.Segments);
+        Budget.Persist();
+        return true;
     }
+#endif
 
     internal async Task<(SequenceSpec Spec,SequenceAutomationResult Result)?> DiscoverAndReviewAsync(
         SequenceGoal goal,SequenceSpec? continuing,

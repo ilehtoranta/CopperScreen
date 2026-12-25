@@ -119,6 +119,35 @@ public sealed class AiLongplayTrialTests
 #endif
 #if COPPERPLAY_SEQUENCE_REVIEW
     [Fact]
+#if COPPERPLAY_PROGRESS_GRAPH
+    public void RecoverySelectsAnObservedPairOnlyInPractice()
+    {
+        var folder=Directory.CreateTempSubdirectory("pair-");
+        try
+        {
+            foreach(bool practice in new[]{false,true})
+            {
+                using var game=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Explore",LongplayLimits.Default);
+                game.UseKnowledge(folder.FullName,practice);
+                game.StartDirect();
+                for(int i=0;i<8;i++)
+                {
+                    game.QueueDirect([new([i%2==0?"joystick/left":"joystick/right"],2,0,0)]);
+                    game.ExecuteDirect(default);
+                }
+                var anchor=game.SequenceAnchor();
+                Assert.Equal(practice,game.TryRecoveryComparison());
+                if(practice) Assert.Equal(2,game.Knowledge!.Pending!.Length);
+                Assert.False(game.TryRecoveryComparison());
+                Assert.Equal(anchor,game.SequenceAnchor());
+                Assert.Equal(0,game.Budget.Requests);
+            }
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+#endif
     public async Task DiscoveryVetoesIdenticalPicturesAndPreservesThePracticeAnchor()
     {
         var folder=Directory.CreateTempSubdirectory("sequence-review-");

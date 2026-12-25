@@ -54,7 +54,7 @@ internal sealed partial class MainWindow
         string? learningFile = null;
         var direct = new CheckBox { Content = "Luna-direct (persistent controls, locks mode on first use)" };
 #if COPPERPLAY_PROGRESS_GRAPH
-        var semantic = new CheckBox { Content = "Recall observations and verified routes. Practice saves observations and shares comparison pictures." };
+        var semantic = new CheckBox { IsChecked = true, Content = "Recall observations and verified routes. Practice saves observations and shares comparison pictures." };
 #else
         var semantic = new CheckBox { Content = "Recall observations from this starting state. Practice shares comparison pictures and saves observations." };
 #endif
@@ -423,7 +423,11 @@ internal sealed partial class MainWindow
             episodeFile = path + ".episode";
             learningFile = path;
             direct.IsChecked=created.Direct!=null;
+#if COPPERPLAY_PROGRESS_GRAPH
+            semantic.IsChecked=resume==null || created.Knowledge!=null;
+#else
             semantic.IsChecked=created.Knowledge!=null;
+#endif
             practice.IsChecked=created.Knowledge?.Practice==true;
             if(created.Learning!=null)
             {

@@ -48,8 +48,12 @@ CopperPlay package declares CopperPlaySupportsScopedMemory. The original
 ## Automatic sequence discovery and review
 
 The CopperPlaySupportsSequenceReview package capability enables the Direct
-practice adapter and the following LongplayProbe command. The pinned 0.5.0
-package predates this capability.
+practice adapter and the following LongplayProbe command. The pinned 0.6.0 package enables it by default.
+New Direct sessions start with recall checked. Practice and AI consent remain
+opt-in. During continuous practice, recovery can initiate one comparison per
+run using a recently observed pair of distinct controls held for equal durations.
+The normal visual assessment and spending limits apply. The separate probe
+below supports independent reviews of longer sequences.
 
     --sequence-auto opening recording ROM disk fresh-directory objective safety profile review-USD
 

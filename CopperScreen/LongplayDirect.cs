@@ -262,6 +262,9 @@ internal sealed partial class CopperScreenAiStartup
     {
         game.StartDirect();
         var budget=game.Budget;
+#if COPPERPLAY_PROGRESS_GRAPH && COPPERPLAY_SEQUENCE_REVIEW
+        bool comparedRecovery=false;
+#endif
         budget.DeferConsumption=true;
         try
         {
@@ -293,6 +296,9 @@ internal sealed partial class CopperScreenAiStartup
                 if((continuous || game.Knowledge?.Refinement!=null) && game.RefineVerified(token) is {} refinement)
                     return game.Knowledge?.Reviewing==true ? await VerifyPerformance(key,game,token) : refinement;
                 if(continuous && game.FollowJourney(token)) continue;
+#if COPPERPLAY_PROGRESS_GRAPH && COPPERPLAY_SEQUENCE_REVIEW
+                if(continuous && !comparedRecovery && game.TryRecoveryComparison()) comparedRecovery=true;
+#endif
                 if(game.Knowledge?.Pending!=null)
                 {
                     string outcome=await Assess(key,game,token);
