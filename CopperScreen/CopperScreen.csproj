@@ -89,10 +89,10 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
-    <!-- The PCM producer must meet deadlines from its first guest fields.
-         Compile app methods optimized immediately instead of running slow Tier 0
-         until promotion; framework ReadyToRun code can still use tiering. -->
-    <TieredCompilationQuickJit>false</TieredCompilationQuickJit>
+    <!-- Quick JIT reduces startup latency and enables hot-method optimization with tiered PGO.
+         Normal multicore WASAPI playback passed; on CPU-constrained hosts Tier 0 can
+         miss PCM deadlines. Set DOTNET_TC_QuickJit=0 before launch if needed. -->
+    <TieredCompilationQuickJit>true</TieredCompilationQuickJit>
     <CopperScreenEnableCopperStart Condition="'$(CopperScreenEnableCopperStart)' == ''">false</CopperScreenEnableCopperStart>
     <DefineConstants Condition="'$(CopperScreenEnableCopperStart)' == 'true'">$(DefineConstants);COPPERSCREEN_ENABLE_COPPERSTART</DefineConstants>
     <CopperOsBundleDirectory Condition="'$(CopperOsBundleDirectory)' == ''">$(MSBuildProjectDirectory)/../artifacts/copperos-bundle</CopperOsBundleDirectory>
