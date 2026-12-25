@@ -28,6 +28,89 @@ public sealed class CopperScreenLightweightSessionTests : IDisposable
             new[] { "--profile", "lightweight-a500-kickstart13", "--engine", "Lightweight", "--rom", _rom }.Concat(extra).ToArray(),
             AppContext.BaseDirectory);
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public async Task RunAheadChangesOnlyThePublishedPicture(int fields, bool writable)
+    {
+        var rom = File.ReadAllBytes(_rom);
+        // Increment the background color continuously so adjacent fields are distinct.
+        Convert.FromHexString("33C000DFF180524060F6").CopyTo(rom, 0x100);
+        File.WriteAllBytes(_rom, rom);
+        var disk = Path.Combine(_directory, "preview.adf");
+        File.WriteAllBytes(disk, new byte[901120]);
+        var draft = CopperScreenSettingsDraft.FromStartupOptions(Options(disk));
+        draft.DriveWriteProtected[0] = !writable;
+        var options = draft.ToStartupOptions(_directory);
+        using var reference = new CopperScreenLightweightSession(options);
+        reference.RenderNextFrame(reference.Framebuffer);
+        var live = reference.Framebuffer.ToArray();
+        var cycles = reference.Machine.Cycle;
+        var pcm = reference.Machine.AudioSamples.ToArray();
+        for (int i = 0; i < fields && !writable; i++) reference.RenderNextFrame(reference.Framebuffer);
+
+        var session = new CopperScreenLightweightSession(options);
+        using var runtime = CopperScreenRuntime.CreateForTests(session);
+        long number = -1;
+        runtime.TryAcquireNextPresentationFrame(ref number)?.Dispose();
+        var first = new TaskCompletionSource<(int[] Display, int[] Live, long Cycle, short[] Pcm)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        runtime.FramePublished += () =>
+        {
+            if (first.Task.IsCompleted) return;
+            using var frame = runtime.TryAcquireNextPresentationFrame(ref number);
+            if (frame == null || frame.State.FramesRendered == 0) return;
+            first.TrySetResult((frame.Framebuffer.ToArray(), session.Framebuffer.ToArray(),
+                session.Machine.Cycle, session.Machine.AudioSamples.ToArray()));
+        };
+        runtime.SetRunAhead(fields);
+        runtime.Start();
+        var actual = await first.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        runtime.Stop();
+        Assert.Equal(fields == 0 ? null : writable ? "Writable floppy" : "Active", runtime.RunAheadStatus);
+        Assert.Equal(cycles, actual.Cycle);
+        Assert.Equal(pcm, actual.Pcm);
+        Assert.True(live.AsSpan().SequenceEqual(actual.Live));
+        Assert.True(reference.Framebuffer.AsSpan().SequenceEqual(actual.Display));
+        Assert.Equal(fields == 0 || writable, live.AsSpan().SequenceEqual(actual.Display));
+    }
+
+    [Fact]
+    public async Task RunAheadRecoversAfterWriteProtectionAndSlotRestore()
+    {
+        var disk = Path.Combine(_directory, "protected.adf");
+        File.WriteAllBytes(disk, new byte[901120]);
+        var session = new CopperScreenLightweightSession(Options(disk));
+        using var runtime = CopperScreenRuntime.CreateForTests(session);
+        var directory = runtime.StateDirectory(_directory)!;
+        long number = -1;
+        async Task CheckNextPicture(string status, CopperScreenCommandResult? command = null)
+        {
+            if (command.HasValue) Assert.True(command.Value.Success, command.Value.Message);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            while (true)
+            {
+                using var frame = runtime.TryAcquireNextPresentationFrame(ref number);
+                if (frame?.State.FramesRendered > 0 && frame.State.FrameNumber > (command?.State.FrameNumber ?? -1))
+                {
+                    Assert.Equal(status, runtime.RunAheadStatus);
+                    return;
+                }
+                await Task.Delay(5, timeout.Token);
+            }
+        }
+
+        runtime.SetRunAhead(1);
+        runtime.Start();
+        await CheckNextPicture("Active");
+        Assert.True((await runtime.SaveSlotAsync(directory, 0)).Success);
+        await CheckNextPicture("Writable floppy", await runtime.SetDriveWriteProtectedAsync(0, false));
+        await CheckNextPicture("Active", await runtime.SetDriveWriteProtectedAsync(0, true));
+        await CheckNextPicture("Active", await runtime.LoadSlotAsync(directory, 0));
+    }
+
     [Fact]
     public void StartupDiagnosticsSurviveProfileSaveAndApplyOnStartAndReset()
     {

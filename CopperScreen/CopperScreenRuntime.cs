@@ -249,7 +249,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		=> Create(CopperScreenStartupOptions.Parse(args, baseDirectory));
 
 	public static CopperScreenRuntime Create(CopperScreenStartupOptions startupOptions, CopperScreenRuntime? previous = null,
-		bool lowLatency = false, CopperScreenStreaming streamingPreferences = default)
+		bool lowLatency = false, CopperScreenStreaming streamingPreferences = default, int runAheadFields = 0)
 	{
 		var (reserve, latest, cadence, streaming) = StreamingLaunch.Read().Resolve(startupOptions, streamingPreferences);
 #if COPPERSCREEN_LIVE_PROBE
@@ -260,6 +260,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		bool local = UseLocalLowLatency(startupOptions, lowLatency, streaming);
 		var runtime = Create(CopperScreenSession.Create(startupOptions, previous?._emulator), reserve, latest, local);
 		runtime.PresentOnAnimationFrame = runtime._audio != null && cadence;
+		if (runAheadFields != 0) runtime.ConfigureRunAhead(runAheadFields);
 		return runtime;
 	}
 
@@ -834,6 +835,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 		_recording = null;
 		while (_commands.TryDequeue(out var command))
 			command.Completion?.TrySetResult(StoppedCommandResult());
+		_runAhead?.Dispose();
 		try { _emulator.Dispose(); }
 		finally
 		{
@@ -1161,6 +1163,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 
 			if (reservedBufferIndex >= 0)
 			{
+				if (_runAheadFields != 0) RenderRunAhead(_frameBuffers[reservedBufferIndex]);
 				PublishRenderedFrame(
 					reservedBufferIndex,
 					reservedFrameNumber,

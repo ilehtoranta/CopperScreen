@@ -1,4 +1,12 @@
-# Phase 19 · Parallel run-ahead allocation and recovery
+# Phase 19 Â· Parallel run-ahead allocation and recovery
+
+The [desktop Run-ahead setting](../../docs/ONBOARDING.md#everyday-controls-and-storage)
+uses a separate, synchronous video preview. The owner restores a reusable
+scratch machine from each live field and renders one or two future fields with
+the current input. Only the reserved display buffer receives preview pixels.
+The extra state copies, CPU checkpoint allocations and field work have no
+latency or throughput qualification. The probe results below apply only to the
+parallel experiments.
 
 This standalone Release probe measures the cost of making a disposable machine
 from a field-boundary checkpoint. It never publishes predicted video or audio.

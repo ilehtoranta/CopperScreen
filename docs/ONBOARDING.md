@@ -155,11 +155,20 @@ choose the host profile, audio buffer and video mode. Select **?** for hints.
 The profile defaults to **Off**. It applies to OCS machines with the accurate
 68000 on the next Amiga start and takes priority over local low latency.
 
+**Settings → Run-ahead → Video lead** previews one or two fields with the
+current input. This experimental option defaults to **Off**. It applies immediately
+and is saved separately from Amiga profiles. Try **1 field** first. The extra CPU
+work can cause stutter. Audio, recordings and save slots follow the live machine.
+
+Use progressive OCS video and an accurate 68000 with write-protected floppies,
+no RTC, no hard drives and no shared folders. Unsupported sessions keep the
+normal picture. Select **?** for hints.
+
 Restart saves CopperOS storage and restarts guest programs, preserving the prior
 pause state. Stop saves storage, releases the runtime and its workspace lease,
-and returns to the launcher. Both use the existing execution owner; there is no
-second emulator or filesystem service. A failed checkpoint or unsaved ordinary
-floppy prevents the transition and keeps the session available for retry/export.
+and returns to the launcher. Both use the existing execution owner.
+A failed checkpoint or unsaved ordinary floppy prevents the transition and
+keeps the session available for retry or export.
 
 Click the display for guest input. **F10** releases mouse capture; **More → Release
 input** releases captured keys and mouse. **More → Export workspace** saves a
