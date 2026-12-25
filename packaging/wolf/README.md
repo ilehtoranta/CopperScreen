@@ -95,10 +95,14 @@ outside both build contexts.
 
 ## Tune streaming latency
 
-Phase 3 adds two independent options to the Linux desktop host. Both
-default to the original behavior. For the PAL or NTSC A500 with the
-accurate 68000, uncomment either line in the runner's `env` array in
-[app.toml](app.toml) and restart Wolf.
+For a PAL or NTSC A500 with the accurate 68000, open **Settings → Streaming**,
+select **Wolf**, then start or restart the Amiga. **Off** keeps the original
+10-field buffer and queued video inside Wolf. Rebuild older Wolf images to
+pick up the launcher that reads saved preferences by default.
+
+To override both saved choices, uncomment either or both lines in the runner's
+`env` array in [app.toml](app.toml) and restart Wolf. An omitted option uses
+its default below.
 
 ```toml
     "COPPERSCREEN_WOLF_AUDIO_FIELDS=4",
@@ -118,7 +122,7 @@ accurate 68000, uncomment either line in the runner's `env` array in
 The options leave the guest clock, device sample rate, recording and input
 mapping alone. They require a working audio output for audio-driven pacing.
 Other machine profiles and adaptive CPU modes retain their normal policy.
-Remove both entries to restore the defaults. Use the
+Remove both entries to use the saved desktop choices. Use the
 [controlled comparisons](measure/README.md#compare-host-output-settings)
 before choosing settings for a particular client.
 

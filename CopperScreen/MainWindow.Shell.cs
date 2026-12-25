@@ -431,7 +431,7 @@ internal sealed partial class MainWindow
         _pauseButton.IsVisible = _restartButton.IsVisible = running;
         _pauseButton.IsEnabled = running && state.FaultMessage == null && !_settingsVisible && !_applyingSettings && !_checkingDiskChanges;
         _restartButton.IsEnabled = _stopButton.IsEnabled = running && !_settingsVisible && !_applyingSettings && !_checkingDiskChanges;
-        if (running && !cd32 && _settingsDraft.NeedsRestartComparedWith(_committedSettings))
+        if (running && !cd32 && NeedsRestart)
             _restartButton.IsEnabled &= _restartNoticeButton != null && _restartNoticeButton.IsEnabled;
         var workspace = !cd32 && CopperOsWorkspace.IsWorkspace(_committedSettings.DriveDiskPaths[0]);
         _exportWorkspaceButton.IsVisible = running && workspace;

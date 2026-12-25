@@ -43,7 +43,8 @@ internal sealed partial class MainWindow : Window
 		"Display",
 		"Audio",
 		"Input",
-		"CopperPlay"
+		"CopperPlay",
+		"Streaming"
 	];
 	private readonly Button?[] _driveSaveAdfButtons = new Button?[4];
 	private readonly Button?[] _driveEjectButtons = new Button?[4];
@@ -241,7 +242,9 @@ internal sealed partial class MainWindow : Window
 		{
 			try
 			{
-				_runtime = CopperScreenRuntime.Create(_initialStartupOptions, lowLatency: _recentSession.LowLatency);
+				_runtime = CopperScreenRuntime.Create(_initialStartupOptions, lowLatency: _recentSession.LowLatency,
+					streamingPreferences: _recentSession.Streaming);
+				_activeStreaming = _recentSession.Streaming;
 				_latestState = _runtime.CurrentState;
 			}
 			catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or IOException or InvalidDataException or UnauthorizedAccessException)
@@ -1769,7 +1772,8 @@ internal sealed partial class MainWindow : Window
 			CreateDisplaySettingsPage(),
 			CreateAudioSettingsPage(),
 			CreateInputSettingsPage(),
-			CreateAiSettingsPage()
+			CreateAiSettingsPage(),
+			CreateStreamingPage()
 		];
 		_settingsPageIndex = Math.Clamp(_settingsPageIndex, 0, _settingsPages.Length - 1);
 
@@ -1957,6 +1961,7 @@ internal sealed partial class MainWindow : Window
 		AddNavigationButton(4, SettingsPageTitles[4]);
 		AddNavigationButton(5, SettingsPageTitles[5]);
 		AddNavigationButton(6, SettingsPageTitles[6]);
+		AddNavigationButton(8, SettingsPageTitles[8]);
 		AddNavigationButton(7, SettingsPageTitles[7]);
 		_settingsNavigationButtons = buttons.OrderBy(button => (int)button.Tag!).ToArray();
 
@@ -2687,21 +2692,23 @@ internal sealed partial class MainWindow : Window
 		UpdateSettingsBootHelp();
 		var valid = CanStartFromSettings(out var error);
 		_settingsRevertButton.IsVisible = _runtime != null;
-		var pendingSettings = false;
-		try { pendingSettings = ReadSettingsDraft().NeedsRestartComparedWith(_committedSettings); }
-		catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException or ArgumentException or FormatException or OverflowException or System.Text.Json.JsonException) { pendingSettings = true; }
+		CopperScreenSettingsDraft? draft = null;
+		try { draft = ReadSettingsDraft(); }
+		catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException or ArgumentException or FormatException or OverflowException or System.Text.Json.JsonException) { }
+		var pendingSettings = draft == null || StreamingPending || draft.NeedsRestartComparedWith(_committedSettings);
+		UpdateStreamingStatus(draft ?? _settingsDraft);
 		_settingsRevertButton.IsEnabled = _runtime != null && pendingSettings && !_applyingSettings && !_checkingDiskChanges && !_applyingLiveMedia;
 		UpdateMachineControls();
 		_settingsStartButton.IsEnabled = valid && !_applyingSettings;
 		_settingsStartButton.Content = _runtime == null ? "Start Amiga" : "Restart Amiga";
 		var statusError = _settingsStartupError ?? _recentSession.LastError;
 		_settingsStatus.Foreground = valid && statusError == null ? MutedText : new SolidColorBrush(Color.Parse("#FFBCAC"));
-		if (valid && statusError == null && _runtime != null && ReadSettingsDraft().NeedsRestartComparedWith(_committedSettings))
+		if (valid && statusError == null && _runtime != null && pendingSettings)
 			_settingsStatus.Foreground = new SolidColorBrush(Color.Parse("#FFC477"));
 		_settingsStatus.Text = statusError ?? (!valid ? error : _runtime == null
 			? "Saved · Applies on start"
-			: ReadSettingsDraft().NeedsRestartComparedWith(_committedSettings)
-				? "Saved · Restart required: " + ReadSettingsDraft().RestartChangeSummary(_committedSettings)
+			: pendingSettings
+				? "Saved · Restart required: " + PendingChanges(draft ?? _settingsDraft)
 				: "Saved · Changes apply immediately");
 		UpdateSettingsFooter();
 		UpdateWelcomeStatus(valid, error);
@@ -2834,13 +2841,15 @@ internal sealed partial class MainWindow : Window
 				if (!await PrepareLaunchTransitionAsync(previous)) return false;
 			}
 			CopperScreenRuntime replacement;
-            try { replacement = CopperScreenRuntime.Create(options, previous, _initialStartupOptions.LowLatencyOverride ?? _recentSession.LowLatency); }
+            try { replacement = CopperScreenRuntime.Create(options, previous, _initialStartupOptions.LowLatencyOverride ?? _recentSession.LowLatency,
+                _recentSession.Streaming); }
 			catch
 			{
 				if (resumePreviousOnFailure) await previous!.TogglePausedAsync();
 				throw;
 			}
 			_runtime = CopperScreenRuntime.CreateReplacement(previous, () => replacement);
+			_activeStreaming = _recentSession.Streaming;
 			if (previous != null)
 			{
 				previous.FramePublished -= QueueFramePresentation;

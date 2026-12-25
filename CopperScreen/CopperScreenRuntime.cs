@@ -248,18 +248,10 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 	public static CopperScreenRuntime Create(string[] args, string baseDirectory)
 		=> Create(CopperScreenStartupOptions.Parse(args, baseDirectory));
 
-	public static CopperScreenRuntime Create(CopperScreenStartupOptions startupOptions, CopperScreenRuntime? previous = null, bool lowLatency = false)
+	public static CopperScreenRuntime Create(CopperScreenStartupOptions startupOptions, CopperScreenRuntime? previous = null,
+		bool lowLatency = false, CopperScreenStreaming streamingPreferences = default)
 	{
-		var wolfFields = Environment.GetEnvironmentVariable("COPPERSCREEN_WOLF_AUDIO_FIELDS");
-		var wolfMode = Environment.GetEnvironmentVariable("COPPERSCREEN_WOLF_LATEST_FRAME");
-		var sunshineFields = Environment.GetEnvironmentVariable("COPPERSCREEN_SUNSHINE_AUDIO_FIELDS");
-		var sunshineMode = Environment.GetEnvironmentVariable("COPPERSCREEN_SUNSHINE_LATEST_FRAME");
-		var (reserve, latest) = OperatingSystem.IsLinux()
-			? ResolveWolfOutput(startupOptions, wolfFields, wolfMode)
-			: OperatingSystem.IsWindows()
-				? ResolveSunshineOutput(startupOptions, sunshineFields, sunshineMode)
-				: (AudioOutputBufferCount, false);
-		bool streaming = wolfFields != null || wolfMode != null || sunshineFields != null || sunshineMode != null;
+		var (reserve, latest, cadence, streaming) = StreamingLaunch.Read().Resolve(startupOptions, streamingPreferences);
 #if COPPERSCREEN_LIVE_PROBE
 		streaming = true;
 #elif LOCAL_LATENCY
@@ -267,7 +259,7 @@ internal sealed partial class CopperScreenRuntime : IDisposable
 #endif
 		bool local = UseLocalLowLatency(startupOptions, lowLatency, streaming);
 		var runtime = Create(CopperScreenSession.Create(startupOptions, previous?._emulator), reserve, latest, local);
-		runtime.PresentOnAnimationFrame = OperatingSystem.IsWindows() && runtime._audio != null && UseSunshineCadence(startupOptions, reserve, sunshineMode);
+		runtime.PresentOnAnimationFrame = runtime._audio != null && cadence;
 		return runtime;
 	}
 

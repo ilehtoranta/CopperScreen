@@ -36,7 +36,8 @@ class WolfTests(unittest.TestCase):
             root = Path(work)
             for name, body in {
                 "pactl": '[[ $* == "get-sink-volume session" ]]',
-                "gamescope": '[[ $COPPERSCREEN_WOLF_AUDIO_FIELDS == "$EXPECT_FIELDS" ]] || exit 2; printf "%s\\n" "$@"',
+                "gamescope": '[[ $COPPERSCREEN_WOLF_SESSION == 1 && $COPPERSCREEN_WOLF_AUDIO_FIELDS == "$EXPECT_FIELDS" && '
+                             '$COPPERSCREEN_WOLF_LATEST_FRAME == "$EXPECT_VIDEO" ]] || exit 2; printf "%s\\n" "$@"',
             }.items():
                 command = root / name
                 command.write_text("#!/bin/bash\n" + body + "\n", newline="\n")
@@ -51,7 +52,8 @@ class WolfTests(unittest.TestCase):
             env.pop("COPPERSCREEN_WOLF_AUDIO_FIELDS", None)
             env.pop("COPPERSCREEN_WOLF_LATEST_FRAME", None)
             env.update(settings)
-            env["EXPECT_FIELDS"] = settings.get("COPPERSCREEN_WOLF_AUDIO_FIELDS", "10")
+            env["EXPECT_FIELDS"] = settings.get("COPPERSCREEN_WOLF_AUDIO_FIELDS", "")
+            env["EXPECT_VIDEO"] = settings.get("COPPERSCREEN_WOLF_LATEST_FRAME", "")
             return subprocess.run(["bash", "-c", """
                 export PATH="$PWD:$PATH" HOME="$PWD"
                 if [[ $COPPERSCREEN_KICKSTART ]]; then export COPPERSCREEN_KICKSTART="$PWD/$COPPERSCREEN_KICKSTART"; fi
@@ -62,6 +64,7 @@ class WolfTests(unittest.TestCase):
     def test_launcher(self):
         result = self.launch()
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("desktop settings", result.stdout)
         self.assertEqual(result.stdout.splitlines()[1:], [
             "-b", "-W", "1280", "-H", "720", "-r", "50", "--", "/opt/copperscreen/CopperScreen"])
 
