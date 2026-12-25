@@ -43,13 +43,22 @@ internal sealed partial class MainWindow
         return _restartNotice;
     }
 
+    private bool NeedsRestart => StreamingPending || _settingsDraft.NeedsRestartComparedWith(_committedSettings);
+
+    private string PendingChanges(CopperScreenSettingsDraft draft)
+    {
+        var machine = draft.RestartChangeSummary(_committedSettings);
+        if (!StreamingPending) return machine;
+        return machine.Length == 0 ? "streaming" : machine + ", streaming";
+    }
+
     private void UpdateRestartNotice(bool valid)
     {
         if (_restartNotice == null) return;
-        var pending = _runtime != null && _settingsDraft.NeedsRestartComparedWith(_committedSettings);
+        var pending = _runtime != null && NeedsRestart;
         _restartNotice.IsVisible = pending && !_settingsVisible;
         _restartNoticeText.Text = pending
-            ? "Restart required: " + _settingsDraft.RestartChangeSummary(_committedSettings) + ". Changes are saved and awaiting restart."
+            ? "Restart required: " + PendingChanges(_settingsDraft) + ". Changes are saved and awaiting restart."
             : string.Empty;
         if (pending && !valid) _restartNoticeText.Text += " Review Settings before restarting.";
         _restartNoticeButton.IsEnabled = pending && valid && !_applyingSettings && !_checkingDiskChanges;
@@ -61,8 +70,11 @@ internal sealed partial class MainWindow
         if (_runtime == null || _applyingSettings || _checkingDiskChanges || _applyingLiveMedia) return;
         var restored = _committedSettings.Clone();
         restored.ClearRestartRequired();
+        var streaming = _recentSession.Streaming;
+        if (StreamingPending) _recentSession.Streaming = _activeStreaming;
         _recentSession.Save(_whdLoadLaunch == null ? restored : null, _outputVolume, _outputMuted, AppContext.BaseDirectory);
-        if (_recentSession.LastError is { } error) { SetSettingsError(error); return; }
+        if (_recentSession.LastError is { } error) { _recentSession.Streaming = streaming; SetSettingsError(error); return; }
+        _refreshStreaming();
         _settingsDraft = restored;
         _lastAutoSavedDraft = restored.Clone();
         _lastAutoSavedSettings = CopperScreenProfileStore.Serialize(restored, AppContext.BaseDirectory);
@@ -76,7 +88,7 @@ internal sealed partial class MainWindow
     private Task RestartAmigaAsync()
     {
         if (_runtime == null || _applyingSettings || _checkingDiskChanges) return Task.CompletedTask;
-        return !_runtime.IsCd32 && _settingsDraft.NeedsRestartComparedWith(_committedSettings)
+        return !_runtime.IsCd32 && NeedsRestart
             ? StartRuntimeFromSettingsAsync()
             : ResetRuntimeAsync();
     }

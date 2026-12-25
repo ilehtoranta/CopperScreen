@@ -149,6 +149,12 @@ In windowed mode, **F11** also hides or shows controls, freeing their space for
 the display. This choice is retained across fullscreen transitions. **F1** shows
 the controls again when opening shortcut help.
 
+For experimental headless streaming, set up [Sunshine on Windows](../packaging/wolf/measure/WINDOWS.md)
+or [Wolf on Linux](../packaging/wolf/README.md) and pair Moonlight. In **Settings → Streaming**,
+choose the host profile, audio buffer and video mode. Select **?** for hints.
+The profile defaults to **Off**. It applies to OCS machines with the accurate
+68000 on the next Amiga start and takes priority over local low latency.
+
 Restart saves CopperOS storage and restarts guest programs, preserving the prior
 pause state. Stop saves storage, releases the runtime and its workspace lease,
 and returns to the launcher. Both use the existing execution owner; there is no

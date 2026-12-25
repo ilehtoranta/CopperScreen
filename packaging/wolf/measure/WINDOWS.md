@@ -13,6 +13,12 @@ Use stereo and SDR. Try 50 fps for PAL or 60 fps for NTSC, with 100 or
 emulated clock. Ordinary play needs no Python, host share or controller driver
 on the client for keyboard and mouse.
 
+For an OCS machine with the accurate 68000, choose **Settings → Streaming →
+Sunshine** and start or restart the Amiga. Select **?** for buffer and video
+options. The saved profile applies to local launches too. Choose **Off** to
+return to local playback settings. The measurement launcher's explicit
+environment variables override the saved profile for that run.
+
 For a source build, publish to a fresh directory from the repository root.
 
 ```powershell
