@@ -1,7 +1,9 @@
 # CopperScreen
 
-CopperScreen is an open-source Amiga emulator for Windows, macOS and Linux,
-developed in C# with an Avalonia desktop interface. It combines a lightweight
+CopperScreen is an open-source Amiga emulator for Windows, Linux and macOS.
+It includes a Kickstart-compatible replacement ROM, CopperStart Mini, so you can
+boot compatible Amiga floppy games and demos without a separate original Kickstart ROM.
+Developed in C# with an Avalonia desktop interface, it combines a lightweight
 emulation engine, a game library, disk-image tools, a 68k debugger and a headless
 runner for repeatable tests. The focus is accurate hardware behaviour, compatibility
 and practical tools for playing, recording and developing Amiga software.
@@ -9,6 +11,7 @@ and practical tools for playing, recording and developing Amiga software.
 Ordinary emulation, manual longplay recording and debugging work offline without
 an API key. CopperPlay's AI assistance is optional and experimental.
 
+[Play Amiga floppy games without an original Kickstart ROM](https://ilehtoranta.github.io/CopperScreen/amiga-games-without-kickstart.html) ·
 [Playing guide](PLAYING.md) · [Getting started](docs/ONBOARDING.md) ·
 [Longplay guide](docs/AI_LONGPLAY.md) · [Build and run](#build-and-run)
 
@@ -25,7 +28,7 @@ The self-contained GitHub packages include the .NET runtime and CopperStart Mini
 | Linux x64 | [x64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.4.0/CopperScreen-1.4.0-linux-x64.tar.gz) |
 | Linux Arm64 | [Arm64 archive](https://github.com/ilehtoranta/CopperScreen/releases/download/v1.4.0/CopperScreen-1.4.0-linux-arm64.tar.gz) |
 
-CopperStart Mini is a compact, compatible replacement ROM, not a complete Kickstart or Workbench replacement. Original Kickstart ROMs and commercial games are not included. See the [CopperStart Mini compatibility table](https://ilehtoranta.github.io/CopperScreen/copperstart-mini.html#compatibility).
+CopperStart Mini is a compact, compatible replacement ROM, not a complete Kickstart or Workbench replacement. Original Kickstart ROMs and commercial games are not included. See the [CopperStart Mini compatibility table](https://ilehtoranta.github.io/CopperScreen/copperstart-mini.html#compatibility). In the 22 December development-ROM survey, Lemmings, Lotus Turbo Challenge 2, Alien Breed, Major Motion and Super Cars II reached gameplay; Desert Dream and 9 Fingers showed demo effects. These are boot and early-play observations for the recorded configurations, not full-game or release-specific guarantees.
 
 ## Getting started with 1.4.0
 

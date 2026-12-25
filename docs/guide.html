@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CopperScreen User Guide | CopperScreen 1.3.1</title>
-  <meta name="description" content="Install CopperScreen 1.3.1, start Amiga games, swap disks, configure controls, recover saves and use the 68k debugger.">
+  <title>CopperScreen User Guide | CopperScreen 1.4.0</title>
+  <meta name="description" content="Install CopperScreen 1.4.0, start Amiga games, swap disks, configure controls, recover saves and use the 68k debugger.">
   <meta property="og:type" content="article">
   <meta property="og:title" content="CopperScreen User Guide">
   <meta property="og:description" content="From the first boot to save states, disk management and the 68k debugger.">
@@ -22,9 +22,9 @@
   </div></header>
   <main class="wrap" id="content">
     <div class="page-intro guide-intro">
-      <p class="eyebrow">CopperScreen 1.3.1 · User guide</p>
+      <p class="eyebrow">CopperScreen 1.4.0 · User guide</p>
       <h1>Play, save and troubleshoot</h1>
-      <p class="intro">Get an Amiga game running, keep your progress, and find the right setting when something does not work.</p>
+      <p class="intro">Get an Amiga game running, keep your progress, and find the right setting when something does not work. New to Amiga emulation? Start with the <a href="amiga-games-without-kickstart.html">guide to playing compatible floppy games without an original Kickstart ROM</a>.</p>
     </div>
     <div class="guide-layout">
       <nav class="guide-index" aria-label="On this page">
@@ -45,11 +45,11 @@
         <section id="install" aria-labelledby="install-title">
           <h2 id="install-title">Install and choose an edition</h2>
           <div class="guide-cards">
-            <div class="guide-card"><h3>GitHub download</h3><p>Windows x64, macOS Apple Silicon or Intel, and Linux x64 or Arm64. Includes the emulator, its .NET runtime and <strong>CopperStart Mini</strong>. Mini is for basic floppy boot; it is not a full Kickstart or Workbench replacement.</p><a href="https://github.com/ilehtoranta/CopperScreen/releases/tag/v1.3.1">GitHub 1.3.1 downloads</a></div>
-            <div class="guide-card"><h3>itch.io edition</h3><p>The paid Windows x64 bundle includes <strong>CopperStart Full</strong> and the bundled Copperzoid editions. The 1.3.1 firmware update for Lemmings and Lotus Turbo Challenge 2 is specific to this bundle, not Mini. You supply those games' floppy images.</p><a href="https://copperworx.itch.io/copperscreen">CopperScreen on itch.io</a></div>
+            <div class="guide-card"><h3>GitHub download</h3><p>Windows x64, macOS Apple Silicon or Intel, and Linux x64 or Arm64. Includes the emulator, its .NET runtime and <strong>CopperStart Mini</strong>. Mini is for basic floppy boot; it is not a full Kickstart or Workbench replacement.</p><a href="https://github.com/ilehtoranta/CopperScreen/releases/tag/v1.4.0">GitHub 1.4.0 downloads</a></div>
+            <div class="guide-card"><h3>itch.io edition</h3><p>The paid Windows x64 bundle includes <strong>CopperStart Full</strong> and the bundled Copperzoid editions. The separate full ROM supports a broader range of software. In this edition, Lemmings and Lotus Turbo Challenge 2 were tested with CopperStart Full; see the development-ROM survey for separate Mini observations. You supply those games' floppy images.</p><a href="https://copperworx.itch.io/copperscreen">CopperScreen on itch.io</a></div>
           </div>
           <p>Extract the entire archive to a normal folder. Keep the executable and bundled files together; do not launch from inside the ZIP. On Windows run <code>CopperScreen.exe</code>. On macOS open <code>CopperScreen.app</code> in Finder. On Linux run <code>./CopperScreen</code> from the extracted folder.</p>
-          <p>For a GitHub download, compare the archive's SHA-256 with <a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.3.1/SHA256SUMS.txt">SHA256SUMS.txt from the same release</a>. Use <code>Get-FileHash</code> on Windows, <code>shasum -a 256</code> on macOS, or <code>sha256sum</code> on Linux. If it differs, download again before opening. The macOS package is distributed without Developer ID signing or notarization; see <a href="https://support.apple.com/en-us/102445">Apple's guidance for first launch</a> if prompted.</p>
+          <p>For a GitHub download, compare the archive's SHA-256 with <a href="https://github.com/ilehtoranta/CopperScreen/releases/download/v1.4.0/SHA256SUMS.txt">SHA256SUMS.txt from the same release</a>. Use <code>Get-FileHash</code> on Windows, <code>shasum -a 256</code> on macOS, or <code>sha256sum</code> on Linux. If it differs, download again before opening. The macOS package is distributed without Developer ID signing or notarization; see <a href="https://support.apple.com/en-us/102445">Apple's guidance for first launch</a> if prompted.</p>
           <p class="guide-note"><strong>Bring your own media.</strong> Commercial games, original Kickstart ROMs and Workbench are not supplied. Use files you have permission to use.</p>
         </section>
         <section id="first-game" aria-labelledby="first-title">
@@ -82,7 +82,7 @@
             <div><dt>Gamepad</dt><dd>D-pad or left stick to move. The default south button is fire; east is second fire. Open <strong>Inputs</strong> to check mappings.</dd></div>
             <div><dt>Display controls</dt><dd>Use <strong>Fullscreen</strong> to enter fullscreen. Press <kbd>F11</kbd> outside the debugger to show or hide the controls, and <kbd>F1</kbd> for shortcut help.</dd></div>
           </dl>
-          <p>For remapping, open <strong>Configure Amiga…</strong>, then <strong>Joystick and CD32 controls</strong>. Select the controller profile and action, release held buttons, then press the desired control. For CD32 the first two fire buttons are Red and Blue; the <a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.1/PLAYING.md#controls">complete CD32 button table</a> covers the rest.</p>
+          <p>For remapping, open <strong>Configure Amiga…</strong>, then <strong>Joystick and CD32 controls</strong>. Select the controller profile and action, release held buttons, then press the desired control. For CD32 the first two fire buttons are Red and Blue; the <a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.4.0/PLAYING.md#controls">complete CD32 button table</a> covers the rest.</p>
         </section>
         <section id="save-states" aria-labelledby="states-title">
           <h2 id="states-title">Save states and disk changes</h2>
@@ -98,17 +98,17 @@
           <h2 id="media-title">CD32, hard disks and WHDLoad</h2>
           <h3 id="cd32">CD32 discs</h3>
           <p>Select <strong>Amiga CD32</strong>, choose the system and extended ROMs if supplied as separate files, and match the disc's PAL or NTSC region. Open the <code>.cue</code> for a multi-track disc and keep its referenced data and audio files in their original relative locations. A data-only <code>.iso</code> does not contain CD audio. If the disc is in a <code>.7z</code>, extract it before opening the CUE.</p>
-          <p>Use a stock CD32 configuration unless the title needs the optional FMV cartridge. A Video CD needs its original Mode 2 tracks and the matching cartridge ROM. Keep the same tracks and cartridge configuration when loading a state. See the <a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.1/PLAYING.md#cd32-and-the-fmv-cartridge">CD32 and FMV reference</a> for cartridge setup, controller behavior and EEPROM saves.</p>
+          <p>Use a stock CD32 configuration unless the title needs the optional FMV cartridge. A Video CD needs its original Mode 2 tracks and the matching cartridge ROM. Keep the same tracks and cartridge configuration when loading a state. See the <a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.4.0/PLAYING.md#cd32-and-the-fmv-cartridge">CD32 and FMV reference</a> for cartridge setup, controller behavior and EEPROM saves.</p>
           <h3 id="hard-disks">IDE hard disks and shared folders</h3>
           <p>In <strong>Hard disks &amp; folders</strong>, use <strong>Add existing disk…</strong> for an HDF. For a bootable A600HD setup, use a whole bootable RDB hardfile as the primary IDE disk, a compatible IDE-capable original Kickstart and an empty DF0. A blank image will not boot without an installed system.</p>
-          <p>Start read-only. For installation, partitioning or formatting, use a disposable working copy and enable writes deliberately. A host shared folder is separate from the HDF; its files can change outside the emulator. Back up host files before giving the guest write access. See the <a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.1/docs/HARDDISK_SETUP.md">hard disk setup guide</a> for disk types, mounting and backup options.</p>
+          <p>Start read-only. For installation, partitioning or formatting, use a disposable working copy and enable writes deliberately. A host shared folder is separate from the HDF; its files can change outside the emulator. Back up host files before giving the guest write access. See the <a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.4.0/docs/HARDDISK_SETUP.md">hard disk setup guide</a> for disk types, mounting and backup options.</p>
           <h3 id="whdload">WHDLoad games</h3>
           <ol>
             <li>Stop the machine and choose <strong>Open WHDLoad…</strong>. Select an installed <code>.slave</code> with its game data, or a preinstalled <code>.lha</code> archive. An installer-only archive is not the installed game.</li>
             <li>Review the loader and system files. Supply a compatible Workbench system disk and the <a href="https://www.whdload.de/">official WHDLoad user package</a> or an already extracted loader. A Mini bundle does not supply Full firmware; use an original A1200 Kickstart if your setup requires it.</li>
             <li>If the slave uses Kickstart emulation, supply the matching ROM and relocation files in the <strong>Kickstarts drawer</strong>. When prompted, choose the intended slave and confirm the data drawer. Use <strong>Cancel launch</strong> or <kbd>Esc</kbd> if you need to change the files.</li>
           </ol>
-          <p>The <a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.1/docs/ONBOARDING.md#whdload-games">WHDLoad walkthrough</a> covers the supported launch profile, system files and saved drawers.</p>
+          <p>The <a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.4.0/docs/ONBOARDING.md#whdload-games">WHDLoad walkthrough</a> covers the supported launch profile, system files and saved drawers.</p>
         </section>
         <section id="capture" aria-labelledby="capture-title">
           <h2 id="capture-title">Screenshots and recordings</h2>
@@ -117,6 +117,7 @@
             <li>Choose <strong>More → Record video…</strong> to start an <code>.mkv</code> recording. It captures lossless pictures and stereo audio, so allow room on the destination drive.</li>
             <li>Choose <strong>Stop recording</strong> and wait for the file to close before moving or uploading it. If a capture fails, try a local destination with more free space or record a shorter clip.</li>
           </ol>
+          <p>For a resumable longplay, open <strong>Help → Longplay</strong>. See the <a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.4.0/docs/AI_LONGPLAY.md">longplay guide</a> for checkpoints, verified exports and optional AI assistance. Ordinary recording does not require an API key.</p>
         </section>
         <section id="debugger" aria-labelledby="debug-title">
           <h2 id="debug-title">Debugger and chipset inspector</h2>
@@ -127,7 +128,7 @@
             <div><dt>Inspect one field</dt><dd>Choose <strong>Trace</strong> and <strong>Frame</strong> (<kbd>F8</kbd>). Compare executed <strong>Copper trace</strong> with <strong>Copper RAM</strong> or inspect the <strong>DMA map</strong>.</dd></div>
             <div><dt>Resume</dt><dd><kbd>F5</kbd> continues with breakpoints and watches armed. <kbd>Esc</kbd> detaches the debugger and resumes.</dd></div>
           </dl>
-          <p>Disassembly reads current memory, which need not match earlier executed instructions; the CPU trace records recent execution. <strong>Copy report</strong> copies the paused report. Review it before sharing because it can contain local paths. For more commands, see the <a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.3.1/PLAYING.md#debug-the-running-machine">versioned debugger reference</a>.</p>
+          <p>Disassembly reads current memory, which need not match earlier executed instructions; the CPU trace records recent execution. <strong>Copy report</strong> copies the paused report. Review it before sharing because it can contain local paths. For more commands, see the <a href="https://github.com/ilehtoranta/CopperScreen/blob/v1.4.0/PLAYING.md#debug-the-running-machine">versioned debugger reference</a>.</p>
         </section>
         <section id="troubleshooting" aria-labelledby="trouble-title">
           <h2 id="trouble-title">Troubleshooting and reporting</h2>
@@ -143,6 +144,6 @@
       </div>
     </div>
   </main>
-  <footer class="site-footer"><div class="wrap footer-inner"><p>Guide for CopperScreen 1.3.1.</p><div class="footer-links"><a href="./">CopperScreen home</a><a href="https://github.com/ilehtoranta/CopperScreen/releases/tag/v1.3.1">Release notes</a><a href="#content">Back to top</a></div></div></footer>
+  <footer class="site-footer"><div class="wrap footer-inner"><p>Guide for CopperScreen 1.4.0.</p><div class="footer-links"><a href="./">CopperScreen home</a><a href="https://github.com/ilehtoranta/CopperScreen/releases/tag/v1.4.0">Release notes</a><a href="#content">Back to top</a></div></div></footer>
 </body>
 </html>

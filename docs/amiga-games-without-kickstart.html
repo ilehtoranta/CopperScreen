@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to play Amiga floppy games without an original Kickstart ROM | CopperScreen</title>
+  <meta name="description" content="Run compatible Amiga floppy games on Windows, Linux or macOS with CopperScreen and the included CopperStart Mini replacement ROM. Setup steps, tested titles and limitations.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How to play Amiga floppy games without an original Kickstart ROM">
+  <meta property="og:description" content="Get started with CopperScreen and CopperStart Mini using your own bootable Amiga floppy images.">
+  <meta property="og:url" content="https://ilehtoranta.github.io/CopperScreen/amiga-games-without-kickstart.html">
+  <link rel="canonical" href="https://ilehtoranta.github.io/CopperScreen/amiga-games-without-kickstart.html">
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header"><div class="wrap header-inner">
+    <a class="brand" href="./" aria-label="CopperScreen home"><span class="brand-mark" aria-hidden="true">CS</span>CopperScreen</a>
+    <nav class="nav" aria-label="Main navigation"><a href="index.html#downloads">Downloads</a><a href="guide.html">User guide</a><a href="copperstart-mini.html#compatibility">Compatibility</a><a href="https://github.com/ilehtoranta/CopperScreen">GitHub</a></nav>
+  </div></header>
+  <main class="wrap" id="content">
+    <div class="page-intro guide-intro">
+      <p class="eyebrow">Getting started · Floppy games</p>
+      <h1>How to play Amiga floppy games without an original Kickstart ROM</h1>
+      <p class="intro">CopperScreen is an open-source Amiga emulator for Windows, Linux and macOS. Its included CopperStart Mini ROM can boot compatible floppy games and demos without a separate original Kickstart ROM.</p>
+      <div class="actions"><a class="button primary" href="index.html#downloads">Download CopperScreen</a><a class="button" href="copperstart-mini.html#compatibility">Check compatibility</a></div>
+    </div>
+    <div class="guide-layout">
+      <nav class="guide-index" aria-label="On this page"><p>On this page</p><ol>
+        <li><a href="#requirements">What you need</a></li><li><a href="#boot">Boot a game</a></li><li><a href="#tested">Tested examples</a></li><li><a href="#limits">When original Kickstart is needed</a></li><li><a href="#troubleshoot">Troubleshooting</a></li>
+      </ol></nav>
+      <div class="guide-chapters">
+        <section id="requirements"><h2>What you need</h2>
+          <p>Download the free CopperScreen 1.4.0 package for your operating system from <a href="https://github.com/ilehtoranta/CopperScreen/releases/tag/v1.4.0">GitHub</a>. Extract the whole archive. The .NET runtime and the 512 KiB CopperStart Mini replacement ROM are included. You also need a bootable Amiga disk image, for example an ADF, that you have permission to use.</p>
+          <p>Original Kickstart ROMs, Workbench and commercial games are not included. No account or API key is required for ordinary emulation.</p>
+        </section>
+        <section id="boot"><h2>Boot an Amiga floppy game</h2>
+          <ol><li>Start CopperScreen. Choose <strong>Open game or setup…</strong> or drag a floppy image onto the launcher.</li><li>Choose the appropriate Amiga profile: PAL A500 is a sensible starting point for many older OCS titles; ECS or AGA titles may require A500+ or A1200.</li><li>Select <strong>Use built-in ROM</strong> if another ROM is active. Mount the boot disk in DF0 and select <strong>Start Amiga</strong>.</li><li>If the game asks for another disk, swap the image in the drive it checks. For joystick input, open <strong>Inputs</strong> and assign the correct Amiga port.</li></ol>
+          <p>See the <a href="guide.html#first-game">floppy and disk-swapping guide</a> for multi-disk games and the <a href="guide.html#controls">controller reference</a> for key mappings.</p>
+        </section>
+        <section id="tested"><h2>Examples tested using CopperStart Mini</h2>
+          <p>In the 22 December 2026 development-ROM compatibility survey, these games reached gameplay:</p>
+          <ul><li><strong>Alien Breed:</strong> first deck, corridors and HUD.</li><li><strong>Lemmings:</strong> first level and skill panel.</li><li><strong>Lotus Turbo Challenge 2:</strong> starting grid and driving.</li><li><strong>Major Motion:</strong> driving and scrolling road.</li><li><strong>Super Cars II:</strong> overhead race with multiple cars.</li></ul>
+          <p>Demos including Spaceballs’ <strong>9 Fingers</strong> and Kefrens’ <strong>Desert Dream</strong> showed their effects. The <a href="copperstart-mini.html#compatibility">149-title survey</a> records each tested image and configuration, including partial, failed and uncertain results. These observations are for the recorded development ROM, not a promise of full-game or exact-release compatibility.</p>
+        </section>
+        <section id="limits"><h2>When do I need original Kickstart?</h2>
+          <p>CopperStart Mini is a compact alternative firmware, not a complete Kickstart or AmigaOS replacement. Some games and demos expect libraries, devices or firmware behaviour it does not implement. Workbench, HDF and WHDLoad setups may require your own appropriate original ROM and system files; CD32 requires its own compatible firmware. See <a href="guide.html#profiles">machine and ROM setup</a>.</p>
+        </section>
+        <section id="troubleshoot"><h2>What if my game does not start?</h2>
+          <p>Check that the image is a bootable first disk, that the profile matches the title, and that your disks belong to the same edition. Try one change at a time. If the software needs missing firmware services, select a suitable original Kickstart ROM using <strong>Choose ROM…</strong>. A black screen or timeout alone does not establish incompatibility.</p>
+          <p><a href="guide.html#troubleshooting">More troubleshooting tips</a> · <a href="https://github.com/ilehtoranta/CopperScreen/issues">Report a reproducible issue</a></p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer"><div class="wrap footer-inner"><p>CopperScreen · MIT licensed. CopperStart Mini has its own included license.</p><div class="footer-links"><a href="./">CopperScreen home</a><a href="copperstart-mini.html">CopperStart Mini</a><a href="#content">Back to top</a></div></div></footer>
+</body>
+</html>
