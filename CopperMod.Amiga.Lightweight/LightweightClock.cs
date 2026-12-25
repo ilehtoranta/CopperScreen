@@ -205,24 +205,34 @@ internal sealed partial class LightweightClock
         where TPath : struct, ILightweightExecutionPath
     {
         machine.UpdateCpuRequestCandidate(firstCandidate);
-        AdvanceTo<TPath>(firstCandidate, machine);
-        System.Diagnostics.Debug.Assert(_cpuPhase == 0);
         if (machine.HasClockedStorage)
-        {
-            while (machine.IsCpuOutputOwned(Cycle) || machine.AkikoOwnsOutput(Cycle))
-            {
-                var next = Cycle + CpuCyclesPerColorClock;
-                machine.UpdateCpuRequestCandidate(next);
-                AdvanceTo<TPath>(next, machine);
-            }
-            return Cycle;
-        }
+            return AdvanceStorageCpuGrant<TPath>(firstCandidate, machine);
+
+        // Unclocked storage cannot retire a separate event on an equal target.
+        // Bypass the generic storage dispatcher, including its second feature test.
+        if (firstCandidate != Cycle) AdvanceClockTo<TPath>(firstCandidate, machine);
+        System.Diagnostics.Debug.Assert(_cpuPhase == 0);
         while (machine.IsCpuOutputOwned(Cycle))
         {
             var next = Cycle + CpuCyclesPerColorClock;
             machine.UpdateCpuRequestCandidate(next);
             Cycle = next;
             CompleteColorClock<TPath>(machine);
+        }
+        return Cycle;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private long AdvanceStorageCpuGrant<TPath>(long firstCandidate, LightweightA500Machine machine)
+        where TPath : struct, ILightweightExecutionPath
+    {
+        AdvanceTo<TPath>(firstCandidate, machine);
+        System.Diagnostics.Debug.Assert(_cpuPhase == 0);
+        while (machine.IsCpuOutputOwned(Cycle) || machine.AkikoOwnsOutput(Cycle))
+        {
+            var next = Cycle + CpuCyclesPerColorClock;
+            machine.UpdateCpuRequestCandidate(next);
+            AdvanceTo<TPath>(next, machine);
         }
         return Cycle;
     }
@@ -295,42 +305,7 @@ internal sealed partial class LightweightClock
         where TPath : struct, ILightweightExecutionPath
     {
         ColorClock++;
-        if (ColorClock >= _horizontalLimit)
-        {
-            if (SyncStopped) ColorClock = 0;
-            else if (_externalSync && (TPath.EnhancedDisplay || ColorClock == OcsSyncStopColorClock))
-            {
-                ColorClock = 0;
-                SyncStopped = true;
-                _syncStopCycle = Cycle;
-                _horizontalLimit = 1;
-                machine.OnBeamSyncChanged(Cycle);
-            }
-            else
-            {
-                PreviousLineColorClocks = ColorClocksPerLine;
-                if (TPath.EnhancedDisplay) PreviousLineWasLong = IsLongLine;
-                ColorClock = 0;
-                if (!TPath.EnhancedDisplay && _externalSync) _horizontalLimit = OcsSyncStopColorClock;
-                Line++;
-                machine.OnLineCompleted(Cycle);
-                if (Line >= LinesThisField)
-                {
-                    Line = 0;
-                    FrameStartCycle = Cycle;
-                    FrameNumber++;
-                    machine.OnFrameCompleted(Cycle);
-                }
-                if (TPath.EnhancedDisplay && (AlternatingLines | IsLongLine))
-                {
-                    IsLongLine = AlternatingLines && !IsLongLine;
-                    ColorClocksPerLine = 227 + (IsLongLine ? 1 : 0);
-                    _horizontalLimit = ColorClocksPerLine;
-                    machine.OnRasterTimingChanged(Cycle);
-                }
-            }
-            machine.CompleteOutputIfDue(Cycle);
-        }
+        if (ColorClock >= _horizontalLimit) CompleteRasterBoundary<TPath>(machine);
         if (Cycle >= machine.NextDeviceCycle)
         {
             machine.TickDevices<TPath>(Cycle);
@@ -338,5 +313,45 @@ internal sealed partial class LightweightClock
         // Only the inspector specialization observes DAC pins. Read after
         // device output, including during CPU waits and manual playback.
         if (TPath.Trace && (Cycle & 62) == 0) machine.TracePaula(Cycle);
+    }
+
+    // Raster rollover is rare; keep its callbacks out of the steady CCK kernel.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void CompleteRasterBoundary<TPath>(LightweightA500Machine machine)
+        where TPath : struct, ILightweightExecutionPath
+    {
+        if (SyncStopped) ColorClock = 0;
+        else if (_externalSync && (TPath.EnhancedDisplay || ColorClock == OcsSyncStopColorClock))
+        {
+            ColorClock = 0;
+            SyncStopped = true;
+            _syncStopCycle = Cycle;
+            _horizontalLimit = 1;
+            machine.OnBeamSyncChanged(Cycle);
+        }
+        else
+        {
+            PreviousLineColorClocks = ColorClocksPerLine;
+            if (TPath.EnhancedDisplay) PreviousLineWasLong = IsLongLine;
+            ColorClock = 0;
+            if (!TPath.EnhancedDisplay && _externalSync) _horizontalLimit = OcsSyncStopColorClock;
+            Line++;
+            machine.OnLineCompleted(Cycle);
+            if (Line >= LinesThisField)
+            {
+                Line = 0;
+                FrameStartCycle = Cycle;
+                FrameNumber++;
+                machine.OnFrameCompleted(Cycle);
+            }
+            if (TPath.EnhancedDisplay && (AlternatingLines | IsLongLine))
+            {
+                IsLongLine = AlternatingLines && !IsLongLine;
+                ColorClocksPerLine = 227 + (IsLongLine ? 1 : 0);
+                _horizontalLimit = ColorClocksPerLine;
+                machine.OnRasterTimingChanged(Cycle);
+            }
+        }
+        machine.CompleteOutputIfDue(Cycle);
     }
 }
