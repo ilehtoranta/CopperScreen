@@ -69,6 +69,16 @@ public sealed class AiLongplayResumeTests
             Environment.GetEnvironmentVariable("COPPERSCREEN_LONGPLAY_DISK1")!,
             Environment.GetEnvironmentVariable("COPPERSCREEN_LONGPLAY_DISK2")!,
             Environment.GetEnvironmentVariable("COPPERSCREEN_LONGPLAY_ROM"));
+        // Route was recorded on the December 13 Full ROM. The December 20
+        // ROM reaches Fun 2 one five-field readiness poll later. Keep the
+        // exact schedule on both sides of that transition, including retries.
+        int fun2Start = media.RomDigest switch
+        {
+            LongplayMedia.LegacyRomDigest => 17206,
+            "F2B200780EA93E167C8524F3966B50AAAEB020026998E14F618A55C63369B2FC" => 17211,
+            _ => throw new InvalidDataException("Qualify the Fun 1-3 route for this Full ROM.")
+        };
+        int offset = fun2Start - 17206;
         WithTemp(folder =>
         {
             string path = Path.Combine(folder, "interrupted.longplay.json");
@@ -101,11 +111,14 @@ public sealed class AiLongplayResumeTests
             {
                 string expectedNote = o.Level switch { 1 => "Wait for the digger", 2 => "Floater in Fun 2", _ => "" };
                 Assert.Equal(expectedNote, o.LevelNote);
-                if (o.Field == 17206 && !restarted) tookOver = true;
+                if (o.Level == 2 && o.Field == fun2Start && !restarted) tookOver = true;
                 restored.Begin();
                 using var usage = System.Text.Json.JsonDocument.Parse("""{"usage":{"input_tokens":500,"output_tokens":200}}""");
                 restored.Complete(usage.RootElement);
-                return Task.FromResult(new[] { Route[o.Field] });
+                int routeField = o.Level == 1 ? o.Field : o.Field - offset;
+                Assert.True(Route.TryGetValue(routeField, out var action),
+                    $"Unexpected decision at Fun {o.Level}, field {o.Field} (route field {routeField}).");
+                return Task.FromResult(new[] { action });
             }, _ => { }, () => tookOver, (p, _) =>
             {
                 if (!savedEdit)
@@ -126,7 +139,7 @@ public sealed class AiLongplayResumeTests
                 }
                 if (tookOver)
                 {
-                    Assert.Equal(17206, p.Observation.Field);
+                    Assert.Equal(fun2Start, p.Observation.Field);
                     tookOver = false;
                     restarted = true;
                     return Task.FromResult(new LongplayChoice(new("restart", "", 0, 0, 0, 0)));
@@ -137,7 +150,7 @@ public sealed class AiLongplayResumeTests
             }, default);
             Assert.True(manual && resumeAi && restarted);
             Assert.Equal(6, result.Checks);
-            Assert.Equal(27824, result.Fields);
+            Assert.Equal(27824 + offset, result.Fields);
             Assert.Equal(19, result.Calls);
             Assert.True(new FileInfo(result.Video).Length > 1_000_000);
             Assert.True(File.Exists(result.Replay));

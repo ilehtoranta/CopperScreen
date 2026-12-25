@@ -153,8 +153,14 @@ The test boots the real guest and supplies recorded planner and checker
 responses locally. It checks the measured target, comparison pictures,
 five accepted inputs, final native picture and guide replay. It uses no
 API key. This covers the opening blocker only. Full-level victory and
-autonomous strategy remain unverified. The separate Fun 1–3 workflow is
-unchanged.
+autonomous strategy remain unverified.
+
+For the separate Fun 1–3 cancellation, manual takeover, restart and cold
+export check, use the same media and filter on `AiLongplayResumeTests`.
+The original December 13 route starts Fun 2 at field 17,206. The December 20
+Full ROM reaches the same decision at 17,211, one readiness poll later.
+The fixture selects exact fields by ROM digest. Recording and playback keep
+the original field numbers and all six picture checks.
 
 ## Scope and privacy
 
