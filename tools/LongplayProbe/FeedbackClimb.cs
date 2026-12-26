@@ -17,14 +17,16 @@ internal sealed partial class FeedbackCommand
         internal List<byte[]> Fatal { get; } = [];
     }
 
-    private async Task<ClimbPlan> ClimbingPolicy(Machine guest, int round, Landing? stuck = null)
+    private async Task<ClimbPlan> ClimbingPolicy(Machine guest, int round, int elapsed, Landing? stuck = null)
     {
-        using var preview = stuck == null ? LookAhead(guest, 36) : null;
+        int delay = ClimbPreview(elapsed);
+        using var preview = delay > 0 ? LookAhead(guest, delay) : null;
         string context = stuck == null
-            ? "Preview is 36 neutral fields ahead. Put sustained jump shots first, jumping immediately and firing at fields 0 or 12. " +
+            ? $"Preview is {delay} neutral fields ahead. Put sustained jump shots first, jumping immediately and firing at fields 0 or 12. " +
               "In a crowded field consider starting left and turning inward early. "
             : $"The last plan stalled near x={stuck.Player.X}, y={stuck.Player.Y}, top={stuck.Top}. " +
-              "Inspect the current image. Vary shot timing, try a short delayed jump, and use both directions. " +
+              (delay > 0 ? $"The preview is {delay} neutral fields after this position. " : "Inspect the current image. ") +
+              "Vary shot timing, try a short delayed jump, and use both directions. " +
               "Include a sustained jump firing at 0, and a delayed shot at 12. The search can turn at the apex, " +
               "wait for a shot to form or stop briefly on a narrow arc. Include a shot around field 19. ";
         var policy = await Ask<ClimbPlan>(preview ?? guest,
@@ -119,7 +121,8 @@ internal sealed partial class FeedbackCommand
 
     private async Task<(byte[] State, bool Cleared)> Ascent(Machine seed, Machine initial, int round, int player)
     {
-        var plan = await ClimbingPolicy(initial, round);
+        int opening = route.Count;
+        var plan = await ClimbingPolicy(initial, round, 0);
         var first = Actor.Read(initial, player);
         int nextReport = simulated + 2000, reviseAt = 4, high = first.Y, depth = 9;
         var blocked = new HashSet<Pose>();
@@ -161,7 +164,7 @@ internal sealed partial class FeedbackCommand
                 while (count < depth && Back()) count++;
                 Report($"Round {round}, replanning {count} landings earlier");
                 using var start = Fork(seed, search.Current.State);
-                plan = await ClimbingPolicy(start, round, search.Current);
+                plan = await ClimbingPolicy(start, round, route.Count - opening, search.Current);
                 reviseAt = search.Rewinds + 4;
                 depth = Math.Min(20, depth * 2);
             }

@@ -5,6 +5,16 @@ namespace CopperScreen.Tests;
 public sealed class FeedbackManeuverTests
 {
     [Fact]
+    public void ReplanningDuringTheFadeOnlyPreviewsTheRemainingFields()
+    {
+        Assert.Equal(36, ClimbPreview(0));
+        Assert.Equal(24, ClimbPreview(Maneuver.ShortFields));
+        Assert.Equal(1, ClimbPreview(35));
+        Assert.Equal(0, ClimbPreview(36));
+        Assert.Equal(0, ClimbPreview(1400));
+    }
+
+    [Fact]
     public void AShortRetreatCanTurnIntoAJumpingShot()
     {
         Assert.Equal(3, Attack.Variants(5));

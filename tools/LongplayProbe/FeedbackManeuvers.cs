@@ -6,6 +6,10 @@ internal sealed partial class FeedbackCommand
     internal static int ResultInput(int stage, int field) =>
         stage != 8 && (field < 350 || field % 300 < 30) ? 16 : 0;
 
+    // A rewind can return to the opening fade. Show the same point
+    // in the fade as the initial preview, then use the live image.
+    internal static int ClimbPreview(int elapsed) => Math.Max(0, 36 - elapsed);
+
     internal enum VolleyMode { Fixed, Delayed, Tracking, Short }
 
     internal sealed record Attack(string Steer, string Jump, int FirePeriod)
