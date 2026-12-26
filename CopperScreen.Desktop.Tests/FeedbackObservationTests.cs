@@ -5,6 +5,32 @@ namespace CopperScreen.Tests;
 public sealed class FeedbackObservationTests
 {
     [Fact]
+    public void KeepAvoidingRocksJustBeforeTheFirstStormGate()
+    {
+        var car = new Car { Course = 8, Position = 164, Speed = 6609, Time = 1 };
+        var first = car with { Speed = 5782 };
+        Assert.True(first.CanCorrect(car, 0));
+        Assert.False(first.CanCorrect(car, 1));
+        var second = first with { Position = 167, Time = 0, Speed = 5153 };
+        Assert.True(second.CanCorrect(first, 0));
+        Assert.False((second with { Speed = 0 }).CanCorrect(first, 0));
+        Assert.False((second with { Finished = true }).CanCorrect(first, 0));
+        Assert.False((second with { Course = 7 }).CanCorrect(first with { Course = 7 }, 0));
+        Assert.False((second with { Position = 176, Time = 39 }).CanCorrect(second, 0));
+    }
+
+    [Fact]
+    public void NormalCorrectionsStayWithinTheSameCourseAndClock()
+    {
+        var entry = new Car { Course = 7, Position = 920, Speed = 4117, Time = 8 };
+        Assert.True((entry with { Time = 7 }).CanCorrect(entry, 4));
+        Assert.True(entry.CanCorrect(entry, 4));
+        Assert.False((entry with { Time = 11 }).CanCorrect(entry, 4));
+        Assert.False((entry with { Finished = true }).CanCorrect(entry, 4));
+        Assert.False((entry with { Course = 8 }).CanCorrect(entry, 4));
+    }
+
+    [Fact]
     public void CrossingAPickupIsReportedOnceAfterSteeringEnds()
     {
         var pickup = new Capsule(927, -128);

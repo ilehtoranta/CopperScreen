@@ -157,7 +157,7 @@ internal sealed partial class FeedbackCommand
         // A bad line before a jump can still look fast in midair.
         // Include the landing and try different steering release times.
         // Storm's rock clusters can cost several hits in quick succession.
-        // On a retry compare holding a passing lane until the group clears.
+        // Compare holding a passing lane through the group from the first run.
         int observe = departing || missed ? 74 : storm ? 64 : 22;
         if (missed)
         {
@@ -252,8 +252,8 @@ internal sealed partial class FeedbackCommand
                 Capture(guest, $"grid-{stage}");
                 for (int attempt = 0; ; attempt++)
                 {
-                    bool storm = stage == 8 && attempt > 0;
-                    var corners = stage == 7 || storm
+                    bool storm = stage == 8;
+                    var corners = stage == 7 || storm && attempt > 0
                         ? await CornerPolicy(guest, attempt == 0 ? null : new BendProfile(road), feedback)
                         : null;
                     int next = route.Count, nextReport = route.Count + 1000;
@@ -308,8 +308,7 @@ internal sealed partial class FeedbackCommand
                             (offset > 226 || offset >= 173 && Math.Abs(after.Steering) <= 8 && Math.Abs(after.Bend) >= 8);
                         bool hazard = departing || car.Speed - after.Speed >= 220;
                         bool missed = !hazard && stage == 7 && plan.Pickups?.Passed(car.Distance, after.Distance) == true;
-                        if ((hazard || missed) && !after.Finished && after.Time > 1 && history.Count >= 3 &&
-                            after.Time <= car.Time)
+                        if ((hazard || missed) && history.Count >= 3 && after.CanCorrect(car, gates.Count - 1))
                         {
                             var anchor = history[departing ? 0 : Math.Max(0, history.Count - depth)];
                             int side = after.X < (stage is 6 or 7 ? plan.Lane : 0) ? 1 : -1;

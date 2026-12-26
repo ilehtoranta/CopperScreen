@@ -24,6 +24,13 @@ internal sealed partial class FeedbackCommand
             _ => false
         });
 
+        // Two hits before the first Storm gate can land at one and
+        // zero seconds. While the car rolls, a better approach can
+        // still reach the gate. Never rewind across a time extension.
+        internal bool CanCorrect(Car before, int gates) =>
+            Course == before.Course && !Finished && Time <= before.Time &&
+            (Time > 1 || Course == 8 && gates == 0 && Speed > 0 && Racing);
+
         internal double Distance => Position + Fraction / 65536.0;
         internal bool Grid => !Finished && Position is >= 1 and <= 8 && Gear == 0 && Speed == 0 && Time is > 0 and <= 120;
         // Momentum can carry the car through a timing gate after zero.
