@@ -6,20 +6,71 @@ using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 
 internal sealed partial class FeedbackCommand
 {
+    // Keep the readings fixed during the attempt. Every candidate must
+    // see exactly the same road, even after rolling back a collision.
+    private sealed record CornerPlan(int Preview, int Entry, int Floor, string Intent)
+    {
+        internal BendProfile? Road { get; init; }
+
+        internal PursuitTarget Aim(Car car, DrivingPlan plan, int target)
+        {
+            // Sum drift across the steering horizon. Consecutive opposing
+            // bends can cancel even when the first one looks very sharp.
+            double pace = Math.Max(0, car.Speed) / 65536.0;
+            if (Road?.Ahead(car.Distance, 0, 0) == null)
+                return new(target - car.Bend * plan.Compensation, plan.LookAhead, plan.Deadband);
+            int next = Road.Ahead(car.Distance, pace, Preview) ?? 0;
+            int bias = Inside(car.Bend) + Inside(next);
+            if (target != plan.Lane) bias /= 3;
+            int drift = car.Bend;
+            for (int field = 2; field < plan.LookAhead; field += 2)
+                drift += Road.Ahead(car.Distance, pace, field) ?? car.Bend;
+            // Each sample spans two fields. The measured drift per field
+            // is about 0.8 units per bend step at racing speed.
+            return new(target - drift * 8 / 5 - bias, plan.LookAhead * 2, plan.Deadband);
+
+            int Inside(int bend) => Math.Abs(bend) >= 10 ? Math.Sign(bend) * Entry / 2 : 0;
+        }
+    }
+
+    private async Task<CornerPlan> CornerPolicy(Machine guest, BendProfile? road, string feedback)
+    {
+        using var preview = Car.Read(guest).Grid ? LookAhead(guest, 90) : null;
+        var line = await Ask<CornerPlan>(preview ?? guest,
+            "Drive Lotus 2, Marsh. Preserve speed through closely spaced hairpins. Choose the speed floor " +
+            "below which to keep the accelerator down unless already well off line. Top speed is around 5700. " +
+            "Choose how far ahead to check the previous attempt's bends in fields (try 24) and an inside " +
+            "entry offset in road units (try 108). " +
+            (road == null ? "This is the first attempt. Only the speed floor applies, try 4300. " :
+                "Use the bends observed on the previous attempt. Try a speed floor around 4550. ") + feedback,
+            Schema(new
+            {
+                preview = Range(18, 36), entry = Range(70, 130), floor = Range(4000, 5200),
+                intent = new { type = "string", maxLength = 180 }
+            }));
+        if (line.Preview is < 18 or > 36 || line.Entry is < 70 or > 130 || line.Floor is < 4000 or > 5200)
+            throw new InvalidDataException("Invalid corner policy.");
+        return line with { Road = road };
+    }
+
     private sealed record DrivingPlan(int Lane, int LookAhead, int Deadband, int Upshift, int Downshift,
         int Offset, int Compensation, int Lead, int Lift, int Sharp, int Cut, string Intent)
     {
+        internal CornerPlan? Corners { get; init; }
+
         internal int Controls(Car car, StepController gears, int target)
         {
-            var pursuit = new PursuitTarget(target - car.Bend * Compensation, LookAhead, Deadband);
+            var pursuit = Corners?.Aim(car, this, target) ??
+                new PursuitTarget(target - car.Bend * Compensation, LookAhead, Deadband);
             int steer = pursuit.Steer(car.X, car.Steering / 8.0);
             int request = car.Gear < 4 && car.Rpm >= Upshift ? 1 :
                 car.Gear > 0 && car.Rpm < Downshift ? -1 : 0;
             int shift = gears.Next(car.Gear, request);
             // In a tight turn even full steering can lose ground. Let
             // go of the accelerator while out wide, then power out.
-            int edge = car.Course == 6 ? car.X - Lane : car.X;
-            bool slide = Math.Abs(car.Bend) >= Sharp && car.Speed > 2800 && Math.Sign(car.Bend) * edge > Cut;
+            int outward = Math.Sign(car.Bend) * (car.Course is 6 or 7 ? car.X - Lane : car.X);
+            bool slide = Math.Abs(car.Bend) >= Sharp && car.Speed > 2800 && outward > Cut &&
+                (Corners == null || car.Speed >= Corners.Floor || outward > 173);
             return (slide ? 0 : 16) | (steer < 0 ? 4 : steer > 0 ? 8 : 0) | (shift > 0 ? 1 : shift < 0 ? 2 : 0);
         }
     }
@@ -36,31 +87,39 @@ internal sealed partial class FeedbackCommand
         string lane = motorway
             ? "Motorway has oncoming traffic on the right and poles at 0. Drive on the left around -176. "
             : "Stay near road center (0) between traffic lanes ±64. ";
-        string surface = stage is 4 or 5 or 6 ?
+        var (minCut, maxCut) = stage == 7 ? (100, 160) : (55, 120);
+        var (minLook, maxLook) = stage == 7 ? (14, 22) : (7, 28);
+        string cut = stage == 7 ? "135" : "85";
+        string surface = stage == 7 ?
+            "On Marsh carry speed between hairpins. Try steering lookahead 18, lead 120, aim near zero and keep clear of the verges. " :
+            stage is 4 or 5 or 6 ?
             "Try lookahead 18 to 24 and lead 110 to 130 to limit sliding. " :
             "Lead 72 and steering lookahead 14 work on a dry road. ";
+        // Waiting for 6200 RPM on the Forest getaway repeatedly
+        // cost enough time to miss the second checkpoint.
+        int maxUpshift = car.Grid && stage == 1 ? 6100 : 6400;
         var plan = await Ask<DrivingPlan>(preview ?? guest,
             $"Drive Lotus Turbo Challenge 2, stage {stage} of 8. Finish on one credit. Grid previews are 90 neutral fields ahead. Manual transmission, " +
             "Fire accelerates, Up and Down shift. Choose lane, steering response and gear timing. " +
             lane + "Compensation 7 aims up to 84 units " +
-            "inside sharp bends. Redline 6528 RPM. Select a lateral offset and lead in fields to correct a collision. " +
+            "inside sharp bends. Redline 6528 RPM. On the grid try upshifting near 6000. Select a lateral offset and lead in fields to correct a collision. " +
             "When full steering still slides out, releasing Fire reduces drift immediately. Choose the bend " +
-            "magnitude (sharp, usually 8 to 10 on a 0 to 12 scale) and distance from center (cut, about 85) " +
+            $"magnitude (sharp, usually 8 to 10 on a 0 to 12 scale) and distance from center (cut, about {cut}) " +
             "to ease off until back in control. Lift sets a separate brief release to test when avoiding hazards. " + surface +
             $"Current x={car.X}, gear {car.Gear + 1}, RPM {car.Rpm}, time {car.Time}, " +
             $"position {car.Position}, sudden speed drops {drops}, time extensions {crossings}. {feedback}",
             Schema(new
             {
-                lane = Range(minLane, maxLane), compensation = Range(5, 10), lookAhead = Range(7, 28), deadband = Range(6, 24),
-                upshift = Range(4800, 6400), downshift = Range(2200, 3700),
+                lane = Range(minLane, maxLane), compensation = Range(5, 10), lookAhead = Range(minLook, maxLook), deadband = Range(6, 24),
+                upshift = Range(4800, maxUpshift), downshift = Range(2200, 3700),
                 offset = Range(minOffset, maxOffset), lead = Range(54, 135), lift = Range(10, 30),
-                sharp = Range(7, 11), cut = Range(55, 120),
+                sharp = Range(7, 11), cut = Range(minCut, maxCut),
                 intent = new { type = "string", maxLength = 220 }
             }));
-        if (plan.Lane < minLane || plan.Lane > maxLane || plan.Compensation is < 5 or > 10 || plan.LookAhead is < 7 or > 28 || plan.Deadband is < 6 or > 24 ||
-            plan.Upshift is < 4800 or > 6400 || plan.Downshift is < 2200 or > 3700 || plan.Offset < minOffset || plan.Offset > maxOffset ||
+        if (plan.Lane < minLane || plan.Lane > maxLane || plan.Compensation is < 5 or > 10 || plan.LookAhead < minLook || plan.LookAhead > maxLook || plan.Deadband is < 6 or > 24 ||
+            plan.Upshift < 4800 || plan.Upshift > maxUpshift || plan.Downshift is < 2200 or > 3700 || plan.Offset < minOffset || plan.Offset > maxOffset ||
             plan.Lead is < 54 or > 135 || plan.Lift is < 10 or > 30 ||
-            plan.Sharp is < 7 or > 11 || plan.Cut is < 55 or > 120)
+            plan.Sharp is < 7 or > 11 || plan.Cut < minCut || plan.Cut > maxCut)
             throw new InvalidDataException("Invalid driving policy.");
         return plan;
     }
@@ -70,11 +129,19 @@ internal sealed partial class FeedbackCommand
 
     // Score the approach to a sudden speed loss. Include the original
     // controls among the alternatives and compare exits at equal times.
-    private Correction Avoid(Machine seed, Bend anchor, DrivingPlan plan, int side, int entry)
+    private Correction Avoid(Machine seed, Bend anchor, DrivingPlan plan, int side, int entry, bool departing)
     {
         int length = route.Count - anchor.Field;
         Correction? best = null;
-        (int Shift, int Lift, int Hold)[] trials =
+        // A bad line before a jump can still look fast in midair.
+        // Include the landing and try different steering release times.
+        int observe = departing ? 74 : 22;
+        (int Shift, int Lift, int Hold)[] trials = departing ?
+        [
+            (side * 175, 0, -12), (side * plan.Offset, 0, -70), (0, 0, 0),
+            (side * 175, 0, -95), (side * 100, 0, -90), (side * 55, 0, -56),
+            (side * 175, plan.Lift, -15), (-side * 98, 0, -5)
+        ] :
         [
             (side * plan.Offset, 0, -7), (side * 175, 0, 9), (-side * plan.Offset, 0, -7),
             (0, 0, 0), (side * 85, plan.Lift, -15), (side * 55, 0, 3),
@@ -89,7 +156,7 @@ internal sealed partial class FeedbackCommand
             int target = motorway ? Math.Clamp(plan.Lane + shift, -286, -65)
                 : Math.Clamp(plan.Lane + shift, -168, 168);
             int minimum = entry, sum = 0, outside = 0;
-            byte[] inputs = new byte[length + 22];
+            byte[] inputs = new byte[length + observe];
             for (int i = 0; i < inputs.Length; i++)
             {
                 int input = plan.Controls(car, gears, i < length + hold ? target : plan.Lane);
@@ -104,7 +171,7 @@ internal sealed partial class FeedbackCommand
                 minimum = Math.Min(minimum, car.Speed);
                 outside = Math.Max(outside, Math.Abs(car.X - (motorway ? plan.Lane : 0)));
             }
-            double score = car.Distance * 400 + sum / 23.0 + car.Speed * .7 + minimum * .2
+            double score = car.Distance * 400 + sum / (observe + 1.0) + car.Speed * .7 + minimum * .2
                 - Math.Max(0, outside - (motorway ? 102 : car.Course == 4 ? 228 : 170)) * 2;
             if (best == null || score > best.Score) best = new(inputs, Snapshot(branch), gears, score);
             if (car.Speed > entry - 120 && outside < (motorway ? 100 : car.Course == 4 ? 214 : 168)) break;
@@ -126,16 +193,21 @@ internal sealed partial class FeedbackCommand
                 int start = route.Count, drops = 0;
                 var gears = new StepController(16, 8);
                 var gates = new List<Bend> { new(start, Snapshot(guest), gears.Fork()) };
+                var road = new List<(int Position, int Bend)>();
                 string feedback = "";
                 Capture(guest, $"grid-{stage}");
                 for (int attempt = 0; ; attempt++)
                 {
+                    var corners = stage == 7
+                        ? await CornerPolicy(guest, attempt == 0 ? null : new BendProfile(road), feedback)
+                        : null;
                     int next = route.Count, nextReport = route.Count + 1000;
                     int depth = 3;
                     var history = new List<Bend>();
                     DrivingPlan? plan = null;
                     while (Car.Read(guest) is { Racing: true } car)
                     {
+                        if (corners != null) road.Add((car.Position, car.Bend));
                         if (route.Count >= nextReport)
                         {
                             Report($"Course {stage}, position {car.Position}, time {car.Time}, corrections {drops}");
@@ -145,7 +217,8 @@ internal sealed partial class FeedbackCommand
                             throw new InvalidDataException("Lost course timing.");
                         if (plan == null || car.Time > 0 && route.Count >= next)
                         {
-                            plan = await DrivingPolicy(guest, stage, drops, gates.Count - 1, feedback);
+                            plan = (await DrivingPolicy(guest, stage, drops, gates.Count - 1, feedback))
+                                with { Corners = corners };
                             depth = Math.Clamp((plan.Lead + 12) / 24 + attempt, 3, 6);
                             next = route.Count + 3500;
                             history.Clear();
@@ -153,19 +226,24 @@ internal sealed partial class FeedbackCommand
                         if (route.Count % 24 == 0)
                         {
                             history.Add(new(route.Count, Snapshot(guest), gears.Fork()));
-                            if (history.Count > depth) history.RemoveAt(0);
+                            if (history.Count > (stage == 7 ? 9 : depth)) history.RemoveAt(0);
                         }
                         int input = plan.Controls(car, gears, plan.Lane);
                         Step(guest, input);
                         route.Add((byte)input);
                         var after = Car.Read(guest);
-                        if (car.Speed - after.Speed >= 220 && !after.Finished && after.Time > 1 && history.Count >= 3 &&
+                        // In the air the game can ignore steering while a bend
+                        // carries the car off the track. Look back to takeoff.
+                        int offset = Math.Abs(after.X - plan.Lane);
+                        bool departing = stage == 7 && after.Speed > 2750 &&
+                            (offset > 226 || offset >= 173 && Math.Abs(after.Steering) <= 8 && Math.Abs(after.Bend) >= 8);
+                        if ((departing || car.Speed - after.Speed >= 220) && !after.Finished && after.Time > 1 && history.Count >= 3 &&
                             after.Time <= car.Time)
                         {
                             drops++;
-                            var anchor = history[0];
-                            int side = after.X < (stage == 6 ? plan.Lane : 0) ? 1 : -1;
-                            var best = Avoid(seed, anchor, plan, side, car.Speed);
+                            var anchor = history[departing ? 0 : Math.Max(0, history.Count - depth)];
+                            int side = after.X < (stage is 6 or 7 ? plan.Lane : 0) ? 1 : -1;
+                            var best = Avoid(seed, anchor, plan, side, car.Speed, departing);
                             guest.Dispose();
                             guest = Fork(seed, best.State);
                             route.RemoveRange(anchor.Field, route.Count - anchor.Field);
@@ -202,7 +280,11 @@ internal sealed partial class FeedbackCommand
 
                     // Retry a longer approach. Remove every discarded field,
                     // retaining the API ledger and total simulation cost.
-                    int index = Math.Max(0, gates.Count - 2 - attempt);
+                    // Time lost in the first few Marsh hairpins can be
+                    // decisive several checkpoints later. Revisit those too.
+                    int index = stage == 7
+                        ? (attempt == 0 && gates.Count >= 3 ? 1 : 0)
+                        : Math.Max(0, gates.Count - 2 - attempt);
                     var gate = gates[index];
                     gates.RemoveRange(index + 1, gates.Count - index - 1);
                     guest.Dispose();

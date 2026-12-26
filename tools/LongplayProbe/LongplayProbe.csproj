@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup Condition="'$(CopperPlaySupportsFeedbackControl)' == 'true'">
+  <PropertyGroup Condition="'$(CopperPlaySupportsFeedbackControl)' == 'true' and '$(CopperPlaySupportsBendProfile)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_FEEDBACK</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(CopperPlaySupportsProgressGraph)' == 'true'">

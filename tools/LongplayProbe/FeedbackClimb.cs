@@ -96,64 +96,104 @@ internal sealed partial class FeedbackCommand
             score, after.Transition);
     }
 
+    private async Task<(byte[] State, bool Cleared)> Ascent(Machine seed, Machine initial, int round, int player)
+    {
+        var plan = await ClimbingPolicy(initial, round);
+        var first = Actor.Read(initial, player);
+        int nextReport = simulated + 2000, reviseAt = 10, high = first.Y, depth = 3;
+        var blocked = new HashSet<Pose>();
+        var search = new RolloutSearch<Landing>(
+            new(Snapshot(initial), plan.Direction == "left" ? 4 : 8, [], first.Y, 0, first), 16);
+
+        bool Back()
+        {
+            var landing = search.Current;
+            if (!search.Rewind()) return false;
+            var pose = landing.Player;
+            blocked.Add(new(route.Count, pose.X, pose.Y, pose.Mode));
+            int undo = landing.Inputs.Length;
+            route.RemoveRange(route.Count - undo, undo);
+            return true;
+        }
+
+        while (!search.Terminal)
+        {
+            if (simulated >= nextReport)
+            {
+                Report($"Round {round}, top {search.Current.Top}, {search.Rewinds} rewinds");
+                nextReport = simulated + 2000;
+            }
+            if (search.Rewinds > 110 || search.Trials > 4500)
+                return (search.Current.State, false);
+            if (search.Current.Top <= high - 36)
+            {
+                high = search.Current.Top;
+                reviseAt = search.Rewinds + 10;
+                depth = 3;
+            }
+            if (search.Rewinds >= reviseAt)
+            {
+                // A new shot at the same dead end often arrives too late.
+                // Reopen the approach and exclude the failed branch. Keep
+                // the original menu on retained states for stable indices.
+                int count = 0;
+                while (count < depth && Back()) count++;
+                Report($"Round {round}, replanning {count} landings earlier");
+                using var start = Fork(seed, search.Current.State);
+                plan = await ClimbingPolicy(start, round, search.Current);
+                reviseAt = search.Rewinds + 10;
+                depth = Math.Min(12, depth * 2);
+            }
+            var menu = search.Current.Menu ??= plan;
+            int stale = search.Current.Stale;
+            // When normal approaches fail, allow a shorter run and
+            // release before committing to a long exposed traverse.
+            int variants = search.Rewinds >= 5 ? 6 : 4;
+            if (stale <= 5 && search.Advance(variants * menu.Moves.Length,
+                (origin, index) => TryClimb(seed, player, menu, origin, index, blocked),
+                (tested, score) => score >= 20 || tested >= 2 && score >= -3 && stale < 2 ||
+                    tested >= 4 && score >= -5 && stale < 4, cancel))
+            {
+                route.AddRange(search.Current.Inputs);
+            }
+            else if (!Back()) return (search.Current.State, false);
+        }
+        return (search.Current.State, true);
+    }
+
     private async Task<byte[]> Climb(Machine seed, int firstRound)
     {
         var state = Snapshot(seed);
         for (int round = firstRound; round <= through; round++)
         {
-            using var initial = Fork(seed, state);
-            int player = Player(initial);
-            if (player < 0 || RoundNumber(initial) != round) throw new InvalidDataException("Expected an active climber.");
-            Capture(initial, $"round-{round}");
-            var plan = await ClimbingPolicy(initial, round);
-            var first = Actor.Read(initial, player);
-            int nextReport = simulated + 2000, reviseAt = 10;
-            var blocked = new HashSet<Pose>();
-            var search = new RolloutSearch<Landing>(
-                new(state, plan.Direction == "left" ? 4 : 8, [], first.Y, 0, first), 16);
-
-            while (!search.Terminal)
+            int boundary = route.Count;
+            byte[] arrival;
+            for (int attempt = 0; ; attempt++)
             {
-                if (simulated >= nextReport)
+                using var initial = Fork(seed, state);
+                // Vary the opening timing to meet moving hazards in a
+                // different phase on a retry. Never undo usage or field cost.
+                for (int wait = 0; wait < attempt * 7; wait++)
                 {
-                    Report($"Round {round}, top {search.Current.Top}, {search.Rewinds} rewinds");
-                    nextReport = simulated + 2000;
+                    Step(initial, 0);
+                    route.Add(0);
                 }
-                if (search.Rewinds > 90 || search.Trials > 4500)
-                    return search.Current.State;
-                if (search.Rewinds >= reviseAt && search.Current.Menu == null)
+                int player = Player(initial);
+                if (player < 0 || RoundNumber(initial) != round)
+                    throw new InvalidDataException("Expected an active climber.");
+                Capture(initial, $"round-{round}-try-{attempt + 1}");
+                var result = await Ascent(seed, initial, round, player);
+                if (result.Cleared && round % 4 == 0) result = await Battle(seed, result.State, player);
+                if (result.Cleared)
                 {
-                    using var stuck = Fork(seed, search.Current.State);
-                    plan = await ClimbingPolicy(stuck, round, search.Current);
-                    reviseAt = search.Rewinds + 12;
+                    arrival = result.State;
+                    break;
                 }
-                var menu = search.Current.Menu ??= plan;
-                int stale = search.Current.Stale;
-                // When normal approaches fail, allow a shorter run and
-                // release before committing to a long exposed traverse.
-                int variants = search.Rewinds >= 5 ? 6 : 4;
-                if (stale <= 5 && search.Advance(variants * menu.Moves.Length,
-                    (origin, index) => TryClimb(seed, player, menu, origin, index, blocked),
-                    (tested, score) => score >= 20 || tested >= 2 && score >= -3 && stale < 2 ||
-                        tested >= 4 && score >= -5 && stale < 4, cancel))
-                {
-                    route.AddRange(search.Current.Inputs);
-                    continue;
-                }
-                var pose = search.Current.Player;
-                blocked.Add(new(route.Count, pose.X, pose.Y, pose.Mode));
-                int undo = search.Current.Inputs.Length;
-                if (!search.Rewind()) return search.Current.State;
-                route.RemoveRange(route.Count - undo, undo);
+                if (attempt == 2) return result.State;
+                Report($"Retrying round {round}");
+                route.RemoveRange(boundary, route.Count - boundary);
             }
 
-            var arrival = search.Current.State;
-            if (round % 4 == 0)
-            {
-                var result = await Battle(seed, arrival, player);
-                if (!result.Cleared) return result.State;
-                arrival = result.State;
-            }
             using var transition = Fork(seed, arrival);
             int limit = round % 4 == 0 ? 4400 : 2000;
             for (int i = 1; i <= limit; i++)

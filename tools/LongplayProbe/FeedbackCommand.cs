@@ -72,11 +72,12 @@ internal sealed partial class FeedbackCommand
 #endif
         decimal grant = 0;
         int through = 0;
-        if ((replay ? args.Length != 5 : args.Length is < 6 or > 8) ||
-            args.Length >= 7 && (!int.TryParse(args[6], NumberStyles.None, CultureInfo.InvariantCulture, out through) || through < 1) ||
+        int target = replay ? 5 : 6;
+        if ((replay ? args.Length is < 5 or > 6 : args.Length is < 6 or > 8) ||
+            args.Length > target && (!int.TryParse(args[target], NumberStyles.None, CultureInfo.InvariantCulture, out through) || through < 1) ||
             !replay && (!decimal.TryParse(args[5], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out grant)
                 || grant <= 0 || decimal.Round(grant, 2) != grant))
-            throw new ArgumentException("--feedback <opening> <ROM> <disk> <fresh folder> <total USD> [through [progress.json]] or --feedback-replay <opening> <ROM> <disk> <folder>");
+            throw new ArgumentException("--feedback <opening> <ROM> <disk> <fresh folder> <total USD> [through [progress.json]] or --feedback-replay <opening> <ROM> <disk> <folder> [through]");
 
         string folder = Path.GetFullPath(args[4]);
         var opening = GameLongplayCheckpoint.Read(args[1]);
@@ -108,8 +109,12 @@ internal sealed partial class FeedbackCommand
             string file = Path.Combine(folder, "route.json");
             if (replay)
             {
-                await Verify(seed, Read(file, edition, start), stop.Token);
-                return 0;
+                int confirmed = await Verify(seed, Read(file, edition, start), stop.Token);
+                // No target means a reproducibility check only. An explicit
+                // target also requires independent evidence of reaching it.
+                if (args.Length <= target || confirmed >= through) return 0;
+                Console.Error.WriteLine($"Replay fell short of the requested {through} objectives.");
+                return 3;
             }
 
 #if COPPERPLAY_FEEDBACK
@@ -164,7 +169,8 @@ internal sealed partial class FeedbackCommand
                 Console.WriteLine($"Replay observed objective {progress.Count} at field {at}.");
         });
         await Console.Out.WriteLineAsync($"Replay matched {run.Inputs.Length} fields, full state {run.End}.");
-        await Console.Out.WriteLineAsync($"Confirmed {progress.Count} objectives at fields [{progress.Crossings}].");
+        await Console.Out.WriteLineAsync($"Input SHA-256 {Convert.ToHexString(SHA256.HashData(run.Inputs))}.");
+        await Console.Out.WriteLineAsync($"Confirmed objectives {progress.Count}, fields [{progress.Crossings}].");
         return progress.Count;
     }
 

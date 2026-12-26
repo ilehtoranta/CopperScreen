@@ -8,17 +8,17 @@ This is a tool for testing autonomous play. The interactive Longplay UI retains 
 
 Use the .NET SDK, filesystem service and local feeds described in the [build guide](../../README.md#build-and-run). Use a disposable checkout for the staging build because a different package version will update local NuGet lock files. Keep the published pins for production builds.
 
-In a PowerShell session with `$feed` set to an absolute path for a private package feed, run this in the CopperPlay checkout containing the [control changes](https://github.com/ilehtoranta/CopperPlay/commit/e2ab8ad787d3bf129fd87c3ec1d2c996c6db6356).
+In a PowerShell session with `$feed` set to an absolute path for a private package feed, run this in the CopperPlay checkout containing the [control changes](https://github.com/ilehtoranta/CopperPlay/commit/3c17a00bb1e38fd36c5a9c7d69c0b103ddab4adc).
 
 ```powershell
-dotnet pack CopperPlay/CopperPlay.csproj -c Release -o $feed -p:PackageVersion=0.6.1-luna.3
+dotnet pack CopperPlay/CopperPlay.csproj -c Release -o $feed -p:PackageVersion=0.6.1-luna.4
 ```
 
 From the CopperScreen checkout, use the same staged version.
 
 ```powershell
 dotnet build tools/LongplayProbe -c Release `
-  -p:RestoreAdditionalProjectSources="$feed" -p:CopperPlayBoundaryVersion=0.6.1-luna.3 `
+  -p:RestoreAdditionalProjectSources="$feed" -p:CopperPlayBoundaryVersion=0.6.1-luna.4 `
   -p:CopperPlayColdSearch=true -p:CopperPlayProgress=true `
   -p:CopperPlayAdaptiveRecovery=true -p:CopperPlayColdProgress=true
 $probe = "tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll"
@@ -39,8 +39,10 @@ Configure the CopperScreen API key under Settings. Choose an empty output folder
 
 ```powershell
 dotnet $probe --feedback $opening $rom $disk $out 0.10 1
-dotnet $probe --feedback-replay $opening $rom $disk $out
+dotnet $probe --feedback-replay $opening $rom $disk $out 1
 ```
+
+With a number after the replay folder, verification requires at least that many completed objectives. Use 28 for Rainbow Islands or 8 for Lotus. Omit the number to check reproducibility at any point in a recording, including a failed attempt.
 
 A new invocation can replay the last completed boundary and try further objectives. Supply a fresh output directory and a separate grant. The previous grant stays in its original ledger.
 
@@ -53,12 +55,12 @@ The driver writes a local ledger, policy replies, progress images and an `events
 * `progress.json` contains the last completed boundary. Use it after an interrupted request or a failed attempt.
 * `route.json` contains the final input stream, which may be partial. Each byte describes one PAL field. The five bits are Up, Down, Left, Right and Fire in increasing order.
 * Replay checks the media identity, opening state, input legality and the SHA-256 of the entire final machine state. A match establishes reproducibility. The replay counts objectives independently, in order, and prints their field numbers. It looks for a starting grid and a positive finish signal, or a live climber, a goal, each applicable guardian's defeat and the next round where applicable. Review the result images for the actual game outcome.
-* Live exit code 0 requires reaching the requested objective and matching replay. Code 3 means the recorded attempt fell short. A malformed recording, divergent replay, unsupported disk or failed request stops the command.
+* Live exit code 0 requires reaching the requested objective and matching replay. Code 3 means live play or a replay with an explicit target fell short. A malformed recording, divergent replay, unsupported disk or failed request stops the command.
 
 ## Control model
 
 Luna selects plans from screen previews and bounded telemetry. At a fade-in the driver can render a brief neutral trial on a copy. The emulator adapter reads game-specific observations through the debugger's read-only memory access. It never writes game state to make progress.
 
-* On Lotus the model sets the driving line, anticipation of turns, steering deadband and shift thresholds. The controller handles individual joystick samples and preserves shift timing across trials. Luna chooses when to release the accelerator in sharp turns to reduce drift. It also sets the lead time and optional throttle lift for avoidance. On Motorway the driver keeps to the left carriageway and measures the margin from that driving line. A sudden speed loss triggers trials of different approaches from the same recent position. The driver continues steering while coasting at zero seconds because the next gate can still add time. A missed gate can trigger a revised policy from an earlier checkpoint.
-* On Rainbow Islands the model orders running, jumping, firing and boss attacks. Short trials compare safe height gains or damage to the guardian. When an arena starts scrolling into view the driver previews the guardian on a copy and begins reacting at spawn. The search can reverse near a jump's apex, stop on a narrow arc or delay movement at an edge. On a stall, Luna can try a new plan for the next landings or attacks. It avoids returning to a failed landing at the same time and can revisit an earlier decision.
+* On Lotus the model sets the driving line, anticipation of turns, steering deadband and shift thresholds. The controller handles individual joystick samples and preserves shift timing across trials. Luna chooses when to release the accelerator in sharp turns to reduce drift. It also sets the lead time and optional throttle lift for avoidance. On Motorway the driver keeps to the left carriageway and measures the margin from that driving line. A sudden speed loss triggers trials of different approaches from the same recent position. The driver continues steering while coasting at zero seconds because the next gate can still add time. A missed gate can trigger a revised policy from an earlier checkpoint. On Marsh the driver records bends by distance and freezes those observations for the next attempt. Luna sets the preview time, the entry offset and a speed floor for cornering. The steering estimate combines successive bends across the preview. If a jump carries the car off line, trials can revisit takeoff and compare speed after landing. The driver discards the profile before the next course.
+* On Rainbow Islands the model orders running, jumping, firing and boss attacks. Short trials compare safe height gains or damage to the guardian. When an arena starts scrolling into view the driver previews the guardian on a copy and begins reacting at spawn. The search can reverse near a jump's apex, stop on a narrow arc or delay movement at an edge. It avoids repeating a failed landing at the same time. If height stalls, it rewinds several landings and asks Luna to change the approach. A round can be retried twice with different opening timing.
 * All exploration occurs on private copies. The accepted path must replay from the original opening with only normal joystick input, without loading intermediate saves. No game files, player snapshots, API keys or input tapes are distributed.
