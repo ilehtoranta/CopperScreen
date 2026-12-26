@@ -6,11 +6,16 @@ using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 
 internal sealed partial class FeedbackCommand
 {
-    private readonly record struct Capsule(int Position, int Lane);
-
     private sealed record PickupPlan(int Acquire, int LookAhead, int Deadband, string? Intent = null)
     {
         internal Capsule[] Targets { get; init; } = [];
+
+        internal bool Passed(double start, double end)
+        {
+            foreach (var target in Targets)
+                if (target.Passed(start, end)) return true;
+            return false;
+        }
 
         internal bool Between(double start, double end) =>
             Targets.Any(x => x.Position >= start && x.Position <= end + 1);
@@ -20,48 +25,11 @@ internal sealed partial class FeedbackCommand
             double ahead = car.Distance + Math.Max(4000, car.Speed) * Acquire / 65536.0;
             foreach (var target in Targets)
             {
-                if (car.Distance > target.Position + .16) continue;
+                if (target.Behind(car.Distance)) continue;
                 if (ahead < target.Position) break;
                 return new(target.Lane - car.Bend * compensation, LookAhead, Deadband);
             }
             return null;
-        }
-    }
-
-    private sealed class PickupSurvey(int stage, int attempt)
-    {
-        private int next = stage == 7 ? 700 : 0;
-
-        private bool revisited;
-
-        // A lane with fewer bonuses can run out of time before the
-        // straight ends. Revisit the unseen stretch once the accepted
-        // route has banked time from several lanes.
-        public void ObserveCoverage(int covered)
-        {
-            if (stage != 7 || next != 880 || revisited || covered >= 815) return;
-            next = Math.Clamp(covered - 12, 755, 795);
-            revisited = true;
-        }
-
-        public bool Due(Car car, int gates, out int end)
-        {
-            end = 0;
-            if (car.Position < next) return false;
-            if (stage == 7)
-            {
-                if (next == 700 && car.Bend != 0) return false;
-                // Two clusters on Marsh, separated by a winding section.
-                end = next < 880 ? 815 : 930;
-                next = next < 880 ? 880 : int.MaxValue;
-                return true;
-            }
-            // On a Storm retry look for boosts beyond the first gate.
-            // Overlap the sections to see a pickup before changing lanes.
-            if (stage != 8 || gates == 0 || attempt == 0 || car.Position >= 1000) return false;
-            next = car.Position + 100;
-            end = next + 15;
-            return true;
         }
     }
 
@@ -73,7 +41,7 @@ internal sealed partial class FeedbackCommand
     {
         var entry = Snapshot(guest);
         var current = Car.Read(guest);
-        var found = plan.Pickups?.Targets.Where(t => t.Position + .16 >= current.Distance)
+        var found = plan.Pickups?.Targets.Where(t => !t.Behind(current.Distance))
             .ToDictionary(t => t.Position, t => t.Lane) ?? [];
         int covered = end;
         foreach (int lane in new[] { -128, 128, 0 })

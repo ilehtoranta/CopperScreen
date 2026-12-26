@@ -32,6 +32,59 @@ internal sealed partial class FeedbackCommand
             (Time is > 0 and <= 120 || Time == 0 && Speed > 0);
     }
 
+    internal readonly record struct Capsule(int Position, int Lane)
+    {
+        // The observed road counter can advance during collection.
+        // Leave the steering target active through the same tolerance
+        // used when checking whether the reward was missed.
+        internal bool Behind(double distance) => distance > Position + .16;
+        internal bool Passed(double from, double to) => !Behind(from) && Behind(to);
+    }
+
+    internal sealed class PickupSurvey(int stage, int attempt)
+    {
+        private int next = stage == 7 ? 700 : 0;
+
+        private bool revisited;
+
+        // A lane with fewer bonuses can run out of time before the
+        // straight ends. Revisit the unseen stretch once the accepted
+        // route has banked time from several lanes.
+        internal void ObserveCoverage(int covered)
+        {
+            if (stage != 7 || next != 880 || revisited || covered >= 815) return;
+            next = Math.Clamp(covered - 12, 755, 795);
+            revisited = true;
+        }
+
+        internal bool Due(Car car, int gates, out int end)
+        {
+            end = 0;
+            if (car.Position < next) return false;
+            if (stage == 7)
+            {
+                // The straight, the tight bends and the final approach
+                // have distinct groups of time capsules. Recheck lanes
+                // close to the finish to catch late rewards.
+                if (car.Position >= 1008) return false;
+                if (car.Position >= 982) (end, next) = (1008, int.MaxValue);
+                else if (car.Position >= 880) (end, next) = (940, 982);
+                else
+                {
+                    if (next == 700 && car.Bend != 0) return false;
+                    (end, next) = (815, 880);
+                }
+                return true;
+            }
+            // On a Storm retry look for boosts beyond the first gate.
+            // Overlap the sections to see a pickup before changing lanes.
+            if (stage != 8 || gates == 0 || attempt == 0 || car.Position >= 1000) return false;
+            next = car.Position + 100;
+            end = next + 15;
+            return true;
+        }
+    }
+
     // Score each field, even when accepting a correction that spans many
     // of them. Two time capsules in one maneuver can resemble a checkpoint
     // if we compare the clock only at the beginning and the end.

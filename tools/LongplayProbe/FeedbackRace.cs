@@ -147,9 +147,10 @@ internal sealed partial class FeedbackCommand
     private sealed record Correction(byte[] Inputs, byte[] State, StepController Gears, double Score,
         CourseEvents Events, (int Position, int Bend)[]? Road);
 
-    // Score the approach to a sudden speed loss. Include the original
+    // Compare approaches to a speed loss or a missed pickup. Include the original
     // controls among the alternatives and compare exits at equal times.
-    private Correction Avoid(Machine seed, Bend anchor, DrivingPlan plan, int side, int entry, bool departing, bool storm)
+    private Correction? Avoid(Machine seed, Bend anchor, DrivingPlan plan, int side, int entry, bool departing,
+        bool storm, bool missed)
     {
         int length = route.Count - anchor.Field;
         Correction? best = null;
@@ -157,7 +158,17 @@ internal sealed partial class FeedbackCommand
         // Include the landing and try different steering release times.
         // Storm's rock clusters can cost several hits in quick succession.
         // On a retry compare holding a passing lane until the group clears.
-        int observe = departing ? 74 : storm ? 64 : 22;
+        int observe = departing || missed ? 74 : storm ? 64 : 22;
+        if (missed)
+        {
+            // Lifting in a bend can cancel the drift that would carry
+            // the car across a time capsule. Only replace the approach
+            // if the trial banks more time and improves the exit score.
+            Evaluate(0, 0, 0);
+            var baseline = best!;
+            Evaluate(0, 0, 0, accelerate: true);
+            return best!.Events.Count > baseline.Events.Count ? best : null;
+        }
         (int Shift, int Lift, int Hold)[] trials = storm ?
         [
             (side * plan.Offset, 0, -7), (-side * plan.Offset, 0, -7),
@@ -177,6 +188,10 @@ internal sealed partial class FeedbackCommand
             (-side * 175, 0, 9), (side * 175, plan.Lift, 9)
         ];
         foreach (var (shift, lift, hold) in trials)
+            if (Evaluate(shift, lift, hold)) break;
+        return best!;
+
+        bool Evaluate(int shift, int lift, int hold, bool accelerate = false)
         {
             using var branch = Fork(seed, anchor.State);
             var gears = anchor.Gears.Fork();
@@ -194,7 +209,8 @@ internal sealed partial class FeedbackCommand
                 if (road != null) road[i] = (car.Position, car.Bend);
                 int input = plan.Controls(car, gears, i < length + hold ? target : plan.Lane);
                 if (i < lift) input &= ~16;
-                if (shift == 0 && i < length && input != route[anchor.Field + i])
+                if (accelerate) input |= 16;
+                else if (shift == 0 && i < length && input != route[anchor.Field + i])
                     throw new InvalidDataException("Control trial drifted before correction.");
                 inputs[i] = (byte)input;
                 Step(branch, input);
@@ -212,10 +228,9 @@ internal sealed partial class FeedbackCommand
                 + sum / (observe + 1.0) + car.Speed * .7 + minimum * .2
                 - Math.Max(0, outside - (motorway ? 102 : car.Course == 4 ? 228 : 170)) * 2;
             if (best == null || score > best.Score) best = new(inputs, Snapshot(branch), gears, score, events, road);
-            if (collisions == 0 && (events.Count > 0 || plan.Pickups?.Between(origin, car.Distance) != true) &&
-                car.Speed > entry - 120 && outside < (motorway ? 100 : car.Course == 4 ? 214 : 168)) break;
+            return collisions == 0 && (events.Count > 0 || plan.Pickups?.Between(origin, car.Distance) != true) &&
+                car.Speed > entry - 120 && outside < (motorway ? 100 : car.Course == 4 ? 214 : 168);
         }
-        return best!;
     }
 
     private async Task<byte[]> Race(Machine seed, int firstStage)
@@ -272,7 +287,10 @@ internal sealed partial class FeedbackCommand
                             plan = plan with { Pickups = pickups };
                             history.Clear();
                         }
-                        if (route.Count % 24 == 0)
+                        // A close pickup can already be in steering range on the
+                        // first field after a survey. Preserve that approach.
+                        if (route.Count % 24 == 0 || history.Count == 0 && stage == 7 &&
+                            plan.Pickups?.Aim(car, plan.Compensation) != null)
                         {
                             history.Add(new(route.Count, Snapshot(guest), gears.Fork()));
                             if (history.Count > (stage == 7 ? 9 : depth)) history.RemoveAt(0);
@@ -285,30 +303,35 @@ internal sealed partial class FeedbackCommand
                         // carries the car off the track. Look back to takeoff.
                         int offset = Math.Abs(after.X - plan.Lane);
                         var events = new CourseEvents();
+                        events.Observe(car, after);
                         bool departing = stage == 7 && after.Speed > 2750 &&
                             (offset > 226 || offset >= 173 && Math.Abs(after.Steering) <= 8 && Math.Abs(after.Bend) >= 8);
-                        if ((departing || car.Speed - after.Speed >= 220) && !after.Finished && after.Time > 1 && history.Count >= 3 &&
+                        bool hazard = departing || car.Speed - after.Speed >= 220;
+                        bool missed = !hazard && stage == 7 && plan.Pickups?.Passed(car.Distance, after.Distance) == true;
+                        if ((hazard || missed) && !after.Finished && after.Time > 1 && history.Count >= 3 &&
                             after.Time <= car.Time)
                         {
-                            drops++;
                             var anchor = history[departing ? 0 : Math.Max(0, history.Count - depth)];
                             int side = after.X < (stage is 6 or 7 ? plan.Lane : 0) ? 1 : -1;
-                            var best = Avoid(seed, anchor, plan, side, car.Speed, departing, storm);
-                            if (best.Road != null)
+                            var best = Avoid(seed, anchor, plan, side, car.Speed, departing, storm, missed);
+                            if (best != null)
                             {
-                                int replaced = route.Count - anchor.Field;
-                                road.RemoveRange(road.Count - replaced, replaced);
-                                road.AddRange(best.Road);
+                                drops++;
+                                if (best.Road != null)
+                                {
+                                    int replaced = route.Count - anchor.Field;
+                                    road.RemoveRange(road.Count - replaced, replaced);
+                                    road.AddRange(best.Road);
+                                }
+                                guest.Dispose();
+                                guest = Fork(seed, best.State);
+                                route.RemoveRange(anchor.Field, route.Count - anchor.Field);
+                                route.AddRange(best.Inputs);
+                                gears = best.Gears;
+                                history.Clear();
+                                events = best.Events;
                             }
-                            guest.Dispose();
-                            guest = Fork(seed, best.State);
-                            route.RemoveRange(anchor.Field, route.Count - anchor.Field);
-                            route.AddRange(best.Inputs);
-                            gears = best.Gears;
-                            history.Clear();
-                            events = best.Events;
                         }
-                        else events.Observe(car, after);
                         if (events.Collected != null)
                         {
                             string reward = stage == 8 ? "turbo" : "time capsule";

@@ -5,6 +5,64 @@ namespace CopperScreen.Tests;
 public sealed class FeedbackObservationTests
 {
     [Fact]
+    public void CrossingAPickupIsReportedOnceAfterSteeringEnds()
+    {
+        var pickup = new Capsule(927, -128);
+        Assert.False(pickup.Passed(926.97, 927.03));
+        Assert.False(pickup.Behind(927.16));
+        Assert.False(pickup.Passed(927.1, 927.16));
+        Assert.True(pickup.Passed(927.16, 927.21));
+        Assert.True(pickup.Behind(927.21));
+        Assert.False(pickup.Passed(927.21, 927.27));
+        Assert.False(pickup.Passed(927.21, 926.97));
+    }
+
+    [Fact]
+    public void MarshChecksGapsOnTheStraightAndSurveysTheFinalBends()
+    {
+        var survey = new PickupSurvey(7, 0);
+        int End(int position, int bend = 0)
+        {
+            var car = new Car { Course = 7, Position = position, Bend = bend };
+            return survey.Due(car, 0, out int end) ? end : 0;
+        }
+
+        Assert.Equal(0, End(699));
+        Assert.Equal(0, End(700, 4));
+        Assert.Equal(815, End(708));
+        survey.ObserveCoverage(800);
+        Assert.Equal(0, End(787));
+        Assert.Equal(815, End(788));
+        survey.ObserveCoverage(803);
+        Assert.Equal(0, End(800));
+        Assert.Equal(0, End(879));
+        Assert.Equal(940, End(880));
+        Assert.Equal(0, End(981));
+        Assert.Equal(1008, End(982, -12));
+        Assert.Equal(0, End(983));
+    }
+
+    [Fact]
+    public void SurveySkipsExploredGroundAndExpiredTargets()
+    {
+        var marsh = new PickupSurvey(7, 0);
+        Assert.True(marsh.Due(new Car { Course = 7, Position = 702 }, 0, out _));
+        marsh.ObserveCoverage(815);
+        Assert.False(marsh.Due(new Car { Course = 7, Position = 795 }, 0, out _));
+        Assert.False(marsh.Due(new Car { Course = 7, Position = 1008 }, 0, out _));
+        var storm = new Car { Course = 8, Position = 185 };
+        Assert.False(new PickupSurvey(8, 0).Due(storm, 1, out _));
+        var retry = new PickupSurvey(8, 1);
+        Assert.False(retry.Due(storm, 0, out _));
+        Assert.True(retry.Due(storm, 1, out int end));
+        Assert.Equal(300, end);
+        Assert.False(retry.Due(storm with { Position = 284 }, 1, out _));
+        Assert.True(retry.Due(storm with { Position = 285 }, 1, out end));
+        Assert.Equal(400, end);
+        Assert.False(retry.Due(storm with { Position = 1000 }, 5, out _));
+    }
+
+    [Fact]
     public void TwoPickupsInOneCorrectionAreNotAGate()
     {
         var events = new CourseEvents();
