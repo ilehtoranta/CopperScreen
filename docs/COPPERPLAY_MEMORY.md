@@ -48,7 +48,7 @@ CopperPlay package declares CopperPlaySupportsScopedMemory. The original
 ## Automatic sequence discovery and review
 
 The CopperPlaySupportsSequenceReview package capability enables the Direct
-practice adapter and the following LongplayProbe command. The pinned 0.6.0 package enables it by default.
+practice adapter and the following LongplayProbe command. The pinned package enables it by default.
 New Direct sessions start with recall checked. Practice and AI consent remain
 opt-in. During continuous practice, recovery can initiate one comparison per
 run using a recently observed pair of distinct controls held for equal durations.
@@ -77,6 +77,32 @@ within the selected library. The probe uses its own fresh report directory.
 The objective and safety criterion must match for recall. Promotion requires
 safe improvement over the controls at four distinct starts. Agreement
 between two differently ordered reviews checks consistency only.
+
+## Persistent Direct lessons
+
+Leave recall enabled and use the same recording library on subsequent runs.
+On machines that support private trials, Direct automatically reads
+`CopperPlay.skills/games/<skill-scope>/lessons-v1.bin`. It saves a lesson
+after a second reading confirms a milestone or the independent goal reviewer
+confirms completion. Private replay must match the applied controls, field
+counts, picture digests and endpoint state. A reported failure or practice
+retry qualifies only when a new death or defeat message is still visible
+six fields later on the replay copy. An ambiguous screen, request for help
+or interrupted hold alone does not teach a failure.
+
+The planner receives up to four matching input suggestions with success or
+failure labels as part of its existing decision request. Matching uses the
+game scope, objective, exact opening or checkpoint and every observed hold
+and picture since that boundary. A failure applies only to its final hold.
+Conflicting suggestions are omitted. Existing verified route replay and
+goal checks still govern automatic play. No additional model call is made.
+
+The file contains local control history, fingerprints and short evidence labels.
+Keep it private. The host merges changes under an exclusive lock and replaces
+the file atomically. If the archive is unreadable, Direct leaves it in place
+and continues without that recall. To start over, close the session and move
+only that game's lesson file aside. Progress graphs and performances remain
+separate. Leaving recall off for a fresh recording disables lesson reads and writes.
 
 ## Objective progress and Direct strategy
 

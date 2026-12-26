@@ -7,6 +7,155 @@ namespace CopperScreen.Tests;
 
 public sealed class AiLongplayTrialTests
 {
+#if COPPERPLAY_LESSONS
+    // A one-plane synthetic guest displays DEFEAT from the first whole frame onward.
+    // The test checks a repeated terminal observation, not the cause of the loss.
+    private static LightweightA500Machine LossGuest()
+    {
+        var m=GuestWithVisibleBoot();
+        m.Cpu.Stopped=true;
+        var ram=System.Runtime.InteropServices.MemoryMarshal.AsMemory(m.ChipRam).Span;
+        int[][] letters=[[30,17,17,17,17,17,30],[31,16,16,30,16,16,31],[31,16,16,30,16,16,16],
+            [31,16,16,30,16,16,31],[14,17,17,31,17,17,17],[31,4,4,4,4,4,4]];
+        for(int i=0;i<letters.Length;i++)
+        for(int y=0;y<21;y++)
+        for(int x=0;x<15;x++)
+        {
+            int column=96+18*i+x;
+            if((letters[i][y/3] & (16>>(x/3)))!=0)
+                ram[0x10000+(96+y)*40+column/8]|=(byte)(128>>(column%8));
+        }
+        // Reset the bitplane address each frame.
+        ushort[] list=[0xe0,1,0xe2,0,0xffff,0xfffe];
+        for(int i=0;i<list.Length;i++) BinaryPrimitives.WriteUInt16BigEndian(ram[(0x4000+2*i)..],list[i]);
+        var clock=m.Cycle;
+        void Write(uint reg,ushort value)=>m.WriteWord(0xdff000+reg,value,ref clock,default);
+        Write(0x080,0); Write(0x082,0x4000);
+        Write(0x08e,0x2c81); Write(0x090,0x2cc1); Write(0x092,0x38); Write(0x094,0xd0);
+        Write(0x100,0x1200); Write(0x182,0xfff); Write(0x096,0x8380);
+        m.Cpu.Cycles=m.Cycle;
+        return m;
+    }
+
+    [Fact]
+    public void LessonsRememberAReproducedDefeatWithoutAdvancingTheRecording()
+    {
+        var folder=Directory.CreateTempSubdirectory("lesson-loss-");
+        try
+        {
+            using var seed=new CopperScreenGameLongplay(LossGuest(),"Finish",LongplayLimits.Default);
+            seed.UseKnowledge(folder.FullName,true);
+            seed.StartDirect();
+            seed.QueueDirect([new(["joystick/right"],4,0,0)]);
+            seed.ExecuteDirect(default);
+            string end=seed.SequenceAnchor();
+            seed.ObserveProgress("failed",null,null,default);
+            Assert.Equal(4,seed.Fields);
+            Assert.Equal(end,seed.SequenceAnchor());
+            using var fresh=new CopperScreenGameLongplay(LossGuest(),"Finish",LongplayLimits.Default);
+            fresh.UseKnowledge(folder.FullName,false);
+            var hint=Assert.Single(fresh.LessonAdvice());
+            Assert.Equal("failure",hint.Result);
+            Assert.Equal("joystick/right",Assert.Single(hint.Input.Held));
+            Assert.Equal(4,hint.Input.Fields);
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public async Task LessonsReopenAcrossDirectSessionsAndReachThePlannerOnlyAtMatchingPrefixes()
+    {
+        var folder=Directory.CreateTempSubdirectory("lessons-");
+        try
+        {
+            using var seed=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish",LongplayLimits.Default);
+            string opening=seed.SequenceAnchor();
+            seed.UseKnowledge(folder.FullName,true);
+            var marker=new ProgressReport("First checkpoint",null,null,null);
+            using var moves=new ScriptedTrials(
+                ()=>new {status="move",actions=new CopperPlay.InputSegment[]{new(["joystick/fire"],3,0,0),new([],2,0,0)}},
+                ()=>new {status="move",current=marker,actions=new CopperPlay.InputSegment[]{new([],1,0,0)}},
+                ()=>new {status="failed",prior=marker,actions=Array.Empty<CopperPlay.InputSegment>()});
+            using var http=new HttpClient(moves);
+            Assert.Equal("Failure reported",await new CopperScreenAiStartup(http).RunDirect("sk-test-longplay-only",seed,true,default));
+            var path=Path.Combine(folder.FullName,"CopperPlay.skills","games",seed.MemoryScope,"lessons-v1.bin");
+            var context=new CopperPlay.LessonContext(seed.MemoryScope,
+                opening,"Finish");
+            var saved=File.ReadAllBytes(path);
+            var restored=CopperPlay.LessonLibrary.Open(saved,seed.MemoryScope);
+            var lesson=Assert.Single(restored.Find(context));
+            Assert.True(lesson.Succeeded);
+            Assert.Equal("First checkpoint",lesson.Proof.Check);
+            Assert.Equal(2,lesson.Steps.Count);
+
+            using var fresh=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish",LongplayLimits.Default);
+            fresh.UseKnowledge(folder.FullName,true);
+            Assert.Equal("joystick/fire",Assert.Single(Assert.Single(fresh.LessonAdvice()).Input.Held));
+            using var stop=new ScriptedTrials(()=>new {status="help",actions=Array.Empty<CopperPlay.InputSegment>()});
+            using var client=new HttpClient(stop);
+            Assert.Equal("Help requested",await new CopperScreenAiStartup(client).RunDirect("sk-test-longplay-only",fresh,true,default));
+            Assert.Contains("priorLessons",Assert.Single(stop.Bodies));
+            Assert.Empty(fresh.Steps);
+            fresh.QueueDirect([new(["joystick/fire"],3,0,0)]);
+            fresh.ExecuteDirect(default);
+            var second=Assert.Single(fresh.LessonAdvice());
+            Assert.Empty(second.Input.Held);
+            Assert.Equal(2,second.Input.Fields);
+
+            using var other=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Other",LongplayLimits.Default);
+            other.UseKnowledge(folder.FullName,false);
+            Assert.Empty(other.LessonAdvice());
+            using var off=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish",LongplayLimits.Default);
+            off.StartDirect();
+            Assert.Empty(off.LessonAdvice());
+            using var changed=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish",LongplayLimits.Default);
+            changed.UseKnowledge(folder.FullName,true);
+            changed.StartDirect();
+            changed.QueueDirect([new(["joystick/fire"],2,0,0)]);
+            changed.ExecuteDirect(default);
+            Assert.Empty(changed.LessonAdvice());
+            Assert.Equal(saved,File.ReadAllBytes(path));
+        }
+        finally {folder.Delete(true);}
+    }
+
+    [Fact]
+    public void LessonsMergeWithoutOverwritingConcurrentEvidenceOrCorruptArchives()
+    {
+        var folder=Directory.CreateTempSubdirectory("lesson-merge-");
+        try
+        {
+            using var a=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish",LongplayLimits.Default);
+            using var b=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish",LongplayLimits.Default);
+            a.UseKnowledge(folder.FullName,false);
+            b.UseKnowledge(folder.FullName,false);
+            string origin=a.SequenceAnchor();
+            static void Complete(CopperScreenGameLongplay game,string direction)
+            {
+                game.StartDirect();
+                game.QueueDirect([new([direction],2,0,0)]);
+                game.ExecuteDirect(default);
+                game.RecordCompletion("Confirmed endpoint",null,default);
+            }
+            Complete(a,"joystick/left");
+            Complete(b,"joystick/right");
+            var file=Directory.GetFiles(folder.FullName,"lessons-v1.bin",SearchOption.AllDirectories).Single();
+            var bytes=File.ReadAllBytes(file);
+            var library=CopperPlay.LessonLibrary.Open(bytes,a.MemoryScope);
+            var context=new CopperPlay.LessonContext(a.MemoryScope,origin,"Finish");
+            Assert.Equal(2,library.Find(context).Length);
+            bytes[^1]^=1;
+            File.WriteAllBytes(file,bytes);
+            using var reopened=new CopperScreenGameLongplay(GuestWithVisibleBoot(),"Finish",LongplayLimits.Default);
+            reopened.UseKnowledge(folder.FullName,false);
+            Assert.Empty(reopened.LessonAdvice());
+            Complete(reopened,"joystick/fire");
+            Assert.Equal(bytes,File.ReadAllBytes(file));
+        }
+        finally {folder.Delete(true);}
+    }
+#endif
+
 #if COPPERPLAY_PROGRESS_GRAPH
     [Fact]
     public void StrategyRebuildsFromExecutedInputsOnly()

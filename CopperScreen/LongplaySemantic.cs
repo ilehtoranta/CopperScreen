@@ -61,6 +61,9 @@ internal sealed partial class CopperScreenGameLongplay
         OpenProgress(directory);
 #endif
         if(Knowledge==null) Knowledge=new(practice,ReadMemory());
+#if COPPERPLAY_LESSONS
+        OpenLessons(directory,scope);
+#endif
         OpenTrajectories(scope);
         if(Knowledge.Section is {} section) RestoreSection(scope,section);
         else if(!string.IsNullOrWhiteSpace(Goal))
