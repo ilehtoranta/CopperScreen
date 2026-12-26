@@ -6,7 +6,6 @@ using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 
 internal sealed partial class FeedbackCommand
 {
-    private sealed record Attack(string Steer, string Jump, int FirePeriod);
     private sealed record BattlePlan(int Distance, int Height, Attack[] Moves, string? Intent = null);
     private readonly record struct BattlePose(int Field, Actor Player, Guardian Enemy);
     private sealed record Volley(byte[] State, byte[] Inputs, BattlePose Pose)
@@ -55,26 +54,17 @@ internal sealed partial class FeedbackCommand
         var actor = Actor.Read(candidate, player);
         int side = target.X >= actor.X ? 1 : -1;
         var move = plan.Moves[index % plan.Moves.Length];
-        int variant = index / plan.Moves.Length;
-        int delay = variant == 1 ? 4 : 0;
-        var inputs = new List<byte>(32);
+        var mode = (VolleyMode)(index / plan.Moves.Length);
+        int length = Attack.Length(mode);
+        var inputs = new List<byte>(length);
         var enemy = target;
-        for (int i = 0; i < 32; i++)
+        for (int i = 0; i < length; i++)
         {
             // A fast guardian can cross the player within one volley.
             // Compare holding the original line with tracking it in flight.
-            var aim = variant == 2 ? enemy : target;
-            if (variant == 2) side = aim.X >= actor.X ? 1 : -1;
-            int direction = move.Steer switch
-            {
-                "away" => -side,
-                "hold" => 0,
-                "seek" when Math.Abs(aim.X - actor.X) <= plan.Distance => 0,
-                _ => side
-            };
-            int input = direction == 0 ? 0 : direction == 1 ? 8 : 4;
-            if (move.Jump == "yes" && i >= delay && i < delay + 12) input |= 1;
-            if (i >= delay && (i - delay) % move.FirePeriod < move.FirePeriod / 2) input |= 16;
+            var aim = mode == VolleyMode.Tracking ? enemy : target;
+            if (mode == VolleyMode.Tracking) side = aim.X >= actor.X ? 1 : -1;
+            int input = move.Buttons(mode, i, side, Math.Abs(aim.X - actor.X), plan.Distance);
             Step(candidate, input);
             inputs.Add((byte)input);
             actor = Actor.Read(candidate, player);
@@ -125,7 +115,7 @@ internal sealed partial class FeedbackCommand
                 reviseAt = search.Trials + 130;
             }
             var menu = search.Current.Menu ??= plan;
-            if (search.Advance(menu.Moves.Length * 3,
+            if (search.Advance(menu.Moves.Length * Attack.Variants(search.Current.Health),
                 (origin, index) => AttackTrial(seed, origin, player, boss, menu, index, blocked),
                 (tries, score) => score > 0 || tries >= 4 && score > -100 || tries >= 7, cancel))
             {

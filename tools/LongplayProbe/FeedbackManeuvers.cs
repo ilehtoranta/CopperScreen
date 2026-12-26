@@ -6,6 +6,33 @@ internal sealed partial class FeedbackCommand
     internal static int ResultInput(int stage, int field) =>
         stage != 8 && (field < 350 || field % 300 < 30) ? 16 : 0;
 
+    internal enum VolleyMode { Fixed, Delayed, Tracking, Short }
+
+    internal sealed record Attack(string Steer, string Jump, int FirePeriod)
+    {
+        // Keep the original three groups of menu indices in order. With
+        // four hit points or fewer a full volley can carry the player
+        // into the guardian. Try turning back after a single short burst.
+        internal static int Variants(int health) => health <= 4 ? 4 : 3;
+        internal static int Length(VolleyMode mode) => mode == VolleyMode.Short ? 12 : 32;
+
+        internal int Buttons(VolleyMode mode, int field, int side, int gap, int distance)
+        {
+            int direction = Steer switch
+            {
+                "away" => -side,
+                "hold" => 0,
+                "seek" when gap <= distance => 0,
+                _ => side
+            };
+            int input = direction == 0 ? 0 : direction == 1 ? 8 : 4;
+            int delay = mode == VolleyMode.Delayed ? 4 : 0;
+            if (Jump == "yes" && field >= delay && field < delay + 12) input |= 1;
+            if (field >= delay && (field - delay) % FirePeriod < FirePeriod / 2) input |= 16;
+            return input;
+        }
+    }
+
     internal enum Approach { Direct, Pause, Short, Turn }
 
     // The model supplies one timed sequence. The local search can change

@@ -5,6 +5,41 @@ namespace CopperScreen.Tests;
 public sealed class FeedbackManeuverTests
 {
     [Fact]
+    public void AShortRetreatCanTurnIntoAJumpingShot()
+    {
+        Assert.Equal(3, Attack.Variants(5));
+        Assert.Equal(4, Attack.Variants(4));
+        Assert.Equal(4, Attack.Variants(1));
+        Assert.Equal(3, (int)VolleyMode.Short);
+        Assert.Equal(12, Attack.Length(VolleyMode.Short));
+        var retreat = new Attack("away", "no", 10);
+        var jump = new Attack("toward", "yes", 8);
+        for (int i = 0; i < Attack.Length(VolleyMode.Short); i++)
+        {
+            int buttons = retreat.Buttons(VolleyMode.Short, i, -1, 33, 48);
+            Assert.Equal(8 | (i % 10 < 5 ? 16 : 0), buttons);
+            Assert.Equal(retreat.Buttons(VolleyMode.Fixed, i, -1, 33, 48), buttons);
+        }
+        Assert.Equal(21, jump.Buttons(VolleyMode.Fixed, 0, -1, 40, 48));
+        Assert.Equal(5, jump.Buttons(VolleyMode.Fixed, 4, -1, 40, 48));
+        Assert.Equal(21, jump.Buttons(VolleyMode.Fixed, 8, -1, 40, 48));
+    }
+
+    [Fact]
+    public void DelayedFireAndSeekingKeepTheirOriginalTiming()
+    {
+        var shot = new Attack("seek", "yes", 9);
+        foreach (var mode in new[] { VolleyMode.Fixed, VolleyMode.Delayed, VolleyMode.Tracking })
+            Assert.Equal(32, Attack.Length(mode));
+        Assert.Equal(4, shot.Buttons(VolleyMode.Delayed, 3, -1, 49, 48));
+        Assert.Equal(17, shot.Buttons(VolleyMode.Delayed, 4, -1, 48, 48));
+        Assert.Equal(1, shot.Buttons(VolleyMode.Delayed, 8, -1, 44, 48));
+        Assert.Equal(24, shot.Buttons(VolleyMode.Delayed, 16, 1, 53, 48));
+        Assert.Equal(8, shot.Buttons(VolleyMode.Tracking, 15, 1, 49, 48));
+        Assert.Equal(0, shot.Buttons(VolleyMode.Tracking, 15, 1, 48, 48));
+    }
+
+    [Fact]
     public void IdenticalOpeningControlsCannotPreventAnEarlierHit()
     {
         var jump = new Maneuver(0, 12, 10);
