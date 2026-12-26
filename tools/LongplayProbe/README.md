@@ -92,3 +92,25 @@ All eight courses finished in order. The car crossed the Storm finish with one s
 | Opening state | `8A90F62110CDA93B1E4D0B64715140D6332C6BD9500E7B09DA1E0C1BA05B5CEB` |
 | 110,947 input bytes | `20CBAF153F438E0126B95DF6BEDA8FB83B74A579E9DD7F4F06B91DCB04856AB3` |
 | Replayed state | `E168524D9C9C96A418E29A014CA39495A739337B6EDE7B507E41952AA75C9C00` |
+
+### Rainbow Islands
+
+The player cleared seven islands and defeated all seven guardians. The recording ends on the congratulations screen after 1,800 neutral fields.
+
+For rounds 1 through 27, the verifier records the first field with an active player on the next round. For round 28, it records the final guardian reaching zero health while still in its slot. Each row gives the four round completions on one island.
+
+| Island | Rounds | First | Second | Third | Fourth |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | 1–4 | 1,169 | 2,552 | 4,112 | 7,566 |
+| 2 | 5–8 | 9,144 | 10,992 | 13,729 | 17,883 |
+| 3 | 9–12 | 20,378 | 23,419 | 26,723 | 32,064 |
+| 4 | 13–16 | 34,883 | 37,840 | 41,426 | 46,922 |
+| 5 | 17–20 | 49,743 | 52,049 | 53,222 | 57,553 |
+| 6 | 21–24 | 59,174 | 61,306 | 63,188 | 67,130 |
+| 7 | 25–28 | 69,620 | 71,946 | 74,311 | 76,513 |
+
+| Check | SHA-256 |
+| --- | --- |
+| Opening state | `C6EA28C2857EE819F0B46783EC104BC503D7142288C5108253FD74C098400F78` |
+| 78,313 input bytes | `1CAC59822EA8402D2C5419BDF2888EA543579F653007168EA22DD78767A75585` |
+| Replayed state | `90DC6C8B16EBE3EE5B4D78E872C96BAD3586EC3D2CDDBF9E578B085564752BD3` |
