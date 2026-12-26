@@ -23,12 +23,13 @@ internal sealed partial class FeedbackCommand
             ? "Preview is 36 neutral fields ahead. Prefer three staggered run-only patterns then jumping shots. "
             : $"The last plan stalled near x={stuck.Player.X}, y={stuck.Player.Y}, top={stuck.Top}. " +
               "Inspect the current image. Vary shot timing, try a short delayed jump, and use both directions. " +
-              "You may put a jumping attack first. The search can turn at the apex or stop briefly on a narrow arc. ";
+              "You may put a jumping attack first. The search can turn at the apex, " +
+              "wait for a shot to form or stop briefly on a narrow arc. Include a shot around field 19. ";
         var policy = await Ask<ClimbPlan>(preview ?? guest,
             $"Play Amiga Rainbow Islands round {round}. " + context + "Reach the goal alive. Plan a library of climbing and " +
             "attack maneuvers. Running speed 1.5 units per PAL field. A jump rises 50 units in 20 fields, then falls. " +
             "Walk up successive rainbows by firing every 10 fields. Try a running shot, " +
-            "then try an immediate jump with a shot after 12 fields and another at the apex. JumpAt -1 means run, 0 jumps now. FireAt delays the first shot. " +
+            "then try an immediate jump with a shot after 12 fields and another at the apex. Give distinct timings. JumpAt -1 means run, 0 jumps now. FireAt delays the first shot. " +
             "Period includes release. Choose early reversal boundaries for x range 0..300. " +
             "Local trials will test both directions with immediate and delayed movement and reject unsafe landings.",
             Schema(new
@@ -61,12 +62,15 @@ internal sealed partial class FeedbackCommand
         // rise or the rainbow form before committing to the reversal.
         int variant = index / (plan.Moves.Length * 2);
         int delay = variant == 1 ? (move.JumpAt < 0 ? 5 : 10) : 0;
+        bool reverse = variant == 3 && move.JumpAt >= 0;
         int length = variant == 2 ? 12 : move.JumpAt < 0 ? 34 : 42 + move.JumpAt;
         var inputs = new List<byte>(length);
         var after = before;
         for (int i = 0; i < length; i++)
         {
             int buttons = i >= delay && (variant != 2 || i < 5) ? facing : 0;
+            if (reverse && i < move.JumpAt + 11) buttons = 12 - facing;
+            if (variant == 3 && move.JumpAt < 0 && i > move.FireAt + 6) buttons = 0;
             if (move.JumpAt >= 0 && i >= move.JumpAt && i < move.JumpAt + 12) buttons |= 1;
             if (i >= move.FireAt && (i - move.FireAt) % move.Period < move.Period / 2) buttons |= 16;
             Step(trial, buttons);
@@ -74,8 +78,11 @@ internal sealed partial class FeedbackCommand
             after = Actor.Read(trial, player);
             if (after.Hit || after.Flags is not (256 or 768) || after.X is < -32 or > 340) return null;
             if (after.Transition) break;
-            // Keep the option to turn before landing on a crowded platform.
-            if (move.JumpAt >= 0 && i >= move.JumpAt + 14 && after.Mode is 3 or 4 && after.Y < before.Y - 32)
+            // Ending every trial after 15 fields discards a planned
+            // apex shot. Keep one early-turn variant and let the others
+            // finish the first pulse before considering an airborne turn.
+            if (move.JumpAt >= 0 && i >= move.JumpAt + 14 && after.Mode is 3 or 4 && after.Y < before.Y - 32 &&
+                (variant == 1 || i >= move.FireAt + move.Period / 2))
                 break;
             if (i > 20 && after.Mode == 5 && after.Y > before.Y + 50) return null;
             if (i >= 16 && (move.JumpAt < 0 || i > move.JumpAt + 17) &&
@@ -148,7 +155,7 @@ internal sealed partial class FeedbackCommand
             int stale = search.Current.Stale;
             // When normal approaches fail, allow a shorter run and
             // release before committing to a long exposed traverse.
-            int variants = search.Rewinds >= 5 ? 6 : 4;
+            int variants = search.Rewinds >= 10 ? 8 : search.Rewinds >= 5 ? 6 : 4;
             if (stale <= 5 && search.Advance(variants * menu.Moves.Length,
                 (origin, index) => TryClimb(seed, player, menu, origin, index, blocked),
                 (tested, score) => score >= 20 || tested >= 2 && score >= -3 && stale < 2 ||

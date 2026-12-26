@@ -58,7 +58,9 @@ internal sealed partial class FeedbackCommand
         internal static Guardian Read(Machine guest, int slot)
         {
             int Read(int delta) => CopperScreenGameLongplay.ObserveSlowWord(guest, slot + delta);
-            return new(Read(0) + 20, Read(4), Read(-26) == 0x4242 ? Read(-24) & 255 : 0);
+            // Losing the slot is not evidence of a defeat. The tag is
+            // still present on the field that clears the health counter.
+            return new(Read(0) + 20, Read(4), Read(-26) == 0x4242 ? Read(-24) & 255 : -1);
         }
 
         internal static int Find(Machine guest)
@@ -114,6 +116,12 @@ internal sealed partial class FeedbackCommand
             }
             if (stage % 4 == 0 && !defeated)
             {
+                if (Actor.Read(guest, player).Hit)
+                {
+                    player = guardian = -1;
+                    goal = false;
+                    return;
+                }
                 if (guardian < 0)
                 {
                     guardian = Guardian.Find(guest);

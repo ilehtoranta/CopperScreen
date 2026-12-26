@@ -8,8 +8,10 @@ internal sealed partial class FeedbackCommand
 {
     private sealed record Attack(string Steer, string Jump, int FirePeriod);
     private sealed record BattlePlan(int Distance, int Height, Attack[] Moves, string Intent);
-    private sealed record Volley(byte[] State, byte[] Inputs, int Health)
+    private readonly record struct BattlePose(int Field, Actor Player, Guardian Enemy);
+    private sealed record Volley(byte[] State, byte[] Inputs, BattlePose Pose)
     {
+        internal int Health => Pose.Enemy.Health;
         internal BattlePlan? Menu { get; set; }
     }
 
@@ -45,23 +47,29 @@ internal sealed partial class FeedbackCommand
         return policy with { Moves = policy.Moves.Distinct().ToArray() };
     }
 
-    private Rollout<Volley>? AttackTrial(Machine seed, Volley start, int player, int boss, BattlePlan plan, int index)
+    private Rollout<Volley>? AttackTrial(Machine seed, Volley start, int player, int boss, BattlePlan plan, int index,
+        HashSet<BattlePose> blocked)
     {
         using var candidate = Fork(seed, start.State);
         var target = Guardian.Read(candidate, boss);
         var actor = Actor.Read(candidate, player);
         int side = target.X >= actor.X ? 1 : -1;
         var move = plan.Moves[index % plan.Moves.Length];
-        int delay = index >= plan.Moves.Length ? 4 : 0;
+        int variant = index / plan.Moves.Length;
+        int delay = variant == 1 ? 4 : 0;
         var inputs = new List<byte>(32);
         var enemy = target;
         for (int i = 0; i < 32; i++)
         {
+            // A fast guardian can cross the player within one volley.
+            // Compare holding the original line with tracking it in flight.
+            var aim = variant == 2 ? enemy : target;
+            if (variant == 2) side = aim.X >= actor.X ? 1 : -1;
             int direction = move.Steer switch
             {
                 "away" => -side,
                 "hold" => 0,
-                "seek" when Math.Abs(target.X - actor.X) <= plan.Distance => 0,
+                "seek" when Math.Abs(aim.X - actor.X) <= plan.Distance => 0,
                 _ => side
             };
             int input = direction == 0 ? 0 : direction == 1 ? 8 : 4;
@@ -72,12 +80,17 @@ internal sealed partial class FeedbackCommand
             actor = Actor.Read(candidate, player);
             if (actor.Handler == 0) return null;
             enemy = Guardian.Read(candidate, boss);
+            if (enemy.Health < 0) return null;
             if (enemy.Health == 0) break;
         }
+        // A different fire pattern can reproduce the same trap. Compare
+        // both positions and health at the same instant in the fight.
+        var pose = new BattlePose(route.Count + inputs.Count, actor, enemy);
+        if (enemy.Health > 0 && blocked.Contains(pose)) return null;
         int gap = Math.Abs(actor.X - enemy.X), rise = actor.Y - enemy.Y;
         double score = (target.Health - enemy.Health) * 1000 - Math.Abs(gap - plan.Distance)
             - Math.Abs(rise - plan.Height) * .55 - (gap < 32 && Math.Abs(rise) < 36 ? 130 : 0);
-        return new(new(Snapshot(candidate), inputs.ToArray(), enemy.Health), score, enemy.Health == 0);
+        return new(new(Snapshot(candidate), inputs.ToArray(), pose), score, enemy.Health == 0);
     }
 
     private async Task<(byte[] State, bool Cleared)> Battle(Machine seed, byte[] entry, int player)
@@ -98,9 +111,10 @@ internal sealed partial class FeedbackCommand
         BattlePlan plan;
         using (var preview = LookAhead(intro, 165))
             plan = await BattlePolicy(preview);
-        int health = Guardian.Read(intro, boss).Health;
-        var search = new RolloutSearch<Volley>(new(Snapshot(intro), [], health), 10);
-        int reviseAt = 130, lowest = health;
+        var first = new BattlePose(route.Count, Actor.Read(intro, player), Guardian.Read(intro, boss));
+        var blocked = new HashSet<BattlePose>();
+        var search = new RolloutSearch<Volley>(new(Snapshot(intro), [], first), 10);
+        int reviseAt = 130, lowest = first.Enemy.Health;
         while (!search.Terminal)
         {
             if (search.Rewinds >= 70 || search.Trials >= 1800) return (search.Current.State, false);
@@ -111,8 +125,8 @@ internal sealed partial class FeedbackCommand
                 reviseAt = search.Trials + 130;
             }
             var menu = search.Current.Menu ??= plan;
-            if (search.Advance(menu.Moves.Length * 2,
-                (origin, index) => AttackTrial(seed, origin, player, boss, menu, index),
+            if (search.Advance(menu.Moves.Length * 3,
+                (origin, index) => AttackTrial(seed, origin, player, boss, menu, index, blocked),
                 (tries, score) => score > 0 || tries >= 4 && score > -100 || tries >= 7, cancel))
             {
                 route.AddRange(search.Current.Inputs);
@@ -125,9 +139,10 @@ internal sealed partial class FeedbackCommand
                 }
                 continue;
             }
-            int undo = search.Current.Inputs.Length;
-            if (!search.Rewind()) return (search.Current.State, false);
-            route.RemoveRange(route.Count - undo, undo);
+            var failed = search.Current;
+            if (!search.Rewind()) return (failed.State, false);
+            blocked.Add(failed.Pose);
+            route.RemoveRange(route.Count - failed.Inputs.Length, failed.Inputs.Length);
         }
         return (search.Current.State, true);
     }

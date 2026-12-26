@@ -58,20 +58,27 @@ internal sealed partial class FeedbackCommand
     {
         internal CornerPlan? Corners { get; init; }
 
-        internal int Controls(Car car, StepController gears, int target)
+        internal PickupPlan? Pickups { get; init; }
+
+        internal int Shift(Car car, StepController gears)
         {
-            var pursuit = Corners?.Aim(car, this, target) ??
-                new PursuitTarget(target - car.Bend * Compensation, LookAhead, Deadband);
-            int steer = pursuit.Steer(car.X, car.Steering / 8.0);
             int request = car.Gear < 4 && car.Rpm >= Upshift ? 1 :
                 car.Gear > 0 && car.Rpm < Downshift ? -1 : 0;
-            int shift = gears.Next(car.Gear, request);
+            return gears.Next(car.Gear, request) switch { > 0 => 1, < 0 => 2, _ => 0 };
+        }
+
+        internal int Controls(Car car, StepController gears, int target)
+        {
+            var pursuit = (target == Lane ? Pickups?.Aim(car, Compensation) : null) ??
+                Corners?.Aim(car, this, target) ??
+                new PursuitTarget(target - car.Bend * Compensation, LookAhead, Deadband);
+            int steer = pursuit.Steer(car.X, car.Steering / 8.0);
             // In a tight turn even full steering can lose ground. Let
             // go of the accelerator while out wide, then power out.
             int outward = Math.Sign(car.Bend) * (car.Course is 6 or 7 ? car.X - Lane : car.X);
             bool slide = Math.Abs(car.Bend) >= Sharp && car.Speed > 2800 && outward > Cut &&
                 (Corners == null || car.Speed >= Corners.Floor || outward > 173);
-            return (slide ? 0 : 16) | (steer < 0 ? 4 : steer > 0 ? 8 : 0) | (shift > 0 ? 1 : shift < 0 ? 2 : 0);
+            return (slide ? 0 : 16) | (steer < 0 ? 4 : steer > 0 ? 8 : 0) | Shift(car, gears);
         }
     }
 
@@ -152,10 +159,11 @@ internal sealed partial class FeedbackCommand
             using var branch = Fork(seed, anchor.State);
             var gears = anchor.Gears.Fork();
             var car = Car.Read(branch);
+            double origin = car.Distance;
             bool motorway = car.Course == 6;
             int target = motorway ? Math.Clamp(plan.Lane + shift, -286, -65)
                 : Math.Clamp(plan.Lane + shift, -168, 168);
-            int minimum = entry, sum = 0, outside = 0;
+            int minimum = entry, sum = 0, outside = 0, capsules = 0;
             byte[] inputs = new byte[length + observe];
             for (int i = 0; i < inputs.Length; i++)
             {
@@ -165,16 +173,19 @@ internal sealed partial class FeedbackCommand
                     throw new InvalidDataException("Control trial drifted before correction.");
                 inputs[i] = (byte)input;
                 Step(branch, input);
+                int time = car.Time;
                 car = Car.Read(branch);
+                if (car.Course == 7 && car.Time - time is 2 or 3) capsules++;
                 if (i < length - 1) continue;
                 sum += car.Speed;
                 minimum = Math.Min(minimum, car.Speed);
                 outside = Math.Max(outside, Math.Abs(car.X - (motorway ? plan.Lane : 0)));
             }
-            double score = car.Distance * 400 + sum / (observe + 1.0) + car.Speed * .7 + minimum * .2
+            double score = capsules * 5100 + car.Distance * 400 + sum / (observe + 1.0) + car.Speed * .7 + minimum * .2
                 - Math.Max(0, outside - (motorway ? 102 : car.Course == 4 ? 228 : 170)) * 2;
             if (best == null || score > best.Score) best = new(inputs, Snapshot(branch), gears, score);
-            if (car.Speed > entry - 120 && outside < (motorway ? 100 : car.Course == 4 ? 214 : 168)) break;
+            if ((capsules > 0 || plan.Pickups?.Between(origin, car.Distance) != true) &&
+                car.Speed > entry - 120 && outside < (motorway ? 100 : car.Course == 4 ? 214 : 168)) break;
         }
         return best!;
     }
@@ -205,6 +216,8 @@ internal sealed partial class FeedbackCommand
                     int depth = 3;
                     var history = new List<Bend>();
                     DrivingPlan? plan = null;
+                    PickupPlan? pickups = null;
+                    int surveyed = 0;
                     while (Car.Read(guest) is { Racing: true } car)
                     {
                         if (corners != null) road.Add((car.Position, car.Bend));
@@ -218,9 +231,19 @@ internal sealed partial class FeedbackCommand
                         if (plan == null || car.Time > 0 && route.Count >= next)
                         {
                             plan = (await DrivingPolicy(guest, stage, drops, gates.Count - 1, feedback))
-                                with { Corners = corners };
+                                with { Corners = corners, Pickups = pickups };
                             depth = Math.Clamp((plan.Lead + 12) / 24 + attempt, 3, 6);
                             next = route.Count + 3500;
+                            history.Clear();
+                        }
+                        // Survey the long straight and the last bends separately.
+                        // A new plan must never change a pending control trial.
+                        if (stage == 7 && (surveyed == 0 && car.Position >= 700 && car.Bend == 0 ||
+                            surveyed == 1 && car.Position >= 880))
+                        {
+                            int endPosition = surveyed++ == 0 ? 815 : 930;
+                            pickups = await TimeCapsules(guest, plan, gears, endPosition);
+                            plan = plan with { Pickups = pickups };
                             history.Clear();
                         }
                         if (route.Count % 24 == 0)
@@ -251,6 +274,11 @@ internal sealed partial class FeedbackCommand
                             gears = best.Gears;
                             history.Clear();
                             after = Car.Read(guest);
+                        }
+                        if (stage == 7 && after.Time - car.Time is 2 or 3)
+                        {
+                            Report($"Collected time capsule near {after.Position}");
+                            history.Clear();
                         }
                         if (after.Time > car.Time + 3)
                         {
