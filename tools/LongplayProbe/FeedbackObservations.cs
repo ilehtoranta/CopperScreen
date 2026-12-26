@@ -4,16 +4,25 @@ using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 internal sealed partial class FeedbackCommand
 {
     // Read-only observations for the fingerprinted manual transmission edition.
-    private readonly record struct Car(int Course, int Position, int X, int Steering, int Bend, int Speed, int Gear, int Rpm, int Time,
-        ushort Fraction, bool Finished)
+    internal readonly record struct Car(int Course, int Position, int X, int Steering, int Bend, int Speed, int Gear, int Rpm, int Time,
+        ushort Fraction, int Turbo, bool Finished)
     {
         internal static Car Read(Machine guest)
         {
             int Read(int offset) => CopperScreenGameLongplay.ObserveSlowWord(guest, offset);
             return new(1 + Read(0xadb8), Read(0xb03e), Read(0xb042), Read(0xafa8), Read(0xb050), Read(0xb04c),
                 Read(0xb066), Read(0xb06a), Read(0xb05e),
-                unchecked((ushort)Read(0xb040)), Read(0xb058) == 2 && Read(0xb0fc) == 1);
+                unchecked((ushort)Read(0xb040)), Read(0xb0fa), Read(0xb058) == 2 && Read(0xb0fc) == 1);
         }
+
+        // The turbo display counts down at one fifth of the underlying
+        // counter. Detect a refill, even when already at maximum speed.
+        internal bool CollectedSince(Car before) => Course == before.Course && (Course switch
+        {
+            7 => Time - before.Time is 2 or 3,
+            8 => Turbo > before.Turbo,
+            _ => false
+        });
 
         internal double Distance => Position + Fraction / 65536.0;
         internal bool Grid => !Finished && Position is >= 1 and <= 8 && Gear == 0 && Speed == 0 && Time is > 0 and <= 120;
@@ -21,6 +30,22 @@ internal sealed partial class FeedbackCommand
         // Keep steering while it rolls, until a result or a full stop.
         internal bool Racing => !Finished && Position >= 1 && Gear is >= 0 and <= 4 &&
             (Time is > 0 and <= 120 || Time == 0 && Speed > 0);
+    }
+
+    // Score each field, even when accepting a correction that spans many
+    // of them. Two time capsules in one maneuver can resemble a checkpoint
+    // if we compare the clock only at the beginning and the end.
+    internal struct CourseEvents
+    {
+        internal bool Gate { get; private set; }
+        internal List<int>? Collected { get; private set; }
+        internal int Count => Collected?.Count ?? 0;
+
+        internal void Observe(Car before, Car after)
+        {
+            Gate |= after.Course == before.Course && after.Time > before.Time + 3;
+            if (after.CollectedSince(before)) (Collected ??= []).Add(after.Position);
+        }
     }
 
     private static int RoundNumber(Machine guest) => CopperScreenGameLongplay.ObserveChipWord(guest, 0x1364) >> 8;

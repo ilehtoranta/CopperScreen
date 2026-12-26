@@ -23,6 +23,7 @@
     <DefineConstants>$(DefineConstants);COPPERSCREEN_INSTALLED_TESTS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../tools/LongplayProbe/FeedbackObservations.cs" Link="FeedbackObservations.cs" />
     <Compile Include="../CopperDisk.Tests/AmigaFileSystemFixture.cs" Link="AmigaFileSystemFixture.cs" />
     <Compile Include="../CopperDisk.Tests/FileSystemIpfFixture.cs" Link="FileSystemIpfFixture.cs" />
     <Compile Include="../CopperDisk.Tests/DmsFixture.cs" Link="DmsFixture.cs" />

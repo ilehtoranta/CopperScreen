@@ -28,13 +28,54 @@ internal sealed partial class FeedbackCommand
         }
     }
 
+    private sealed class PickupSurvey(int stage, int attempt)
+    {
+        private int next = stage == 7 ? 700 : 0;
+
+        private bool revisited;
+
+        // A lane with fewer bonuses can run out of time before the
+        // straight ends. Revisit the unseen stretch once the accepted
+        // route has banked time from several lanes.
+        public void ObserveCoverage(int covered)
+        {
+            if (stage != 7 || next != 880 || revisited || covered >= 815) return;
+            next = Math.Clamp(covered - 12, 755, 795);
+            revisited = true;
+        }
+
+        public bool Due(Car car, int gates, out int end)
+        {
+            end = 0;
+            if (car.Position < next) return false;
+            if (stage == 7)
+            {
+                if (next == 700 && car.Bend != 0) return false;
+                // Two clusters on Marsh, separated by a winding section.
+                end = next < 880 ? 815 : 930;
+                next = next < 880 ? 880 : int.MaxValue;
+                return true;
+            }
+            // On a Storm retry look for boosts beyond the first gate.
+            // Overlap the sections to see a pickup before changing lanes.
+            if (stage != 8 || gates == 0 || attempt == 0 || car.Position >= 1000) return false;
+            next = car.Position + 100;
+            end = next + 15;
+            return true;
+        }
+    }
+
     // Follow each lane on a fresh copy. A capsule can add three seconds,
     // or two net seconds if the clock ticks on the same field. Ordinary
     // checkpoint extensions are larger. Only retain rewards actually seen.
-    private async Task<PickupPlan?> TimeCapsules(Machine guest, DrivingPlan plan, StepController gears, int end)
+    private async Task<PickupPlan?> SurveyPickups(Machine guest, DrivingPlan plan, StepController gears, int end,
+        PickupSurvey survey)
     {
         var entry = Snapshot(guest);
-        var found = new Dictionary<int, int>();
+        var current = Car.Read(guest);
+        var found = plan.Pickups?.Targets.Where(t => t.Position + .16 >= current.Distance)
+            .ToDictionary(t => t.Position, t => t.Lane) ?? [];
+        int covered = end;
         foreach (int lane in new[] { -128, 128, 0 })
         {
             using var branch = Fork(guest, entry);
@@ -46,23 +87,29 @@ internal sealed partial class FeedbackCommand
                 int shift = plan.Shift(car, gearbox);
                 Step(branch, 16 | (steer < 0 ? 4 : steer > 0 ? 8 : 0) | shift);
                 var after = Car.Read(branch);
-                if (after.Time - car.Time is 2 or 3)
+                if (after.CollectedSince(car))
                 {
                     int actualLane = car.X < -64 ? -128 : car.X > 64 ? 128 : 0;
                     found.TryAdd(car.Position + 1, actualLane);
                 }
                 car = after;
             }
+            covered = Math.Min(covered, car.Position);
         }
+        survey.ObserveCoverage(covered);
         var targets = found.OrderBy(p => p.Key).Select(p => new Capsule(p.Key, p.Value)).ToArray();
-        Report($"Found {targets.Length} time capsules in three lane trials");
+        bool storm = current.Course == 8;
+        string reward = storm ? "turbo boosts" : "time capsules";
+        Report($"Three lane trials found {targets.Length} {(storm ? "turbo" : "time")} " +
+            (targets.Length == 1 ? "pickup" : "pickups"));
         if (targets.Length == 0) return null;
 
         var schedule = string.Join(", ", targets.Select(t => $"{t.Position}/{t.Lane}"));
         var policy = await Ask<PickupPlan>(guest,
-            "Drive Lotus 2, Marsh. Catch the green time capsules without colliding. " +
-            $"Lane trials earned extra seconds at these road position/lane pairs: {schedule}. " +
-            "Speed is around .085 road units per field. Lanes are 128 units apart laterally. " +
+            $"Drive Lotus 2, {(storm ? "Storm" : "Marsh")}. Collect {reward} without colliding. " +
+            $"Lane trials earned {reward} at these road position/lane pairs: {schedule}. " +
+            (storm ? "Peak speed is .118 road units per field. " : "Speed is around .085 road units per field. ") +
+            "Lanes are 128 units apart laterally. " +
             "Set how far in advance to start changing lanes (acquire, try 70 fields), " +
             "steering lookahead (try 14 fields) and lateral deadband (try 9 units).",
             Schema(new
