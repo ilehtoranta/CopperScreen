@@ -14,6 +14,7 @@ internal sealed partial class FeedbackCommand
         // changes the policy. Only new landings inherit the revised plan.
         internal ClimbPlan? Menu { get; set; }
         internal Dictionary<int, Pose> Destinations { get; } = [];
+        internal List<byte[]> Fatal { get; } = [];
     }
 
     private async Task<ClimbPlan> ClimbingPolicy(Machine guest, int round, Landing? stuck = null)
@@ -65,6 +66,8 @@ internal sealed partial class FeedbackCommand
         var approach = (Approach)(index / (plan.Moves.Length * 2));
         bool spring = move.Sustained(approach);
         int length = move.Length(approach);
+        foreach (var crash in origin.Fatal)
+            if (move.Repeats(approach, facing, crash)) return null;
         using var trial = Fork(seed, origin.State);
         var inputs = new List<byte>(length);
         var after = before;
@@ -74,7 +77,11 @@ internal sealed partial class FeedbackCommand
             Step(trial, buttons);
             inputs.Add((byte)buttons);
             after = Actor.Read(trial, player);
-            if (after.Hit || after.Flags is not (256 or 768) || after.X is < -32 or > 340) return null;
+            if (after.Hit || after.Flags is not (256 or 768) || after.X is < -32 or > 340)
+            {
+                if (inputs.Count <= Maneuver.ShortFields) origin.Fatal.Add(inputs.ToArray());
+                return null;
+            }
             if (after.Transition) break;
             // A sustained jump can gain several platforms in one run.
             // Reassess the heading every 40 units without releasing Up.
@@ -114,7 +121,7 @@ internal sealed partial class FeedbackCommand
     {
         var plan = await ClimbingPolicy(initial, round);
         var first = Actor.Read(initial, player);
-        int nextReport = simulated + 2000, reviseAt = 6, high = first.Y, depth = 6;
+        int nextReport = simulated + 2000, reviseAt = 4, high = first.Y, depth = 9;
         var blocked = new HashSet<Pose>();
         var search = new RolloutSearch<Landing>(
             new(Snapshot(initial), plan.Direction == "left" ? 4 : 8, [], first.Y, 0, first), 20);
@@ -142,8 +149,8 @@ internal sealed partial class FeedbackCommand
             if (search.Current.Top <= high - 36)
             {
                 high = search.Current.Top;
-                reviseAt = search.Rewinds + 6;
-                depth = 6;
+                reviseAt = search.Rewinds + 4;
+                depth = 9;
             }
             if (search.Rewinds >= reviseAt)
             {
@@ -155,7 +162,7 @@ internal sealed partial class FeedbackCommand
                 Report($"Round {round}, replanning {count} landings earlier");
                 using var start = Fork(seed, search.Current.State);
                 plan = await ClimbingPolicy(start, round, search.Current);
-                reviseAt = search.Rewinds + 6;
+                reviseAt = search.Rewinds + 4;
                 depth = Math.Min(20, depth * 2);
             }
             var menu = search.Current.Menu ??= plan;

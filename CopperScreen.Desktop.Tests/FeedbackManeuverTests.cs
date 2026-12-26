@@ -5,6 +5,26 @@ namespace CopperScreen.Tests;
 public sealed class FeedbackManeuverTests
 {
     [Fact]
+    public void IdenticalOpeningControlsCannotPreventAnEarlierHit()
+    {
+        var jump = new Maneuver(0, 12, 10);
+        byte[] crash = Enumerable.Repeat((byte)9, 12).ToArray();
+        Assert.True(jump.Repeats(Approach.Direct, 8, crash));
+        Assert.True((jump with { FireAt = 19 }).Repeats(Approach.Direct, 8, crash));
+        Assert.False((jump with { FireAt = 11 }).Repeats(Approach.Direct, 8, crash));
+        Assert.False(jump.Repeats(Approach.Short, 8, crash));
+        Assert.False(jump.Repeats(Approach.Direct, 4, crash));
+        Assert.False(jump.Repeats(Approach.Pause, 8, crash));
+        Assert.False(jump.Repeats(Approach.Direct, 8, []));
+        Assert.False(jump.Repeats(Approach.Direct, 8, [.. crash, 25]));
+        foreach (var approach in Enum.GetValues<Approach>())
+        {
+            Assert.True(jump.Length(approach) >= Maneuver.ShortFields);
+            Assert.True((jump with { JumpAt = -1 }).Length(approach) >= Maneuver.ShortFields);
+        }
+    }
+
+    [Fact]
     public void HoldTheEndingWithoutStartingAnotherRace()
     {
         Assert.Equal(16, ResultInput(7, 150));

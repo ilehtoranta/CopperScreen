@@ -16,9 +16,20 @@ internal sealed partial class FeedbackCommand
         // off a new rainbow. Releasing after 12 fields gives a low jump.
         internal bool Sustained(Approach approach) => JumpAt >= 0 && approach != Approach.Turn;
 
+        // A delayed shot or turn cannot prevent an earlier hit. No
+        // ordinary move can end before the end of the short variant.
+        internal const int ShortFields = 12;
+        internal bool Repeats(Approach approach, int facing, ReadOnlySpan<byte> crash)
+        {
+            if (crash.Length is 0 or > ShortFields) return false;
+            for (int i = 0; i < crash.Length; i++)
+                if (Buttons(approach, facing, i) != crash[i]) return false;
+            return true;
+        }
+
         internal int Length(Approach approach) => approach switch
         {
-            Approach.Short => 12,
+            Approach.Short => ShortFields,
             _ when JumpAt < 0 => 34,
             Approach.Turn => 42 + JumpAt,
             _ => 36 + JumpAt
