@@ -22,6 +22,14 @@ internal sealed partial class MainWindow
 
         var features = CreateSettingsGroupForm();
         panel.Children.Add(features);
+        var framing = new ComboBox
+        {
+            ItemsSource = new[] { "Crop and centre", "Centre only", "Original frame" },
+            SelectedIndex = (int)options.Framing
+        };
+        features.Children.Add(CreateSettingsRow("Picture framing", framing));
+        var framingNote = SettingsNote("An extra replay checks the black borders so the picture stays in place throughout the video.");
+        features.Children.Add(framingNote);
         var watermark = Toggle("CopperScreen watermark", options.Watermark);
         var position = new ComboBox
         {
@@ -49,6 +57,7 @@ internal sealed partial class MainWindow
         features.Children.Add(SettingsNote("Video settings are remembered after export. The game title stays in this dialog."));
 
         mode.SelectionChanged += (_, _) => Refresh();
+        framing.SelectionChanged += (_, _) => Refresh();
         watermark.IsCheckedChanged += (_, _) => Refresh();
         intro.IsCheckedChanged += (_, _) => Refresh();
         stats.IsCheckedChanged += (_, _) => Refresh();
@@ -56,7 +65,8 @@ internal sealed partial class MainWindow
         snapshot = () => new(new LongplayVideoOptions((LongplayVideoMode)mode.SelectedIndex,
             watermark.IsChecked == true, credit.IsChecked == true, intro.IsChecked == true, stats.IsChecked == true,
             (WatermarkPosition)position.SelectedIndex, (int)(opacity.Value ?? options.Opacity),
-            (int)(introTime.Value ?? options.TitleSeconds), (int)(endTime.Value ?? options.StatisticsSeconds)).Normalize(),
+            (int)(introTime.Value ?? options.TitleSeconds), (int)(endTime.Value ?? options.StatisticsSeconds),
+            (PictureFraming)framing.SelectedIndex).Normalize(),
             title.Text?.Trim() ?? "");
         return SettingsHelp("Video export", panel);
 
@@ -69,6 +79,7 @@ internal sealed partial class MainWindow
                 LongplayVideoMode.All => "Manual recordings also use these settings. Only AI runs receive AI credit.",
                 _ => "Keep the original picture and sound without a watermark or extra cards."
             };
+            framingNote.IsVisible = framing.SelectedIndex != (int)PictureFraming.Original;
             markOptions.IsVisible = watermark.IsChecked == true;
             titleOptions.IsVisible = intro.IsChecked == true;
             endRow.IsVisible = stats.IsChecked == true;

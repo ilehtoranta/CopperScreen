@@ -1,6 +1,7 @@
 namespace CopperScreen;
 
 internal enum LongplayVideoMode { AiOnly, All, Clean }
+internal enum PictureFraming { CropAndCentre, Centre, Original }
 internal enum WatermarkPosition { BelowPicture, BottomRight, BottomLeft, TopRight, TopLeft }
 
 // Stored locally with the other workstation preferences. A public title
@@ -9,11 +10,13 @@ internal sealed record LongplayVideoOptions(
     LongplayVideoMode Mode = LongplayVideoMode.AiOnly,
     bool Watermark = true, bool AiCredit = true, bool TitleCard = true, bool Statistics = true,
     WatermarkPosition Position = WatermarkPosition.BelowPicture, int Opacity = 40,
-    int TitleSeconds = 3, int StatisticsSeconds = 5)
+    int TitleSeconds = 3, int StatisticsSeconds = 5,
+    PictureFraming Framing = PictureFraming.CropAndCentre)
 {
     internal LongplayVideoOptions Normalize() => this with
     {
         Mode = Enum.IsDefined(Mode) ? Mode : LongplayVideoMode.AiOnly,
+        Framing = Enum.IsDefined(Framing) ? Framing : PictureFraming.CropAndCentre,
         Position = Enum.IsDefined(Position) ? Position : WatermarkPosition.BelowPicture,
         Opacity = Math.Clamp(Opacity, 10, 100),
         TitleSeconds = Math.Clamp(TitleSeconds, 1, 10),

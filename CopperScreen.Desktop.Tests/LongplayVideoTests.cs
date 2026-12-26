@@ -135,7 +135,8 @@ public sealed class LongplayVideoTests
             game.Save(checkpoint, false);
             var before = File.ReadAllBytes(checkpoint);
             var clean = game.Export(temp.FullName, default);
-            var options = new LongplayVideoExport(new(LongplayVideoMode.All, Watermark: false, TitleSeconds: 1), "Public title");
+            var options = new LongplayVideoExport(new(LongplayVideoMode.All, Watermark: false, TitleSeconds: 1,
+                Framing: PictureFraming.Original), "Public title");
             var styled = game.Export(temp.FullName, default, options);
             var raw = Packets(File.ReadAllBytes(clean.Video!));
             var frames = Packets(File.ReadAllBytes(styled.Video!)).Where(p => p.Time >= 10_000).Take(raw.Count).ToList();
@@ -158,6 +159,127 @@ public sealed class LongplayVideoTests
             Assert.Equal(2, temp.GetFiles("*.mkv").Length);
         }
         finally { temp.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(400)]
+    [InlineData(200)]
+    public void OneCropIncludesLateEdgesAndExcludesTheWatermark(int height)
+    {
+        using var output = new MemoryStream();
+        int passes = 0;
+        int top = height / 10, bottom = height / 2 - 1;
+        var settings = new LongplayVideoOptions(TitleCard: false, Statistics: false);
+        int checks = LongplayVideo.Export(output, 640, height, new(settings), Assisted, default, 3,
+            () => new LightweightA500Machine(new()), (_, sink) =>
+            {
+                passes++;
+                var pixels = sink!.Pixels;
+                // Leading black field with opaque alpha, then a late, almost black HUD pixel.
+                pixels.AsSpan(0, 640 * height).Fill(unchecked((int)0xFF000000));
+                sink.Write(Audio);
+                pixels[top * 640 + 300] = 0xFF0000;
+                sink.Write(Audio);
+                pixels[bottom * 640 + 619] = 0x000001;
+                sink.Write(Audio);
+                return 7;
+            });
+        Assert.Equal(2, passes);
+        Assert.Equal(7, checks);
+        var packets = Packets(output.ToArray());
+        Assert.Equal(3, packets.Count);
+        for (int i = 0; i < packets.Count; i++)
+        {
+            Assert.Equal(200L * i, packets[i].Time);
+            Assert.Equal(Audio, packets[i].Pcm);
+            using var image = SKBitmap.Decode(packets[i].Png);
+            Assert.Equal(height + height * 26 / 400, image.Height);
+            Assert.Equal(SKColors.Black, image.GetPixel(0, top - 1));
+            Assert.Equal(i == 0 ? SKColors.Black : SKColors.Red, image.GetPixel(0, top));
+            Assert.Equal(i == 0 ? SKColors.Black : SKColors.Red, image.GetPixel(1, top + 1));
+            Assert.Equal(i == 2 ? new SKColor(0, 0, 1) : SKColors.Black, image.GetPixel(639, height - top - 1));
+            Assert.Contains(image.Pixels.Skip(640 * height), p => p != SKColors.Black);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 2, 0, 40)]
+    [InlineData(1, 2, 160, 120)]
+    [InlineData(2, 1, 300, 40)]
+    public void FramingWorksIndependentlyOfCardsAndWatermark(int mode, int passes, int left, int top)
+    {
+        using var output = new MemoryStream();
+        var options = new LongplayVideoOptions(LongplayVideoMode.All, Watermark: false, TitleCard: false,
+            Statistics: false, Framing: (PictureFraming)mode);
+        int count = 0;
+        LongplayVideo.Export(output, 640, 400, new(options), Assisted with { Requests = 0 }, default, 1,
+            () => new LightweightA500Machine(new()), (_, sink) =>
+            {
+                count++;
+                sink!.Pixels[40 * 640 + 300] = 0xFFFFFF;
+                sink.Pixels[199 * 640 + 619] = 0xFFFFFF;
+                sink.Write(Audio);
+                return 1;
+            });
+        Assert.Equal(passes, count);
+        using var image = SKBitmap.Decode(Assert.Single(Packets(output.ToArray())).Png);
+        Assert.Equal(400, image.Height);
+        Assert.Equal(SKColors.White, image.GetPixel(left, top));
+        Assert.Equal(SKColors.Black, image.GetPixel(left, top - 1));
+        Assert.Equal(SKColors.Black, image.GetPixel(left + 2, top));
+    }
+
+    [Fact]
+    public void BlankAndFullFramesKeepOriginalSamples()
+    {
+        var crop = new LongplayFraming(640, 400, PictureFraming.CropAndCentre);
+        crop.Write(Audio);
+        Assert.Null(crop.BuildMap());
+        crop.Pixels[639] = 0x111111;
+        crop.Write(Audio);
+        crop.Pixels[^640] = 0x111111;
+        crop.Write(Audio);
+        Assert.Null(crop.BuildMap());
+    }
+
+    [Fact]
+    public void CancellingTheScanLeavesTheStreamUntouched()
+    {
+        using var cancel = new CancellationTokenSource();
+        using var output = new MemoryStream();
+        Assert.Throws<OperationCanceledException>(() => LongplayVideo.Export(output, 640, 400,
+            new(new()), Assisted, cancel.Token, 1, () => new LightweightA500Machine(new()), (_, sink) =>
+            {
+                sink!.Write(Audio);
+                cancel.Cancel();
+                return 1;
+            }));
+        Assert.Equal(0, output.Length);
+    }
+
+    [Fact]
+    public void CleanAndManualExportsSkipMeasurementAndMatchOriginalVideo()
+    {
+        byte[] Export(LongplayVideoMode mode, LongplayVideoInfo info, PictureFraming framing)
+        {
+            using var output = new MemoryStream();
+            int count = 0;
+            var options = new LongplayVideoOptions(mode, Watermark: false, TitleCard: false, Statistics: false, Framing: framing);
+            LongplayVideo.Export(output, 640, 400, new(options), info, default, 1,
+                () => new LightweightA500Machine(new()), (_, sink) =>
+                {
+                    count++;
+                    sink!.Pixels[1] = 0xFFFFFF;
+                    sink.Write(Audio);
+                    return 1;
+                });
+            Assert.Equal(1, count);
+            return output.ToArray();
+        }
+
+        var original = Export(LongplayVideoMode.All, Assisted, PictureFraming.Original);
+        Assert.Equal(original, Export(LongplayVideoMode.Clean, Assisted, PictureFraming.CropAndCentre));
+        Assert.Equal(original, Export(LongplayVideoMode.AiOnly, Assisted with { Requests = 0 }, PictureFraming.Centre));
     }
 
     private static byte[] Encode(LongplayVideoOptions options, LongplayVideoInfo info, int height = 400, double hz = 50)
@@ -216,6 +338,7 @@ public sealed partial class LaunchWorkflowTests
             window.Show();
             Assert.Equal(new LongplayVideoOptions(), snapshot().Options);
             Named<ComboBox>(window, "Video presentation").SelectedIndex = 1;
+            Named<ComboBox>(window, "Picture framing").SelectedItem = "Centre only";
             Named<ComboBox>(window, "Watermark position").SelectedItem = "Top left";
             Named<NumericUpDown>(window, "Opacity (%)").Value = 55;
             Named<TextBox>(window, "Game title").Text = "Public title";
@@ -225,7 +348,7 @@ public sealed partial class LaunchWorkflowTests
             var value = snapshot();
             Assert.Equal("Public title", value.Title);
             Assert.Equal(new LongplayVideoOptions(LongplayVideoMode.All, Statistics: false,
-                Position: WatermarkPosition.TopLeft, Opacity: 55, TitleSeconds: 4, StatisticsSeconds: 7), value.Options);
+                Position: WatermarkPosition.TopLeft, Opacity: 55, TitleSeconds: 4, StatisticsSeconds: 7, Framing: PictureFraming.Centre), value.Options);
             Assert.True(session.RememberLongplayVideo(value.Options));
             Assert.Equal(value.Options, new CopperScreenRecentSession(_root).VideoOptions);
             Assert.DoesNotContain("Public title", File.ReadAllText(Path.Combine(_root, "recent-session.json")));

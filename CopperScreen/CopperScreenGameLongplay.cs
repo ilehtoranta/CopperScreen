@@ -334,13 +334,20 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         var published = new List<string>();
         try
         {
-            using var source = new MemoryStream(_origin, writable: false);
-            using var replay = (_replaySeed ?? _machine).CreateStateCandidate(source);
-            if (Digest(replay) != _originPicture) throw new InvalidDataException("Replay origin did not match.");
             using (var stream = VideoStart is null ? null : new FileStream(pendingVideo, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (var movie = stream is null ? null : new LongplayVideo(stream, Width, Height, replay.VideoVBlankHz,
-                video, LongplayVideoInfo.Create("Longplay", IsCd32 ? "Amiga CD32" : "Amiga", Budget, _videoAttempts), token))
+                LongplayVideo.Export(stream, Width, Height, video,
+                    LongplayVideoInfo.Create("Longplay", IsCd32 ? "Amiga CD32" : "Amiga", Budget, _videoAttempts),
+                    token, Fields, Origin, Verify);
+
+            LightweightA500Machine Origin()
             {
+                using var source = new MemoryStream(_origin, writable: false);
+                return (_replaySeed ?? _machine).CreateStateCandidate(source);
+            }
+
+            int Verify(LightweightA500Machine replay, ILongplayFrames? movie)
+            {
+                if (Digest(replay) != _originPicture) throw new InvalidDataException("Replay origin did not match.");
                 for (int i = 0; i < _steps.Count; i++)
                 {
                     var recorded = _steps[i];
@@ -357,7 +364,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
                     if (Digest(replay) != recorded.Picture)
                         throw new InvalidDataException($"Replay differed after move {i + 1}. Nothing was exported.");
                 }
-                movie?.Finish(_steps.Count, Fields);
+                return _steps.Count;
             }
             token.ThrowIfCancellationRequested();
             Publish(name + ".origin", _origin);

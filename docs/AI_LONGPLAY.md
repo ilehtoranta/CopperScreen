@@ -67,10 +67,13 @@ You can turn each feature on or off.
 
 | Option | Default | What changes |
 | --- | --- | --- |
-| CopperScreen watermark | Below picture, 40% | A narrow strip keeps the game unobstructed. Pick any corner to overlay the original frame instead. Opacity ranges from 10% to 100%. |
+| Picture framing | Crop and centre | Fit the visible picture to the frame, centre it at its original size, or keep the original frame. |
+| CopperScreen watermark | Below picture, 40% | A narrow strip keeps the game unobstructed. Pick any corner to overlay the framed picture instead. Opacity ranges from 10% to 100%. |
 | Opening title card | 3 seconds | Enter an optional public game title of up to 80 characters. A blank title uses a generic label or the known game name. |
 | Ending statistics | 5 seconds | Shows gameplay duration and the number of replay checks, plus available run totals and retry information. |
 | CopperPlay credit and AI request count | On | Adds CopperPlay to enabled features for AI runs. The opening names the model when the recorded history identifies it. The ending shows the request count. |
+
+**Crop and centre** removes borders that stay completely black throughout the marked video. The picture fills as much of the frame as possible while keeping its proportions. Any remaining borders are balanced on opposite sides. **Centre only** moves the picture without scaling it. Both choices use an extra replay to measure the whole clip, so the framing stays fixed through fades and late scoreboard changes. A full-screen flash can prevent cropping. Choose **Original frame** to skip this pass and keep the original placement with your chosen cards and watermark.
 
 Both cards support 1–10 seconds. They add silent time outside the gameplay. The video clock follows the original stereo audio, including when a start marker skips earlier moves. The below-picture strip adds 26 rows to the 640 × 400 export and 13 rows to the 640 × 200 Lemmings export.
 

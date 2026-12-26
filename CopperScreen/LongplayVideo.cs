@@ -1,10 +1,10 @@
 using System.Globalization;
+using CopperMod.Amiga.Lightweight;
 
 namespace CopperScreen;
 
-// Operates only on the export crop. No drawing or extra guest fields on
-// the emulation path. PCM samples remain the clock for both tracks.
-internal sealed class LongplayVideo : IDisposable
+// Presentation is confined to private replays. PCM samples remain the clock for both tracks.
+internal sealed class LongplayVideo : ILongplayFrames, IDisposable
 {
     private const int Rate = 48_000;
     private readonly CopperScreenMatroska _movie;
@@ -17,11 +17,39 @@ internal sealed class LongplayVideo : IDisposable
     private readonly LongplayVideoArt.Mark[] _mark = [];
     private long _samples;
 
-    internal int[] Pixels { get; }
+    private readonly int[]? _map;
+    private readonly int[] _output;
+    public int[] Pixels { get; }
     internal int Fields { get; private set; }
 
+    // Replay once to measure, then again to encode. No unbounded frame cache
+    // or intermediate video on disk. Only the encoded pass contributes totals.
+    internal static int Export(Stream? stream, int width, int height, LongplayVideoExport? export,
+        LongplayVideoInfo info, CancellationToken token, int fields, Func<LightweightA500Machine> origin,
+        Func<LightweightA500Machine, ILongplayFrames?, int> verify)
+    {
+        token.ThrowIfCancellationRequested();
+        var options = export?.Options.Normalize();
+        int[]? map = null;
+        if (stream != null && options != null && options.Applies(info.Requests) && options.Framing != PictureFraming.Original)
+        {
+            using var scan = origin();
+            var framing = new LongplayFraming(width, height, options.Framing);
+            verify(scan, framing);
+            token.ThrowIfCancellationRequested();
+            map = framing.BuildMap();
+        }
+
+        using var replay = origin();
+        using var movie = stream == null ? null : new LongplayVideo(stream, width, height, replay.VideoVBlankHz,
+            export, info, token, map);
+        int checks = verify(replay, movie);
+        movie?.Finish(checks, fields);
+        return checks;
+    }
+
     internal LongplayVideo(Stream stream, int width, int height, double hz, LongplayVideoExport? export,
-        LongplayVideoInfo info, CancellationToken token)
+        LongplayVideoInfo info, CancellationToken token, int[]? map = null)
     {
         token.ThrowIfCancellationRequested();
         _width = width;
@@ -37,7 +65,9 @@ internal sealed class LongplayVideo : IDisposable
         // The 640 x 200 Lemmings crop has half-width display pixels.
         int footer = _options.Watermark && _options.Position == WatermarkPosition.BelowPicture ? height * 26 / 400 : 0;
         _outputHeight = height + footer;
-        Pixels = new int[width * _outputHeight];
+        _map = map;
+        _output = new int[width * _outputHeight];
+        Pixels = map == null ? _output : new int[width * height];
         if (_options.Watermark)
         {
             _mark = LongplayVideoArt.Watermark(width, height, _outputHeight, _options, Credited);
@@ -55,16 +85,19 @@ internal sealed class LongplayVideo : IDisposable
     private void Stamp()
     {
         foreach (var mark in _mark)
-            Pixels[mark.Index] = mark.Blend(Pixels[mark.Index]);
+            _output[mark.Index] = mark.Blend(_output[mark.Index]);
     }
 
-    internal void Write(ReadOnlySpan<byte> stereo)
+    public void Write(ReadOnlySpan<byte> stereo)
     {
         _token.ThrowIfCancellationRequested();
         if (Fields == 0 && _options.TitleCard)
             Card(_options.TitleSeconds, null);
+        if (_map != null)
+            for (int i = 0; i < _map.Length; i++)
+                _output[i] = _map[i] < 0 ? 0 : Pixels[_map[i]];
         if (_mark.Length > 0) Stamp();
-        _movie.Write(Pixels, _width, _outputHeight, stereo);
+        _movie.Write(_output, _width, _outputHeight, stereo);
         _samples += stereo.Length / 4;
         Fields++;
     }

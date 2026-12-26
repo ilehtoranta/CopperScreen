@@ -581,15 +581,17 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
         string? stagedVideo = video.Length != 0 ? video + ".partial" : null;
         string? stagedGuide = guide == null ? null : guide + ".partial";
         string stagedScript = script + ".partial";
-        int matched = 0;
         var published = new List<string>();
         try
         {
-            using var replay = NewOriginMachine();
+            int matched;
             using (var stream = stagedVideo == null ? null : new FileStream(stagedVideo, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (var writer = stream == null ? null : new LongplayVideo(stream, Width, Height, replay.VideoVBlankHz,
-                options, LongplayVideoInfo.Create("Lemmings", "Amiga 500", budget, attempts), _token))
+                matched = LongplayVideo.Export(stream, Width, Height, options,
+                    LongplayVideoInfo.Create("Lemmings", "Amiga 500", budget, attempts), _token, Field, NewOriginMachine, Verify);
+
+            int Verify(LightweightA500Machine replay, ILongplayFrames? writer)
             {
+                int matched = 0;
                 int videoStart = _plan.VideoFrom switch
                 {
                     null => int.MaxValue,
@@ -616,7 +618,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                 }
                 ReplayInputs(replay, _events, Field, VerifyAndWrite);
                 if (matched != _checks.Count) throw new InvalidDataException("Replay did not reach all checkpoints.");
-                writer?.Finish(matched, Field);
+                return matched;
             }
             _token.ThrowIfCancellationRequested();
             using (var json = new FileStream(stagedScript, FileMode.CreateNew, FileAccess.Write, FileShare.None))
