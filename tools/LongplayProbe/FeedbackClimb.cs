@@ -6,7 +6,6 @@ using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 
 internal sealed partial class FeedbackCommand
 {
-    private sealed record Maneuver(int JumpAt, int FireAt, int Period);
     private sealed record ClimbPlan(int Left, int Right, string Direction, Maneuver[] Moves, string Intent);
     private readonly record struct Pose(int Field, int X, int Y, int Mode);
     private sealed record Landing(byte[] State, int Facing, byte[] Inputs, int Top, int Stale, Actor Player)
@@ -14,27 +13,30 @@ internal sealed partial class FeedbackCommand
         // A stored state must keep its menu indices if the next attempt
         // changes the policy. Only new landings inherit the revised plan.
         internal ClimbPlan? Menu { get; set; }
+        internal Dictionary<int, Pose> Destinations { get; } = [];
     }
 
     private async Task<ClimbPlan> ClimbingPolicy(Machine guest, int round, Landing? stuck = null)
     {
         using var preview = stuck == null ? LookAhead(guest, 36) : null;
         string context = stuck == null
-            ? "Preview is 36 neutral fields ahead. Prefer three staggered run-only patterns then jumping shots. "
+            ? "Preview is 36 neutral fields ahead. Put sustained jump shots first, jumping immediately and firing at fields 0 or 12. " +
+              "In a crowded field consider starting left and turning inward early. "
             : $"The last plan stalled near x={stuck.Player.X}, y={stuck.Player.Y}, top={stuck.Top}. " +
               "Inspect the current image. Vary shot timing, try a short delayed jump, and use both directions. " +
-              "You may put a jumping attack first. The search can turn at the apex, " +
+              "Include a sustained jump firing at 0, and a delayed shot at 12. The search can turn at the apex, " +
               "wait for a shot to form or stop briefly on a narrow arc. Include a shot around field 19. ";
         var policy = await Ask<ClimbPlan>(preview ?? guest,
             $"Play Amiga Rainbow Islands round {round}. " + context + "Reach the goal alive. Plan a library of climbing and " +
-            "attack maneuvers. Running speed 1.5 units per PAL field. A jump rises 50 units in 20 fields, then falls. " +
-            "Walk up successive rainbows by firing every 10 fields. Try a running shot, " +
-            "then try an immediate jump with a shot after 12 fields and another at the apex. Give distinct timings. JumpAt -1 means run, 0 jumps now. FireAt delays the first shot. " +
-            "Period includes release. Choose early reversal boundaries for x range 0..300. " +
+            "attack maneuvers. Keep holding Up while repeatedly firing every 10 fields to spring off the next rainbow. " +
+            "This can gain up to 2 vertical units per PAL field. Try an immediate jumping attack and then a shot after 12 fields. " +
+            "Give distinct timings, include a running shot. JumpAt -1 means run, 0 holds Up now. FireAt delays the first shot. " +
+            "Period includes release. Choose reversal boundaries for x range 0..300. " +
+            "With triple rainbows try reversing near x=108 and x=182 to leave space to shoot. " +
             "Local trials will test both directions with immediate and delayed movement and reject unsafe landings.",
             Schema(new
             {
-                left = Range(65, 103), right = Range(190, 235), direction = Choice("left", "right"),
+                left = Range(65, 120), right = Range(168, 235), direction = Choice("left", "right"),
                 intent = new { type = "string", maxLength = 220 },
                 moves = new
                 {
@@ -42,7 +44,7 @@ internal sealed partial class FeedbackCommand
                     items = Schema(new { jumpAt = Range(-1, 20), fireAt = Range(0, 22), period = Range(8, 28) })
                 }
             }));
-        if (policy.Left is < 65 or > 103 || policy.Right is < 190 or > 235 ||
+        if (policy.Left is < 65 or > 120 || policy.Right is < 168 or > 235 ||
             policy.Direction is not ("left" or "right") || policy.Moves is not { Length: >= 5 and <= 7 } ||
             policy.Moves.Any(p => p == null || p.JumpAt is < -1 or > 20 || p.FireAt is < 0 or > 22 || p.Period is < 8 or > 28))
             throw new InvalidDataException("Invalid maneuver library.");
@@ -52,37 +54,34 @@ internal sealed partial class FeedbackCommand
     private Rollout<Landing>? TryClimb(Machine seed, int player, ClimbPlan plan, Landing origin, int index,
         HashSet<Pose> blocked)
     {
-        using var trial = Fork(seed, origin.State);
+        // A retained node has a stable menu. Skip a known bad destination
+        // without repeating all the fields that led to it.
+        if (origin.Destinations.TryGetValue(index, out var previous) && blocked.Contains(previous)) return null;
         var before = origin.Player;
         int facing = before.X <= plan.Left ? 8 : before.X >= plan.Right ? 4 : origin.Facing;
         if (index % 2 != 0) facing = 12 - facing;
         if (facing == 4 && before.X < 40 || facing == 8 && before.X > 260) return null;
         var move = plan.Moves[index / 2 % plan.Moves.Length];
-        // At the lip of an arc, keep the same shot but let the player
-        // rise or the rainbow form before committing to the reversal.
-        int variant = index / (plan.Moves.Length * 2);
-        int delay = variant == 1 ? (move.JumpAt < 0 ? 5 : 10) : 0;
-        bool reverse = variant == 3 && move.JumpAt >= 0;
-        int length = variant == 2 ? 12 : move.JumpAt < 0 ? 34 : 42 + move.JumpAt;
+        var approach = (Approach)(index / (plan.Moves.Length * 2));
+        bool spring = move.Sustained(approach);
+        int length = move.Length(approach);
+        using var trial = Fork(seed, origin.State);
         var inputs = new List<byte>(length);
         var after = before;
         for (int i = 0; i < length; i++)
         {
-            int buttons = i >= delay && (variant != 2 || i < 5) ? facing : 0;
-            if (reverse && i < move.JumpAt + 11) buttons = 12 - facing;
-            if (variant == 3 && move.JumpAt < 0 && i > move.FireAt + 6) buttons = 0;
-            if (move.JumpAt >= 0 && i >= move.JumpAt && i < move.JumpAt + 12) buttons |= 1;
-            if (i >= move.FireAt && (i - move.FireAt) % move.Period < move.Period / 2) buttons |= 16;
+            int buttons = move.Buttons(approach, facing, i);
             Step(trial, buttons);
             inputs.Add((byte)buttons);
             after = Actor.Read(trial, player);
             if (after.Hit || after.Flags is not (256 or 768) || after.X is < -32 or > 340) return null;
             if (after.Transition) break;
-            // Ending every trial after 15 fields discards a planned
-            // apex shot. Keep one early-turn variant and let the others
-            // finish the first pulse before considering an airborne turn.
-            if (move.JumpAt >= 0 && i >= move.JumpAt + 14 && after.Mode is 3 or 4 && after.Y < before.Y - 32 &&
-                (variant == 1 || i >= move.FireAt + move.Period / 2))
+            // A sustained jump can gain several platforms in one run.
+            // Reassess the heading every 40 units without releasing Up.
+            // For a low jump finish the planned shot before turning.
+            if (spring && i >= move.JumpAt + 19 && after.Mode == 3 && after.Y <= before.Y - 40) break;
+            if (!spring && move.JumpAt >= 0 && i >= move.JumpAt + 14 && after.Mode is 3 or 4 && after.Y < before.Y - 32 &&
+                i >= move.FireAt + move.Period / 2)
                 break;
             if (i > 20 && after.Mode == 5 && after.Y > before.Y + 50) return null;
             if (i >= 16 && (move.JumpAt < 0 || i > move.JumpAt + 17) &&
@@ -92,13 +91,21 @@ internal sealed partial class FeedbackCommand
 
         // Different fire timings often lead to the same failed landing.
         // Match time too, since the hazards move independently.
-        if (!after.Transition && blocked.Contains(new(route.Count + inputs.Count, after.X, after.Y, after.Mode)))
-            return null;
-        double score = before.Y - after.Y - (after.Supported ? 0 : 22)
+        if (!after.Transition)
+        {
+            var destination = new Pose(route.Count + inputs.Count, after.X, after.Y, after.Mode);
+            origin.Destinations[index] = destination;
+            if (blocked.Contains(destination)) return null;
+        }
+        double score = before.Y - after.Y - (after.Supported || after.Mode == 3 && spring ? 0 : 22)
             + Math.Min(45, Math.Abs(after.X - before.X)) * .06 -
             (after.X is < 24 or > 270 ? 75 : after.X is < 48 or > 250 ? 14 : 0);
         if (!after.Transition && score < -40) return null;
+        // A sixth consecutive move without height gain has no legal
+        // continuation under this search budget. Eliminate it before
+        // committing, so it cannot waste a rewind or displace good history.
         int stale = after.Y < origin.Top ? 0 : origin.Stale + 1;
+        if (stale > 5 && !after.Transition) return null;
         return new(new(Snapshot(trial), facing, inputs.ToArray(), Math.Min(origin.Top, after.Y), stale, after),
             score, after.Transition);
     }
@@ -107,10 +114,10 @@ internal sealed partial class FeedbackCommand
     {
         var plan = await ClimbingPolicy(initial, round);
         var first = Actor.Read(initial, player);
-        int nextReport = simulated + 2000, reviseAt = 10, high = first.Y, depth = 3;
+        int nextReport = simulated + 2000, reviseAt = 6, high = first.Y, depth = 6;
         var blocked = new HashSet<Pose>();
         var search = new RolloutSearch<Landing>(
-            new(Snapshot(initial), plan.Direction == "left" ? 4 : 8, [], first.Y, 0, first), 16);
+            new(Snapshot(initial), plan.Direction == "left" ? 4 : 8, [], first.Y, 0, first), 20);
 
         bool Back()
         {
@@ -135,8 +142,8 @@ internal sealed partial class FeedbackCommand
             if (search.Current.Top <= high - 36)
             {
                 high = search.Current.Top;
-                reviseAt = search.Rewinds + 10;
-                depth = 3;
+                reviseAt = search.Rewinds + 6;
+                depth = 6;
             }
             if (search.Rewinds >= reviseAt)
             {
@@ -148,18 +155,18 @@ internal sealed partial class FeedbackCommand
                 Report($"Round {round}, replanning {count} landings earlier");
                 using var start = Fork(seed, search.Current.State);
                 plan = await ClimbingPolicy(start, round, search.Current);
-                reviseAt = search.Rewinds + 10;
-                depth = Math.Min(12, depth * 2);
+                reviseAt = search.Rewinds + 6;
+                depth = Math.Min(20, depth * 2);
             }
             var menu = search.Current.Menu ??= plan;
             int stale = search.Current.Stale;
             // When normal approaches fail, allow a shorter run and
             // release before committing to a long exposed traverse.
-            int variants = search.Rewinds >= 10 ? 8 : search.Rewinds >= 5 ? 6 : 4;
-            if (stale <= 5 && search.Advance(variants * menu.Moves.Length,
+            int variants = search.Rewinds >= 12 ? 8 : search.Rewinds >= 4 ? 6 : 4;
+            if (search.Advance(variants * menu.Moves.Length,
                 (origin, index) => TryClimb(seed, player, menu, origin, index, blocked),
                 (tested, score) => score >= 20 || tested >= 2 && score >= -3 && stale < 2 ||
-                    tested >= 4 && score >= -5 && stale < 4, cancel))
+                    tested >= 4 && score >= -5 && stale < 4 || tested >= 10 && score >= 1, cancel))
             {
                 route.AddRange(search.Current.Inputs);
             }

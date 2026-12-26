@@ -1,0 +1,69 @@
+using static FeedbackCommand;
+
+namespace CopperScreen.Tests;
+
+public sealed class FeedbackManeuverTests
+{
+    [Fact]
+    public void HoldTheEndingWithoutStartingAnotherRace()
+    {
+        Assert.Equal(16, ResultInput(7, 150));
+        Assert.Equal(0, ResultInput(7, 450));
+        Assert.Equal(16, ResultInput(7, 600));
+        for (int field = 1; field <= EndingFields; field++)
+            Assert.Equal(0, ResultInput(8, field));
+    }
+
+    [Fact]
+    public void SustainedJumpHoldsUpAcrossShotsAndDirectionChanges()
+    {
+        var jump = new Maneuver(0, 0, 10);
+        Assert.True(jump.Sustained(Approach.Direct));
+        for (int field = 0; field < jump.Length(Approach.Direct); field++)
+        {
+            int direction = field < 20 ? 8 : 4;
+            int input = jump.Buttons(Approach.Direct, direction, field);
+            Assert.Equal(direction | 1 | (field % 10 < 5 ? 16 : 0), input);
+        }
+    }
+
+    [Fact]
+    public void MovingLatePreservesTheJumpAndFireSchedule()
+    {
+        var jump = new Maneuver(3, 12, 8);
+        Assert.Equal(0, jump.Buttons(Approach.Pause, 8, 2));
+        Assert.Equal(1, jump.Buttons(Approach.Pause, 8, 3));
+        Assert.Equal(9, jump.Buttons(Approach.Pause, 8, 10));
+        Assert.Equal(25, jump.Buttons(Approach.Pause, 8, 12));
+        Assert.Equal(9, jump.Buttons(Approach.Pause, 8, 16));
+        Assert.Equal(25, jump.Buttons(Approach.Pause, 8, 20));
+    }
+
+    [Fact]
+    public void LowJumpTurnsThenReleasesUp()
+    {
+        var jump = new Maneuver(2, 19, 10);
+        Assert.False(jump.Sustained(Approach.Turn));
+        Assert.Equal(8, jump.Buttons(Approach.Turn, 4, 1));
+        Assert.Equal(9, jump.Buttons(Approach.Turn, 4, 12));
+        Assert.Equal(5, jump.Buttons(Approach.Turn, 4, 13));
+        Assert.Equal(4, jump.Buttons(Approach.Turn, 4, 14));
+        Assert.Equal(20, jump.Buttons(Approach.Turn, 4, 19));
+    }
+
+    [Fact]
+    public void RunningShotsNeverJumpEvenWhenStoppingAtAnEdge()
+    {
+        var run = new Maneuver(-1, 0, 10);
+        Assert.Equal(12, run.Length(Approach.Short));
+        Assert.Equal(20, run.Buttons(Approach.Short, 4, 4));
+        Assert.Equal(0, run.Buttons(Approach.Short, 4, 5));
+        Assert.Equal(16, run.Buttons(Approach.Short, 4, 10));
+        foreach (var approach in Enum.GetValues<Approach>())
+        {
+            Assert.False(run.Sustained(approach));
+            for (int field = 0; field < run.Length(approach); field++)
+                Assert.Equal(0, run.Buttons(approach, 4, field) & 1);
+        }
+    }
+}

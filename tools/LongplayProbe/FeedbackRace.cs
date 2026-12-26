@@ -26,8 +26,10 @@ internal sealed partial class FeedbackCommand
             for (int field = 2; field < plan.LookAhead; field += 2)
                 drift += Road.Ahead(car.Distance, pace, field) ?? car.Bend;
             // Each sample spans two fields. The measured drift per field
-            // is about 0.8 units per bend step at racing speed.
-            return new(target - drift * 8 / 5 - bias, plan.LookAhead * 2, plan.Deadband);
+            // is about 0.8 units per bend step, rising to about one
+            // unit at the higher speeds of the Storm course.
+            int scale = car.Course == 8 && car.Speed > 6500 ? 10 : 8;
+            return new(target - drift * scale / 5 - bias, plan.LookAhead * 2, plan.Deadband);
 
             int Inside(int bend) => Math.Abs(bend) >= 10 ? Math.Sign(bend) * Entry / 2 : 0;
         }
@@ -35,20 +37,25 @@ internal sealed partial class FeedbackCommand
 
     private async Task<CornerPlan> CornerPolicy(Machine guest, BendProfile? road, string feedback)
     {
-        using var preview = Car.Read(guest).Grid ? LookAhead(guest, 90) : null;
+        var car = Car.Read(guest);
+        using var preview = car.Grid ? LookAhead(guest, 90) : null;
+        bool storm = car.Course == 8;
+        int maximum = storm ? 6200 : 5200;
+        string advice = storm
+            ? "Storm. Turbo top speed is about 7750. Try a floor around 5400, preview 23 and entry 100. "
+            : "Marsh. Top speed is around 5700. Try preview 24 and entry 108. " +
+              (road == null ? "First approach. Only the speed floor applies, try 4300. " : "Try a speed floor around 4550. ");
         var line = await Ask<CornerPlan>(preview ?? guest,
-            "Drive Lotus 2, Marsh. Preserve speed through closely spaced hairpins. Choose the speed floor " +
-            "below which to keep the accelerator down unless already well off line. Top speed is around 5700. " +
-            "Choose how far ahead to check the previous attempt's bends in fields (try 24) and an inside " +
-            "entry offset in road units (try 108). " +
-            (road == null ? "This is the first attempt. Only the speed floor applies, try 4300. " :
-                "Use the bends observed on the previous attempt. Try a speed floor around 4550. ") + feedback,
+            "Drive Lotus 2, " + advice +
+            "Preserve speed through closely spaced bends. Choose the speed floor below which to keep the " +
+            "accelerator down unless already well off line. Choose how far ahead to check the previous " +
+            "attempt's bends in fields and an inside entry offset in road units. " + feedback,
             Schema(new
             {
-                preview = Range(18, 36), entry = Range(70, 130), floor = Range(4000, 5200),
+                preview = Range(18, 36), entry = Range(70, 130), floor = Range(4000, maximum),
                 intent = new { type = "string", maxLength = 180 }
             }));
-        if (line.Preview is < 18 or > 36 || line.Entry is < 70 or > 130 || line.Floor is < 4000 or > 5200)
+        if (line.Preview is < 18 or > 36 || line.Entry is < 70 or > 130 || line.Floor < 4000 || line.Floor > maximum)
             throw new InvalidDataException("Invalid corner policy.");
         return line with { Road = road };
     }
@@ -96,9 +103,12 @@ internal sealed partial class FeedbackCommand
             : "Stay near road center (0) between traffic lanes ±64. ";
         var (minCut, maxCut) = stage == 7 ? (100, 160) : (55, 120);
         var (minLook, maxLook) = stage == 7 ? (14, 22) : (7, 28);
-        string cut = stage == 7 ? "135" : "85";
+        bool stormRetry = stage == 8 && feedback.Length > 0;
+        string cut = stage == 7 ? "135" : stormRetry ? "110" : "85";
         string surface = stage == 7 ?
             "On Marsh carry speed between hairpins. Try steering lookahead 18, lead 120, aim near zero and keep clear of the verges. " :
+            stormRetry ?
+            "On Storm watch for groups of rocks and traffic. Try lookahead 15, offset 92 and lead 88. " :
             stage == 8 ?
             "On Storm stay near 0 between traffic and line up for turbo boosts. Try lookahead 20 and lead 120. " :
             stage is 4 or 5 or 6 ?
@@ -134,18 +144,28 @@ internal sealed partial class FeedbackCommand
     }
 
     private sealed record Bend(int Field, byte[] State, StepController Gears);
-    private sealed record Correction(byte[] Inputs, byte[] State, StepController Gears, double Score, CourseEvents Events);
+    private sealed record Correction(byte[] Inputs, byte[] State, StepController Gears, double Score,
+        CourseEvents Events, (int Position, int Bend)[]? Road);
 
     // Score the approach to a sudden speed loss. Include the original
     // controls among the alternatives and compare exits at equal times.
-    private Correction Avoid(Machine seed, Bend anchor, DrivingPlan plan, int side, int entry, bool departing)
+    private Correction Avoid(Machine seed, Bend anchor, DrivingPlan plan, int side, int entry, bool departing, bool storm)
     {
         int length = route.Count - anchor.Field;
         Correction? best = null;
         // A bad line before a jump can still look fast in midair.
         // Include the landing and try different steering release times.
-        int observe = departing ? 74 : 22;
-        (int Shift, int Lift, int Hold)[] trials = departing ?
+        // Storm's rock clusters can cost several hits in quick succession.
+        // On a retry compare holding a passing lane until the group clears.
+        int observe = departing ? 74 : storm ? 64 : 22;
+        (int Shift, int Lift, int Hold)[] trials = storm ?
+        [
+            (side * plan.Offset, 0, -7), (-side * plan.Offset, 0, -7),
+            (side * 175, 0, 44), (-side * 175, 0, 44), (0, 0, 0),
+            (side * 55, 0, 5), (-side * 55, 0, 5),
+            (side * 150, plan.Lift, 3), (-side * 150, plan.Lift, 3),
+            (side * 175, 0, -36), (-side * 175, 0, -36)
+        ] : departing ?
         [
             (side * 175, 0, -12), (side * plan.Offset, 0, -70), (0, 0, 0),
             (side * 175, 0, -95), (side * 100, 0, -90), (side * 55, 0, -56),
@@ -165,11 +185,13 @@ internal sealed partial class FeedbackCommand
             bool motorway = car.Course == 6;
             int target = motorway ? Math.Clamp(plan.Lane + shift, -286, -65)
                 : Math.Clamp(plan.Lane + shift, -168, 168);
-            int minimum = entry, sum = 0, outside = 0;
+            int minimum = entry, sum = 0, outside = 0, collisions = 0;
             var events = new CourseEvents();
             byte[] inputs = new byte[length + observe];
+            var road = car.Course is 7 or 8 ? new (int, int)[inputs.Length] : null;
             for (int i = 0; i < inputs.Length; i++)
             {
+                if (road != null) road[i] = (car.Position, car.Bend);
                 int input = plan.Controls(car, gears, i < length + hold ? target : plan.Lane);
                 if (i < lift) input &= ~16;
                 if (shift == 0 && i < length && input != route[anchor.Field + i])
@@ -179,15 +201,18 @@ internal sealed partial class FeedbackCommand
                 var previous = car;
                 car = Car.Read(branch);
                 events.Observe(previous, car);
+                if (storm && previous.Speed - car.Speed >= 200) collisions++;
                 if (i < length - 1) continue;
                 sum += car.Speed;
                 minimum = Math.Min(minimum, car.Speed);
                 outside = Math.Max(outside, Math.Abs(car.X - (motorway ? plan.Lane : 0)));
             }
-            double score = events.Count * (car.Course == 8 ? 2600 : 5100) + car.Distance * 400 + sum / (observe + 1.0) + car.Speed * .7 + minimum * .2
+            int reward = car.Course == 8 ? Math.Clamp(car.Turbo, 0, 500) * 4 : events.Count * 5100;
+            double score = reward - 180 * collisions + car.Distance * 400
+                + sum / (observe + 1.0) + car.Speed * .7 + minimum * .2
                 - Math.Max(0, outside - (motorway ? 102 : car.Course == 4 ? 228 : 170)) * 2;
-            if (best == null || score > best.Score) best = new(inputs, Snapshot(branch), gears, score, events);
-            if ((events.Count > 0 || plan.Pickups?.Between(origin, car.Distance) != true) &&
+            if (best == null || score > best.Score) best = new(inputs, Snapshot(branch), gears, score, events, road);
+            if (collisions == 0 && (events.Count > 0 || plan.Pickups?.Between(origin, car.Distance) != true) &&
                 car.Speed > entry - 120 && outside < (motorway ? 100 : car.Course == 4 ? 214 : 168)) break;
         }
         return best!;
@@ -212,7 +237,8 @@ internal sealed partial class FeedbackCommand
                 Capture(guest, $"grid-{stage}");
                 for (int attempt = 0; ; attempt++)
                 {
-                    var corners = stage == 7
+                    bool storm = stage == 8 && attempt > 0;
+                    var corners = stage == 7 || storm
                         ? await CornerPolicy(guest, attempt == 0 ? null : new BendProfile(road), feedback)
                         : null;
                     int next = route.Count, nextReport = route.Count + 1000;
@@ -223,7 +249,7 @@ internal sealed partial class FeedbackCommand
                     var survey = new PickupSurvey(stage, attempt);
                     while (Car.Read(guest) is { Racing: true } car)
                     {
-                        if (corners != null) road.Add((car.Position, car.Bend));
+                        if (stage is 7 or 8) road.Add((car.Position, car.Bend));
                         if (route.Count >= nextReport)
                         {
                             Report($"Course {stage}, position {car.Position}, time {car.Time}, corrections {drops}");
@@ -235,7 +261,7 @@ internal sealed partial class FeedbackCommand
                         {
                             plan = (await DrivingPolicy(guest, stage, drops, gates.Count - 1, feedback))
                                 with { Corners = corners, Pickups = pickups };
-                            depth = Math.Clamp((plan.Lead + 12) / 24 + attempt, 3, 6);
+                            depth = Math.Clamp((plan.Lead + 12) / 24 + (storm ? 0 : attempt), 3, 6);
                             next = route.Count + 3500;
                             history.Clear();
                         }
@@ -267,7 +293,13 @@ internal sealed partial class FeedbackCommand
                             drops++;
                             var anchor = history[departing ? 0 : Math.Max(0, history.Count - depth)];
                             int side = after.X < (stage is 6 or 7 ? plan.Lane : 0) ? 1 : -1;
-                            var best = Avoid(seed, anchor, plan, side, car.Speed, departing);
+                            var best = Avoid(seed, anchor, plan, side, car.Speed, departing, storm);
+                            if (best.Road != null)
+                            {
+                                int replaced = route.Count - anchor.Field;
+                                road.RemoveRange(road.Count - replaced, replaced);
+                                road.AddRange(best.Road);
+                            }
                             guest.Dispose();
                             guest = Fork(seed, best.State);
                             route.RemoveRange(anchor.Field, route.Count - anchor.Field);
@@ -311,11 +343,14 @@ internal sealed partial class FeedbackCommand
 
                     // Retry a longer approach. Remove every discarded field,
                     // retaining the API ledger and total simulation cost.
-                    // Time lost in the first few Marsh hairpins can be
+                    // Time lost at early hairpins or rock clusters can be
                     // decisive several checkpoints later. Revisit those too.
-                    int index = stage == 7
-                        ? (attempt == 0 && gates.Count >= 3 ? 1 : 0)
-                        : Math.Max(0, gates.Count - 2 - attempt);
+                    int index = stage switch
+                    {
+                        7 => attempt == 0 && gates.Count >= 3 ? 1 : 0,
+                        8 => attempt == 0 && gates.Count >= 4 ? 2 : 0,
+                        _ => Math.Max(0, gates.Count - 2 - attempt)
+                    };
                     var gate = gates[index];
                     gates.RemoveRange(index + 1, gates.Count - index - 1);
                     guest.Dispose();
@@ -330,11 +365,11 @@ internal sealed partial class FeedbackCommand
                 // Preserve visible results and require a new course identity.
                 for (int wait = 1; wait <= 4500; wait++)
                 {
-                    int input = wait < 350 || wait % 300 < 30 ? 16 : 0;
+                    int input = ResultInput(stage, wait);
                     Step(guest, input);
                     route.Add((byte)input);
                     if (wait == 150 || wait % 500 == 0) Capture(guest, $"result-{stage}");
-                    if (stage == 8 && wait == 1500) break;
+                    if (stage == 8 && wait == EndingFields) break;
                     var current = Car.Read(guest);
                     if (wait >= 300 && current.Grid && current.Course == stage + 1) break;
                     if (wait == 4500) return Snapshot(guest);
