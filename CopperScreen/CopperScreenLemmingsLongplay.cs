@@ -98,9 +98,11 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
         Func<LongplayObservation, CancellationToken, Task<LongplayAction[]>>? decide,
         Action<LongplayProgress> progress, Func<bool> manualRequested,
         Func<LongplayIntervention, CancellationToken, Task<LongplayChoice>> intervene, CancellationToken token,
-        LongplayGuidance? levelNotes = null, LongplayPlan? requested = null, LongplayOrigin? liveOrigin = null)
+        LongplayGuidance? levelNotes = null, LongplayPlan? requested = null, LongplayOrigin? liveOrigin = null,
+        LongplayVideoExport? video = null)
     {
         resume?.CheckFirmware(media.RomDigest);
+        var videoAttempts = resume?.VideoAttempts ?? new LongplayAttempts(Partial: resume != null);
         _plan = resume?.Plan ?? requested ?? LongplayPlan.Default;
         if (!_plan.Valid) throw new InvalidDataException("This play plan is not supported.");
         var notes = levelNotes ?? resume?.Guidance ?? new LongplayGuidance();
@@ -298,7 +300,8 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                 LongplaySave Capture() => new(LongplaySave.CurrentVersion, level, Field, FrameDigest(_machine),
                     _events.ToArray(), _checks.ToArray(), attempts, origin.X, origin.Y, origin.Skill,
                     _x, _y, _selectedSkill, used.ToArray(), prior, budget.Limits, budget.Requests, budget.EstimatedUsd, notes,
-                    _plan, _origin?.Digest, _origin?.X ?? 0, _origin?.Y ?? 0, _guide.ToArray(),budget.Usage, media.RomDigest);
+                    _plan, _origin?.Digest, _origin?.X ?? 0, _origin?.Y ?? 0, _guide.ToArray(),budget.Usage, media.RomDigest)
+                    { VideoAttempts = videoAttempts };
 
                 void Save() => Capture().Write(checkpointPath);
 
@@ -307,6 +310,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                     attempts++;
                     start.Position = 0;
                     var restored = _machine.CreateStateCandidate(start);
+                    videoAttempts = videoAttempts.Restart(Field - startField);
                     _machine.Dispose();
                     _machine = restored;
                     _events.RemoveRange(startInputs, _events.Count - startInputs);
@@ -323,7 +327,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
             progress(new(_plan.LastLevel, budget.Requests,
                 _plan.Current ? "Replaying the local copy." : "Replaying from power-on.",
                 Exporting: true));
-            return Export(output, budget.Requests);
+            return Export(output, budget, videoAttempts, video);
         }
         finally { _machine.Dispose(); }
     }
@@ -567,7 +571,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
         new(11620,35,75), new(11624,0,75), new(11630, MouseButtons: 1), new(11636), new(13600, MouseButtons: 1), new(13606)
     ];
 
-    private LongplayResult Export(string output, int calls)
+    private LongplayResult Export(string output, LongplayBudget budget, LongplayAttempts attempts, LongplayVideoExport? options)
     {
         _token.ThrowIfCancellationRequested();
         string tag = "Lemmings-Fun-" + _plan.FirstLevel + "-" + _plan.LastLevel + "-" + Guid.NewGuid().ToString("N")[..8];
@@ -583,9 +587,9 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
         {
             using var replay = NewOriginMachine();
             using (var stream = stagedVideo == null ? null : new FileStream(stagedVideo, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (var writer = stream == null ? null : new CopperScreenMatroska(stream, Width, Height, 48000, replay.VideoVBlankHz))
+            using (var writer = stream == null ? null : new LongplayVideo(stream, Width, Height, replay.VideoVBlankHz,
+                options, LongplayVideoInfo.Create("Lemmings", "Amiga 500", budget, attempts), _token))
             {
-                var crop = writer == null ? [] : new int[Width * Height];
                 int videoStart = _plan.VideoFrom switch
                 {
                     null => int.MaxValue,
@@ -601,8 +605,8 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                         matched++;
                     }
                     if (writer == null || n < videoStart) return;
-                    CopyPicture(m, crop);
-                    writer.Write(crop, Width, Height, MemoryMarshal.AsBytes(m.AudioSamples.Span));
+                    CopyPicture(m, writer.Pixels);
+                    writer.Write(MemoryMarshal.AsBytes(m.AudioSamples.Span));
                 }
                 if (_plan.Current)
                 {
@@ -611,8 +615,9 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
                     matched++;
                 }
                 ReplayInputs(replay, _events, Field, VerifyAndWrite);
+                if (matched != _checks.Count) throw new InvalidDataException("Replay did not reach all checkpoints.");
+                writer?.Finish(matched, Field);
             }
-            if (matched != _checks.Count) throw new InvalidDataException("Replay did not reach all checkpoints.");
             _token.ThrowIfCancellationRequested();
             using (var json = new FileStream(stagedScript, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 JsonSerializer.Serialize(json, _events, new JsonSerializerOptions
@@ -642,7 +647,7 @@ internal sealed class CopperScreenLemmingsLongplay(LongplayMedia media)
             Publish(stagedScript, script);
             if (stagedGuide != null) Publish(stagedGuide, guide!);
             if (stagedVideo != null) Publish(stagedVideo, video);
-            return new(video, script, Field, matched, calls, guide);
+            return new(video, script, Field, matched, budget.Requests, guide);
         }
         catch
         {

@@ -86,6 +86,33 @@ internal sealed class CopperScreenMatroska : IDisposable
         if (_finished) throw new InvalidOperationException("The recording is already finalized.");
         if (stereo.Length == 0 || stereo.Length % 4 != 0) throw new InvalidDataException("Missing stereo audio for a field.");
         CopperScreenPng.Encode(_png, pixels, width, height);
+        WriteEncoded(stereo);
+    }
+
+    // Encode a static longplay card once. Keep each field independently
+    // seekable, with silence split at absolute sample boundaries so a
+    // non-integer field rate cannot add drift to the following gameplay.
+    internal void WriteStill(ReadOnlySpan<int> pixels, int width, int height, int seconds, double hz, CancellationToken token)
+    {
+        if (_finished) throw new InvalidOperationException("The recording is already finalized.");
+        token.ThrowIfCancellationRequested();
+        int fields = checked((int)Math.Round(seconds * hz));
+        int samples = checked(seconds * _rate);
+        if (fields < 1 || fields > samples) throw new ArgumentOutOfRangeException(nameof(hz));
+        var silence = new byte[checked(4 * ((samples + fields - 1) / fields))];
+        CopperScreenPng.Encode(_png, pixels, width, height);
+        int previous = 0;
+        for (int i = 1; i <= fields; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            int end = (int)(((long)i * samples + fields / 2) / fields);
+            WriteEncoded(silence.AsSpan(0, 4 * (end - previous)));
+            previous = end;
+        }
+    }
+
+    private void WriteEncoded(ReadOnlySpan<byte> stereo)
+    {
         var time = Timestamp;
         _samples += stereo.Length / 4;
         if (_cues.Count == 0 || (_cues.Count < 65536 && time - _cues[^1].Timestamp >= 2 * TicksPerSecond))

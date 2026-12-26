@@ -53,6 +53,31 @@ paused; the application does not guess the charge or resend it automatically.
    The guide lists confirmed control inputs and waits, not unstated puzzle
    solutions. Video is a local MKV with guest audio and no inference pauses.
 
+## Video export
+
+Open **Video export** in the private run before choosing **Export checked replay**. In **Lemmings longplay**, set these options before starting or resuming. Mark a video start as usual. These settings apply only to longplay MKVs.
+
+**Video presentation** selects which exports use the settings.
+
+- **AI runs only** is the default. A run with at least one AI request, including requests before a budget renewal or a resume, uses the settings. Manual runs keep their original picture and audio.
+- **All longplays** includes manual play. A manual run never receives AI credit.
+- **Clean export** bypasses every addition without resetting the other controls. Select this for an archival copy.
+
+You can turn each feature on or off.
+
+| Option | Default | What changes |
+| --- | --- | --- |
+| CopperScreen watermark | Below picture, 40% | A narrow strip keeps the game unobstructed. Pick any corner to overlay the original frame instead. Opacity ranges from 10% to 100%. |
+| Opening title card | 3 seconds | Enter an optional public game title of up to 80 characters. A blank title uses a generic label or the known game name. |
+| Ending statistics | 5 seconds | Shows gameplay duration and the number of replay checks, plus available run totals and retry information. |
+| CopperPlay credit and AI request count | On | Adds CopperPlay to enabled features for AI runs. The opening names the model when the recorded history identifies it. The ending shows the request count. |
+
+Both cards support 1–10 seconds. They add silent time outside the gameplay. The video clock follows the original stereo audio, including when a start marker skips earlier moves. The below-picture strip adds 26 rows to the 640 × 400 export and 13 rows to the 640 × 200 Lemmings export.
+
+**Play time** excludes both cards. Checks and requests cover the whole run. **Full run** includes play before the marker. **With retries** also counts emulated fields discarded by level or section restarts and rejected verification trials. It excludes planning delays, speculative previews and export verification. Older checkpoints may lack attempt history. The card indicates when tracking started on resume. A successful replay confirms the recorded inputs and pictures. It does not certify victory or imply that every move was autonomous.
+
+CopperScreen remembers presentation settings locally after a video export. It keeps the public title in the current dialog only. Private objectives, notes, file paths and API responses never supply card text. Guide-only exports, input files and ordinary screen recordings are unaffected.
+
 ## Gameplay context and verification
 
 - Pause and pan or navigate with the manual controls. Use **Remember
@@ -200,7 +225,8 @@ the original field numbers and all six picture checks.
   contains any explicitly swapped ADF copies. Keep those files private. The
   input JSON is a relative input journal, not a standalone boot script; a
   saved run uses its corresponding checkpoint and matching original media.
-  The Markdown and MKV contain only the selected replay output.
+  The Markdown contains the selected controls. The MKV can also include the
+  public title and run totals described in [Video export](#video-export).
 
 ## Whole-level exploration
 

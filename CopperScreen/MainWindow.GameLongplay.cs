@@ -173,6 +173,8 @@ internal sealed partial class MainWindow
         }
         controls.Children.Add(SettingsHelp("Notes and saved views", contextPanel));
         controls.Children.Add(SettingsHelp("Recording", recording));
+        var videoSettings = VideoExportSettings(_recentSession.VideoOptions, out var readVideo);
+        controls.Children.Add(videoSettings);
 #if COPPERPLAY_PROGRESS_GRAPH
         var routes = Button("Progress tree");
         controls.Children.Add(routes);
@@ -239,6 +241,7 @@ internal sealed partial class MainWindow
                 (selectedCheckpoint != null || CopperScreenGameLongplay.ValidText(assumedGoal.Text ?? "", 700, true));
             start.Content = selectedCheckpoint is null ? "Create private run" : "Restore private run";
             controls.IsVisible = game != null;
+            videoSettings.IsEnabled = active == null;
             bool ready = active == null && game is { Faulted: false, Budget.Paused: false } && !savedAndStopped;
             bool canMove = ready && game!.HasRecordingRoom;
             bool verificationBlocked = waitingForVerification && shareContext.IsChecked == true &&
@@ -561,9 +564,10 @@ internal sealed partial class MainWindow
         {
             if (game is not { } current || directory == null) return;
             SetStatus("Verifying replay before exporting…");
-            var exported = await Task.Run(() => current.Export(directory, token), token);
+            var video = current.VideoStart == null ? null : readVideo();
+            var exported = await Task.Run(() => current.Export(directory, token, video), token);
             SetStatus("Replay verified and saved: " + string.Join(", ", new[] { exported.Video, exported.Guide, exported.Replay }
-                .Where(p => p != null).Select(p => Path.GetFileName(p))));
+                .Where(p => p != null).Select(p => Path.GetFileName(p))) + RememberVideoSettings(video));
         });
         kind.SelectionChanged += (_, _) => SelectControls();
         SelectControls();

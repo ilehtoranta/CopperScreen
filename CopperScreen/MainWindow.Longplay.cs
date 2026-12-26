@@ -191,6 +191,7 @@ internal sealed partial class MainWindow
         }
         AutomationProperties.SetName(chooseFolder, "Longplay output folder");
         setup.Children.Add(CreateSettingsRow("Output folder", chooseFolder));
+        setup.Children.Add(VideoExportSettings(_recentSession.VideoOptions, out var readVideo));
         chooseFolder.Click += async (_, _) =>
         {
             try
@@ -359,6 +360,7 @@ internal sealed partial class MainWindow
             if (!run.IsEnabled || active != null || disk1 is not { } a || disk2 is not { } b || folder is not { } target) return;
             var notes = ReadNotes();
             var plan = selectedPlan;
+            var video = plan.VideoFrom == null ? null : readVideo();
             if (!notes.Valid)
             {
                 status.Text = "Use up to 240 characters of ordinary text for each level note.";
@@ -419,13 +421,14 @@ internal sealed partial class MainWindow
                     return new CopperScreenLemmingsLongplay(media).Run(target, savePath, saved, budget,
                         ai == null ? null : (o, t) => ai.PlanLongplayAsync(key!, o, budget, t),
                         p => ((IProgress<LongplayProgress>)progress).Report(p),
-                        () => Volatile.Read(ref takeoverRequested) != 0, Intervene, token, notes, plan, origin);
+                        () => Volatile.Read(ref takeoverRequested) != 0, Intervene, token, notes, plan, origin, video);
                 }, token);
                 succeeded = true;
                 string outputs = string.Join(", ", new[] { result.Video, result.Guide, result.Replay }
                     .Where(p => !string.IsNullOrEmpty(p)).Select(p => Path.GetFileName(p)));
                 status.Text = $"Verified {result.Checks} replay checkpoints. Saved {outputs}. " +
-                    $"{result.Fields} fields." + (key == null ? "" : $" {result.Calls} model requests. {budget.Summary}");
+                    $"{result.Fields} fields." + (key == null ? "" : $" {result.Calls} model requests. {budget.Summary}") +
+                    RememberVideoSettings(video);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             { status.Text = "Longplay stopped. No unfinished video was kept."; }

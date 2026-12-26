@@ -27,6 +27,7 @@ internal sealed class CopperScreenRecentSession
             var models = new CopperScreenAiModels(history.AiGameHintModel, history.AiDebuggerModel);
             AiModels = new(models.GameHint.Id, models.Debugger.Id);
             AiLongplayLimits = LongplayLimits.Normalize(history.AiLongplayMaxRequests, history.AiLongplayBudgetUsd);
+            VideoOptions = history.VideoOptions?.Normalize() ?? new();
             LowLatency = history.LowLatency;
             RunAheadFields = history.RunAheadFields is 1 or 2 ? history.RunAheadFields : 0;
             Streaming = history.Streaming.Normalize(CopperScreenStreaming.Host);
@@ -77,6 +78,19 @@ internal sealed class CopperScreenRecentSession
         return false;
     }
 
+    internal LongplayVideoOptions VideoOptions { get; private set; } = new();
+
+    internal bool RememberLongplayVideo(LongplayVideoOptions options)
+    {
+        var previous = VideoOptions;
+        VideoOptions = options.Normalize();
+        if (previous == VideoOptions) return true;
+        Save(null, Volume, Muted);
+        if (LastError == null) return true;
+        VideoOptions = previous;
+        return false;
+    }
+
     internal bool LowLatency { get; set; }
     internal int RunAheadFields { get; set; }
     internal CopperScreenStreaming Streaming { get; set; } = default(CopperScreenStreaming).Normalize(CopperScreenStreaming.Host);
@@ -122,7 +136,7 @@ internal sealed class CopperScreenRecentSession
             if (machine != null) RememberConfiguration(machine, baseDirectory ?? AppContext.BaseDirectory);
             if (machine != null) CopperScreenProfileStore.SaveToPath(machine, MachinePath, baseDirectory: baseDirectory);
             CopperScreenUserData.WriteAtomically(HistoryPath, JsonSerializer.Serialize(new History { LowLatency = LowLatency, Streaming = Streaming,
-                RunAheadFields = RunAheadFields,
+                RunAheadFields = RunAheadFields, VideoOptions = VideoOptions,
                 Volume = Volume, Muted = Muted, RecentDisks = _recentDisks.ToArray(), KickstartRoms = _kickstartRoms, ModelDisks = _modelDisks, ModelUsesMini = _modelUsesMini,
                 AiGameHintModel = AiModels.GameHint.Id, AiDebuggerModel = AiModels.Debugger.Id,
                 AiLongplayMaxRequests = AiLongplayLimits.MaxRequests, AiLongplayBudgetUsd = AiLongplayLimits.BudgetUsd }));
@@ -268,6 +282,7 @@ internal sealed class CopperScreenRecentSession
         public Dictionary<string, bool>? ModelUsesMini { get; set; }
         public string? AiGameHintModel { get; set; }
         public string? AiDebuggerModel { get; set; }
+        public LongplayVideoOptions? VideoOptions { get; set; }
         public int? AiLongplayMaxRequests { get; set; }
         public decimal? AiLongplayBudgetUsd { get; set; }
     }

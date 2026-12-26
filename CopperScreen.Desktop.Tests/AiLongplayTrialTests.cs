@@ -843,6 +843,7 @@ public sealed class AiLongplayTrialTests
             string path = Path.Combine(folder.FullName, "private.game-longplay");
             game.Save(path, replace: false);
             var saved = GameLongplayCheckpoint.Read(path);
+            Assert.Equal(new LongplayAttempts(Rejected: 1, DiscardedFields: 3), saved.Journal.VideoAttempts);
             Assert.Equal(new[] { "failed", "confirmed" }, saved.Journal.TrialMemory!.Select(n => n.Verdict));
             Assert.Equal(4, Assert.Single(saved.Journal.Steps).Action.Frames);
             var exported = game.Export(folder.FullName, CancellationToken.None);

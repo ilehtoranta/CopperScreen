@@ -94,6 +94,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
     internal bool IsCd32 => _machine.Cd32Region != null;
     internal int Fields { get; private set; }
     internal bool Faulted { get; private set; }
+    private LongplayAttempts _videoAttempts = new();
     internal int? VideoStart { get; set; }
     internal int? GuideStart { get; set; }
     internal LongplayBudget Budget { get; }
@@ -149,6 +150,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         Milestones = journal.Milestones ?? LongplayMilestoneTrack.Empty;
         foreach (var image in saved.Swaps) _swapImages.Add(image.Key, image.Value);
         VideoStart = journal.VideoStart;
+        _videoAttempts = journal.VideoAttempts ?? new(Partial: true);
         GuideStart = journal.GuideStart;
         _originPicture = journal.OriginPicture;
         Budget = new(new LongplayLimits(journal.MaxRequests, journal.BudgetUsd), journal.Requests, journal.EstimatedUsd);
@@ -194,13 +196,15 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
     internal void Save(string path, bool replace)
     {
         if (Faulted) throw new InvalidOperationException("Keep the last valid checkpoint and reopen it.");
-        GameLongplayCheckpoint.Write(path, _origin, new(Goal, Note, VideoCue, GuideCue, VideoStart, GuideStart, _originPicture,
+        var journal = new GameLongplayJournal(Goal, Note, VideoCue, GuideCue, VideoStart, GuideStart, _originPicture,
             _steps.ToArray(), Budget.Limits.MaxRequests, Budget.Limits.BudgetUsd, Budget.Requests, Budget.EstimatedUsd,
 #if COPPERPLAY_SCOPED_MEMORY
-            Context, _trialMemory.ToArray(), Milestones, controlMemory.ToArray(), Budget.State, Learning, Practice, Direct, Knowledge, Budget.Usage, MemoryScope, ProcedureScope), _swapImages, replace);
+            Context, _trialMemory.ToArray(), Milestones, controlMemory.ToArray(), Budget.State, Learning, Practice, Direct, Knowledge, Budget.Usage, MemoryScope, ProcedureScope)
 #else
-            Context, _trialMemory.ToArray(), Milestones, controlMemory.ToArray(), Budget.State, Learning, Practice, Direct, Knowledge, Budget.Usage), _swapImages, replace);
+            Context, _trialMemory.ToArray(), Milestones, controlMemory.ToArray(), Budget.State, Learning, Practice, Direct, Knowledge, Budget.Usage)
 #endif
+            { VideoAttempts = _videoAttempts };
+        GameLongplayCheckpoint.Write(path, _origin, journal, _swapImages, replace);
     }
 
     internal static bool ValidText(string value, int limit, bool empty = false) =>
@@ -317,7 +321,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
-    internal GameLongplayExport Export(string directory, CancellationToken token)
+    internal GameLongplayExport Export(string directory, CancellationToken token, LongplayVideoExport? video = null)
     {
         if (Faulted || _steps.Count == 0 || VideoStart is null && GuideStart is null ||
             VideoStart >= _steps.Count || GuideStart >= _steps.Count ||
@@ -334,9 +338,9 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
             using var replay = (_replaySeed ?? _machine).CreateStateCandidate(source);
             if (Digest(replay) != _originPicture) throw new InvalidDataException("Replay origin did not match.");
             using (var stream = VideoStart is null ? null : new FileStream(pendingVideo, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (var movie = stream is null ? null : new CopperScreenMatroska(stream, Width, Height, 48000, replay.VideoVBlankHz))
+            using (var movie = stream is null ? null : new LongplayVideo(stream, Width, Height, replay.VideoVBlankHz,
+                video, LongplayVideoInfo.Create("Longplay", IsCd32 ? "Amiga CD32" : "Amiga", Budget, _videoAttempts), token))
             {
-                int[] pixels = movie is null ? [] : new int[Width * Height];
                 for (int i = 0; i < _steps.Count; i++)
                 {
                     var recorded = _steps[i];
@@ -345,14 +349,15 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
                         token.ThrowIfCancellationRequested();
                         Step(replay);
                         if (movie is null || i < VideoStart) return;
-                        CopyPicture(replay, pixels);
-                        movie.Write(pixels, Width, Height, MemoryMarshal.AsBytes(replay.AudioSamples.Span));
+                        CopyPicture(replay, movie.Pixels);
+                        movie.Write(MemoryMarshal.AsBytes(replay.AudioSamples.Span));
                     }
                     if (recorded.Swap is { } digest) Swap(replay, _swapImages[digest], CaptureField);
                     else GameLongplayAction.Apply(replay, recorded.Action, CaptureField);
                     if (Digest(replay) != recorded.Picture)
                         throw new InvalidDataException($"Replay differed after move {i + 1}. Nothing was exported.");
                 }
+                movie?.Finish(_steps.Count, Fields);
             }
             token.ThrowIfCancellationRequested();
             Publish(name + ".origin", _origin);

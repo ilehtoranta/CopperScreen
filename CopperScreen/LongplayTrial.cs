@@ -256,6 +256,7 @@ internal sealed partial class CopperScreenGameLongplay
         }
         else
         {
+            _videoAttempts = _videoAttempts.Reject(trial.EndFields - trial.AnchorFields);
             _lastRejectedPicture = trial.VisibleChange ? trial.After : null;
             _lastRejectedAnchor = Steps.Count;
             trial.Dispose();

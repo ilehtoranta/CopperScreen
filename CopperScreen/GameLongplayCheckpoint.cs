@@ -8,10 +8,13 @@ internal sealed record GameLongplayJournal(string Goal, string Note, string Vide
     int Requests, decimal EstimatedUsd, LongplayContext? Context = null, LongplayTrialNote[]? TrialMemory = null,
     LongplayMilestoneTrack? Milestones = null, ControlMemory[]? Controls = null, ReasoningState? Reasoning = null,
 #if COPPERPLAY_SCOPED_MEMORY
-    string? Learning = null, bool Practice = false, GameLongplayAction[]? Direct = null, DirectKnowledge? Knowledge = null, LongplayUsage? Usage=null, string? MemoryScope=null, string? ProcedureScope=null);
+    string? Learning = null, bool Practice = false, GameLongplayAction[]? Direct = null, DirectKnowledge? Knowledge = null, LongplayUsage? Usage=null, string? MemoryScope=null, string? ProcedureScope=null)
 #else
-    string? Learning = null, bool Practice = false, GameLongplayAction[]? Direct = null, DirectKnowledge? Knowledge = null, LongplayUsage? Usage=null);
+    string? Learning = null, bool Practice = false, GameLongplayAction[]? Direct = null, DirectKnowledge? Knowledge = null, LongplayUsage? Usage=null)
 #endif
+{
+    public LongplayAttempts? VideoAttempts { get; init; }
+}
 
 internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal Journal, Dictionary<string, byte[]> Swaps)
 {
@@ -53,6 +56,7 @@ internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal
 #else
         if (stream.Position != stream.Length ||
 #endif
+            journal.VideoAttempts is { Valid: false } ||
             journal.Goal is null || journal.Note is null || journal.VideoCue is null || journal.GuideCue is null || journal.Steps is null ||
             journal.Learning != null && !Digest(journal.Learning) ||
             journal.Reasoning is {PreviousUsd:<0} or {PreviousRequests:<0} ||
