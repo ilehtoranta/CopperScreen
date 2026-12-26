@@ -2344,7 +2344,8 @@ public sealed class AiLongplayTrialTests
     [Fact]
     public async Task FeedbackPolicyUsesLunaAndSettlesBeforeAcceptance()
     {
-        using var http = new HttpClient(new ScriptedTrials(() => new { lane = -5 }));
+        using var transport = new ScriptedTrials(() => new { lane = -5 });
+        using var http = new HttpClient(transport);
         var api = new CopperScreenAiStartup(http)
         {
             TrialModel = CopperScreenAiModels.GameHintOptions.Single(x => x.Id == "gpt-6-luna")
@@ -2353,6 +2354,13 @@ public sealed class AiLongplayTrialTests
         budget.StartNavigationBudget(.10m, "gpt-6-luna");
         using var reply = await api.AskFeedbackAsync("sk-test-longplay-only", budget, "Choose lane",
             [1, 2, 3], new { type = "object" }, default);
+        using var sent = JsonDocument.Parse(Assert.Single(transport.Bodies));
+        var request = sent.RootElement;
+        Assert.False(request.GetProperty("store").GetBoolean());
+        Assert.Equal("gpt-6-luna", request.GetProperty("model").GetString());
+        var message = Assert.Single(request.GetProperty("input").EnumerateArray());
+        var picture = Assert.Single(message.GetProperty("content").EnumerateArray());
+        Assert.Equal("data:image/png;base64,AQID", picture.GetProperty("image_url").GetString());
         Assert.Equal(-5, reply.RootElement.GetProperty("lane").GetInt32());
         Assert.Equal("gpt-6-luna", budget.Usage!.Last!.Model);
         Assert.Equal(.0000095m, budget.EstimatedUsd);

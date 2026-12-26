@@ -1,0 +1,64 @@
+# Autonomous feedback runs
+
+`LongplayProbe` has an experimental GPT-6 Luna driver for two English Amiga floppy editions. It needs a private, playable Longplay opening. It can start at the first playable screen, plan a route, and verify the resulting joystick stream offline. Results depend on the opening, the responses and the game's timing.
+
+This is a tool for testing autonomous play. The interactive Longplay UI retains its existing recording limits. Live driving requires a development build with the CopperPlay feedback APIs. Offline replay also works in a probe built against the pinned package.
+
+## Build the probe
+
+Use the .NET SDK, filesystem service and local feeds described in the [build guide](../../README.md#build-and-run). Use a disposable checkout for the staging build because a different package version will update local NuGet lock files. Keep the published pins for production builds.
+
+In a PowerShell session with `$feed` set to an absolute path for a private package feed, run this in the CopperPlay checkout containing the [control changes](https://github.com/ilehtoranta/CopperPlay/commit/e2ab8ad787d3bf129fd87c3ec1d2c996c6db6356).
+
+```powershell
+dotnet pack CopperPlay/CopperPlay.csproj -c Release -o $feed -p:PackageVersion=0.6.1-luna.3
+```
+
+From the CopperScreen checkout, use the same staged version.
+
+```powershell
+dotnet build tools/LongplayProbe -c Release `
+  -p:RestoreAdditionalProjectSources="$feed" -p:CopperPlayBoundaryVersion=0.6.1-luna.3 `
+  -p:CopperPlayColdSearch=true -p:CopperPlayProgress=true `
+  -p:CopperPlayAdaptiveRecovery=true -p:CopperPlayColdProgress=true
+$probe = "tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll"
+```
+
+## Starting position
+
+Use the lightweight A500 Kickstart 1.3 profile and your own ROM and disk. Start a manual floppy Longplay session. Save a fresh checkpoint without AI requests, learned data or disk swaps. The disk fingerprint is computed on the extracted ADF bytes.
+
+| Disk | Starting position | SHA-256 |
+| --- | --- | --- |
+| Rainbow Islands | Round 1, player active, before climbing | `B0AD54F6F9412F5EF61C158AD9FE76F5FCA375B71680A819FD2A4C2787A88638` |
+| Lotus Turbo Challenge 2 | Forest starting grid, one player, manual gears, Fire for throttle | `82DC1FAF56823653CD3B0B299E179932C1FAE117B03CAE220E121D96AE8B3A06` |
+
+## Run and verify
+
+Configure the CopperScreen API key under Settings. Choose an empty output folder. Use a decimal point for the maximum estimated USD spend in this invocation. The optional last number is an inclusive objective limit, up to 28 rounds or eight courses. Omit it to try the whole game.
+
+```powershell
+dotnet $probe --feedback $opening $rom $disk $out 0.10 1
+dotnet $probe --feedback-replay $opening $rom $disk $out
+```
+
+A new invocation can replay the last completed boundary and try further objectives. Supply a fresh output directory and a separate grant. The previous grant stays in its original ledger.
+
+```powershell
+dotnet $probe --feedback $opening $rom $disk $next 0.10 2 "$out/progress.json"
+```
+
+The driver writes a local ledger, policy replies, progress images and an `events.log` with the stage and running totals. Keep these files private. A policy request sends a gameplay preview, the game objective and selected observations to the API. The existing budget code reserves the estimated cost before sending and reconciles usage when reported. Inspection and replay require no further requests. Stopping a run does not reverse incurred charges.
+
+* `progress.json` contains the last completed boundary. Use it after an interrupted request or a failed attempt.
+* `route.json` contains the final input stream, which may be partial. Each byte describes one PAL field. The five bits are Up, Down, Left, Right and Fire in increasing order.
+* Replay checks the media identity, opening state, input legality and the SHA-256 of the entire final machine state. A match establishes reproducibility. The replay counts objectives independently, in order, and prints their field numbers. It looks for a starting grid and a positive finish signal, or a live climber, a goal, each applicable guardian's defeat and the next round where applicable. Review the result images for the actual game outcome.
+* Live exit code 0 requires reaching the requested objective and matching replay. Code 3 means the recorded attempt fell short. A malformed recording, divergent replay, unsupported disk or failed request stops the command.
+
+## Control model
+
+Luna selects plans from screen previews and bounded telemetry. At a fade-in the driver can render a brief neutral trial on a copy. The emulator adapter reads game-specific observations through the debugger's read-only memory access. It never writes game state to make progress.
+
+* On Lotus the model sets the driving line, anticipation of turns, steering deadband and shift thresholds. The controller handles individual joystick samples and preserves shift timing across trials. Luna chooses when to release the accelerator in sharp turns to reduce drift. It also sets the lead time and optional throttle lift for avoidance. A sudden speed loss triggers trials of different approaches from the same recent position. The driver continues steering while coasting at zero seconds because the next gate can still add time. A missed gate can trigger a revised policy from an earlier checkpoint.
+* On Rainbow Islands the model orders running, jumping, firing and boss attacks. Short trials compare safe height gains or damage to the guardian. The search can reverse near a jump's apex, stop on a narrow arc or delay movement at an edge. On a stall, Luna can try a new plan for the next landings or attacks. It avoids returning to a failed landing at the same time and can revisit an earlier decision.
+* All exploration occurs on private copies. The accepted path must replay from the original opening with only normal joystick input, without loading intermediate saves. No game files, player snapshots, API keys or input tapes are distributed.

@@ -1,5 +1,8 @@
 # Longplay
 
+For the development-only Luna driver and input replay tool, see
+[Autonomous feedback runs](../tools/LongplayProbe/README.md).
+
 Open **Help → Longplay**. The separate **Lemmings longplay** workflow
 covers a specific two-disk release.
 
@@ -896,8 +899,10 @@ the selected ID to the trial's `.sequence.txt` file for analysis.
 
 For the offline planner and checker integration test, set
 `COPPERSCREEN_SEQUENCE_CHECKPOINT`, `COPPERSCREEN_SEQUENCE_ROM` and
-`COPPERSCREEN_SEQUENCE_DISK` to a checkpoint with a selectable action
-and its matching media. Run the desktop test filtered by
+`COPPERSCREEN_SEQUENCE_DISK` to a checkpoint and its matching media.
+The click sequence tests require a detectable pointer and a selectable
+action that changes a counter. A joystick-only opening can exercise
+the autonomous beam test separately. Run the desktop test filtered by
 `VerifiedSequenceUsesLocalInputsAndAnIndependentCheckerCanRejectIt`.
 It uses a scripted in-process HTTP handler and a test key.
 

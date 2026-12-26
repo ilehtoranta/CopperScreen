@@ -29,7 +29,16 @@ public sealed class FeedbackRecordingTests
             using var wrong = Fork(seed, Snapshot(seed));
             Assert.Throws<InvalidDataException>(() => (actual with { End = start }).Replay(wrong, default));
             Assert.Equal(start, Hash(seed));
-            actual.Replay(seed, default);
+            // The milestone reader sees the original opening once and
+            // only legal, replayed fields after that, including releases.
+            var observed = new List<int>();
+            actual.Replay(seed, default, (guest, field) =>
+            {
+                Assert.Same(seed, guest);
+                if (field == 0) Assert.Equal(start, Hash(guest));
+                observed.Add(field);
+            });
+            Assert.Equal(Enumerable.Range(0, inputs.Length + 1), observed);
             Assert.Equal(expected.End, Hash(seed));
         }
         finally { folder.Delete(true); }
@@ -46,7 +55,8 @@ public sealed class FeedbackRecordingTests
         using var machine = new LightweightA500Machine(new());
         string start = Hash(machine);
         var recording = new FeedbackRecording(Edition, start, [16, (byte)invalid], start);
-        Assert.Throws<InvalidDataException>(() => recording.Replay(machine, default));
+        Assert.Throws<InvalidDataException>(() =>
+            recording.Replay(machine, default, (_, _) => Assert.Fail("Unexpected observation.")));
         Assert.Equal(start, Hash(machine));
     }
 

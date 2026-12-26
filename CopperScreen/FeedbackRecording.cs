@@ -41,16 +41,18 @@ internal sealed record FeedbackRecording(string Edition, string Start, byte[] In
     }
 
     // Only the caller's private copy advances. The final state is computed
-    // without consulting policies, intermediate saves or game observations.
-    internal void Replay(Machine guest, CancellationToken token)
+    // from inputs alone. An optional observer can audit game milestones.
+    internal void Replay(Machine guest, CancellationToken token, Action<Machine, int>? observe = null)
     {
         Validate();
         token.ThrowIfCancellationRequested();
         if (Hash(guest) != Start) throw new InvalidDataException("Different replay origin.");
-        foreach (byte input in Inputs)
+        observe?.Invoke(guest, 0);
+        for (int i = 0; i < Inputs.Length; i++)
         {
             token.ThrowIfCancellationRequested();
-            Apply(guest, input);
+            Apply(guest, Inputs[i]);
+            observe?.Invoke(guest, i + 1);
         }
         if (Hash(guest) != End) throw new InvalidDataException("Replay diverged.");
     }

@@ -1,4 +1,5 @@
 using CopperScreen;
+if (args.FirstOrDefault() is "--feedback" or "--feedback-replay") return await FeedbackCommand.Run(args);
 #if COPPERPLAY_ENCOUNTERS
 if(args.FirstOrDefault()=="--offline-attribution") return OfflineEncounters.Audit(args);
 #endif
