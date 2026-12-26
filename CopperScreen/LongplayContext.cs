@@ -67,10 +67,12 @@ internal sealed partial class CopperScreenGameLongplay
         return images;
     }
 
-    private byte[] ContextPreview()
+    private byte[] ContextPreview() => ContextPreviewOf(_machine);
+
+    private static byte[] ContextPreviewOf(CopperMod.Amiga.Lightweight.LightweightA500Machine machine)
     {
         using var buffer = new MemoryStream();
-        CopperScreenPng.Encode(buffer, Picture(_machine, 480, 300), 480, 300);
+        CopperScreenPng.Encode(buffer, Picture(machine, 480, 300), 480, 300);
         if (buffer.Length > LongplayContext.MaxImageBytes) throw new InvalidDataException("The saved guest view is too large.");
         return buffer.ToArray();
     }

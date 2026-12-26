@@ -2550,6 +2550,37 @@ public sealed class AiLongplayTrialTests
         Assert.Null(budget.State!.Outstanding);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LunaPauseSettlesOnlyAnAlreadyDispatchedRequest(bool inFlight)
+    {
+        using var pause = new CancellationTokenSource();
+        if (!inFlight) pause.Cancel();
+        using var transport = new ScriptedTrials(() =>
+        {
+            pause.Cancel();
+            return new { lane = -5 };
+        });
+        using var http = new HttpClient(transport);
+        var api = new CopperScreenAiStartup(http)
+        {
+            TrialModel = CopperScreenAiModels.GameHintOptions.Single(x => x.Id == FeedbackDriver.Model)
+        };
+        var budget = new LongplayBudget { State = new(), DeferConsumption = true };
+        budget.StartNavigationBudget(.10m, FeedbackDriver.Model);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            api.AskFeedbackAsync("sk-test-longplay-only", budget, "Choose lane", [1, 2, 3], new { type = "object" }, pause.Token));
+        Assert.Equal(inFlight ? 1 : 0, transport.Bodies.Count);
+        Assert.Equal(transport.Bodies.Count, budget.Requests);
+        Assert.Equal(inFlight ? .0000095m : 0m, budget.EstimatedUsd);
+        Assert.Equal(inFlight, budget.State!.Pending != null);
+        Assert.False(budget.Paused);
+        budget.AcceptResponse();
+        Assert.Null(budget.State!.Outstanding);
+        Assert.True(budget.CanRequest);
+    }
+
     [Fact]
     public async Task FeedbackPolicyUsesLunaAndSettlesBeforeAcceptance()
     {

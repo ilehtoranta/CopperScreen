@@ -1,10 +1,11 @@
 #if COPPERPLAY_FEEDBACK
 using CopperPlay;
-using CopperScreen;
 using static CopperScreen.FeedbackRecording;
 using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 
-internal sealed partial class FeedbackCommand
+namespace CopperScreen;
+
+internal sealed partial class FeedbackDriver
 {
     private sealed record PickupPlan(int Acquire, int LookAhead, int Deadband, string? Intent = null)
     {

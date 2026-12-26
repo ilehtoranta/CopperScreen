@@ -1,7 +1,8 @@
-using CopperScreen;
 using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 
-internal sealed partial class FeedbackCommand
+namespace CopperScreen;
+
+internal sealed partial class FeedbackDriver
 {
     // Read-only observations for the fingerprinted manual transmission edition.
     internal readonly record struct Car(int Course, int Position, int X, int Steering, int Bend, int Speed, int Gear, int Rpm, int Time,
@@ -168,14 +169,15 @@ internal sealed partial class FeedbackCommand
 
     // Count the objectives again from the input-only replay. Neither
     // policy replies nor the live search's progress log are trusted here.
-    private sealed class Progress(bool racing)
+    internal sealed class Progress(bool racing, int completed)
     {
         private bool grid;
         private int player = -1, guardian = -1;
         private bool goal, defeated;
         private readonly List<int> fields = [];
 
-        internal int Count => fields.Count;
+        internal int Count => completed + fields.Count;
+        internal int Last => fields.Count == 0 ? 0 : fields[^1];
         internal string Crossings => string.Join(", ", fields);
 
         internal void Observe(Machine guest, int at)

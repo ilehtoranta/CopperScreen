@@ -1,10 +1,11 @@
 #if COPPERPLAY_FEEDBACK
 using CopperPlay;
-using CopperScreen;
 using static CopperScreen.FeedbackRecording;
 using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 
-internal sealed partial class FeedbackCommand
+namespace CopperScreen;
+
+internal sealed partial class FeedbackDriver
 {
     private sealed record ClimbPlan(int Left, int Right, string Direction, Maneuver[] Moves, string? Intent = null);
     private readonly record struct Pose(int Field, int X, int Y, int Mode);
@@ -71,6 +72,7 @@ internal sealed partial class FeedbackCommand
         foreach (var crash in origin.Fatal)
             if (move.Repeats(approach, facing, crash)) return null;
         using var trial = Fork(seed, origin.State);
+        Show(trial);
         var inputs = new List<byte>(length);
         var after = before;
         for (int i = 0; i < length; i++)
@@ -188,9 +190,7 @@ internal sealed partial class FeedbackCommand
                 (origin, index) => TryClimb(seed, player, menu, origin, index, blocked),
                 (tested, score) => score >= 20 || tested >= 2 && score >= -3 && stale < 2 ||
                     tested >= 4 && score >= -5 && stale < 4 || tested >= 10 && score >= 1, cancel))
-            {
                 route.AddRange(search.Current.Inputs);
-            }
             else if (!Back()) return (search.Current.State, false);
         }
         return (search.Current.State, true);
@@ -204,8 +204,9 @@ internal sealed partial class FeedbackCommand
         {
             Step(transition, 0);
             route.Add(0);
+            if (i % 8 == 0) Show(transition);
             if (i % 300 == 0) Capture(transition, $"transition-{round}");
-            if (round == 28 ? i == 1800 :
+            if (round == 28 ? i == FinalRainbowFields :
                 i > 200 && RoundNumber(transition) == round + 1 && Player(transition) >= 0)
                 return (Snapshot(transition), true);
         }

@@ -1,26 +1,21 @@
 # Autonomous feedback runs
 
-`LongplayProbe` has an experimental GPT-6 Luna driver for two English Amiga floppy editions. It needs a private, playable Longplay opening. It can start at the first playable screen, plan a route, and verify the resulting joystick stream offline. Results depend on the opening, the responses and the game's timing.
-
-This is a tool for testing autonomous play. The interactive Longplay UI retains its existing recording limits. Live driving requires a development build with the CopperPlay feedback APIs. Offline replay also works in a probe built against the pinned package.
+Use [Help → Longplay → Autonomous](../../docs/AI_LONGPLAY.md#autonomous-play)
+for normal play. The desktop and this diagnostic probe use the same
+GPT-6 Luna driver, observations and joystick verifier. The probe takes
+a playable opening and produces a separate input recording and diagnostic
+files. The desktop stores the same type of recording inside its own
+checkpoint and can prepare an opening directly from media.
 
 ## Build the probe
 
-Use the .NET SDK, filesystem service and local feeds described in the [build guide](../../README.md#build-and-run). Use a disposable checkout for the staging build because a different package version will update local NuGet lock files. Keep the published pins for production builds.
-
-In a PowerShell session with `$feed` set to an absolute path for a private package feed, run this in the CopperPlay checkout containing the [control changes](https://github.com/ilehtoranta/CopperPlay/commit/3c17a00bb1e38fd36c5a9c7d69c0b103ddab4adc).
-
-```powershell
-dotnet pack CopperPlay/CopperPlay.csproj -c Release -o $feed -p:PackageVersion=0.6.1-luna.4
-```
-
-In the [CopperScreen checkout](https://github.com/ilehtoranta/CopperScreen/commit/753cdef8a9b037526371a6bf99a4561c60a0f7e1), build the probe against that version.
+Use the .NET SDK and stage both packages as described in the
+[build guide](../../README.md#build-and-run). The feedback APIs and learning
+features are both in the pinned CopperPlay 0.6.1-luna.5 build.
 
 ```powershell
-dotnet build tools/LongplayProbe -c Release `
-  -p:RestoreAdditionalProjectSources="$feed" -p:CopperPlayBoundaryVersion=0.6.1-luna.4 `
-  -p:CopperPlayColdSearch=true -p:CopperPlayProgress=true `
-  -p:CopperPlayAdaptiveRecovery=true -p:CopperPlayColdProgress=true
+dotnet restore tools/LongplayProbe --locked-mode
+dotnet build tools/LongplayProbe -c Release --no-restore
 $probe = "tools/LongplayProbe/bin/Release/net10.0/CopperScreen.Benchmarks.dll"
 ```
 
@@ -32,6 +27,24 @@ Use the lightweight A500 Kickstart 1.3 profile and your own ROM and disk. Start 
 | --- | --- | --- |
 | Rainbow Islands | Round 1, player active, before climbing | `B0AD54F6F9412F5EF61C158AD9FE76F5FCA375B71680A819FD2A4C2787A88638` |
 | Lotus Turbo Challenge 2 | Forest starting grid, one player, manual gears, Fire for throttle | `82DC1FAF56823653CD3B0B299E179932C1FAE117B03CAE220E121D96AE8B3A06` |
+
+## Desktop verification
+
+The interactive workflow can run from a cold boot with no saved policy or
+pre-existing checkpoint. The optional desktop tests select the actual floppy,
+cancel setup, prepare the opening and confirm the consent and budget
+controls before play. The game tests use a local HTTP responder to pause
+during a request, check the debit, restore the opening, play one stage,
+restore again and verify the exported guide. These tests do not read an
+API key or send a request to OpenAI.
+
+Set `COPPERSCREEN_FEEDBACK_ROM` to a local Kickstart 1.3 ROM. Set
+`COPPERSCREEN_FEEDBACK_RAINBOW` and/or `COPPERSCREEN_FEEDBACK_LOTUS`
+to the matching disk images. Each missing game is reported as skipped.
+
+```powershell
+dotnet test CopperScreen.Desktop.Tests -c Release --filter FullyQualifiedName~AutonomousMedia
+```
 
 ## Run and verify
 

@@ -1,10 +1,11 @@
 #if COPPERPLAY_FEEDBACK
 using CopperPlay;
-using CopperScreen;
 using static CopperScreen.FeedbackRecording;
 using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 
-internal sealed partial class FeedbackCommand
+namespace CopperScreen;
+
+internal sealed partial class FeedbackDriver
 {
     // Keep the readings fixed during the attempt. Every candidate must
     // see exactly the same road, even after rolling back a collision.
@@ -331,6 +332,7 @@ internal sealed partial class FeedbackCommand
                                 events = best.Events;
                             }
                         }
+                        if ((route.Count & 3) == 0) Show(guest);
                         if (events.Collected != null)
                         {
                             string reward = stage == 8 ? "turbo" : "time capsule";
@@ -390,6 +392,7 @@ internal sealed partial class FeedbackCommand
                     int input = ResultInput(stage, wait);
                     Step(guest, input);
                     route.Add((byte)input);
+                    if (wait % 8 == 0) Show(guest);
                     if (wait == 150 || wait % 500 == 0) Capture(guest, $"result-{stage}");
                     if (stage == 8 && wait == EndingFields) break;
                     var current = Car.Read(guest);

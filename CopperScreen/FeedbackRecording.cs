@@ -22,9 +22,9 @@ internal sealed record FeedbackRecording(string Edition, string Start, byte[] In
         return saved;
     }
 
-    private void Validate()
+    internal void Validate(bool allowOpening = false)
     {
-        if (Inputs is not { Length: > 0 and <= MaxFields })
+        if (Inputs is not { Length: <= MaxFields } || Inputs.Length == 0 && (!allowOpening || Start != End))
             throw new InvalidDataException("Invalid route size.");
         if (!Digest(Edition) || !Digest(Start) || !Digest(End))
             throw new InvalidDataException("Invalid recording fingerprint.");
@@ -32,6 +32,18 @@ internal sealed record FeedbackRecording(string Edition, string Start, byte[] In
             throw new InvalidDataException("Illegal joystick state.");
 
         static bool Digest(string? value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigitUpper);
+    }
+
+    // Only the newly planned portion is replayed when promoting a stage.
+    // The prefix must be byte-for-byte identical to the last verified one.
+    internal FeedbackRecording Since(FeedbackRecording previous)
+    {
+        Validate();
+        previous.Validate(allowOpening: true);
+        if (Edition != previous.Edition || Start != previous.Start ||
+            Inputs.Length <= previous.Inputs.Length || !Inputs.AsSpan().StartsWith(previous.Inputs))
+            throw new InvalidDataException("The driver changed an accepted input.");
+        return new(Edition, previous.End, Inputs[previous.Inputs.Length..], End);
     }
 
     internal void Write(string file)
@@ -80,6 +92,26 @@ internal sealed record FeedbackRecording(string Edition, string Start, byte[] In
     internal static Machine Fork(Machine seed, byte[] state)
     {
         using var stream = new MemoryStream(state, writable: false);
-        return seed.CreateStateCandidate(stream);
+        return OpenCopy(seed, stream);
+    }
+
+    // Only private in-memory forks use this path. A transient decoder
+    // failure can occur after checksum validation. Reopen the same bytes
+    // once with a fresh decoder, including every normal state check. Never
+    // rerun planning, resend an API request or reuse a partial machine.
+    internal static Machine OpenCopy(Machine seed, MemoryStream snapshot)
+    {
+        long start = snapshot.Position;
+        for (int attempt = 0; ; attempt++)
+        {
+            try { return seed.CreateStateCandidate(snapshot); }
+            catch (InvalidOperationException error) when (
+                error.Source == typeof(System.IO.Compression.BrotliStream).Assembly.GetName().Name)
+            {
+                if (attempt != 0)
+                    throw new InvalidDataException("Unable to decode a private game copy. Retry from the last saved position.", error);
+                snapshot.Position = start;
+            }
+        }
     }
 }

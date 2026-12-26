@@ -130,6 +130,98 @@ public sealed partial class LaunchWorkflowTests
         finally { window.Close(); vault.Forget(); }
     });
 
+    private void SetLongplayPicker(Window run, string? disk = null)
+    {
+        var file = DispatchProxy.Create<IStorageFile, PickerProxy>();
+        var folder = DispatchProxy.Create<IStorageFolder, PickerProxy>();
+        ((PickerProxy)file).Handle = m => disk != null && m.Name == "get_Path" ? new Uri(Path.GetFullPath(disk)) : throw new NotSupportedException(m.Name);
+        ((PickerProxy)folder).Handle = m => m.Name == "get_Path" ? new Uri(_root) : throw new NotSupportedException(m.Name);
+        var provider = DispatchProxy.Create<IStorageProvider, PickerProxy>();
+        ((PickerProxy)provider).Handle = m => m.Name switch
+        {
+            "OpenFolderPickerAsync" => Task.FromResult<IReadOnlyList<IStorageFolder>>([folder]),
+            "OpenFilePickerAsync" when disk != null => Task.FromResult<IReadOnlyList<IStorageFile>>([file]),
+            _ => throw new NotSupportedException(m.Name)
+        };
+        typeof(TopLevel).GetField("_storageProvider", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(run, provider);
+    }
+
+#if COPPERPLAY_FEEDBACK
+    [AutonomousMediaTests.FloppyFact(AutonomousMediaTests.Rainbow)]
+    public Task AutonomousMediaRainbowOpening() =>
+        OpenAutonomous(AutonomousMediaTests.Rainbow, "Rainbow-Islands", "Play next round");
+
+    [AutonomousMediaTests.FloppyFact(AutonomousMediaTests.Lotus)]
+    public Task AutonomousMediaLotusOpening() =>
+        OpenAutonomous(AutonomousMediaTests.Lotus, "Lotus-2", "Play next course");
+
+    // Exercise the real picker, menu controls and consent boundary. No Play
+    // command is sent. The transport tests use a separate local responder.
+    private Task OpenAutonomous(string media, string name, string next) => UiAsync(async () =>
+    {
+        string disk = Environment.GetEnvironmentVariable(media)!;
+        string rom = Environment.GetEnvironmentVariable(AutonomousMediaTests.Rom)!;
+        var recent = new CopperScreenRecentSession(_root);
+        var options = CopperScreenStartupOptions.Parse(["--profile", "lightweight-a500-kickstart13",
+            "--kickstart", rom, "--floppy-sounds", "off"], AppContext.BaseDirectory, CopperScreenEngine.Lightweight, _root);
+        Assert.Null(options.Error);
+        recent.Save(CopperScreenSettingsDraft.FromStartupOptions(options), 0, true);
+        Assert.Null(recent.LastError);
+
+        var window = new MainWindow([], recent);
+        window.Show();
+        try
+        {
+            CopperPlayUi.Configure(window);
+            Click(Named<Button>(window, "Help"));
+            var help = window.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
+            Click(CopperPlayUi.Command(help, "Longplay"));
+            var run = Assert.Single(help.OwnedWindows);
+            Button Action(string label) => CopperPlayUi.Command(run, label);
+            SetLongplayPicker(run, disk);
+
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(30));
+            async Task Invoke(string command)
+            {
+                var button = Action(command);
+                Assert.True(button.IsEffectivelyEnabled && button.IsEffectivelyVisible, command);
+                Click(button);
+                while (!Action("Close").IsEnabled) await Task.Delay(75, timeout.Token);
+            }
+
+            await Invoke("Select game media");
+            await Invoke("Choose output folder");
+            await Invoke("Create private run");
+            string checkpoint = Assert.Single(Directory.GetFiles(_root, $"Longplay-{name}-*.game-longplay"));
+            Named<ComboBox>(run, "Longplay mode").SelectedItem = "Autonomous";
+            var consent = run.GetLogicalDescendants().OfType<CheckBox>().Single(c => c.Content is "Allow AI planning");
+            Assert.False(consent.IsEnabled);
+            Click(Action("Prepare opening"));
+            await Invoke("Cancel setup");
+            Assert.Contains("Setup cancelled", Named<TextBlock>(run, "Game longplay status").Text);
+            Assert.Empty(GameLongplayCheckpoint.Read(checkpoint).Journal.Steps);
+
+            await Invoke("Prepare opening");
+            Assert.Contains("Opening ready", Named<TextBlock>(run, "Game longplay status").Text);
+            Assert.False(Action("Play full game").IsEnabled);
+            Assert.True(consent.IsEffectivelyEnabled && consent.IsEffectivelyVisible);
+            consent.IsChecked = true;
+            Assert.True(Action("Play full game").IsEnabled);
+            Assert.True(Action(next).IsEnabled);
+            Named<NumericUpDown>(run, "Autonomous spending limit").Value = .09m;
+            Assert.False(consent.IsChecked);
+            Assert.False(Action(next).IsEnabled);
+            var journal = GameLongplayCheckpoint.Read(checkpoint).Journal;
+            Assert.NotEmpty(journal.Steps);
+            Assert.Equal(0, journal.Requests);
+            Assert.Null(journal.Feedback);
+            run.Close();
+            help.Close();
+        }
+        finally { window.Close(); }
+    });
+#endif
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -148,12 +240,7 @@ public sealed partial class LaunchWorkflowTests
             Click(CopperPlayUi.Command(help, "Longplay"));
             var run = Assert.Single(help.OwnedWindows);
             Button Action(string label) => CopperPlayUi.Command(run, label);
-            var folder = DispatchProxy.Create<IStorageFolder, PickerProxy>();
-            ((PickerProxy)folder).Handle = m => m.Name == "get_Path" ? new Uri(_root) : throw new NotSupportedException(m.Name);
-            var provider = DispatchProxy.Create<IStorageProvider, PickerProxy>();
-            ((PickerProxy)provider).Handle = m => m.Name == "OpenFolderPickerAsync"
-                ? Task.FromResult<IReadOnlyList<IStorageFolder>>([folder]) : throw new NotSupportedException(m.Name);
-            typeof(TopLevel).GetField("_storageProvider", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(run, provider);
+            SetLongplayPicker(run);
             Click(Action("Choose output folder"));
             run.GetLogicalDescendants().OfType<CheckBox>().Single(c => c.Content is "Write guide from start").IsChecked = true;
             Click(Action("Create private run"));
@@ -167,6 +254,17 @@ public sealed partial class LaunchWorkflowTests
                 var mode = Named<ComboBox>(run, "Longplay mode");
                 var consent = run.GetLogicalDescendants().OfType<CheckBox>().Single(c => c.Content is "Allow AI planning");
                 Assert.Equal("Manual", mode.SelectedItem);
+#if COPPERPLAY_FEEDBACK
+                mode.SelectedItem = "Autonomous";
+                Assert.Contains("supported", Named<TextBlock>(run, "Autonomous instructions").Text);
+                Assert.False(Action("Prepare opening").IsVisible);
+                Assert.False(Action("Watch verified replay").IsVisible);
+                Assert.False(Action("Play full game").IsEnabled);
+                Assert.False(consent.IsEnabled);
+                Assert.False(apply.IsEnabled);
+                mode.SelectedItem = "Manual";
+                Assert.True(apply.IsEnabled);
+#endif
                 mode.SelectedItem = "Direct";
                 Assert.False(Action("Play with AI").IsEnabled);
                 consent.IsChecked = true;

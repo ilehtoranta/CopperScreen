@@ -8,7 +8,7 @@ using Avalonia.Platform;
 
 namespace CopperScreen;
 
-internal sealed class FramebufferPresenter : Control
+internal sealed class FramebufferPresenter : Control, IDisposable
 {
 	private const int PresentationBitmapCount = 3;
 	private WriteableBitmap[] _bitmaps;
@@ -65,6 +65,11 @@ internal sealed class FramebufferPresenter : Control
 	public int PixelHeight => _height;
 
 	internal Size EffectiveSourceSize => GetEffectiveSourceSize();
+
+	public void Dispose()
+	{
+		foreach (var bitmap in _bitmaps) bitmap.Dispose();
+	}
 
 	public void EnsureDimensions(int width, int height)
 	{

@@ -1,10 +1,11 @@
 #if COPPERPLAY_FEEDBACK
 using CopperPlay;
-using CopperScreen;
 using static CopperScreen.FeedbackRecording;
 using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 
-internal sealed partial class FeedbackCommand
+namespace CopperScreen;
+
+internal sealed partial class FeedbackDriver
 {
     private sealed record BattlePlan(int Distance, int Height, Attack[] Moves, string? Intent = null);
     private readonly record struct BattlePose(int Field, Actor Player, Guardian Enemy);
@@ -50,6 +51,7 @@ internal sealed partial class FeedbackCommand
         HashSet<BattlePose> blocked)
     {
         using var candidate = Fork(seed, start.State);
+        Show(candidate);
         var target = Guardian.Read(candidate, boss);
         var actor = Actor.Read(candidate, player);
         int side = target.X >= actor.X ? 1 : -1;

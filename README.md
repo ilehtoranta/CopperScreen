@@ -67,21 +67,27 @@ Use the .NET 10 SDK and PowerShell 7.3 or later. NuGet restores the pinned
 [Copper68k 1.5.37](https://www.nuget.org/packages/Copper68k/1.5.37) package
 for CPU emulation, instruction inspection and save states.
 
-CopperScreen uses [CopperPlay](https://github.com/ilehtoranta/CopperPlay) 0.6.1-lessons.1
+CopperScreen uses [CopperPlay](https://github.com/ilehtoranta/CopperPlay) 0.6.1-luna.5
 for game-independent planning and control learning. The package version is
 pinned in Directory.Build.props and verified by the NuGet lock files.
 New Direct sessions default to scoped recall, saved lessons, objective progress
 graphs and adaptive strategy advice. Practice enables automatic control sequence review.
 See [learning memory](docs/COPPERPLAY_MEMORY.md) for privacy and replay details.
-This development build requires the exact `CopperPlay.0.6.1-lessons.1.nupkg`
-in `artifacts/copperplay-feed` or another configured NuGet source. Keep a copy
-of the staged package for locked restores on other machines until release.
+This branch also includes the GPT-6 Luna feedback driver for Rainbow Islands
+and Lotus 2. See [Autonomous play](docs/AI_LONGPLAY.md#autonomous-play) for
+the desktop controls, compatible editions and privacy details.
 
-Stage the filesystem service once. The script verifies its hash before
-adding it to the local feed. For an offline copy, pass the package path
-with `-PackagePath`.
+Stage the two dependencies once before a locked restore. The scripts verify
+the package hashes before copying them into the local feeds. For CopperPlay,
+use PowerShell 7 and an authenticated GitHub CLI to retrieve the
+[validation package](https://github.com/ilehtoranta/CopperPlay/actions/runs/51969193145)
+from commit `e157c248`. This is an unreleased development build. Keep the
+exact `CopperPlay.0.6.1-luna.5.nupkg` from `artifacts/copperplay-feed`
+for offline builds and after the Actions artifact expires on March 26, 2027.
+Both scripts accept a saved package with `-PackagePath`.
 
 ```powershell
+./scripts/stage-copperplay.ps1
 ./scripts/stage-filesystem-service.ps1
 ```
 

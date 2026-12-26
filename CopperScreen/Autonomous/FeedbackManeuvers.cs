@@ -1,8 +1,11 @@
-internal sealed partial class FeedbackCommand
+namespace CopperScreen;
+
+internal sealed partial class FeedbackDriver
 {
     // Fire advances the course results. After clearing Storm it can skip
     // the congratulations screen and start another game.
     internal const int EndingFields = 1000;
+    internal const int FinalRainbowFields = 1800;
     internal static int ResultInput(int stage, int field) =>
         stage != 8 && (field < 350 || field % 300 < 30) ? 16 : 0;
 

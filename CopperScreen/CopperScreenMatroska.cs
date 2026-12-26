@@ -18,9 +18,9 @@ internal sealed class CopperScreenMatroska : IDisposable
     private bool _finished;
     internal int Count { get; private set; }
 
-    internal CopperScreenMatroska(Stream stream, int width, int height, int rate, double hz)
+    internal CopperScreenMatroska(Stream stream, int width, int height, int rate, double hz, int? displayWidth = null)
     {
-        if (!stream.CanSeek || !stream.CanWrite || rate <= 0 || hz <= 0 || width <= 0 || height <= 0)
+        if (!stream.CanSeek || !stream.CanWrite || rate <= 0 || hz <= 0 || width <= 0 || height <= 0 || displayWidth is <= 0)
             throw new ArgumentException("Recording requires a seekable output, a picture and stereo PCM.");
         _stream = stream;
         _rate = rate;
@@ -63,8 +63,9 @@ internal sealed class CopperScreenMatroska : IDisposable
         var raster = Begin(0xE0);
         Number(0xB0, width);
         Number(0xBA, height);
-        // Keep all overscan samples, including the extra AGA samples.
-        Number(0x54B0, width > 2 * height ? width / 2 : width);
+        // Cropped recordings can specify their pixel aspect. Full-raster
+        // recordings keep all overscan samples, including AGA's extra samples.
+        Number(0x54B0, displayWidth ?? (width > 2 * height ? width / 2 : width));
         Number(0x54BA, height);
         End(raster);
         End(video);

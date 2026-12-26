@@ -1,4 +1,4 @@
-using static FeedbackCommand;
+using static CopperScreen.FeedbackDriver;
 
 namespace CopperScreen.Tests;
 
