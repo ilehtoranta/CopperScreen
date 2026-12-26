@@ -336,6 +336,11 @@ internal sealed partial class CopperScreenAiStartup
                         recent=game.Steps.TakeLast(6).Select(s=>s.Action.Describe())})];
                     if(game.Knowledge is {} knowledge)
                         content.Add(TrialText(new {tentativeBeliefs=knowledge.Memory.Recall()}));
+#if COPPERPLAY_LESSONS
+                    if(game.LessonAdvice() is {Length:>0} lessons)
+                        content.Add(TrialText(new {priorLessons=lessons,
+                            meaning="Exact prefix matches from private replays. Prefer a successful continuation when appropriate. Try alternatives before a failed hold. Check the current screen. These hints never establish completion."}));
+#endif
                     if(game.InteractionAdvice() is {Length:>0} effects)
                         content.Add(TrialText(new {effects,meaning="Tentative matched trials vs release. A=First alone, B=Second alone, Together=ordered pair, Extra=Together minus A and B. Positive favors the goal. Delayed follows release. Weigh contradictions and check the visible context before reusing a sequence."}));
                     if(game.Knowledge?.Section is {} section)

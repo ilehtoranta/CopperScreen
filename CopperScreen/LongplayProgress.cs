@@ -14,7 +14,7 @@ internal sealed record ProgressReport(string State,int? Score,int? Lives,int? Bo
 internal sealed partial class CopperScreenGameLongplay
 {
     private string? progressFile;
-    private (ProgressReport Report,byte[] Picture,ProgressEdge Edge,int Count,byte[] Snapshot)? pendingProgress;
+    private (ProgressReport Report,byte[] Picture,ProgressEdge Edge,int Count,byte[] Snapshot,DemonstrationStep[]? Applied)? pendingProgress;
     private ProgressGraph? progressGraph;
     private StrategySelector? strategy;
     internal sealed record Advice(string Policy,string Reason,string[] Candidates);
@@ -81,13 +81,20 @@ internal sealed partial class CopperScreenGameLongplay
         progressGraph=updated;
     }
 
-    private static void ReplayTrace(LightweightA500Machine branch,ProgressEdge edge,CancellationToken cancel)
+    private static void ReplayTrace(LightweightA500Machine branch,ProgressEdge edge,CancellationToken cancel,
+        DemonstrationStep[]? applied=null,Action? beforeLast=null)
     {
         if(SequenceStateDigest(branch)!=edge.From) throw new InvalidDataException("Progress anchor mismatch.");
-        foreach(var step in edge.Trace)
+        for(int i=0;i<edge.Trace.Length;i++)
         {
-            TeachStep(branch,step.Input,cancel);
-            if(Digest(branch)!=step.Outcome) throw new InvalidDataException("Progress trace mismatch.");
+            var step=edge.Trace[i];
+            if(i==edge.Trace.Length-1) beforeLast?.Invoke();
+            var action=Hold(step.Input);
+            int elapsed=0;
+            GameLongplayAction.Apply(branch,action,()=>{cancel.ThrowIfCancellationRequested();Step(branch);elapsed++;});
+            string picture=Digest(branch);
+            if(picture!=step.Outcome || elapsed!=step.Input.Fields) throw new InvalidDataException("Progress trace mismatch.");
+            if(applied!=null) applied[i]=new(new(action.Held(),elapsed,action.X,action.Y),picture);
         }
         if(SequenceStateDigest(branch)!=edge.To) throw new InvalidDataException("Progress endpoint mismatch.");
     }
@@ -99,7 +106,7 @@ internal sealed partial class CopperScreenGameLongplay
         progressPrefix=RouteKey(History().Take(count));
     }
 
-    private (ProgressEdge Edge,byte[] State)? CaptureProgress(ProgressResult result,string evidence,
+    private (ProgressEdge Edge,byte[] State,DemonstrationStep[]? Applied)? CaptureProgress(ProgressResult result,string evidence,
         ProgressReport? report,CancellationToken cancel)
     {
         if(!TracksProgress || Steps.Count==0) return null;
@@ -119,42 +126,66 @@ internal sealed partial class CopperScreenGameLongplay
             RoutePreference.Parse(Goal).Objective,evidence,result,History().Skip(progressStart).ToArray(),
             Read(report?.Score),Read(report?.Lives),Read(report?.Bonuses));
         if(edge.From==edge.To) return null;
-        if(edge.Verified() || report!=null) ReplayTrace(branch,edge,cancel);
+        DemonstrationStep[]? applied=null;
+#if COPPERPLAY_LESSONS
+        if(lessons!=null && edge.Trace.Length<=LessonLibrary.MaxSteps &&
+           (edge.Verified() || result==ProgressResult.Uncertain && report!=null))
+            applied=new DemonstrationStep[edge.Trace.Length];
+#endif
+        if(edge.Verified() || report!=null) ReplayTrace(branch,edge,cancel,applied);
         PublishProgress(edge);
-        return (edge,end);
+#if COPPERPLAY_LESSONS
+        if(edge.Verified() && applied!=null) SaveLesson(edge,applied,cancel);
+#endif
+        return (edge,end,applied);
     }
 
     private ProgressReport? completionReport;
     internal void ObserveProgress(string status,ProgressReport? current,ProgressReport? prior,CancellationToken cancel)
     {
-        if(!TracksProgress) return;
+        if(!TracksProgress)
+        {
+#if COPPERPLAY_LESSONS
+            if(status is "failed" or "retry") CheckLesson(true,status,cancel);
+#endif
+            return;
+        }
         if(pendingProgress is {} p && prior!=null && prior.State==p.Report.State &&
             Steps.Count>=p.Count && RouteKey(History().Take(p.Count).TakeLast(p.Edge.Trace.Length))==RouteKey(p.Edge.Trace))
         {
             static RouteReading? Confirm(RouteReading? reading,int? value)=>
                 reading!=null && reading.Value==value ? reading with {Confirmed=true} : reading;
-            var edge=p.Edge;
-            PublishProgress(edge with {Result=ProgressResult.Milestone,Score=Confirm(edge.Score,prior.Score),
-                Lives=Confirm(edge.Lives,prior.Lives),Bonuses=Confirm(edge.Bonuses,prior.Bonuses)});
+            var edge=p.Edge with {Result=ProgressResult.Milestone,Score=Confirm(p.Edge.Score,prior.Score),
+                Lives=Confirm(p.Edge.Lives,prior.Lives),Bonuses=Confirm(p.Edge.Bonuses,prior.Bonuses)};
+            PublishProgress(edge);
+#if COPPERPLAY_LESSONS
+            if(p.Applied!=null) SaveLesson(edge,p.Applied,cancel);
+#endif
             MarkProgress(p.Snapshot,p.Count);
         }
         pendingProgress=null;
         completionReport=status=="goal" ? current : null;
         if(status is "failed" or "retry" or "help" or "goal")
         {
+#if COPPERPLAY_LESSONS
+            if(status is "failed" or "retry") CheckLesson(true,status,cancel);
+#endif
             CaptureProgress(status is "help" or "goal"?ProgressResult.Uncertain:ProgressResult.Failed,status,current,cancel);
             return;
         }
         if(current is {State.Length:>0} && !string.IsNullOrWhiteSpace(current.State) &&
             CaptureProgress(ProgressResult.Uncertain,current.State,current,cancel) is {} sample)
         {
-            pendingProgress=(current,Preview(),sample.Edge,Steps.Count,sample.State);
+            pendingProgress=(current,Preview(),sample.Edge,Steps.Count,sample.State,sample.Applied);
 
         }
     }
 
     internal void RecordCompletion(string evidence,ProgressReport? reading,CancellationToken cancel)
     {
+#if COPPERPLAY_LESSONS
+        if(!TracksProgress && ValidText(evidence,240)) CheckLesson(false,evidence,cancel);
+#endif
         if(TracksProgress && ValidText(evidence,240))
         {
             static RouteReading? Check(int? original,int? second)=>original is int n ? new(n,n==second) : null;
