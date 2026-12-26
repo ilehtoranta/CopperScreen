@@ -140,6 +140,7 @@ internal sealed partial class FeedbackCommand
                 var result = driver.Write(file, end);
                 if (await Verify(seed, result, stop.Token) < driver.cleared)
                     throw new InvalidDataException("Replay did not confirm the reported objectives.");
+                driver.Report($"Replay verified {driver.cleared} objectives with state {result.End}");
                 Console.WriteLine($"Reached {driver.cleared} of {stages} objectives. Requested through {through}.");
                 return driver.cleared == through ? 0 : 3;
             }
@@ -154,7 +155,14 @@ internal sealed partial class FeedbackCommand
     private static async Task<int> Verify(Machine seed, FeedbackRecording run, CancellationToken token)
     {
         var progress = new Progress(run.Edition == Forest);
-        run.Replay(seed, token, progress.Observe);
+        await Console.Out.WriteLineAsync($"Verifying {run.Inputs.Length} input fields.");
+        run.Replay(seed, token, (guest, at) =>
+        {
+            int before = progress.Count;
+            progress.Observe(guest, at);
+            if (progress.Count != before)
+                Console.WriteLine($"Replay observed objective {progress.Count} at field {at}.");
+        });
         await Console.Out.WriteLineAsync($"Replay matched {run.Inputs.Length} fields, full state {run.End}.");
         await Console.Out.WriteLineAsync($"Confirmed {progress.Count} objectives at fields [{progress.Crossings}].");
         return progress.Count;

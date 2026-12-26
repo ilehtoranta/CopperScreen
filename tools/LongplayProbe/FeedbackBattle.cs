@@ -15,7 +15,7 @@ internal sealed partial class FeedbackCommand
 
     private async Task<BattlePlan> BattlePolicy(Machine guest, int? stuck = null)
     {
-        string context = stuck == null ? "" :
+        string context = stuck == null ? "The preview is 165 neutral fields ahead. Start moving as soon as the guardian spawns. " :
             $"Health has stalled at {stuck}. Review the new image and change approach, direction and shot timing. ";
         var policy = await Ask<BattlePlan>(guest,
             "Defeat the Rainbow Islands guardian without losing a life. Aim rainbows and avoid contact. " + context +
@@ -83,15 +83,21 @@ internal sealed partial class FeedbackCommand
     private async Task<(byte[] State, bool Cleared)> Battle(Machine seed, byte[] entry, int player)
     {
         using var intro = Fork(seed, entry);
-        for (int i = 0; i < 200; i++)
+        // The guardian exists while the arena scrolls into view. Waiting
+        // for the health bar can already put the player in a death animation.
+        int boss = -1;
+        for (int i = 0; i < 240 && boss < 0; i++)
         {
             Step(intro, 0);
             route.Add(0);
+            if (Actor.Read(intro, player).Hit) return (Snapshot(intro), false);
+            boss = Guardian.Find(intro);
         }
-        Capture(intro, "guardian");
-        int boss = Guardian.Find(intro);
         if (boss < 0) return (Snapshot(intro), false);
-        var plan = await BattlePolicy(intro);
+        Capture(intro, "guardian");
+        BattlePlan plan;
+        using (var preview = LookAhead(intro, 165))
+            plan = await BattlePolicy(preview);
         int health = Guardian.Read(intro, boss).Health;
         var search = new RolloutSearch<Volley>(new(Snapshot(intro), [], health), 10);
         int reviseAt = 130, lowest = health;

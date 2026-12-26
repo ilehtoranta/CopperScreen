@@ -18,7 +18,8 @@ internal sealed partial class FeedbackCommand
             int shift = gears.Next(car.Gear, request);
             // In a tight turn even full steering can lose ground. Let
             // go of the accelerator while out wide, then power out.
-            bool slide = Math.Abs(car.Bend) >= Sharp && car.Speed > 2800 && Math.Sign(car.Bend) * car.X > Cut;
+            int edge = car.Course == 6 ? car.X - Lane : car.X;
+            bool slide = Math.Abs(car.Bend) >= Sharp && car.Speed > 2800 && Math.Sign(car.Bend) * edge > Cut;
             return (slide ? 0 : 16) | (steer < 0 ? 4 : steer > 0 ? 8 : 0) | (shift > 0 ? 1 : shift < 0 ? 2 : 0);
         }
     }
@@ -27,13 +28,21 @@ internal sealed partial class FeedbackCommand
     {
         var car = Car.Read(guest);
         using var preview = car.Grid ? LookAhead(guest, 90) : null;
-        string surface = stage == 4 ?
-            "On Snow try lookahead 18 to 24 and lead 110 to 130 to limit sliding. " :
+        // The middle of the map is a divider on Motorway. Stay on
+        // the left carriageway, including during local passing trials.
+        bool motorway = stage == 6;
+        var (minLane, maxLane) = motorway ? (-198, -148) : (-34, 34);
+        var (minOffset, maxOffset) = motorway ? (65, 118) : (75, 170);
+        string lane = motorway
+            ? "Motorway has oncoming traffic on the right and poles at 0. Drive on the left around -176. "
+            : "Stay near road center (0) between traffic lanes ±64. ";
+        string surface = stage is 4 or 5 or 6 ?
+            "Try lookahead 18 to 24 and lead 110 to 130 to limit sliding. " :
             "Lead 72 and steering lookahead 14 work on a dry road. ";
         var plan = await Ask<DrivingPlan>(preview ?? guest,
             $"Drive Lotus Turbo Challenge 2, stage {stage} of 8. Finish on one credit. Grid previews are 90 neutral fields ahead. Manual transmission, " +
             "Fire accelerates, Up and Down shift. Choose lane, steering response and gear timing. " +
-            "Steer near road center (0) between traffic lanes ±64. Compensation 7 aims up to 84 units " +
+            lane + "Compensation 7 aims up to 84 units " +
             "inside sharp bends. Redline 6528 RPM. Select a lateral offset and lead in fields to correct a collision. " +
             "When full steering still slides out, releasing Fire reduces drift immediately. Choose the bend " +
             "magnitude (sharp, usually 8 to 10 on a 0 to 12 scale) and distance from center (cut, about 85) " +
@@ -42,14 +51,14 @@ internal sealed partial class FeedbackCommand
             $"position {car.Position}, sudden speed drops {drops}, time extensions {crossings}. {feedback}",
             Schema(new
             {
-                lane = Range(-34, 34), compensation = Range(5, 10), lookAhead = Range(7, 28), deadband = Range(6, 24),
+                lane = Range(minLane, maxLane), compensation = Range(5, 10), lookAhead = Range(7, 28), deadband = Range(6, 24),
                 upshift = Range(4800, 6400), downshift = Range(2200, 3700),
-                offset = Range(75, 170), lead = Range(54, 135), lift = Range(10, 30),
+                offset = Range(minOffset, maxOffset), lead = Range(54, 135), lift = Range(10, 30),
                 sharp = Range(7, 11), cut = Range(55, 120),
                 intent = new { type = "string", maxLength = 220 }
             }));
-        if (plan.Lane is < -34 or > 34 || plan.Compensation is < 5 or > 10 || plan.LookAhead is < 7 or > 28 || plan.Deadband is < 6 or > 24 ||
-            plan.Upshift is < 4800 or > 6400 || plan.Downshift is < 2200 or > 3700 || plan.Offset is < 75 or > 170 ||
+        if (plan.Lane < minLane || plan.Lane > maxLane || plan.Compensation is < 5 or > 10 || plan.LookAhead is < 7 or > 28 || plan.Deadband is < 6 or > 24 ||
+            plan.Upshift is < 4800 or > 6400 || plan.Downshift is < 2200 or > 3700 || plan.Offset < minOffset || plan.Offset > maxOffset ||
             plan.Lead is < 54 or > 135 || plan.Lift is < 10 or > 30 ||
             plan.Sharp is < 7 or > 11 || plan.Cut is < 55 or > 120)
             throw new InvalidDataException("Invalid driving policy.");
@@ -75,10 +84,12 @@ internal sealed partial class FeedbackCommand
         {
             using var branch = Fork(seed, anchor.State);
             var gears = anchor.Gears.Fork();
-            int target = Math.Clamp(plan.Lane + shift, -168, 168);
+            var car = Car.Read(branch);
+            bool motorway = car.Course == 6;
+            int target = motorway ? Math.Clamp(plan.Lane + shift, -286, -65)
+                : Math.Clamp(plan.Lane + shift, -168, 168);
             int minimum = entry, sum = 0, outside = 0;
             byte[] inputs = new byte[length + 22];
-            var car = Car.Read(branch);
             for (int i = 0; i < inputs.Length; i++)
             {
                 int input = plan.Controls(car, gears, i < length + hold ? target : plan.Lane);
@@ -91,12 +102,12 @@ internal sealed partial class FeedbackCommand
                 if (i < length - 1) continue;
                 sum += car.Speed;
                 minimum = Math.Min(minimum, car.Speed);
-                outside = Math.Max(outside, Math.Abs(car.X));
+                outside = Math.Max(outside, Math.Abs(car.X - (motorway ? plan.Lane : 0)));
             }
             double score = car.Distance * 400 + sum / 23.0 + car.Speed * .7 + minimum * .2
-                - Math.Max(0, outside - (car.Course == 4 ? 228 : 170)) * 2;
+                - Math.Max(0, outside - (motorway ? 102 : car.Course == 4 ? 228 : 170)) * 2;
             if (best == null || score > best.Score) best = new(inputs, Snapshot(branch), gears, score);
-            if (car.Speed > entry - 120 && outside < (car.Course == 4 ? 214 : 168)) break;
+            if (car.Speed > entry - 120 && outside < (motorway ? 100 : car.Course == 4 ? 214 : 168)) break;
         }
         return best!;
     }
@@ -153,7 +164,8 @@ internal sealed partial class FeedbackCommand
                         {
                             drops++;
                             var anchor = history[0];
-                            var best = Avoid(seed, anchor, plan, after.X < 0 ? 1 : -1, car.Speed);
+                            int side = after.X < (stage == 6 ? plan.Lane : 0) ? 1 : -1;
+                            var best = Avoid(seed, anchor, plan, side, car.Speed);
                             guest.Dispose();
                             guest = Fork(seed, best.State);
                             route.RemoveRange(anchor.Field, route.Count - anchor.Field);
