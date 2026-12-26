@@ -8,7 +8,7 @@ internal sealed partial class FeedbackCommand
 {
     // Keep the readings fixed during the attempt. Every candidate must
     // see exactly the same road, even after rolling back a collision.
-    private sealed record CornerPlan(int Preview, int Entry, int Floor, string Intent)
+    private sealed record CornerPlan(int Preview, int Entry, int Floor, string? Intent = null)
     {
         internal BendProfile? Road { get; init; }
 
@@ -61,7 +61,7 @@ internal sealed partial class FeedbackCommand
     }
 
     private sealed record DrivingPlan(int Lane, int LookAhead, int Deadband, int Upshift, int Downshift,
-        int Offset, int Compensation, int Lead, int Lift, int Sharp, int Cut, string Intent)
+        int Offset, int Compensation, int Lead, int Lift, int Sharp, int Cut, string? Intent = null)
     {
         internal CornerPlan? Corners { get; init; }
 

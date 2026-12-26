@@ -2157,13 +2157,13 @@ public sealed class AiLongplayTrialTests
         }
     }
 
-    private static object TokenLimited(string id,bool withUsage=true) => new
+    private static object TokenLimited(string id,bool withUsage=true,int outputTokens=10_000) => new
     {
         id,status="incomplete",incomplete_details=new {reason="max_output_tokens"},
         // Even a syntactically valid move in the incomplete body must not run.
         output=new[]{new {type="message",content=new[]{new {type="output_text",
             text=JsonSerializer.Serialize(new {Status="move",Actions=new CopperPlay.InputSegment[]{new(["joystick/left"],99,0,0)}})}}}},
-        usage=withUsage ? new {input_tokens=1689,output_tokens=10_000} : null
+        usage=withUsage ? new {input_tokens=1689,output_tokens=outputTokens} : null
     };
 
     private static object CompleteMove(string id,int outputTokens=15) => new
@@ -2339,6 +2339,66 @@ public sealed class AiLongplayTrialTests
         Assert.Empty(game.Steps);
         using var unfitted = new LightweightA500Machine(new() { SlowRamBytes = 0 });
         Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveSlowWord(unfitted, 0));
+    }
+
+    [Fact]
+    public async Task FeedbackRetryKeepsTheImageAndControlsButOmitsTheRationale()
+    {
+        using var transport = new RawTrialResponses(
+            () => TokenLimited("limited", outputTokens: 1800),
+            () => new
+            {
+                id = "accepted", status = "completed",
+                output = new[] { new { type = "message", content = new[] { new
+                {
+                    type = "output_text", text = "{\"moves\":[0,3,6,12,19]}"
+                } } } },
+                usage = new { input_tokens = 20, output_tokens = 15 }
+            });
+        using var http = new HttpClient(transport);
+        var api = new CopperScreenAiStartup(http)
+        {
+            TrialModel = CopperScreenAiModels.GameHintOptions.Single(x => x.Id == "gpt-6-luna")
+        };
+        var budget = new LongplayBudget { State = new(), DeferConsumption = true };
+        budget.StartNavigationBudget(.10m, "gpt-6-luna");
+        var schema = new
+        {
+            type = "object", additionalProperties = false, required = new[] { "moves", "intent" },
+            properties = new
+            {
+                moves = new { type = "array", minItems = 5, maxItems = 7,
+                    items = new { type = "integer", minimum = 0, maximum = 22 } },
+                intent = new { type = "string", maxLength = 220 }
+            }
+        };
+        using var reply = await api.AskFeedbackAsync("sk-test-longplay-only", budget,
+            "Choose shot delays.", [1, 2, 3], schema, default);
+        Assert.Equal(2, transport.Bodies.Count);
+        using var full = JsonDocument.Parse(transport.Bodies[0]);
+        using var retry = JsonDocument.Parse(transport.Bodies[1]);
+        var first = full.RootElement;
+        var second = retry.RootElement;
+        Assert.Equal(first.GetProperty("input").GetRawText(), second.GetProperty("input").GetRawText());
+        Assert.Equal("gpt-6-luna", second.GetProperty("model").GetString());
+        Assert.Equal(1800, second.GetProperty("max_output_tokens").GetInt32());
+        var original = first.GetProperty("text").GetProperty("format").GetProperty("schema");
+        var compact = second.GetProperty("text").GetProperty("format").GetProperty("schema");
+        var properties = compact.GetProperty("properties");
+        Assert.True(original.GetProperty("properties").TryGetProperty("intent", out _));
+        Assert.False(properties.TryGetProperty("intent", out _));
+        Assert.Equal("moves", Assert.Single(compact.GetProperty("required").EnumerateArray()).GetString());
+        var moves = properties.GetProperty("moves");
+        var before = original.GetProperty("properties").GetProperty("moves");
+        Assert.Equal(7, before.GetProperty("maxItems").GetInt32());
+        Assert.Equal(5, moves.GetProperty("maxItems").GetInt32());
+        Assert.Equal(before.GetProperty("items").GetRawText(), moves.GetProperty("items").GetRawText());
+        Assert.Equal(5, reply.RootElement.GetProperty("moves").GetArrayLength());
+        Assert.Equal(2, budget.Requests);
+        Assert.Equal(.0010784m, budget.EstimatedUsd);
+        Assert.NotNull(budget.State!.Pending);
+        budget.AcceptResponse();
+        Assert.Null(budget.State!.Outstanding);
     }
 
     [Fact]

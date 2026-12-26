@@ -406,7 +406,8 @@ internal sealed partial class CopperScreenAiStartup
     private sealed class SettledOutputLimitException : Exception;
 
     private async Task<JsonDocument> SendTrialAsync(string key, LongplayBudget budget, string name, string instructions,
-        List<object> content, object schema, CancellationToken token)
+        List<object> content, object schema, CancellationToken token,
+        Func<(string Instructions, object Schema)>? compactRetry = null)
     {
         for(int attempt=0;;attempt++)
         {
@@ -416,6 +417,7 @@ internal sealed partial class CopperScreenAiStartup
                 token.ThrowIfCancellationRequested();
                 if(attempt!=0 || !budget.CanRequest)
                     throw new CopperScreenAiException("AI reached its output token limit. The settled response was discarded; the game is unchanged. Resume to try again if the budget allows.");
+                if (compactRetry != null) (instructions, schema) = compactRetry();
             }
         }
     }

@@ -50,7 +50,7 @@ A new invocation can replay the last completed boundary and try further objectiv
 dotnet $probe --feedback $opening $rom $disk $next 0.10 2 "$out/progress.json"
 ```
 
-The driver writes a local ledger, policy replies, progress images and an `events.log` with the stage and running totals. Keep these files private. A policy request sends a gameplay preview, the game objective and selected observations to the API. The existing budget code reserves the estimated cost before sending and reconciles usage when reported. Inspection and replay require no further requests. Stopping a run does not reverse incurred charges.
+The driver writes a local ledger, policy replies, progress images and an `events.log` with the stage and running totals. Keep these files private. A policy request sends a gameplay preview, the game objective and selected observations to the API. The existing budget code reserves the estimated cost before sending and reconciles usage when reported. If a reply hits the output token limit and its usage has settled, the driver can make one shorter request with the same image and the smallest allowed menu. It omits the explanation and keeps all control limits. Incomplete replies never control the game. Inspection and replay require no further requests. Stopping a run does not reverse incurred charges.
 
 * `progress.json` contains the last completed boundary. Use it after an interrupted request or a failed attempt.
 * `route.json` contains the final input stream, which may be partial. Each byte describes one PAL field. The five bits are Up, Down, Left, Right and Fire in increasing order.

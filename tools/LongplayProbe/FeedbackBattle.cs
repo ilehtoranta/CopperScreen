@@ -7,7 +7,7 @@ using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 internal sealed partial class FeedbackCommand
 {
     private sealed record Attack(string Steer, string Jump, int FirePeriod);
-    private sealed record BattlePlan(int Distance, int Height, Attack[] Moves, string Intent);
+    private sealed record BattlePlan(int Distance, int Height, Attack[] Moves, string? Intent = null);
     private readonly record struct BattlePose(int Field, Actor Player, Guardian Enemy);
     private sealed record Volley(byte[] State, byte[] Inputs, BattlePose Pose)
     {

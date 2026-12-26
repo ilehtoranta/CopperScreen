@@ -8,7 +8,7 @@ internal sealed partial class FeedbackCommand
 {
     private readonly record struct Capsule(int Position, int Lane);
 
-    private sealed record PickupPlan(int Acquire, int LookAhead, int Deadband, string Intent)
+    private sealed record PickupPlan(int Acquire, int LookAhead, int Deadband, string? Intent = null)
     {
         internal Capsule[] Targets { get; init; } = [];
 

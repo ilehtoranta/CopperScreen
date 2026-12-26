@@ -6,7 +6,7 @@ using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
 
 internal sealed partial class FeedbackCommand
 {
-    private sealed record ClimbPlan(int Left, int Right, string Direction, Maneuver[] Moves, string Intent);
+    private sealed record ClimbPlan(int Left, int Right, string Direction, Maneuver[] Moves, string? Intent = null);
     private readonly record struct Pose(int Field, int X, int Y, int Mode);
     private sealed record Landing(byte[] State, int Facing, byte[] Inputs, int Top, int Stale, Actor Player)
     {
