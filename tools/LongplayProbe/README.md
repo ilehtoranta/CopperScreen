@@ -14,7 +14,7 @@ In a PowerShell session with `$feed` set to an absolute path for a private packa
 dotnet pack CopperPlay/CopperPlay.csproj -c Release -o $feed -p:PackageVersion=0.6.1-luna.4
 ```
 
-From the CopperScreen checkout, use the same staged version.
+In the [CopperScreen checkout](https://github.com/ilehtoranta/CopperScreen/commit/753cdef8a9b037526371a6bf99a4561c60a0f7e1), build the probe against that version.
 
 ```powershell
 dotnet build tools/LongplayProbe -c Release `
@@ -35,44 +35,105 @@ Use the lightweight A500 Kickstart 1.3 profile and your own ROM and disk. Start 
 
 ## Run and verify
 
-Configure the CopperScreen API key under Settings. Choose an empty output folder. Use a decimal point for the maximum estimated USD spend in this invocation. The optional last number is an inclusive objective limit, up to 28 rounds or eight courses. Omit it to try the whole game.
+Configure the API key in **Settings → CopperPlay**. Set `$opening` to the path of your `.game-longplay` checkpoint, `$rom` and `$disk` to the corresponding media paths, and `$out` to a new folder for this run. The decimal amount sets the maximum estimated USD spend for this invocation. The final number sets the objective. Use 28 for Rainbow Islands or 8 for Lotus. Use 1 for a short test.
 
 ```powershell
-dotnet $probe --feedback $opening $rom $disk $out 0.10 1
-dotnet $probe --feedback-replay $opening $rom $disk $out 1
+$goal = 28  # Rainbow Islands. Use 8 for Lotus.
+dotnet $probe --feedback $opening $rom $disk $out '0.10' $goal
 ```
 
-With a number after the replay folder, verification requires at least that many completed objectives. Use 28 for Rainbow Islands or 8 for Lotus. Omit the number to check reproducibility at any point in a recording, including a failed attempt.
-
-A new invocation can replay the last completed boundary and try further objectives. Supply a fresh output directory and a separate grant. The previous grant stays in its original ledger.
+Live play includes verification. To verify the same recording again offline, run the following command with the same paths and goal.
 
 ```powershell
-dotnet $probe --feedback $opening $rom $disk $next 0.10 2 "$out/progress.json"
+dotnet $probe --feedback-replay $opening $rom $disk $out $goal
 ```
 
-The driver writes a local ledger, policy replies, progress images and an `events.log` with the stage and running totals. Keep these files private. A policy request sends a gameplay preview, the game objective and selected observations to the API. The existing budget code reserves the estimated cost before sending and reconciles usage when reported. If a reply hits the output token limit and its usage has settled, the driver can make one shorter request with the same image and the smallest allowed menu. It omits the explanation and keeps all control limits. Incomplete replies never control the game. Inspection and replay require no further requests. Stopping a run does not reverse incurred charges.
+Omitting the goal in live play requests the whole game. In offline replay, a goal requires at least that many completed objectives. Omit it to check reproducibility at any point in a recording, including a failed attempt.
+
+If you stopped after the first objective, you can continue to the second. Set `$next` to a fresh output folder. The driver replays and verifies the previous progress before making any requests. The new invocation has a separate grant.
+
+```powershell
+dotnet $probe --feedback $opening $rom $disk $next '0.10' 2 "$out/progress.json"
+```
+
+### Files, spending and exit codes
+
+The driver writes a local ledger, policy replies, progress images and an `events.log` with the stage and running totals. Keep these files private. A policy request sends a gameplay preview, the game objective and selected observations to the API. The driver uses [CopperScreen’s pricing table](../../CopperScreen/LongplayPricing.cs) to reserve the estimated cost before sending and reconcile usage when reported.
+
+If a reply hits the output token limit and its usage has settled, the driver can make one shorter request with the same image and the smallest allowed menu. It omits the explanation and keeps all control limits. Incomplete replies never control the game. Inspection and replay require no further requests. Stopping a run does not reverse incurred charges.
 
 * `progress.json` contains the last completed boundary. Use it after an interrupted request or a failed attempt.
 * `route.json` contains the final input stream, which may be partial. Each byte describes one PAL field. The five bits are Up, Down, Left, Right and Fire in increasing order.
-* Replay checks the media identity, opening state, input legality and the SHA-256 of the entire final machine state. A match establishes reproducibility. The replay counts objectives independently, in order, and prints their field numbers. It looks for a starting grid and a positive finish signal, or a live climber, a goal, each applicable guardian's defeat and the next round where applicable. A guardian must still occupy its slot when its health reaches zero. Review the result images for the actual game outcome.
+* Replay checks the media identity, opening state, input legality and the SHA-256 of the entire final machine state. A match establishes reproducibility. The verifier counts objectives independently and prints their field numbers. For Lotus it requires a starting grid and a finish signal for each course. For Rainbow Islands it checks for a live player, a goal and an active player on the next round, except after round 28. Each guardian must reach zero health while still in its slot. Review the result images for the actual game outcome.
 * Live exit code 0 requires reaching the requested objective and matching replay. Code 3 means live play or a replay with an explicit target fell short. A malformed recording, divergent replay, unsupported disk or failed request stops the command.
 
 ## Control model
 
-Luna selects plans from screen previews and bounded telemetry. At a fade-in the driver can render a brief neutral trial on a copy. If Rainbow Islands rewinds into the opening fade, Luna sees a preview of the playfield 36 fields after the start of the attempt. Only the copy advances to that point. The emulator adapter reads game-specific observations through the debugger's read-only memory access. It never writes game state to make progress.
+Luna selects plans from screen previews and game-specific observations. The emulator adapter reads those observations through the debugger's read-only memory access. It never writes game state to make progress.
 
-* On Lotus the model sets the driving line, anticipation of turns, steering deadband and shift thresholds. The controller handles individual joystick samples and preserves shift timing across trials. Luna chooses when to release the accelerator in sharp turns to reduce drift. It also sets the lead time and optional throttle lift for avoidance. On Motorway the driver keeps to the left carriageway and measures the margin from that driving line. A sudden speed loss triggers trials of different approaches from the same recent position. The driver continues steering while coasting at zero seconds because the next gate can still add time. A missed gate can trigger a revised policy from an earlier checkpoint. On Marsh and Storm the driver records bends by distance and freezes those observations for the next attempt. It keeps the bends from the selected corrections. On Storm the driver looks 64 fields beyond an impact from the first attempt so it can account for the next rock. It can still correct a collision on the approach to the first gate when the clock shows zero and the car is rolling. A retry can reopen the second checkpoint. Luna sets the preview time, the entry offset and a speed floor for cornering. The steering estimate combines successive bends across the preview. If a jump carries the car off line, trials can revisit takeoff and compare speed after landing. The driver discards the profile before the next course.
-* The driver tests all three lanes on the long Marsh straight, at the tight bends and on the approach to the finish. It only targets capsules that actually added seconds in those trials. Luna chooses how soon to start changing lanes and how closely to hold the line. When a capsule is already close, the driver preserves the first steering decision after the survey. If it passes the target without collecting the bonus, it can compare holding the accelerator against the original approach. It keeps the change only if it collects more capsules and scores higher across the turn. On Storm a refill of the turbo counter signals a boost, even if the car is already at full speed. On a retry the driver searches for these boosts beyond the first gate. If a trial runs out of time before the end of the Marsh straight, the driver surveys the unseen stretch again after picking up more time. The driver weighs both types of reward when comparing passing maneuvers. It checks every field so two consecutive pickups in one maneuver count separately from timing gates. After finishing Storm the driver releases Fire and waits 1,000 fields for the congratulations screen.
-* On Rainbow Islands the model orders running, jumping, firing and boss attacks. Short trials compare safe height gains or damage to the guardian. When an arena starts scrolling into view the driver previews the guardian on a copy and begins reacting at spawn. The search can reverse near a jump's apex, stop on a narrow arc or delay movement at an edge. The driver can hold Up across repeated shots and spring off a rainbow without releasing between direction changes. A low jumping trial lets a planned apex shot fire before turning. During a fight the driver tries both tracking the guardian and holding the initial line. When the guardian has four hit points or fewer, the driver can cut a 32-field attack to 12 fields to turn sooner. It avoids repeating the same failed landing or fighting position at the same time. If two maneuvers start with the same inputs through a collision in the first 12 fields, the driver skips the duplicate from that state. If height stalls, it can rewind nine landings after four failed branches and ask Luna to change the approach. A hit can briefly look like a goal before the death animation starts. The driver saves the arrival state, then tests four neutral fields on the disposable trial. If the player was hit, it tries another move. Only the original arrival is eligible for the accepted route. A round can be retried twice with different opening timing, including when a transition fails to reach the next round.
-* All exploration occurs on private copies. The accepted path must replay from the original opening with only normal joystick input, without loading intermediate saves. No game files, player snapshots, API keys or input tapes are distributed.
+The driver tests alternatives on private copies. The accepted path must replay from the original opening with only normal joystick input, without loading intermediate saves. No game files, player snapshots, API keys or input tapes are distributed.
+
+### Driving
+
+Luna sets the driving line, anticipation of turns, steering deadband and shift thresholds. It also chooses when to release the accelerator in sharp turns and how early to steer around obstacles. The controller handles individual joystick samples and preserves shift timing across trials. On Motorway it stays on the left carriageway and measures the margin from that driving line.
+
+A sudden speed loss triggers trials of different approaches from the same recent position. The controller keeps steering while coasting at zero seconds because the next gate can still add time. After a timeout, it can return to an earlier checkpoint and ask Luna for a revised policy.
+
+On Marsh and Storm the driver records bends by distance, including corrections on the chosen route. On a retry it uses a fixed copy of those observations. Luna sets the preview time, the entry offset and a speed floor for cornering. The steering estimate combines successive bends across the preview. The driver discards the profile before the next course.
+
+* On **Marsh** the driver tests all three lanes on the long straight, at tight bends and near the finish. It targets capsules that added seconds during those trials. If a trial runs out of time, the driver can survey the unseen stretch again after collecting more time. Luna chooses when to change lanes and how closely to hold the line. If the driver misses a capsule, it can retry with the accelerator down. It keeps the change only if it collects more capsules and scores higher across the turn. If a jump carries the car off line, trials can revisit takeoff and compare speed after landing.
+* On **Storm** the driver looks 64 fields beyond an impact on every attempt to account for the next rock. It can still correct a collision on the approach to the first gate when the clock shows zero and the car is rolling. A refill of the turbo counter signals a boost even at full speed. On a retry the driver can return to the second checkpoint and look for boosts beyond the first gate. After finishing it releases Fire and waits 1,000 fields for the congratulations screen.
+
+The driver weighs both types of reward when comparing passing maneuvers. It checks every field so two consecutive pickups in one maneuver count separately from timing gates.
+
+### Climbing and fighting guardians
+
+Luna orders running, jumping, firing and boss attacks. Short trials compare safe height gains or damage to the guardian. During the opening fade, Luna sees a preview taken 36 fields into the attempt. Only the copy advances to that point.
+
+* The climber can reverse near a jump's apex, stop on a narrow arc or delay movement at an edge. Holding Up across repeated shots lets the player spring off a rainbow. Low jumping trials let a planned apex shot fire before turning.
+* As the arena scrolls into view, the driver previews the guardian on a copy and begins reacting at spawn. It tries both tracking the guardian and holding the initial line. When the guardian has four hit points or fewer, the driver can cut a 32-field attack to 12 fields to turn sooner.
+* The search avoids repeating the same failed landing or fighting position at the same time. If two maneuvers start with the same inputs through a collision in the first 12 fields, the driver skips the duplicate from that state. If height stalls, it can rewind nine landings after four failed branches and ask Luna to change the approach. A round can be retried twice with different opening timing, including when a transition fails to reach the next round.
+* A hit can briefly look like a goal before the death animation starts. The driver saves the arrival state, then tests four neutral fields on the disposable trial. If the player was hit, it tries another move. Only the original arrival is eligible for the accepted route.
 
 ## Replay evidence
 
-These measurements come from private development runs on the disk editions above. GPT-6 Luna proposed policies from gameplay images. The controller evaluated alternatives on private copies, sometimes resuming from a previous round or gate while developing the search. Comparisons could reuse the same Luna decision for an identical opening. A new live run can take a different path.
+All runs below used the editions and opening states listed here. The field counts exclude boot and menu time. Reproducing a local run requires its own recording and matching opening.
 
-The verifier started at the playable opening, sent only the accepted joystick inputs and checked the complete final machine state. The field counts exclude boot and menu time, discarded branches and time spent waiting for the API. The fingerprints identify the tested runs. Replaying a local run requires its own recording and matching opening.
+### Full runs without resuming
 
-### Lotus Turbo Challenge 2
+Each row below came from one live `--feedback` invocation, starting at the playable opening with an empty recording. Luna chose the plans without a supplied route or saved policy. The controller tried alternatives locally and could retry failed sections automatically. The verifier then replayed every accepted field from the same opening, checked each objective in order and matched the full final state. Both games displayed their congratulations screens.
+
+Simulated fields include previews and discarded attempts. Replayed fields include the neutral ending. Each USD estimate uses the Luna usage reported for that invocation. Later runs may use a different number of requests.
+
+| Game | Probe revision | Objectives | Luna requests | Estimated USD | Simulated fields | Replayed fields |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Lotus 2 | [`60be278`](https://github.com/ilehtoranta/CopperScreen/commit/60be2784ea49c4832ab51b2800d44dd0f2e6c657) | 8 | 49 | 0.0101828 | 339,554 | 109,640 |
+| Rainbow Islands | [`a02797c`](https://github.com/ilehtoranta/CopperScreen/commit/a02797cc94fd3d732dbb9be8478fe4bae40ffe51) | 28 | 54 | 0.0148828 | 259,165 | 67,493 |
+
+| Run | Check | SHA-256 |
+| --- | --- | --- |
+| Lotus 2 (109,640) | Input bytes | `DF572C292A9221576D10917C6D7B75616B16370FA0DB61319AE8EFE9A6DC0274` |
+| Lotus 2 (109,640) | Replayed state | `E1AE8D52B2ABEEEE2CAC2F1F83D41C365FF7B8D65EDA69967F1A9AC6A2C8A330` |
+| Rainbow Islands (67,493) | Input bytes | `C24D40852874DDDF38FD83DC77CCEFD315D739E2A3AA001ED89CB299EDFC9CC0` |
+| Rainbow Islands (67,493) | Replayed state | `F86600AFD3D47BE4396C9B270B6694FA8C95BC0F37E4E4C151E24ED48F394199` |
+
+### Recovering two failed runs
+
+Both checks kept the inputs through the last completed stage. The verifier then replayed the new route from the original opening and matched all objectives and the full final state.
+
+* **Lotus 2** started Storm after 98,226 fields. The earlier driver timed out on three attempts. With a fresh Luna plan and the longer lookahead for rock clusters, the car finished on the first attempt at field 109,137. The game counted the finish while the car was still rolling at zero seconds.
+* **Rainbow Islands** started round 26 after 57,334 fields. A controlled comparison reused the original Luna plan and reproduced the same 58,887 inputs and machine state on a trial. One field after an apparent goal, the player registered a hit. The new check rejected that move. The accepted path changed after field 58,862 and reached round 27 at field 59,975 without another request. Luna planned the remaining rounds. The seventh guardian fell at field 64,824.
+
+| Game | Input fields | Replayed state SHA-256 |
+| --- | ---: | --- |
+| Lotus 2 | 110,137 | `691201F451BDAF2A087EE6AAE78257FA88D608C9CC0A111C24A295E852E4B094` |
+| Rainbow Islands | 66,624 | `5E6F28EBE006233A5FA8C98C7B5DE4CB071830E3AF08610A254E953DC07F7FA9` |
+
+### Development runs with stage details
+
+The following two runs also reached the congratulations screens. During development the controller sometimes resumed from a previous round or gate. Comparisons could reuse a Luna decision for an identical opening. The verifier replayed the accepted joystick inputs from the playable opening in one pass and checked the complete final machine state.
+
+#### Lotus Turbo Challenge 2
 
 All eight courses finished in order. The car crossed the Storm finish with one second remaining. The recording ends on the congratulations screen after 1,000 neutral fields.
 
@@ -93,7 +154,7 @@ All eight courses finished in order. The car crossed the Storm finish with one s
 | 110,947 input bytes | `20CBAF153F438E0126B95DF6BEDA8FB83B74A579E9DD7F4F06B91DCB04856AB3` |
 | Replayed state | `E168524D9C9C96A418E29A014CA39495A739337B6EDE7B507E41952AA75C9C00` |
 
-### Rainbow Islands
+#### Rainbow Islands
 
 The player cleared seven islands and defeated all seven guardians. The recording ends on the congratulations screen after 1,800 neutral fields.
 
