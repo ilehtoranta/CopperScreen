@@ -211,7 +211,7 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
 
     internal byte[] Preview() => Preview(_machine);
 
-    private static byte[] Preview(LightweightA500Machine machine)
+    internal static byte[] Preview(LightweightA500Machine machine)
     {
         using var buffer = new MemoryStream();
         CopperScreenPng.Encode(buffer, Picture(machine, Width, Height), Width, Height);

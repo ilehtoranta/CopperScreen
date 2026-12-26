@@ -2319,6 +2319,50 @@ public sealed class AiLongplayTrialTests
         Assert.Equal(1800,game.Budget.Usage!.Last!.MaxOutputTokens);
     }
 
+    [Fact]
+    public void FeedbackForkIsIsolatedAndOnlyReadsFittedSlowRam()
+    {
+        using var game = new CopperScreenGameLongplay(new LightweightA500Machine(new()), "Play", LongplayLimits.Default);
+        using var branch = game.ForkForFeedback();
+        long before = branch.CompletedFrames;
+        _ = CopperScreenGameLongplay.ObserveSlowWord(branch, 0x7fffe);
+        _ = CopperScreenGameLongplay.ObserveChipWord(branch, 0x1364);
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveChipWord(branch, 1));
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveChipWord(branch, 0x80000));
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveSlowWord(branch, -2));
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveSlowWord(branch, 1));
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveSlowWord(branch, 0x80000));
+        Assert.Equal(before, branch.CompletedFrames);
+        branch.ExecuteFrame();
+        using var check = game.ForkForFeedback();
+        Assert.Equal(before, check.CompletedFrames);
+        Assert.Empty(game.Steps);
+        using var unfitted = new LightweightA500Machine(new() { SlowRamBytes = 0 });
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveSlowWord(unfitted, 0));
+    }
+
+    [Fact]
+    public async Task FeedbackPolicyUsesLunaAndSettlesBeforeAcceptance()
+    {
+        using var http = new HttpClient(new ScriptedTrials(() => new { lane = -5 }));
+        var api = new CopperScreenAiStartup(http)
+        {
+            TrialModel = CopperScreenAiModels.GameHintOptions.Single(x => x.Id == "gpt-6-luna")
+        };
+        var budget = new LongplayBudget { State = new(), DeferConsumption = true };
+        budget.StartNavigationBudget(.10m, "gpt-6-luna");
+        using var reply = await api.AskFeedbackAsync("sk-test-longplay-only", budget, "Choose lane",
+            [1, 2, 3], new { type = "object" }, default);
+        Assert.Equal(-5, reply.RootElement.GetProperty("lane").GetInt32());
+        Assert.Equal("gpt-6-luna", budget.Usage!.Last!.Model);
+        Assert.Equal(.0000095m, budget.EstimatedUsd);
+        Assert.Equal(0m, budget.Usage.Reserved);
+        Assert.NotNull(budget.State!.Pending);
+        budget.AcceptResponse();
+        Assert.Null(budget.State.Outstanding);
+        Assert.Equal(1, budget.Requests);
+    }
+
     private sealed class ScriptedTrials(params Func<object>[] replies) : HttpMessageHandler
     {
         internal int MetadataBytes { get; init; }
