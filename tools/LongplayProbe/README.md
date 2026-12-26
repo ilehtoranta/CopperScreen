@@ -99,16 +99,22 @@ Luna orders running, jumping, firing and boss attacks. Short trials compare safe
 
 All runs below used the editions and opening states listed here. The field counts exclude boot and menu time. Reproducing a local run requires its own recording and matching opening.
 
-### Full runs without resuming
+### Selected full runs without resuming
 
 Each row below came from one live `--feedback` invocation, starting at the playable opening with an empty recording. Luna chose the plans without a supplied route or saved policy. The controller tried alternatives locally and could retry failed sections automatically. The verifier then replayed every accepted field from the same opening, checked each objective in order and matched the full final state. Both games displayed their congratulations screens.
 
-Simulated fields include previews and discarded attempts. Replayed fields include the neutral ending. Each USD estimate uses the Luna usage reported for that invocation. Later runs may use a different number of requests.
+Simulated fields include previews and discarded attempts. Replayed fields include the neutral ending. Each USD estimate uses the Luna usage reported for that invocation. The table spans several revisions and excludes failed attempts.
 
 | Game | Probe revision | Objectives | Luna requests | Estimated USD | Simulated fields | Replayed fields |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Lotus 2 | [`60be278`](https://github.com/ilehtoranta/CopperScreen/commit/60be2784ea49c4832ab51b2800d44dd0f2e6c657) | 8 | 49 | 0.0101828 | 339,554 | 109,640 |
 | Rainbow Islands | [`a02797c`](https://github.com/ilehtoranta/CopperScreen/commit/a02797cc94fd3d732dbb9be8478fe4bae40ffe51) | 28 | 54 | 0.0148828 | 259,165 | 67,493 |
+| Lotus 2 | [`279b572`](https://github.com/ilehtoranta/CopperScreen/commit/279b572501555aad1db7e9ddc78c138571e7e363) | 8 | 49 | 0.0100138 | 333,516 | 109,005 |
+| Rainbow Islands | [`b1b175a`](https://github.com/ilehtoranta/CopperScreen/commit/b1b175a85b475ba1ff5550b423a7554553019e6a) | 28 | 61 | 0.0154026 | 318,952 | 72,669 |
+| Lotus 2 | [`c437ed3`](https://github.com/ilehtoranta/CopperScreen/commit/c437ed380dbf328a380b35cb95b7704808b3ae85) | 8 | 45 | 0.0096143 | 291,767 | 109,448 |
+
+* **Rainbow Islands** ended with 790,500 points in the 67,493-field run and 725,820 points in the 72,669-field run. Both used local rewinds and cleared all seven guardians without restarting a round.
+* **Lotus 2** retried Marsh once in each run. The first two runs also retried Storm. The 109,005-field run had three seconds left at the line. In the 109,448-field run the car crossed on its first Storm attempt with the clock at zero. The next capture, 150 fields later, showed `LEVEL COMPLETED`. The congratulations screen followed.
 
 | Run | Check | SHA-256 |
 | --- | --- | --- |
@@ -116,6 +122,12 @@ Simulated fields include previews and discarded attempts. Replayed fields includ
 | Lotus 2 (109,640) | Replayed state | `E1AE8D52B2ABEEEE2CAC2F1F83D41C365FF7B8D65EDA69967F1A9AC6A2C8A330` |
 | Rainbow Islands (67,493) | Input bytes | `C24D40852874DDDF38FD83DC77CCEFD315D739E2A3AA001ED89CB299EDFC9CC0` |
 | Rainbow Islands (67,493) | Replayed state | `F86600AFD3D47BE4396C9B270B6694FA8C95BC0F37E4E4C151E24ED48F394199` |
+| Lotus 2 (109,005) | Input bytes | `F7154C154DB2F5EC3D933641BA44386E20B7D27BD0BD217047CF8417AC747D93` |
+| Lotus 2 (109,005) | Replayed state | `2C5E0D564732A0D51509830881113057F9F7B2F7CC1F22C127A12BBB0D02B24A` |
+| Rainbow Islands (72,669) | Input bytes | `50379567F1D1CAEE8A915FB0674491A7E3DE5D065F867D76AC69162907390848` |
+| Rainbow Islands (72,669) | Replayed state | `337F2CA14CF4260FE465DBAADB8643BCD3A513740DC2E0174042C357695D87F7` |
+| Lotus 2 (109,448) | Input bytes | `184CB60C74537A3BF15754F255D95F4DE01C99DA3A7E85F903FAF6952D05FB4F` |
+| Lotus 2 (109,448) | Replayed state | `1FF32B533CF70E13E4BA77B43F9CE38AB748A7612B5AC9E84EDBD57DF650C267` |
 
 ### Recovering two failed runs
 
