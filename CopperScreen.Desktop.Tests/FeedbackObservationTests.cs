@@ -4,6 +4,33 @@ namespace CopperScreen.Tests;
 
 public sealed class FeedbackObservationTests
 {
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void DelayedHitRejectsAnApparentGoal(int delay)
+    {
+        var arrival = new Actor(109, 545, 3, 768, -30026);
+        var hit = arrival with { Y = 538, Handler = 0 };
+        int fields = 0;
+        Assert.True(arrival.Transition);
+        Assert.True(hit.Hit);
+        Assert.False(arrival.SurvivesTransition(() => ++fields == delay ? hit : arrival));
+        Assert.Equal(delay, fields);
+        Assert.False(hit.SurvivesTransition(() => throw new InvalidOperationException()));
+    }
+
+    [Fact]
+    public void ARealExitCanChangeMotionWithoutLosingThePlayer()
+    {
+        var arrival = new Actor(129, 128, 3, 768, -30026);
+        var settling = arrival with { X = 126, Y = 133, Mode = 4 };
+        int fields = 0;
+        Assert.True(arrival.SurvivesTransition(() => ++fields == 1 ? arrival : settling));
+        Assert.Equal(4, fields);
+        var climbing = arrival with { Flags = 256 };
+        Assert.False(climbing.SurvivesTransition(() => throw new InvalidOperationException()));
+    }
+
     [Fact]
     public void KeepAvoidingRocksJustBeforeTheFirstStormGate()
     {

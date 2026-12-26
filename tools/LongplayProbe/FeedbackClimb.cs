@@ -115,9 +115,20 @@ internal sealed partial class FeedbackCommand
         // committing, so it cannot waste a rewind or displace good history.
         int stale = after.Y < origin.Top ? 0 : origin.Stale + 1;
         if (stale > 5 && !after.Transition) return null;
-        return new(new(Snapshot(trial), facing, inputs.ToArray(), Math.Min(origin.Top, after.Y), stale, after),
+        // A goal and a hit can produce the same first reading. Preserve
+        // the exact state at arrival, then test only the disposable copy.
+        byte[] state = Snapshot(trial);
+        if (after.Transition && !CheckArrival(trial, player, after)) return null;
+        return new(new(state, facing, inputs.ToArray(), Math.Min(origin.Top, after.Y), stale, after),
             score, after.Transition);
     }
+
+    private bool CheckArrival(Machine trial, int player, Actor arrival) =>
+        arrival.SurvivesTransition(() =>
+        {
+            Step(trial, 0);
+            return Actor.Read(trial, player);
+        });
 
     private async Task<(byte[] State, bool Cleared)> Ascent(Machine seed, Machine initial, int round, int player)
     {
@@ -185,13 +196,30 @@ internal sealed partial class FeedbackCommand
         return (search.Current.State, true);
     }
 
+    private (byte[] State, bool Cleared) FinishRound(Machine seed, byte[] arrival, int round)
+    {
+        using var transition = Fork(seed, arrival);
+        int limit = round % 4 == 0 ? 4400 : 2000;
+        for (int i = 1; i <= limit; i++)
+        {
+            Step(transition, 0);
+            route.Add(0);
+            if (i % 300 == 0) Capture(transition, $"transition-{round}");
+            if (round == 28 ? i == 1800 :
+                i > 200 && RoundNumber(transition) == round + 1 && Player(transition) >= 0)
+                return (Snapshot(transition), true);
+        }
+        // If the game restarted this round, use the same bounded retry
+        // as a failed climb. No intermediate state becomes a checkpoint.
+        return (Snapshot(transition), false);
+    }
+
     private async Task<byte[]> Climb(Machine seed, int firstRound)
     {
         var state = Snapshot(seed);
         for (int round = firstRound; round <= through; round++)
         {
             int boundary = route.Count;
-            byte[] arrival;
             for (int attempt = 0; ; attempt++)
             {
                 using var initial = Fork(seed, state);
@@ -208,33 +236,17 @@ internal sealed partial class FeedbackCommand
                 Capture(initial, $"round-{round}-try-{attempt + 1}");
                 var result = await Ascent(seed, initial, round, player);
                 if (result.Cleared && round % 4 == 0) result = await Battle(seed, result.State, player);
+                if (result.Cleared) result = FinishRound(seed, result.State, round);
                 if (result.Cleared)
                 {
-                    arrival = result.State;
+                    state = result.State;
+                    Advance(round, state);
                     break;
                 }
                 if (attempt == 2) return result.State;
                 Report($"Retrying round {round}");
                 route.RemoveRange(boundary, route.Count - boundary);
             }
-
-            using var transition = Fork(seed, arrival);
-            int limit = round % 4 == 0 ? 4400 : 2000;
-            for (int i = 1; i <= limit; i++)
-            {
-                Step(transition, 0);
-                route.Add(0);
-                if (i % 300 == 0) Capture(transition, $"transition-{round}");
-                if (round == 28)
-                {
-                    if (i == 1800) break;
-                }
-                else if (i > 200 && RoundNumber(transition) == round + 1 &&
-                    Player(transition) >= 0) break;
-                if (i == limit) return Snapshot(transition);
-            }
-            state = Snapshot(transition);
-            Advance(round, state);
         }
         return state;
     }

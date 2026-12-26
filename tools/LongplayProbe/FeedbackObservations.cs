@@ -123,7 +123,7 @@ internal sealed partial class FeedbackCommand
         return -1;
     }
 
-    private readonly record struct Actor(int X, int Y, int Mode, int Flags, int Handler)
+    internal readonly record struct Actor(int X, int Y, int Mode, int Flags, int Handler)
     {
         internal static Actor Read(Machine m, int player)
         {
@@ -136,6 +136,16 @@ internal sealed partial class FeedbackCommand
         internal bool Hit => Flags == 768 && Handler == 0;
         internal bool Transition => Flags == 768 && Handler != 0;
         internal bool Supported => Mode is 1 or 2 or 6 or 7;
+
+        // A hit can disable collisions one field before clearing the
+        // handler. Allow for repeated fields between movement updates.
+        internal bool SurvivesTransition(Func<Actor> advance)
+        {
+            if (!Transition) return false;
+            for (int i = 0; i < 4; i++)
+                if (advance().Hit) return false;
+            return true;
+        }
     }
 
     private readonly record struct Guardian(int X, int Y, int Health)
@@ -199,14 +209,16 @@ internal sealed partial class FeedbackCommand
                 if (round == stage && actor.Transition) goal = true;
                 return;
             }
+            // A delayed hit can invalidate an apparent goal on any
+            // round. Reacquire the player after a restart.
+            if (!defeated && round == stage && Actor.Read(guest, player).Hit)
+            {
+                player = guardian = -1;
+                goal = false;
+                return;
+            }
             if (stage % 4 == 0 && !defeated)
             {
-                if (Actor.Read(guest, player).Hit)
-                {
-                    player = guardian = -1;
-                    goal = false;
-                    return;
-                }
                 if (guardian < 0)
                 {
                     guardian = Guardian.Find(guest);
