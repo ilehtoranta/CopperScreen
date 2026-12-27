@@ -100,7 +100,13 @@ internal sealed partial class CopperScreenGameLongplay
             candidate.Dispose();
             throw new InvalidDataException("Practice checkpoint mismatch.");
         }
-        try { LearnOutcome(false); }
+        try
+        {
+            LearnOutcome(false);
+#if COPPERPLAY_ROUTE_TIMING
+            PrepareSectionReview(section.Boundary);
+#endif
+        }
         catch { candidate.Dispose(); throw; }
         ResetTransitions();
         _machine.Dispose();

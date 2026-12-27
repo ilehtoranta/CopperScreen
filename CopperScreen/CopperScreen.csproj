@@ -1,4 +1,28 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(CopperPlaySupportsTimingSearch)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_TIMING_SEARCH</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsDelayedTiming)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_DELAYED_TIMING</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsCrossHorizon)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_CROSS_HORIZON</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsRouteTiming)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_ROUTE_TIMING</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsTimingMemory)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_TIMING_MEMORY</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsEarlyExperiments)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_EARLY_EXPERIMENTS</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsTimingStudy)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_TIMING_STUDY</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsPhysicalResponse)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_PHYSICAL_RESPONSE</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(CopperPlaySupportsLessons)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_LESSONS</DefineConstants>
   </PropertyGroup>

@@ -4,9 +4,9 @@
     "net10.0": {
       "CopperPlay": {
         "type": "Direct",
-        "requested": "[0.6.1-lessons.1, 0.6.1-lessons.1]",
-        "resolved": "0.6.1-lessons.1",
-        "contentHash": "PSeDhH9nRAQsHE5GqsaM2I+37j/9ElM4tjzA2eZ2VTFE08gkafDP8asIRhlw35TMbVnb3s3JX4iTvFga+GB2fQ=="
+        "requested": "[0.6.1-practice.6, 0.6.1-practice.6]",
+        "resolved": "0.6.1-practice.6",
+        "contentHash": "6trK2BuT1nyI5rb74kWkFPtsbTeQVSvCVR8WYrLpMmtG3t/pKzFh4ZYTcQ/BWP5C3r+YbCbNjJdGrHOMDFrZOA=="
       },
       "Avalonia": {
         "type": "Transitive",
@@ -318,7 +318,7 @@
           "CopperMod.Amiga.Lightweight": "[0.1.0-preview.2, )",
           "CopperPad": "[2.0.0-preview.2, )",
           "CopperPad.HidSharp": "[2.0.0-preview.2, )",
-          "CopperPlay": "[0.6.1-lessons.1, 0.6.1-lessons.1]",
+          "CopperPlay": "[0.6.1-practice.6, 0.6.1-practice.6]",
           "CopperScreen.FileSystems": "[1.0.0, )",
           "CopperStart.FileSystem.Service": "[0.5.0-dev.16, 0.5.0-dev.16]",
           "HotPathGuard.Abstractions": "[0.1.0, )",

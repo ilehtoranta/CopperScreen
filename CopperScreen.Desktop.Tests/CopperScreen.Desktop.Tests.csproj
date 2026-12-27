@@ -1,4 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(CopperPlaySupportsCrossHorizon)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_CROSS_HORIZON</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsRouteTiming)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_ROUTE_TIMING</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsTimingMemory)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_TIMING_MEMORY</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(CopperPlaySupportsLessons)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_LESSONS</DefineConstants>
   </PropertyGroup>

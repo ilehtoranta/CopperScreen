@@ -99,6 +99,9 @@ internal sealed partial class CopperScreenGameLongplay
 #if COPPERPLAY_PROGRESS_GRAPH
         var opening=Knowledge!=null && strategy==null ? Picture(_machine,96,64) : null;
 #endif
+#if COPPERPLAY_EARLY_EXPERIMENTS
+        CaptureApproach(action);
+#endif
         GameLongplayAction.Latch(_machine,action);
         int elapsed=0;
         do { Step(_machine); Fields++; elapsed++; }
@@ -271,6 +274,9 @@ internal sealed partial class CopperScreenAiStartup
             do
             {
                 if(budget.Paused) return "Reasoning paused";
+#if COPPERPLAY_ROUTE_TIMING
+                if(continuous && game.PractiseSectionTiming(token)) continue;
+#endif
                 if(game.Knowledge is {Reviewing:true} && (game.TimeTrial || game.Knowledge.Practice==false || game.Knowledge.Section!=null))
                     return await VerifyPerformance(key,game,token);
 #if COPPERPLAY_ADAPTIVE

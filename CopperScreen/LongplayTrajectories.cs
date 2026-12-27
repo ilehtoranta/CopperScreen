@@ -344,9 +344,9 @@ internal sealed partial class CopperScreenGameLongplay
 #endif
 #if COPPERPLAY_NEAR_MISS
 #if COPPERPLAY_ENCOUNTERS
-        if(plan.Length==1 && EncounterControl(plan[0],cancel) is {} selectedRoute)
+        if(plan.Length==1 && SelectEncounter(plan[0],cancel,out var verifiedSwitch) is {} selectedRoute)
         {
-            QueueDirect([selectedRoute]);
+            QueueDirect(verifiedSwitch ?? [selectedRoute]);
             Knowledge=Knowledge! with {SearchTail=null};
             return;
         }

@@ -16,6 +16,13 @@ internal static class OfflineEncounters
                 using var doc=JsonDocument.Parse(File.ReadAllBytes(path));
                 var place=doc.RootElement.GetProperty("place").Deserialize<PlaceEffect>()!;
                 var trial=doc.RootElement.GetProperty("trial").Deserialize<AttributionTrial>()!;
+#if COPPERPLAY_CROSS_HORIZON
+                // Preserve the original practice decision even when reassociating tracks.
+                var practice=doc.RootElement.TryGetProperty("switchPractice",out var saved)
+                    ? saved.Deserialize<TransitionPractice>() : null;
+                var selected=doc.RootElement.TryGetProperty("verifiedSwitch",out var plan)
+                    ? plan.Deserialize<InputSegment[]>() : null;
+#endif
                 var reference=place with {Cause=null};
                 var baseline=ObjectAttribution.Assess(trial,reference);
                 if(retrack)
@@ -33,6 +40,9 @@ internal static class OfflineEncounters
                 return new
                 {
                     Step=int.Parse(Path.GetFileNameWithoutExtension(path)),place.Source,place.MeanGain,
+#if COPPERPLAY_CROSS_HORIZON
+                    SwitchPractice=practice,VerifiedSwitch=selected,
+#endif
                     InputFields=place.First.Fields,FullExposure=trial.ShortComparison!=null,
                     PreviousCause=place.Cause,PreviousPrimary=retrack ? baseline.PrimaryEvidence : null,Decision=decision
                 };
@@ -45,6 +55,13 @@ internal static class OfflineEncounters
             EligiblePairs=rows.Sum(r=>r.Decision.PrimaryEvidence?.EligiblePairs??0),
             LostPairs=rows.Sum(r=>r.Decision.PrimaryEvidence?.LostTrack??0),
             Trials=rows.Length,FullExposure=rows.Count(r=>r.FullExposure),
+#if COPPERPLAY_CROSS_HORIZON
+            SwitchStudies=rows.Count(r=>r.SwitchPractice!=null),
+            FreshSwitchTrials=rows.Sum(r=>r.SwitchPractice?.FreshCount??0),
+            ExtendedSwitchTrials=rows.Sum(r=>r.SwitchPractice?.ExtendedCount??0),
+            ExtendedWindows=rows.Count(r=>r.SwitchPractice?.Window is {FromExtendedPractice:true}),
+            VerifiedSwitches=rows.Count(r=>r.VerifiedSwitch!=null),
+#endif
             LateTracks=rows.Sum(r=>r.Decision.LateTracks),
             PrimaryCandidates=rows.Count(r=>r.Decision.Original.Length==1),
             RepeatCandidates=rows.Count(r=>r.Decision.Reordered.Length==1),

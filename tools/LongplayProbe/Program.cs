@@ -1,4 +1,7 @@
 using CopperScreen;
+#if COPPERPLAY_ROUTE_TIMING
+if(args.FirstOrDefault()=="--offline-route-timing") return OfflineRouteTiming.Run(args);
+#endif
 #if COPPERPLAY_ENCOUNTERS
 if(args.FirstOrDefault()=="--offline-attribution") return OfflineEncounters.Audit(args);
 #endif

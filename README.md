@@ -67,13 +67,13 @@ Use the .NET 10 SDK and PowerShell 7.3 or later. NuGet restores the pinned
 [Copper68k 1.5.37](https://www.nuget.org/packages/Copper68k/1.5.37) package
 for CPU emulation, instruction inspection and save states.
 
-CopperScreen uses [CopperPlay](https://github.com/ilehtoranta/CopperPlay) 0.6.1-lessons.1
+CopperScreen uses [CopperPlay](https://github.com/ilehtoranta/CopperPlay) 0.6.1-practice.6
 for game-independent planning and control learning. The package version is
 pinned in Directory.Build.props and verified by the NuGet lock files.
 New Direct sessions default to scoped recall, saved lessons, objective progress
 graphs and adaptive strategy advice. Practice enables automatic control sequence review.
 See [learning memory](docs/COPPERPLAY_MEMORY.md) for privacy and replay details.
-This development build requires the exact `CopperPlay.0.6.1-lessons.1.nupkg`
+This development build requires the exact `CopperPlay.0.6.1-practice.6.nupkg`
 in `artifacts/copperplay-feed` or another configured NuGet source. Keep a copy
 of the staged package for locked restores on other machines until release.
 

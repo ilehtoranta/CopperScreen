@@ -807,6 +807,104 @@ The offline probe includes cold search by default. See the
 [search and replay guide](https://github.com/ilehtoranta/CopperPlay/blob/copperplay-v0.5.0/ColdSearch.md)
 for its evidence requirements. Keep checkpoints and reports in private storage.
 
+### Cross-horizon practice
+
+During Direct practice, CopperScreen can study a switch between two controls
+when their measured indicator readings separate for two consecutive samples.
+It uses the original private snapshot and the two constant holds as references.
+Only the candidate's images through the forecast field enter the prediction.
+Recordings from earlier approach snapshots and trials with the candidate's
+input prefix are excluded from the comparison pool.
+
+CopperPlay can select up to three recorded comparisons, request three new
+ones and, when the timing remains ambiguous, request up to six additional
+trials. The latter move the last three observation times by one or two
+emulated fields. They require room for both extra fields. A longer hold
+can reveal whether a release interrupts an effect. It never supplies the
+outcome label for the shorter input.
+
+When the observation extends beyond the input duration, the candidate
+releases its controls on schedule. If nearby transition times disagree
+or a reading could not be classified, CopperPlay can spend up to four of
+the six extra trials comparing a one-field earlier and later change on
+matched clocks. This works even when motion differs between the two
+references. Only consistent indicator differences at both later horizons
+can nominate a neighbouring action for verification. The adjustment
+stays with its own sequence, including any actions after a release.
+
+The candidate prefix and verification are separate from these budgets.
+CopperPlay can study one additional promising sequence from the same
+snapshot with its own held-out forecast. Up to six verification replays
+compare proposed actions, including duration-matched constant holds, on
+the original observation clock. Every plan leaves time for recovery.
+A replacement must improve the time-weighted mean, preserve or improve
+the reference's final reading and finish in a comparable scene.
+The capture's `switchPractice.Selection` records the checks and winner.
+Forward performance runs never open these branches.
+
+### Whole-section timing review
+
+In continuous Direct practice with a retry point, CopperScreen keeps local
+timing wins as proposals. It plays the incumbent control to record a real
+continuation. After a retry, private machines start at the same section
+boundary and replay the recorded inputs to a common deadline. The original
+must reproduce every recorded picture. Edits are bound to their source
+pictures and input indices. An extended hold replaces fields on the existing
+clock. It cannot consume a pointer impulse or move later controls.
+
+CopperPlay tests up to twelve eligible proposals. With none, CopperScreen
+probes earlier and later switches around two transitions with high
+accumulated pace loss. The review requires at least 120 recorded fields.
+It samples the same changing gauge throughout the section, weights readings
+by emulated time, rejects a slower exit interval and checks the final scene
+and available visual route evidence. Ambiguous gauges and incomplete traces
+can cause an abstention. Gauge changes alone never establish an objective.
+
+Only individually beneficial changes are considered for combination.
+CopperPlay retests each addition and requires an independent replay from
+the section boundary to reproduce the measurements and picture fingerprint.
+On success the next practice attempt replays through the last changed hold
+and checks its pictures. The remaining failed continuation is evidence only.
+
+### Returning to section practice
+
+CopperScreen stores timing history under `CopperPlay.skills/*.timing.json`
+in the selected knowledge directory. Reopen continuous Direct practice with
+the same knowledge directory, origin, control device, objective and verified
+route to the section. The file is separate from completed performances.
+Forward play does not start these trials or replay a practice gain.
+
+Each section keeps up to 64 distinct proposals. A proposal is eligible only
+after the same preceding inputs and picture digests, including its source
+picture. A retry saves the reference recording, the next batch of matching
+edits and the exploration round together. Closing during evaluation leaves
+that review available to restart from its boundary. Practice recordings
+contain controls and picture fingerprints and should stay in private storage.
+
+One confirmed improvement is retained per section. A failed trial or a
+weaker gain on the same baseline cannot replace it. On a later visit,
+CopperScreen rechecks the reference and the winning changes on private
+machines. Both measured outcomes and their fingerprints must reproduce.
+If practice resumed mid-replay, every previous control and picture must
+match before the remaining prefix can run. Control returns after the last
+changed hold so the next attempt can explore a different continuation.
+Incompatible or malformed timing files are ignored and left intact.
+
+Run the LongplayProbe command below for a private comparison from a matching
+opening and section recording. No provider or API key is needed.
+
+```text
+--offline-route-timing <opening> <recording> <ROM> <disk> <fresh-report.json> [edits.json]
+```
+
+Omit the edits file to generate experiments automatically. An optional JSON
+array of `TimingEdit` records uses zero-based recording indices in `Step`,
+the preceding picture digest in `Source` and held input segments in `Plan`.
+The report summary uses recording indices. The detailed review uses
+section-relative indices, normalized pace and a zero milestone count.
+A confirmed gain applies to that recording and measurement only. Keep the
+report private because it contains inputs.
+
 ### Offline encounter comparison
 
 Objective progress, adaptive encounters and cold progress are enabled by default with CopperPlay 0.5.0. Cold progress scores repeated gains against matched controls during cold search. Run the encounter probe with
@@ -836,6 +934,9 @@ target across both the original and reordered input comparisons. The
 the initial tracks, four sampled paths, optional short comparison, decision
 reason and place evidence. Reassess a saved directory offline with
 `--offline-attribution <attribution-folder> <fresh-report.json>`.
+The report includes switch studies, fresh trials (including extended trials),
+extended trials, inferred extended windows and verified switches. Old captures
+without switch evidence contribute zero to those counts.
 For a new capture append `--retrack` after the report path to reassociate
 the saved detections. The capture includes the visual memory and sampling
 interval at the fork and up to 192 components per sample in execution
