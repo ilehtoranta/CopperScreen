@@ -87,6 +87,10 @@ CopperScreen checks the extracted DF0 disk contents. Renaming a file has no effe
    including seven guardians, or all eight courses ending in Storm.
    The recording includes time to see the ending.
 
+See [desktop verification results](../tools/LongplayProbe/README.md#autonomous-desktop-runs)
+for complete runs, example costs and offline replay checks. Your results
+and costs can vary.
+
 **Pause** abandons an unfinished stage. An outstanding request can take
 time to settle. If you pause or a plan falls short, allow planning again
 and choose a Play command to retry from the last verified position.

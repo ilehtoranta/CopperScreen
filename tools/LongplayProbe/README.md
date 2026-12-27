@@ -112,6 +112,52 @@ Luna orders running, jumping, firing and boss attacks. Short trials compare safe
 
 All runs below used the editions and opening states listed here. The field counts exclude boot and menu time. Reproducing a local run requires its own recording and matching opening.
 
+### Autonomous desktop runs
+
+A headless Avalonia test used the Longplay dialog on Windows with a fresh
+PAL A500 Kickstart 1.3 profile per run. It selected the Rainbow Islands ADF
+or the single-disk Lotus 2 ZIP, then **Create private run**, **Autonomous**
+and **Prepare opening**. The opening took eight local menu actions for
+Rainbow Islands and fifteen for Lotus 2. Each **Play full game** run used
+live `gpt-6-luna` requests under a USD 0.10 limit, started without a saved
+route and reached the game's congratulations screen.
+
+| Game | Desktop revision | Verified stages | Luna requests | Estimated USD | Joystick fields |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Rainbow Islands | Earlier development build | 28/28 | 64 | 0.0161074 | 68,561 |
+| Lotus 2 | Earlier development build | 8/8 | 43 | 0.0091423 | 109,559 |
+| Rainbow Islands | `069d9fb` | 28/28 | 71 | 0.0203742 | 69,539 |
+| Lotus 2 | `069d9fb` | 8/8 | 47 | 0.0099885 | 109,968 |
+
+The 109,968-field Lotus 2 run resumed after the test host exited during
+Desert. The cause was undetermined. Longplay rechecked the first four
+courses (54,076 fields) and kept the estimated cost of all 19 requests
+against the original spending limit. The totals include the interrupted
+attempt.
+
+The [Release build](https://github.com/ilehtoranta/CopperScreen/commit/069d9fb76f8b21fc3528f3e75223e94405ae74ac)
+restored all four completed runs without a key and matched their full
+machine states. On both earlier checkpoints, **Watch verified replay**
+also matched the endings. **Export checked replay** reproduced the original
+setup, origin and joystick bytes. Neither operation added requests.
+
+| Game and fields | Data | SHA-256 |
+| --- | --- | --- |
+| Rainbow Islands (68,561) | Input bytes | `FD110002F2DC60F10AA35396C5B71E1D39874375C5576C696D4EB19C72695916` |
+| Rainbow Islands (68,561) | Replayed state | `282061047BBC43DEC1E021A0657F69855C347D810395ED4D4049961191D0C7CB` |
+| Lotus 2 (109,559) | Input bytes | `370710665C1936FF0D61138B0C8E560FA98755B879F290D3AF220C3090B13F80` |
+| Lotus 2 (109,559) | Replayed state | `EF452B80F570C03541E749CE8D9C3CBCAA58629B09CF19E9815FF6DF3AA3F985` |
+| Rainbow Islands (69,539) | Input bytes | `85846053B7BE11A9FD329677D01CEA731C42624464FDC21D0F3EDC555E6053B4` |
+| Rainbow Islands (69,539) | Replayed state | `64C74D1656E344F65C0081DEFC785EC8A32EB1D4CCD693E7C724D758BEC081AB` |
+| Lotus 2 (109,968) | Input bytes | `86878E2267950FED546C1A8EB836D5192E6E9DC9AC27A9324FE8E63C535FA56D` |
+| Lotus 2 (109,968) | Replayed state | `411A2C6C5757761564B5D8C2CA603FB42FBEEF5C224C320CF0F7366733D05308` |
+
+Two more runs used existing playable openings. After a single round or
+course, we stopped, reopened the private checkpoint and continued with
+the original spending limit. Rainbow Islands finished with 67,169 fields
+and Lotus 2 with 109,131. The Lotus run resumed from Forest after an
+earlier build failed to decode a private snapshot.
+
 ### Selected full runs without resuming
 
 Each row below came from one live `--feedback` invocation, starting at the playable opening with an empty recording. Luna chose the plans without a supplied route or saved policy. The controller tried alternatives locally and could retry failed sections automatically. The verifier then replayed every accepted field from the same opening, checked each objective in order and matched the full final state. Both games displayed their congratulations screens.
