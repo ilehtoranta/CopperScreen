@@ -65,16 +65,22 @@ internal static class CopperScreenBundledCopperOs
     internal static CopperScreenSettingsDraft RefreshOwnedFloppyRom(CopperScreenSettingsDraft current, string userData)
     {
         if (!CopperScreenBootMethods.CopperStartEnabled) return current;
-        const string typeOfMemFull = "44d7b1416b138f8308572574e6258d84da5aebf5de913050f029782f3f64d4f1";
-        const string december13 = "87cd41d99d40eac2d16a093ca746cd39938873d44b1059e404e52ffb38d933f5";
-        const string earlierFull = "af5dc7944a5ac1f49bb77d1a8440d0087e4610fd529134d4b8f37ea6808804ce";
-        var updated = RefreshOwnedFloppyRom(current, userData, typeOfMemFull, () => PrepareRom(userData));
-        if (ReferenceEquals(current, updated))
-            updated = RefreshOwnedFloppyRom(current, userData, december13, () => PrepareRom(userData));
-        return ReferenceEquals(current, updated)
-            ? RefreshOwnedFloppyRom(current, userData, earlierFull, () => PrepareRom(userData))
-            : updated;
+        foreach (var digest in PreviousFullDigests)
+        {
+            var updated = RefreshOwnedFloppyRom(current, userData, digest, () => PrepareRom(userData));
+            if (!ReferenceEquals(current, updated)) return updated;
+        }
+        return current;
     }
+
+    private static readonly string[] PreviousFullDigests =
+    [
+        "54f466fe6c739c7b33f290f238dac70d342424c8e7e77a5b3353a13599865f4e",
+        "f2b200780ea93e167c8524f3966b50aaaeb020026998e14f618a55c63369b2fc",
+        "44d7b1416b138f8308572574e6258d84da5aebf5de913050f029782f3f64d4f1",
+        "87cd41d99d40eac2d16a093ca746cd39938873d44b1059e404e52ffb38d933f5",
+        "af5dc7944a5ac1f49bb77d1a8440d0087e4610fd529134d4b8f37ea6808804ce"
+    ];
 
     internal static CopperScreenSettingsDraft RefreshOwnedFloppyRom(
         CopperScreenSettingsDraft current, string userData, string previousFullSha256, Func<string> prepareRom)

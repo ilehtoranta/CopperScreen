@@ -10,6 +10,8 @@ public sealed class BundledFullRomCacheTests : IDisposable
     private string OldPath => Path.Combine(_root, "Firmware", "CopperStart-A1200", OldHash, "CopperStart-A1200.rom");
 
     [CopperStartTheory]
+    [InlineData("54f466fe6c739c7b33f290f238dac70d342424c8e7e77a5b3353a13599865f4e")]
+    [InlineData("f2b200780ea93e167c8524f3966b50aaaeb020026998e14f618a55c63369b2fc")]
     [InlineData("44d7b1416b138f8308572574e6258d84da5aebf5de913050f029782f3f64d4f1")]
     [InlineData("87cd41d99d40eac2d16a093ca746cd39938873d44b1059e404e52ffb38d933f5")]
     [InlineData("af5dc7944a5ac1f49bb77d1a8440d0087e4610fd529134d4b8f37ea6808804ce")]

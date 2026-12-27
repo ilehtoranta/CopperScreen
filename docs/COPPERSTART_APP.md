@@ -12,13 +12,93 @@ firmware and, if fitting the FMV module, its own ROM.
 The launcher and Configure Amiga share these controls and restore saved setups
 for each model and ROM.
 
+## Full desktop boot matrix
+
+### A1200 with 4 MiB Fast RAM
+
+The December 27 Full ROM (`4377C1BC…`) passed all seven A1200 cases on
+the unchanged CopperOS disk (`B9803652…`). The 68EC020, 68020, 68030,
+68040, both 68040 JIT speeds and 68060 reached the idle desktop in
+348–880 fields. Set `COPPERSCREEN_DESKTOP_A1200_4M=1` for this replay
+and leave `COPPERSCREEN_DESKTOP_8M` unset.
+
+On the preceding ROM (`54F466FE…`), all seven boots stopped at
+`$00FBE3EE`. The 4 MiB RAM board occupied `$200000–$5FFFFF`. The
+bootstrap placed CopperHDF next at `$600000`, inside Gayle's PCMCIA
+common-memory window. Its diagnostic read at `$604000` returned
+`$FFFFFFFF`. The fixed bootstrap keeps I/O boards out of that window
+on the A1200. All seven replays retained the RAM bank and read
+`$90001000` at `$E94000` on the controller mapped at `$E90000`.
+
+### 8 MiB Fast RAM fix
+
+On December 27 the Full ROM (`54F466FE…`) passed all 139 previously
+failing 8 MiB CopperHDF boots on the unchanged disk (`B9803652…`).
+The replay matched the original configuration keys exactly. It covered
+48 A500 PAL, four A500 NTSC, 80 A500+ and seven A1200 cases. The desktop
+reached the idle home view in 352–1,080 fields.
+
+The old bootstrap stopped enumerating boards when the RAM window filled.
+The new bootstrap places eligible 64 KiB Zorro II I/O boards in the
+seven slots from `$E90000` through `$EFFFFF` if the ordinary window is
+full. Each replay confirmed the 8 MiB bank at `$200000` and CopperHDF
+at `$E90000`. Set `COPPERSCREEN_DESKTOP_8M=1` for the focused replay
+using the command below. Leave it unset for the full sweep. A600 uses
+IDE and is excluded from this focused test. The other configurations
+in the historical matrix have not been requalified by this replay.
+
+### Original desktop sweep
+
+The December 26–27, 2026 run used the previous Full ROM (`F2B20078…`)
+and CopperOS FFS disk (`B9803652…`). The external Full launch path with
+one writable DH0 disk preserved the same 1,448 configurations as the
+floppy matrix. Each session used its own fresh disk copy. This covers
+guest startup through the Lightweight session. The managed desktop menu
+has separate preset restrictions.
+
+| Profile | Native desktop ready | Configurations |
+| --- | ---: | ---: |
+| A500 PAL | 434 | 498 |
+| A500 NTSC | 19 | 24 |
+| A500+ PAL | 734 | 830 |
+| A600 PAL | 0 | 12 |
+| A1200 PAL | 70 | 84 |
+| Total | 1,257 | 1,448 |
+
+All 12 A600 launches were rejected before execution by the IDE driver
+requirement. Of the remaining cases, 179 timed out at 1,200 fields and
+again at 2,000 fields. None had the desktop port at the second deadline.
+The captured screens showed the following outcomes.
+
+- 139 with exactly 8 MiB Fast RAM stayed at the insert-boot-disk prompt.
+- 33 with only 512 KiB Chip RAM reported desktop startup failure and retained the console.
+- All seven A1200 cases with 4 MiB Fast RAM had a black screen at PC `$00FBE3EE`.
+
+These are observed symptoms. The floppy and Exec sweeps do not exercise
+hard disk startup or the desktop.
+
+To replay, stage the [pinned firmware](#pinned-firmware), set
+`COPPERSCREEN_DESKTOP_REPORT` to a new JSON Lines file in an existing
+directory, and run
+`dotnet test CopperScreen.Lightweight.Tests -c Release -p:CopperScreenEnableCopperStart=true --filter FullyQualifiedName~FullBootsCopperOsDesktopAcrossConfigurations`.
+The test checks the desktop port, open screen and window, idle task,
+input worker, empty port queue and home view twice, four fields apart.
+It reports every case before failing if any launch failed.
+
+`COPPERSCREEN_MATRIX_WORKERS` controls independent sessions. Set
+`COPPERSCREEN_DESKTOP_CAPTURES` to an existing directory for failure PNGs.
+To resume, use a new report path and point `COPPERSCREEN_DESKTOP_PRIOR`
+at the original report. Raising `COPPERSCREEN_DESKTOP_FIELDS` from the
+default 1,200 to 2,000 also retries earlier timeouts. The new report
+contains only the cases run on that invocation.
+
 ## Pinned firmware
 
-The 2026-12-20 Release builds use CopperStart `f5fec34d` with the
-`TypeOfMem` header fix. Full also includes the boot ownership changes.
-CopperStart commit `1653085a4dcb00666491a56a33d70a78e843083c` preserves
-both source patches and the guest predicate builder on the local branch
-`firmware/boot-owner-20261220`. Make this revision available to builders
+Mini retains the December 20 build from CopperStart `f5fec34d` with the
+`TypeOfMem` header fix. The December 27 Universal Full build uses CopperStart
+`89d4fec6034da09397cbbf3c996b7180dbf9a6a2` on local branch
+`codex/full-aga-4m`. It extends the Zorro II I/O placement in `d496d193`
+to avoid the A1200 PCMCIA window. Make this revision available to builders
 before distributing the updated bundle. The other input revisions are
 CopperSharp68k `917c4af4d`, CopperFS `b2e92ed` and CopperOS `cfc05e9`.
 The [Mini 1.1 digest](../CopperScreen/Firmware/CopperStartMini.sha256)

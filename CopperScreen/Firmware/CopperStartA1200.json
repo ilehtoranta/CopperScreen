@@ -1,10 +1,10 @@
 {
-  "qualificationId": "copperstart-full-2026-12-20-boot-owner",
-  "producerCommit": "1653085a4dcb00666491a56a33d70a78e843083c",
+  "qualificationId": "copperstart-full-2026-12-27-a1200-pcmcia",
+  "producerCommit": "89d4fec6034da09397cbbf3c996b7180dbf9a6a2",
   "bytes": 1048576,
-  "sha256": "f2b200780ea93e167c8524f3966b50aaaeb020026998e14f618a55c63369b2fc",
+  "sha256": "4377c1bc9592a73d3e53c8a10a14ce1b6b0e840c6296dd47da490471f8099c60",
   "requirements": "Universal Full firmware. Boot Intuition V33 identifies itself as CSBoot:1 for the managed CopperOS desktop.",
   "evidence": "docs/COPPERSTART_APP.md#pinned-firmware",
-  "producerSourceSnapshot": "CopperStart 1653085a captures the 2026-12-20 Universal Release sources based on f5fec34d with the TypeOfMem MemHeader fix and CSBoot:1 ownership ID. CopperSharp68k 917c4af4d, CopperFS b2e92ed and CopperOS cfc05e9.",
+  "producerSourceSnapshot": "CopperStart 89d4fec6 reserves the A1200 PCMCIA window for I/O placement on top of d496d193. Universal Release build dated 2026-12-27. CopperSharp68k 917c4af4d, CopperFS b2e92ed and CopperOS cfc05e9.",
   "fileSystemProfile": "Full"
 }
