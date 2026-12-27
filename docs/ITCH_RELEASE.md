@@ -22,6 +22,15 @@ The image recipe checks the desktop manifest and verifies the filesystem. Native
 
 ## Package and validate
 
+Before pushing to a public channel, complete the
+[CopperStart configuration release gate](RELEASE_QUALIFICATION.md#copperstart-configuration-release-gate)
+for the final package. Include the CopperOS desktop sweep for paid Full.
+For a Mini demo, run the boot and Exec sweeps with its own ROM.
+
+Use the [guarded publisher](RELEASE_QUALIFICATION.md#automated-publication)
+with the final ZIP. It runs the required sweeps before invoking Butler.
+Keep the paid channel and demo channels separate.
+
 Stage the qualified ROM and HDF with `prepare-copperos-bundle.ps1`. Put `Copperzoid.adf` and `Copperzoid.iso` in the same game media directory. Build from the CopperScreen repository:
 
 ```powershell

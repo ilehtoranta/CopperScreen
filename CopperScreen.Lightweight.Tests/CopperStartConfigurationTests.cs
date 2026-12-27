@@ -54,6 +54,53 @@ public sealed partial class CopperStartConfigurationTests
     [MatrixFact("COPPERSCREEN_MATRIX_REPORT")]
     public void BootAndCheckFittedRam() => RunMatrix("COPPERSCREEN_MATRIX_REPORT", false);
 
+    // The release runner supplies a private copy of the packaged binaries.
+    // Derive the expected keys before scheduling any sessions.
+    [MatrixFact("COPPERSCREEN_RELEASE_PLAN")]
+    public void WriteReleasePlan()
+    {
+        var root = Environment.GetEnvironmentVariable("COPPERSCREEN_COPPERSTART_PAIR")!;
+        var product = Environment.GetEnvironmentVariable("COPPERSCREEN_RELEASE_PRODUCT")!;
+        Assert.Contains(product, new[] { "Mini", "Full" });
+        var assembly = typeof(CopperScreenBundledCopperOs).Assembly;
+        var version = System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location).ProductVersion!;
+        Assert.Equal(Environment.GetEnvironmentVariable("COPPERSCREEN_RELEASE_VERSION"), version.Split('+')[0]);
+        File.WriteAllText(Path.ChangeExtension(Environment.GetEnvironmentVariable("COPPERSCREEN_RELEASE_PLAN")!,
+            "version.txt")!, version);
+        var path = Path.Combine(root, $"CopperStart-{product}.rom");
+        if (product == "Full")
+        {
+            foreach (var name in new[] { "CopperStart-A1200.rom", "CopperOS.hdf" })
+            {
+                using var input = assembly.GetManifestResourceStream("CopperScreen.Bundled." + name);
+                Assert.NotNull(input);
+                using var output = File.Open(name == "CopperOS.hdf" ? Path.Combine(root, name) : path,
+                    FileMode.CreateNew, FileAccess.Write);
+                input.CopyTo(output);
+            }
+        }
+        else
+        {
+            Assert.DoesNotContain("CopperScreen.Bundled.CopperStart-A1200.rom", assembly.GetManifestResourceNames());
+            using var digest = assembly.GetManifestResourceStream("CopperScreen.Firmware.CopperStartMini.sha256");
+            Assert.NotNull(digest);
+            using var reader = new StreamReader(digest);
+            Assert.StartsWith(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))),
+                reader.ReadToEnd().Trim().ToUpperInvariant());
+        }
+        var image = CopperScreenRomLibrary.Identify(path, File.ReadAllBytes(path));
+        var plan = Cases(image, product).Select(c => new
+        {
+            Model = CopperScreenMachinePresets.Identify(c.Draft).ToString(),
+            Dma = c.Chipset.DmaChip.ToString(), Display = c.Chipset.DisplayChip.ToString(),
+            Timing = c.Chipset.VideoStandard.ToString(), Cpu = c.Cpu.ToString(), c.Adaptive,
+            ChipKiB = c.Chip, SlowKiB = c.Slow, FastKiB = c.Fast
+        }).ToArray();
+        Assert.Equal(1448, plan.Distinct().Count());
+        File.WriteAllText(Environment.GetEnvironmentVariable("COPPERSCREEN_RELEASE_PLAN")!,
+            JsonSerializer.Serialize(plan));
+    }
+
     [MatrixFact("COPPERSCREEN_EXEC_REPORT")]
     public void ExecDetectsAndAllocatesFittedRam() => RunMatrix("COPPERSCREEN_EXEC_REPORT", true);
 
@@ -64,7 +111,9 @@ public sealed partial class CopperStartConfigurationTests
         var workers = int.Parse(Environment.GetEnvironmentVariable("COPPERSCREEN_MATRIX_WORKERS") ?? "1");
         var hashes = new Dictionary<string, string>();
         var cases = new List<Case>();
-        foreach (var product in new[] { "Mini", "Full" })
+        var selected = Environment.GetEnvironmentVariable("COPPERSCREEN_RELEASE_PRODUCT");
+        if (selected != null) Assert.Contains(selected, new[] { "Mini", "Full" });
+        foreach (var product in selected == null ? new[] { "Mini", "Full" } : new[] { selected })
         {
             var path = Path.GetFullPath(Path.Combine(root, $"CopperStart-{product}.rom"));
             var bytes = File.ReadAllBytes(path);

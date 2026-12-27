@@ -59,6 +59,15 @@ unfitted hardware or unused optional services part of the default A500 hot path.
 
 ## Validation and evidence
 
+Before publishing any CopperScreen release or hotfix, including an itch.io
+channel update, follow the [CopperStart configuration release gate](docs/RELEASE_QUALIFICATION.md#copperstart-configuration-release-gate).
+Block publication until every required configuration passes on the final
+candidate and the release record identifies the tested inputs and reports.
+Focused reruns and desktop smoke tests alone cannot qualify a release.
+Use `scripts/release_gate.py` for CopperScreen itch.io and GitHub releases.
+Do not upload packages directly with Butler, gh or the website. If the gate
+fails, report the evidence directory and fix the candidate before retrying.
+
 Build the production solution with `dotnet build CopperScreen.slnx -c Release`.
 Run engine diagnostic tests separately with
 `dotnet test CopperMod.Amiga.Lightweight.Tests/CopperMod.Amiga.Lightweight.Tests.csproj -c Release --artifacts-path artifacts/diagnostic-tests`.

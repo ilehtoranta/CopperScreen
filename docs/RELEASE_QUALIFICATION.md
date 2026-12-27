@@ -1,5 +1,74 @@
 # Release compatibility, desktop and performance qualification
 
+## CopperStart configuration release gate
+
+Apply this gate before every public CopperScreen release, including hotfixes,
+on GitHub, itch.io and other distribution channels.
+
+1. Freeze the candidate source commit, dependency locks and Release build
+   settings. Record the version, target, package SHA-256 and SHA-256 of each
+   bundled ROM and CopperOS disk extracted from the package. Verify the
+   extracted hashes match the inputs used by the native tests.
+2. Enumerate every machine, timing, CPU, JIT mode and Chip, slow and Fast RAM
+   combination available in CopperScreen. Use the [matrix replay instructions](COPPERSTART_APP.md)
+   for the candidate revision. The current baseline is 1,448 unique cases per
+   sweep. Compare configuration keys as well as counts. Review any change to
+   the baseline against the UI before accepting it.
+3. Run the floppy boot and physical RAM sweep and the Exec memory sweep for
+   each shipped CopperStart image, Mini or Full. Verify detection, allocation,
+   release and `TypeOfMem()` for every fitted bank. For Full with CopperOS,
+   also run the [native desktop sweep](COPPERSTART_APP.md#full-desktop-boot-matrix)
+   with a fresh copy of the bundled disk per case. Clear focused selectors
+   and prior reports when starting a new candidate.
+4. Record the exact commands, environment settings, expected and actual
+   case counts, pass totals and report locations with the release evidence.
+   Keep reports outside the package. Missing, duplicate, skipped, timed out
+   or failing cases block publication. A successful process exit alone is
+   insufficient. Report the blocked configurations before proceeding.
+5. Resume interrupted runs only with identical inputs and reconcile the
+   complete set of case keys. After a fix or change to the tested code,
+   dependencies, build settings, ROM or disk, repeat every affected sweep
+   in full. Verify packaged hashes again before uploading. Keep the existing
+   package smoke, upgrade and channel checks.
+
+### Automated publication
+
+Use Python 3.12 or later and the repository .NET SDK on a trusted release
+machine. Start from the release checkout with all pinned packages available.
+Run the normal packaging, smoke, upgrade and media checks first. Pass only
+trusted archives since qualification executes their assemblies.
+
+```powershell
+# Qualification only. No publisher is called.
+python scripts/release_gate.py --version 1.4.1 --workers 2 ./Full.zip
+
+# Public paid itch.io update. Pass the final ZIP with .itch.toml at its root.
+python scripts/release_gate.py --version 1.4.1 --itch-channel windows-x64 ./Full.zip
+
+# GitHub Mini release. Supply every asset together and use an existing tag.
+python scripts/release_gate.py --version 1.4.1 --github ./Mini.zip ./Mini-linux.tar.gz
+```
+
+Replace the example version and filenames. For an itch.io demo, supply the
+actual demo channel and its Mini ZIP. Each invocation starts fresh. A public
+command qualifies all its archives before calling Butler or GitHub CLI.
+Each sweep has a 24-hour wall clock limit by default. Set `--timeout` in
+seconds for slower hosts. Guest field limits still apply. Allow at least
+1 GiB of Fast RAM per worker plus emulator and runtime overhead.
+
+Review `artifacts/release-gate-<id>` for the package identities, version,
+expected case keys, invocation settings, TRX outcomes and JSON Lines reports.
+Only a completed gate creates `passed.json`. This records qualification,
+not upload success. A failure stops the command and leaves evidence for
+diagnosis. Existing reports cannot authorize a later upload.
+
+CI checks the gate with synthetic failures. The actual publisher runs the
+native sweeps locally with the private release inputs. Direct access to the
+storefront or GitHub can bypass repository scripts. Restrict publisher
+access separately where service-level enforcement is needed.
+
+## Historical qualification work
+
 P1-07 is **in progress**. The first development matrix below is finite and
 repeatable; it does not freeze the P0-02 shipping scope or minimum hardware.
 The owner authorized provisional observations on this PC on 2026-10-17 and

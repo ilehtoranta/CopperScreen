@@ -14,6 +14,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check release gate failure and upload controls
+        run: python -B scripts/tests/test_release_gate.py
       - name: MSIX identity, update and asset negative controls (no deployment)
         shell: pwsh
         run: ./scripts/tests/test-msix-tools.ps1
