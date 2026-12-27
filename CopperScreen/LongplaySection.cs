@@ -106,6 +106,7 @@ internal sealed partial class CopperScreenGameLongplay
         _machine.Dispose();
         _machine=candidate;
         _steps.RemoveRange(section.Boundary,Steps.Count-section.Boundary);
+        _videoAttempts = _videoAttempts.Restart(Fields - boundaryFields);
         Fields=boundaryFields;
         _beforeMove=boundaryBefore;
         Knowledge=Knowledge!.SetupAttempts!=null

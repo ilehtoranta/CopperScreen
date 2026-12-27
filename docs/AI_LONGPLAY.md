@@ -109,8 +109,8 @@ without API access. **Export checked replay** rechecks the setup and writes
 the private `.origin` and `.input.json` files. For an MKV or a Markdown guide,
 enable the corresponding recording option before play. You can also use
 **Video from opening** or **Guide from opening** under **Recording** after
-play to leave the boot menus out of that output. The MKV uses the same
-PAL view as the preview, with stereo audio. The original interactive
+play to leave the boot menus out of that output. Clean autonomous video
+uses the preview's PAL view with stereo audio. The original interactive
 setup limit stays at 30,000 fields. The joystick recording stores up to
 500,000 additional fields.
 
@@ -119,6 +119,93 @@ readings such as the car position. Private simulations and verification run
 locally. ROMs, disk images and saved machine states stay on your computer.
 Treat checkpoints and exports as private. For developer diagnostics see
 [Autonomous feedback runs](../tools/LongplayProbe/README.md).
+
+### Export a full game
+
+After all 28 rounds or eight courses are verified, choose **Export full
+longplay** in the private run. This also works when you restore a completed
+checkpoint. No recording marker, new AI request or spending approval is
+needed. By default the movie starts at the playable opening and keeps the
+recorded ending. Use **Video export** for framing, watermark and cards.
+This command only writes movies.
+Use **Export checked replay** separately for the private input files,
+marked clips or a guide.
+
+For the longer version, select **Include loading, title, menus and extended
+ending**. The opening comes from the actual recorded setup. Extra title
+time runs the game on a separate copy with no input, so it can play its
+music, credits or attract demos. The movie then cuts back to the recorded
+menu inputs. The independently verified play starts at the original game
+state. After verification, the private replay can keep running to show the
+remaining ending and scores. These additions do not increase **Play time**.
+
+- On a prepared **Lotus 2** run the cut follows the cracktro fade. The
+  defaults add one cycle of the title music (about 169 seconds) and one
+  cycle of the ending music (about 131 seconds). **Press Fire to show
+  Lotus high scores** advances past the congratulations screen and includes
+  the score table. Uncheck it to finish on the congratulations screen.
+- On a prepared **Rainbow Islands** run the loading artwork stays in. The
+  title is silent. The extra 22 seconds show the title, credits and scores
+  before the first demo. About 52 seconds after the recorded ending cover
+  the rest of the story, initials timeout and final score table.
+
+Both extra times are adjustable up to ten minutes. Under **Opening cut and
+title position**, **Skip opening fields** drops the first part of the boot
+and **Wait after field** sets where to insert the title sequence. Both
+positions count from the original recording. On a manual setup no opening
+cut or title wait is assumed. Set both the position and duration to insert
+a wait. Footage before the recording began cannot be recovered.
+
+The MKV has lossless pictures and the original 48 kHz stereo PCM. Chapters
+mark every playable Rainbow round or Lotus starting grid, plus the game
+ending. The title and **Replay verified** cards have their own chapters
+when enabled. Use **Also save MP4 (FFmpeg)** for an H.264 copy with continuous
+stereo AAC and the same chapters. Install FFmpeg 7 with libx264 on PATH or
+set `COPPERSCREEN_FFMPEG` to its absolute executable path before launching
+CopperScreen. The MKV needs no external programs.
+
+**Pause export** keeps completed work. To continue after closing CopperScreen,
+restore the checkpoint and choose **Export full longplay** in the same output
+folder with the same presentation, timing and custom title. A private
+`.longplay-….resume` folder holds the framing result, lossless picture blocks
+of 1,000 gameplay fields and MP4 sections of up to 30 seconds. Allow room
+for several gigabytes of working files in addition to the movies.
+
+An interrupted framing pass starts over. During MKV recovery the game
+replays from the opening to verify the recording and supply fresh audio.
+CopperScreen skips picture compression for intact blocks. Once the MKV is
+complete, resuming MP4 uses that master directly. The final join encodes
+the audio once. Changed inputs, settings or application builds start a
+separate export. Successful export removes its working files. To abandon a
+paused job, delete only its resume folder while no export is running.
+
+## Video export
+
+Open **Video export** in the private run before choosing **Export checked replay**. In **Lemmings longplay**, set these options before starting or resuming. Mark a video start as usual. The full-game command uses the same settings for both movie formats and needs no marker.
+
+**Video presentation** selects which exports use the settings.
+
+- **AI runs only** is the default. A run with at least one AI request, including requests before a budget renewal or a resume, uses the settings. Manual runs keep their original picture and audio.
+- **All longplays** includes manual play. A manual run never receives AI credit.
+- **Clean export** bypasses every addition without resetting the other controls. Select this for an archival copy.
+
+You can turn each feature on or off.
+
+| Option | Default | What changes |
+| --- | --- | --- |
+| Picture framing | Crop and centre | Fit the visible picture to the frame, centre it at its original size, or keep the original frame. |
+| CopperScreen watermark | Below picture, 40% | A narrow strip keeps the game unobstructed. Pick any corner to overlay the framed picture instead. Opacity ranges from 10% to 100%. |
+| Opening title card | 3 seconds | Enter an optional public game title of up to 80 characters. A blank title uses a generic label or the known game name. |
+| Ending statistics | 5 seconds | Shows gameplay duration and the number of replay checks, plus available run totals and retry information. |
+| CopperPlay credit and AI request count | On | Adds CopperPlay to enabled features for AI runs. The opening names the autonomous driver or a model identified by the recorded history. The ending shows the request count. |
+
+**Crop and centre** removes borders that stay completely black throughout the marked video. The picture fills as much of the frame as possible while keeping its proportions. Any remaining borders are balanced on opposite sides. **Centre only** moves the picture without scaling it. Both choices use an extra replay to measure the whole clip, so the framing stays fixed through fades and late scoreboard changes. A full-screen flash can prevent cropping. Choose **Original frame** to skip this pass and keep the original placement with your chosen cards and watermark.
+
+Both cards support 1–10 seconds. They add silent time outside the gameplay. The video clock follows the original stereo audio, including when a start marker skips earlier moves. The below-picture strip adds 26 rows to the 640 × 400 export and 13 rows to the 640 × 200 Lemmings export.
+
+**Play time** excludes both cards. Checks and requests cover the whole run. **Full run** includes play before the marker. **With retries** also counts emulated fields discarded by level or section restarts and rejected verification trials. It excludes planning delays, speculative previews and export verification. Older checkpoints may lack attempt history. The card indicates when tracking started on resume. A successful replay confirms the recorded inputs and pictures. It does not certify victory or imply that every move was autonomous.
+
+CopperScreen remembers presentation settings locally after a video export. It keeps the public title in the current dialog only. Private objectives, notes, file paths and API responses never supply card text. Guide-only exports, input files and ordinary screen recordings are unaffected.
 
 ## Gameplay context and verification
 
@@ -267,7 +354,8 @@ the original field numbers and all six picture checks.
   contains any explicitly swapped ADF copies. Keep those files private. The
   input JSON is a relative input journal, not a standalone boot script; a
   saved run uses its corresponding checkpoint and matching original media.
-  The Markdown and MKV contain only the selected replay output.
+  The Markdown contains the selected controls. The MKV can also include the
+  public title and run totals described in [Video export](#video-export).
 
 ## Whole-level exploration
 

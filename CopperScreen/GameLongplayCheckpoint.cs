@@ -17,6 +17,8 @@ internal sealed record GameLongplayJournal(string Goal, string Note, string Vide
     // joystick tape. Older readers must not drop this suffix on save.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public FeedbackRecording? Feedback { get; init; }
+
+    public LongplayAttempts? VideoAttempts { get; init; }
 }
 
 internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal Journal, Dictionary<string, byte[]> Swaps)
@@ -66,6 +68,7 @@ internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal
 #else
         if (stream.Position != stream.Length ||
 #endif
+            journal.VideoAttempts is { Valid: false } ||
             journal.Goal is null || journal.Note is null || journal.VideoCue is null || journal.GuideCue is null || journal.Steps is null ||
             journal.Learning != null && !Digest(journal.Learning) ||
             journal.Reasoning is {PreviousUsd:<0} or {PreviousRequests:<0} ||

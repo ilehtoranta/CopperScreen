@@ -66,6 +66,7 @@ internal sealed partial class MainWindow
         var autonomous = new AutonomousPanel(cap.BudgetUsd);
         string feedbackLedger = Path.Combine(_recentSession.DataDirectory, "LongplayLedgers");
         AutonomousActivity? activity = null;
+        bool fullExport = false;
         var renew = Button($"Authorize another estimated USD {cap.BudgetUsd:F2}");
         ToolTip.SetTip(renew, "Renew the run budget. Continuing still requires consent.");
         var trialNotes = SettingsNote("");
@@ -190,6 +191,17 @@ internal sealed partial class MainWindow
         var recordingGroup = SettingsHelp("Recording", recording);
         controls.Children.Add(notesGroup);
         controls.Children.Add(recordingGroup);
+        var videoSettings = VideoExportSettings(_recentSession.VideoOptions, out var readVideo);
+        controls.Children.Add(videoSettings);
+        var fullMovie = Button("Export full longplay");
+        var includeMp4 = new CheckBox { Content = "Also save MP4 (FFmpeg)" };
+        var fullOptions = CreateSettingsGroupForm();
+        fullOptions.Children.Add(SettingsNote("Save a chaptered MKV with original game audio from the playable opening through the ending. Export again with the same settings to resume."));
+        var sequence = new FullLongplaySettings();
+        fullOptions.Children.Add(sequence.Include);
+        fullOptions.Children.Add(sequence.Options);
+        fullOptions.Children.Add(Row(fullMovie, includeMp4));
+        controls.Children.Add(fullOptions);
 #if COPPERPLAY_PROGRESS_GRAPH
         var routes = Button("Progress tree");
         controls.Children.Add(routes);
@@ -268,6 +280,7 @@ internal sealed partial class MainWindow
                 (selectedCheckpoint != null || CopperScreenGameLongplay.ValidText(assumedGoal.Text ?? "", 700, true));
             start.Content = selectedCheckpoint is null ? "Create private run" : "Restore private run";
             controls.IsVisible = game != null;
+            videoSettings.IsEnabled = active == null;
             bool ready = active == null && game is { Faulted: false, Budget.Paused: false } && !savedAndStopped;
             bool canMove = ready && game!.HasRecordingRoom;
             bool verificationBlocked = waitingForVerification && shareContext.IsChecked == true &&
@@ -282,6 +295,9 @@ internal sealed partial class MainWindow
             autonomous.Content.IsVisible = luna;
             bool eligible = luna && game != null && autonomous.Update(game, configured, idle);
             bool complete = game?.Feedback is { } tape && game.CompletedStages == FeedbackDriver.Stages(tape.Edition);
+            fullOptions.IsVisible = complete;
+            if (complete) sequence.Load(game!);
+            fullOptions.IsEnabled = idle && game is { CanExportFull: true };
             notesGroup.IsVisible = !luna;
             bool playableRecording = game?.Feedback != null;
             markVideo.Content = playableRecording ? "Video from opening" : "Start video here";
@@ -421,7 +437,7 @@ internal sealed partial class MainWindow
                 AutonomousActivity.Prepare => "Cancel setup",
                 AutonomousActivity.Restore => "Cancel restore",
                 AutonomousActivity.Watch => "Stop replay",
-                AutonomousActivity.Export => "Cancel export",
+                AutonomousActivity.Export => fullExport ? "Pause export" : "Cancel export",
                 _ => "Pause"
             };
             scroll.IsVisible = save.IsVisible = export.IsVisible = false;
@@ -453,6 +469,7 @@ internal sealed partial class MainWindow
                     AutonomousActivity.Prepare => "Setup cancelled. The starting point is unchanged.",
                     AutonomousActivity.Restore => "Restore cancelled. The saved run is unchanged.",
                     AutonomousActivity.Watch => "Replay stopped. No AI requests.",
+                    AutonomousActivity.Export when fullExport => "Export paused. Choose Export full longplay with the same settings to resume.",
                     AutonomousActivity.Export => "Export cancelled. The saved run is unchanged.",
                     AutonomousActivity.Play => "Paused. Verified stages and incurred charges are kept.",
                     _ => "Paused. The last accepted move and any dispatched requests are kept."
@@ -462,7 +479,7 @@ internal sealed partial class MainWindow
                 UnauthorizedAccessException or NotSupportedException or CopperScreenAiException or HttpRequestException or
                 System.Text.Json.JsonException)
             { SetStatus(ex.Message); }
-            finally { active = null; activity = null; stop.Content = "Pause"; Refresh(); }
+            finally { active = null; activity = null; fullExport = false; stop.Content = "Pause"; Refresh(); }
         }
 
         async Task<string?> Pick(string title, string[] patterns)
@@ -722,15 +739,27 @@ internal sealed partial class MainWindow
             SetStatus($"Saved and stopped. {Path.GetFileName(learningFile)}");
             return Task.CompletedTask;
         });
+        fullMovie.Click += async (_, _) => await Work(async token =>
+        {
+            if (game is not { CanExportFull: true, Feedback: { } tape } current || directory == null) return;
+            var video = readVideo();
+            var timing = sequence.Read();
+            fullExport = true;
+            bool mp4 = includeMp4.IsChecked == true;
+            var path = await Follow(current, tape.Edition, AutonomousActivity.Export,
+                view => Task.FromResult(current.ExportFull(directory, video, mp4, view, token, timing)));
+            SetStatus($"Full longplay saved · {Path.GetFileName(path)}" + (mp4 ? " and MP4" : "") + RememberVideoSettings(video));
+        });
         export.Click += async (_, _) => await Work(async token =>
         {
             if (game is not { } current || directory == null) return;
             SetStatus("Verifying replay before exporting…");
+            var video = current.VideoStart == null ? null : readVideo();
             var exported = current.Feedback is { } tape
-                ? await Follow(current, tape.Edition, AutonomousActivity.Export, view => Task.FromResult(current.Export(directory, token, view)))
-                : await Task.Run(() => current.Export(directory, token), token);
+                ? await Follow(current, tape.Edition, AutonomousActivity.Export, view => Task.FromResult(current.Export(directory, token, video, view)))
+                : await Task.Run(() => current.Export(directory, token, video), token);
             SetStatus("Replay verified and saved: " + string.Join(", ", new[] { exported.Video, exported.Guide, exported.Replay }
-                .Where(p => p != null).Select(p => Path.GetFileName(p))));
+                .Where(p => p != null).Select(p => Path.GetFileName(p))) + RememberVideoSettings(video));
         });
         kind.SelectionChanged += (_, _) => SelectControls();
         SelectControls();
