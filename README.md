@@ -67,7 +67,7 @@ Use the .NET 10 SDK and PowerShell 7.3 or later. NuGet restores the pinned
 [Copper68k 1.5.37](https://www.nuget.org/packages/Copper68k/1.5.37) package
 for CPU emulation, instruction inspection and save states.
 
-CopperScreen uses [CopperPlay](https://github.com/ilehtoranta/CopperPlay) 0.6.1-practice.6
+NuGet also restores [CopperPlay 0.6.1](https://www.nuget.org/packages/CopperPlay/0.6.1)
 for game-independent planning and control learning. The package version is
 pinned in Directory.Build.props and verified by the NuGet lock files.
 New Direct sessions default to scoped recall, saved lessons, objective progress
@@ -77,17 +77,11 @@ Longplay includes the GPT-6 Luna feedback driver for Rainbow Islands
 and Lotus 2. See [Autonomous play](docs/AI_LONGPLAY.md#autonomous-play) for
 the desktop controls, compatible editions and privacy details.
 
-Stage the two dependencies once before a locked restore. The scripts verify
-the package hashes before copying them into the local feeds. For CopperPlay,
-use PowerShell 7 and an authenticated GitHub CLI to retrieve the
-[validation package](https://github.com/ilehtoranta/CopperPlay/actions/runs/52158122640)
-from commit `7339c6b0`. This is an unreleased development build. Keep the
-exact `CopperPlay.0.6.1-practice.6.nupkg` from `artifacts/copperplay-feed`
-for offline builds and after the Actions artifact expires on March 27, 2027.
-Both scripts accept a saved package with `-PackagePath`.
+Stage the filesystem service once before the first locked restore. The script
+checks the package hash before adding it to the local feed. For an offline
+copy, supply the saved package with `-PackagePath`.
 
 ```powershell
-./scripts/stage-copperplay.ps1
 ./scripts/stage-filesystem-service.ps1
 ```
 

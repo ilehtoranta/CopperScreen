@@ -9,9 +9,9 @@ checkpoint and can prepare an opening directly from media.
 
 ## Build the probe
 
-Use the .NET SDK and stage both packages as described in the
-[build guide](../../README.md#build-and-run). The feedback APIs and learning
-features are both in the pinned CopperPlay 0.6.1-practice.6 build.
+Use the .NET SDK and stage the filesystem service as described in the
+[build guide](../../README.md#build-and-run). NuGet restores the pinned
+[CopperPlay 0.6.1](https://www.nuget.org/packages/CopperPlay/0.6.1) package.
 
 ```powershell
 dotnet restore tools/LongplayProbe --locked-mode
@@ -186,6 +186,31 @@ initial machine state, setup actions and joystick bytes. Neither step added requ
 | Rainbow Islands | Replayed state | `875B345162804C1811D2FFB1E500D5DA06924B23781466DC3ECB72DC558973F6` |
 | Lotus 2 | Input bytes | `C84F5A484312279D79124C9D92FAA2535AA2221FFB2E8F9DCAA008DBCF7A4266` |
 | Lotus 2 | Replayed state | `7C605D40FF7055B74DDEE2B7F3201A80B83011939CA0E5300D9C2E192B235CA7` |
+
+### CopperPlay 0.6.1 from NuGet
+
+The Release build used [CopperPlay 0.6.1](https://www.nuget.org/packages/CopperPlay/0.6.1)
+from NuGet.org. The headless desktop test booted each game from media with
+a fresh Kickstart 1.3 profile and selected **Play full game** once.
+GPT-6 Luna played both games through to their congratulations screens
+without interruption.
+
+| Game | Stages verified | Luna requests | Estimated USD | Joystick fields |
+| --- | ---: | ---: | ---: | ---: |
+| Rainbow Islands | 28/28 | 73 | 0.0198043 | 69,882 |
+| Lotus 2 | 8/8 | 44 | 0.0090750 | 108,999 |
+
+In a new process without an API key, **Restore private run** reproduced
+each final machine state. **Export checked replay** verified the runs again
+and preserved the original state, setup actions and joystick bytes.
+Neither operation made AI requests.
+
+| Game | Data | SHA-256 |
+| --- | --- | --- |
+| Rainbow Islands | Input bytes | `255EE7DCC31E1EBC8BEBE3DB239DABB1D840A7CF5924E6F3DAED60ED24200664` |
+| Rainbow Islands | Replayed state | `B5D823E26BDB87212A6210F384F71ACD07569433381C788B976094C88700F081` |
+| Lotus 2 | Input bytes | `6DFB2DCEAE553789CB6839CF1005B7892A4BBED1F7C6A8953C59AB8FCBFF393D` |
+| Lotus 2 | Replayed state | `AD15595A850ECEDB7A2D7035701E91F4E213E1E72E1A43739FA52EEA8179EDC1` |
 
 ### Selected full runs without resuming
 
