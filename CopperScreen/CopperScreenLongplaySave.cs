@@ -12,6 +12,8 @@ internal sealed record LongplaySave(
     LongplayPlan? Plan = null, string? OriginDigest = null, int OriginX = 0, int OriginY = 0,
     LongplayGuideStep[]? GuideSteps = null, LongplayUsage? Usage=null, string? RomDigest = null)
 {
+    public LongplayAttempts? VideoAttempts { get; init; }
+
     internal const int CurrentVersion = 1;
     private const int MaxBytes = 2 * 1024 * 1024;
 
@@ -34,7 +36,7 @@ internal sealed record LongplaySave(
     {
         var plan = Plan ?? LongplayPlan.Default;
         int span = Level - plan.FirstLevel + 1;
-        if (Version != CurrentVersion || (RomDigest != null && !LongplayMedia.SupportsFirmware(RomDigest)) ||
+        if (VideoAttempts is { Valid: false } || Version != CurrentVersion || (RomDigest != null && !LongplayMedia.SupportsFirmware(RomDigest)) ||
             !plan.Valid || Level < plan.FirstLevel || Level > plan.LastLevel ||
             Field < (plan.Current ? 0 : 13850) || Field > 100000 ||
             (plan.Current ? !IsDigest(OriginDigest) || !Point(OriginX, OriginY) : OriginDigest != null) ||

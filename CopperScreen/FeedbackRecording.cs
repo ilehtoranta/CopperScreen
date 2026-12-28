@@ -69,7 +69,7 @@ internal sealed record FeedbackRecording(string Edition, string Start, byte[] In
         if (Hash(guest) != End) throw new InvalidDataException("Replay diverged.");
     }
 
-    private static bool ValidButtons(int input) =>
+    internal static bool ValidButtons(int input) =>
         (uint)input < 32 && (input & 3) != 3 && (input & 12) != 12;
 
     internal static void Apply(Machine guest, int input)

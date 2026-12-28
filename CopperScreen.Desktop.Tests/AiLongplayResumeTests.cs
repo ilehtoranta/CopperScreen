@@ -161,6 +161,16 @@ public sealed class AiLongplayResumeTests
             Assert.DoesNotContain("## Fun 1", guide);
             var completed = LongplaySave.Read(path);
             Assert.Equal(result.Calls, completed.Requests);
+            Assert.Equal(new LongplayAttempts(Restarts: 1), completed.VideoAttempts);
+            using (var file = File.OpenRead(result.Video))
+            {
+                byte[] header = new byte[2048];
+                file.ReadExactly(header);
+                // The credit strip adds 13 rows to the 200-line Lemmings crop.
+                int png = header.AsSpan().IndexOf(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+                Assert.True(png > 0);
+                Assert.Equal(213, System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(png + 20)));
+            }
             Assert.Equal(new LongplayGuidance("Wait for the digger", "Floater in Fun 2", ""), completed.Guidance);
             Assert.DoesNotContain("Wait for the digger", File.ReadAllText(result.Replay));
             Assert.Empty(Directory.GetFiles(folder, "*.partial"));

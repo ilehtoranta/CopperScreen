@@ -15,10 +15,14 @@ internal sealed class CopperScreenMatroska : IDisposable
     private readonly List<(long Timestamp, long Position)> _cues = [];
     private readonly long _segment, _duration, _cuePointer;
     private long _samples;
+    private readonly long _chapterPointer;
+    private readonly List<(long Samples, string Title)> _chapters = [];
+    private readonly LongplayEncoding? _encoding;
     private bool _finished;
     internal int Count { get; private set; }
 
-    internal CopperScreenMatroska(Stream stream, int width, int height, int rate, double hz, int? displayWidth = null)
+    internal CopperScreenMatroska(Stream stream, int width, int height, int rate, double hz, int? displayWidth = null,
+        LongplayEncoding? encoding = null)
     {
         if (!stream.CanSeek || !stream.CanWrite || rate <= 0 || hz <= 0 || width <= 0 || height <= 0 || displayWidth is <= 0)
             throw new ArgumentException("Recording requires a seekable output, a picture and stereo PCM.");
@@ -38,6 +42,8 @@ internal sealed class CopperScreenMatroska : IDisposable
         var infoPointer = Pointer(0x1549A966);
         var tracksPointer = Pointer(0x1654AE6B);
         _cuePointer = Pointer(0x1C53BB6B);
+        _encoding = encoding;
+        if (encoding != null) _chapterPointer = Pointer(0x1043A770);
         End(seek);
         Patch(infoPointer, Offset);
         var info = Begin(0x1549A966);
@@ -86,8 +92,37 @@ internal sealed class CopperScreenMatroska : IDisposable
     {
         if (_finished) throw new InvalidOperationException("The recording is already finalized.");
         if (stereo.Length == 0 || stereo.Length % 4 != 0) throw new InvalidDataException("Missing stereo audio for a field.");
+        if (_encoding == null) CopperScreenPng.Encode(_png, pixels, width, height);
+        else _encoding.Encode(_png, pixels, width, height);
+        WriteEncoded(stereo);
+    }
+
+    // Encode a static longplay card once. Keep each field independently
+    // seekable, with silence split at absolute sample boundaries so a
+    // non-integer field rate cannot add drift to the following gameplay.
+    internal void WriteStill(ReadOnlySpan<int> pixels, int width, int height, int seconds, double hz, CancellationToken token)
+    {
+        if (_finished) throw new InvalidOperationException("The recording is already finalized.");
+        token.ThrowIfCancellationRequested();
+        int fields = checked((int)Math.Round(seconds * hz));
+        int samples = checked(seconds * _rate);
+        if (fields < 1 || fields > samples) throw new ArgumentOutOfRangeException(nameof(hz));
+        var silence = new byte[checked(4 * ((samples + fields - 1) / fields))];
         CopperScreenPng.Encode(_png, pixels, width, height);
+        int previous = 0;
+        for (int i = 1; i <= fields; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            int end = (int)(((long)i * samples + fields / 2) / fields);
+            WriteEncoded(silence.AsSpan(0, 4 * (end - previous)));
+            previous = end;
+        }
+    }
+
+    private void WriteEncoded(ReadOnlySpan<byte> stereo)
+    {
         var time = Timestamp;
+        _encoding?.Frame(Count, time, _chapters.Count > 0 && _chapters[^1].Samples == _samples);
         _samples += stereo.Length / 4;
         if (_cues.Count == 0 || (_cues.Count < 65536 && time - _cues[^1].Timestamp >= 2 * TicksPerSecond))
             _cues.Add((time, Offset));
@@ -102,12 +137,44 @@ internal sealed class CopperScreenMatroska : IDisposable
         Count++;
     }
 
+    internal void Chapter(string title)
+    {
+        if (_encoding == null) return;
+        if (_chapters.Count > 0 && _chapters[^1].Samples >= _samples)
+            throw new InvalidDataException("Longplay chapters must advance.");
+        _chapters.Add((_samples, title));
+    }
+
+    private void WriteChapters()
+    {
+        Patch(_chapterPointer, Offset);
+        var chapters = Begin(0x1043A770);
+        var edition = Begin(0x45B9);
+        for (int i = 0; i < _chapters.Count; i++)
+        {
+            var entry = Begin(0xB6);
+            Number(0x73C4, i + 1);
+            Number(0x91, Nanoseconds(_chapters[i].Samples));
+            Number(0x92, Nanoseconds(i + 1 < _chapters.Count ? _chapters[i + 1].Samples : _samples));
+            var display = Begin(0x80);
+            Text(0x85, _chapters[i].Title);
+            Text(0x437C, "eng");
+            End(display);
+            End(entry);
+        }
+        End(edition);
+        End(chapters);
+
+        long Nanoseconds(long samples) => checked((samples * 1_000_000_000 + _rate / 2) / _rate);
+    }
+
     public void Dispose()
     {
         if (_finished) return;
         _finished = true;
         _png.Dispose();
         Patch(_duration, BitConverter.DoubleToInt64Bits(Timestamp));
+        if (_chapters.Count != 0) WriteChapters();
         Patch(_cuePointer, Offset);
         var cues = Begin(0x1C53BB6B);
         foreach (var (time, position) in _cues)
