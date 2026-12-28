@@ -11,11 +11,14 @@ namespace CopperScreen;
 internal sealed record PortablePlaythrough(int Version, string Profile, string RomSha256,
     GameLongplayAction[] Opening, FeedbackRecording Tape, int[] Chapters, int Requests)
 {
+    [JsonIgnore] internal PlaythroughV2? Portable { get; init; }
     internal const string Pal = "lightweight-a500-kickstart13";
     private static readonly JsonSerializerOptions Json = new()
     {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 8
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 8, AllowDuplicateProperties = false
     };
+
+    private static readonly JsonSerializerOptions Wire = new(Json) { RespectRequiredConstructorParameters = true };
 
     internal static PortablePlaythrough Create(FeedbackRecording tape, string rom, int[] chapters, int requests) =>
         new(1, Pal, rom, CopperScreenGameLongplay.OpeningMoves(tape.Edition).ToArray(), tape, chapters, requests);
@@ -28,12 +31,13 @@ internal sealed record PortablePlaythrough(int Version, string Profile, string R
 
     internal void Validate()
     {
-        if (Version != 1 || Profile != Pal || Tape == null || RomSha256 is not { Length: 64 } ||
+        if (Version != (Portable == null ? 1 : 2) || Profile != Pal || Tape == null || RomSha256 is not { Length: 64 } ||
             !RomSha256.All(char.IsAsciiHexDigitUpper) || Requests < 0 ||
             Tape.Edition is not (FeedbackDriver.Forest or FeedbackDriver.Islands) ||
-            Opening == null || !Opening.SequenceEqual(CopperScreenGameLongplay.OpeningMoves(Tape.Edition)))
+            Opening == null || Portable == null && !Opening.SequenceEqual(CopperScreenGameLongplay.OpeningMoves(Tape.Edition)))
             throw new InvalidDataException("Unsupported playthrough or opening.");
-        Tape.Validate();
+        if (Portable == null) Tape.Validate();
+        else Portable.ValidateTimeline();
         if (Chapters == null || Chapters.Length != FeedbackDriver.Stages(Tape.Edition) || Chapters[0] != 0)
             throw new InvalidDataException("Missing playthrough chapters.");
         for (int i = 1; i < Chapters.Length; i++)
@@ -44,14 +48,25 @@ internal sealed record PortablePlaythrough(int Version, string Profile, string R
     internal void Save(string file)
     {
         Validate();
-        CopperScreenAtomicFile.Write(file, JsonSerializer.SerializeToUtf8Bytes(this, Json));
+        var bytes = Portable == null
+            ? JsonSerializer.SerializeToUtf8Bytes(this, Json)
+            : JsonSerializer.SerializeToUtf8Bytes(Portable, Json);
+        if (bytes.Length > 800000) throw new InvalidDataException("Oversized playthrough.");
+        CopperScreenAtomicFile.Write(file, bytes);
     }
 
     internal static PortablePlaythrough Read(string file)
     {
         using var stream = File.OpenRead(file);
         if (stream.Length > 800000) throw new InvalidDataException("Oversized playthrough.");
-        var script = JsonSerializer.Deserialize<PortablePlaythrough>(stream, Json)
+        using var document = JsonDocument.Parse(stream, new() { MaxDepth = 8, AllowDuplicateProperties = false });
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("Version", out var tag) ||
+            tag.ValueKind != JsonValueKind.Number || !tag.TryGetInt32(out int version) || version is not (1 or 2))
+            throw new InvalidDataException("Unsupported playthrough version.");
+        if (version == 2)
+            return root.Deserialize<PlaythroughV2>(Wire)!.Import();
+        var script = root.Deserialize<PortablePlaythrough>(Json)
             ?? throw new InvalidDataException("Empty playthrough.");
         script.Validate();
         return script;
@@ -78,20 +93,27 @@ internal sealed record PortablePlaythrough(int Version, string Profile, string R
     }
 
     internal static int[] Verify(Machine guest, FeedbackRecording tape, CancellationToken token,
-        Action<Machine, int>? frame = null)
+        Action<Machine, int>? frame = null, List<FieldCheck>? checks = null)
     {
         bool racing = tape.Edition == FeedbackDriver.Forest;
         int stages = FeedbackDriver.Stages(tape.Edition), completed = 0;
         List<int> starts = [0];
+        checks?.Add(FieldCheck.Capture(guest, tape.Edition, 0));
         var proof = FeedbackDriver.Verify(guest, tape, token, 0, (stage, at) =>
         {
             completed = stage;
+            if (stage == stages && checks != null)
+                checks.Add(checks[^1].CaptureResult(guest, at));
             if (!racing && stage < stages) starts.Add(at);
         }, (machine, at) =>
         {
             if (racing && completed == starts.Count && completed < stages &&
                 FeedbackDriver.Car.Read(machine) is { Grid: true } car && car.Course == completed + 1)
                 starts.Add(at);
+            if (at == starts[^1])
+                checks?.Add(FieldCheck.Capture(machine, tape.Edition, at));
+            else if (at == tape.Inputs.Length && checks != null)
+                checks.Add(checks[^1].CaptureResult(machine, at));
             frame?.Invoke(machine, at);
         });
         int tail = racing ? FeedbackDriver.EndingFields : FeedbackDriver.FinalRainbowFields;
@@ -112,7 +134,7 @@ internal sealed class PlaythroughPlayer
     private sealed class Rewind : Exception { }
 
     internal void Run(PortablePlaythrough script, string rom, string image, CancellationToken token,
-        ICopperScreenAudioOutput? audio = null)
+        ICopperScreenAudioOutput? audio = null, string? upgradePath = null)
     {
         using var game = script.NewGame(rom, image);
         using var boot = game.ForkForFeedback();
@@ -133,9 +155,19 @@ internal sealed class PlaythroughPlayer
             using var guest = FeedbackRecording.Fork(boot, opening);
             try
             {
+                if (script.Portable is { } portable)
+                {
+                    portable.Replay(guest, token, (machine, at) => Frame(machine, at, "Replay"));
+                    return;
+                }
+                List<FieldCheck>? checks = upgradePath == null ? null : [];
                 var chapters = PortablePlaythrough.Verify(guest, script.Tape, token,
-                    (machine, at) => Frame(machine, at, "Replay"));
+                    (machine, at) => Frame(machine, at, "Replay"), checks);
                 if (!chapters.SequenceEqual(script.Chapters)) throw new InvalidDataException("Chapters changed.");
+                token.ThrowIfCancellationRequested();
+                if (checks != null)
+                    PlaythroughV2.Create(script.Tape, script.RomSha256, chapters, checks.ToArray(), script.Requests)
+                        .Import().Save(upgradePath!);
                 return;
             }
             catch (Rewind) { audio?.DiscardQueuedSamples(); }

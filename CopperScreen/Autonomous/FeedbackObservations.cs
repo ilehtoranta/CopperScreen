@@ -113,7 +113,7 @@ internal sealed partial class FeedbackDriver
 
     // Actor slots are reused between rounds. Reacquire from the active
     // movement routine, flags and matching world / screen X coordinates.
-    private static int Player(Machine guest)
+    internal static int Player(Machine guest)
     {
         int Read(int address) => CopperScreenGameLongplay.ObserveSlowWord(guest, address);
         for (int x = 0x7012a; x < 0x76000; x += 144)

@@ -136,8 +136,15 @@ before saving a `.copperplay` file in the run folder.
 On another machine, choose **Help → Longplay → Open playthrough**. Select the
 script, your ROM and the matching Rainbow Islands or Lotus 2 disk. The script
 contains media hashes, setup actions, joystick inputs, chapter positions,
-state hashes and a request count. It contains no ROM, disk, snapshot, API key
-or spending permission. Playback works offline.
+verification data and a request count. It contains no ROM, disk, snapshot,
+API key or spending permission. Playback works offline.
+
+New saves use the [open v2 format](COPPERPLAY_V2.md). It checks game RAM at
+chapter boundaries, completion and the end. A late chapter can wait up to
+150 neutral fields. For older builds select **Use legacy v1 format** before
+saving. To upgrade an existing v1 file, open it and stop or finish playback,
+then choose **Save v2 copy** and a folder. This runs a fresh offline replay
+and checks both v1 state hashes before writing a separate file.
 
 Playback starts at 1× with emulated audio. Other speeds are silent. Jumping
 ahead runs the inputs as fast as the host allows. Jumping back restarts from

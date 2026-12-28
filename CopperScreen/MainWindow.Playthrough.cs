@@ -23,6 +23,7 @@ internal sealed partial class MainWindow
         var manual = new Button { Content = "Take control", IsEnabled = false };
         var stop = new Button { Content = "Stop" };
         var verify = new Button { Content = "Verify replay" };
+        var upgrade = new Button { Content = "Save v2 copy", IsVisible = false };
         var play = new Button { Content = "Replay" };
         var movie = new Button { Content = "Export video" };
         var speed = new ComboBox { ItemsSource = new[] { "0.5×", "1×", "2×", "4×", "Unlimited" }, SelectedIndex = 1 };
@@ -37,7 +38,7 @@ internal sealed partial class MainWindow
         var video = VideoExportSettings(_recentSession.VideoOptions, out var settings);
         var export = new StackPanel { Children = { video, extended, mp4, movie } };
         panel.Children.Add(status);
-        panel.Children.Add(new WrapPanel { Children = { pause, speed, chapter, manual, stop, play, verify } });
+        panel.Children.Add(new WrapPanel { Children = { pause, speed, chapter, manual, stop, play, verify, upgrade } });
         panel.Children.Add(export);
         var controls = new ScrollViewer { Content = panel, MaxHeight = 230 };
         DockPanel.SetDock(controls, Dock.Bottom);
@@ -83,7 +84,7 @@ internal sealed partial class MainWindow
         };
         CancellationTokenSource? active = null;
         bool closing = false;
-        async Task Run(bool check = false, string? folder = null)
+        async Task Run(bool check = false, string? folder = null, string? upgradePath = null)
         {
             if (active != null) return;
             using var cancel = new CancellationTokenSource();
@@ -100,7 +101,7 @@ internal sealed partial class MainWindow
             manual.IsEnabled = false;
             pause.IsEnabled = chapter.IsEnabled = true;
             pause.IsVisible = manual.IsVisible = speed.IsVisible = chapter.IsVisible = watching;
-            verify.IsVisible = play.IsVisible = export.IsVisible = false;
+            upgrade.IsVisible = verify.IsVisible = play.IsVisible = export.IsVisible = false;
             stop.IsVisible = true;
             status.Text = folder != null ? "Rendering checked video…" : check ? "Verifying…" : "Booting…";
             rendering = folder == null ? null : new FeedbackView(edition, new LongplayBudget(LongplayLimits.Default));
@@ -116,8 +117,10 @@ internal sealed partial class MainWindow
                         return CopperScreenGameLongplay.RenderPortable(script, rom, image, folder, options, extra, copy, rendering!, cancel.Token);
                     }
                     using var audio = watching ? MiniaudioAudioOutput.TryCreate(48000, 2, 1024, 6) : null;
-                    player.Run(script, rom, image, cancel.Token, audio);
-                    return "Replay verified · " + script.Chapters.Length + " stages";
+                    player.Run(script, rom, image, cancel.Token, audio, upgradePath);
+                    if (upgradePath != null) return "Saved " + Path.GetFileName(upgradePath);
+                    return (script.Portable == null ? "Replay verified" : "Portable checks passed") +
+                        " · " + script.Chapters.Length + " stages";
                 });
                 status.Text = result;
             }
@@ -130,13 +133,20 @@ internal sealed partial class MainWindow
                 pending = null;
                 active = null;
                 pause.IsVisible = manual.IsVisible = speed.IsVisible = chapter.IsVisible = stop.IsVisible = false;
-                play.IsVisible = verify.IsVisible = export.IsVisible = true;
+                verify.IsVisible = play.IsVisible = export.IsVisible = true;
+                upgrade.IsVisible = script.Version == 1;
                 if (closing) dialog.Close();
             }
         }
         stop.Click += (_, _) => active?.Cancel();
         play.Click += async (_, _) => await Run();
         verify.Click += async (_, _) => await Run(true);
+        upgrade.Click += async (_, _) =>
+        {
+            var folders = await dialog.StorageProvider.OpenFolderPickerAsync(new() { Title = "Save verified v2 copy" });
+            if (folders.Count == 1 && folders[0].TryGetLocalPath() is { } folder)
+                await Run(check: true, upgradePath: Path.Combine(folder, $"{FeedbackView.Name(edition)}-{Guid.NewGuid():N}.copperplay"));
+        };
         movie.Click += async (_, _) =>
         {
             var folders = await dialog.StorageProvider.OpenFolderPickerAsync(new() { Title = "Save longplay video" });

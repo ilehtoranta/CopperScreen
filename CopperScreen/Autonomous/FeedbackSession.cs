@@ -225,12 +225,12 @@ internal sealed partial class CopperScreenGameLongplay
         return steps;
     }
 
-    internal int PrepareFeedback(FeedbackView? view, CancellationToken token)
+    internal int PrepareFeedback(FeedbackView? view, CancellationToken token, IReadOnlyList<GameLongplayAction>? imported = null)
     {
         token.ThrowIfCancellationRequested();
         if (!CanPrepareFeedback || FeedbackEdition is not { } edition)
             throw new InvalidOperationException("Create a fresh A500 floppy run first.");
-        var actions = OpeningMoves(edition);
+        var actions = imported ?? OpeningMoves(edition);
         int length = actions.Sum(a => a.Frames + 1);
         if (length > MaxFields || actions.Count > MaxSteps)
             throw new InvalidDataException("Opening exceeds the interactive setup limit.");
@@ -255,7 +255,7 @@ internal sealed partial class CopperScreenGameLongplay
             }
 
             token.ThrowIfCancellationRequested();
-            if (!FeedbackDriver.Ready(candidate, edition, 0) || FeedbackDriver.Identify(candidate) != edition)
+            if ((imported == null && !FeedbackDriver.Ready(candidate, edition, 0)) || FeedbackDriver.Identify(candidate) != edition)
                 throw new InvalidOperationException("The opening did not match. Check the A500 Kickstart 1.3 profile or reach the start in Manual.");
             _steps.AddRange(steps);
             _beforeMove = before;

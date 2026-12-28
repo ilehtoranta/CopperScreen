@@ -203,6 +203,8 @@ internal sealed partial class MainWindow
         fullOptions.Children.Add(sequence.Options);
         fullOptions.Children.Add(Row(fullMovie, includeMp4));
         var saveScript = Button("Save portable playthrough");
+        var legacyScript = new CheckBox { Content = "Use legacy v1 format (CopperScreen state hashes)" };
+        fullOptions.Children.Add(legacyScript);
         fullOptions.Children.Add(saveScript);
         controls.Children.Add(fullOptions);
 #if COPPERPLAY_PROGRESS_GRAPH
@@ -299,7 +301,7 @@ internal sealed partial class MainWindow
             bool eligible = luna && game != null && autonomous.Update(game, configured, idle);
             bool complete = game?.Feedback is { } tape && game.CompletedStages == FeedbackDriver.Stages(tape.Edition);
             fullOptions.IsVisible = complete;
-            saveScript.IsVisible = game is { CanSavePortable: true };
+            legacyScript.IsVisible = saveScript.IsVisible = game is { CanSavePortable: true };
             if (complete) sequence.Load(game!);
             fullOptions.IsEnabled = idle && game is { CanExportFull: true };
             notesGroup.IsVisible = !luna;
@@ -586,9 +588,10 @@ internal sealed partial class MainWindow
             string? image = floppyPath ?? await Pick("Original game floppy", ["*.adf", "*.zip"]);
             if (image == null) return;
             string file = Path.Combine(directory, $"{FeedbackView.Name(tape.Edition)}-{Guid.NewGuid():N}.copperplay");
+            bool legacy = legacyScript.IsChecked == true;
             await Follow(current, tape.Edition, AutonomousActivity.Export, view =>
             {
-                current.SavePortable(file, rom, image, view, token);
+                current.SavePortable(file, rom, image, view, token, legacy);
                 return Task.FromResult(true);
             });
             SetStatus("Saved portable playthrough · " + Path.GetFileName(file));
