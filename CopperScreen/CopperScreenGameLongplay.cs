@@ -402,8 +402,14 @@ internal sealed partial class CopperScreenGameLongplay : IDisposable
                         throw new InvalidDataException($"Replay differed after move {i + 1}. Nothing was exported.");
                 }
                 if (Feedback is not { } recording) return _steps.Count;
+                (movie as LongplayFraming)?.BeginGameplay();
                 if (ReplayStages(replay, recording, 0, feedbackView, token, (_, _) => WriteVideo(_steps.Count),
-                    (stage, at) => checkpoints.Add((stage, at))) != CompletedStages)
+                    (stage, at) =>
+                    {
+                        checkpoints.Add((stage, at));
+                        if (stage == FeedbackDriver.Stages(recording.Edition))
+                            (movie as LongplayFraming)?.EndGameplay();
+                    }) != CompletedStages)
                     throw new InvalidDataException("Replay did not reach all the saved stages. Nothing was exported.");
                 return CompletedStages;
             }

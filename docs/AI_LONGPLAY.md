@@ -237,7 +237,17 @@ You can turn each feature on or off.
 | Ending statistics | 5 seconds | Shows gameplay duration and the number of replay checks, plus available run totals and retry information. |
 | CopperPlay credit and AI request count | On | Adds CopperPlay to enabled features for AI runs. The opening names the autonomous driver or a model identified by the recorded history. The ending shows the request count. |
 
-**Crop and centre** removes borders that stay completely black throughout the marked video. The picture fills as much of the frame as possible while keeping its proportions. Any remaining borders are balanced on opposite sides. **Centre only** moves the picture without scaling it. Both choices use an extra replay to measure the whole clip, so the framing stays fixed through fades and late scoreboard changes. A full-screen flash can prevent cropping. Choose **Original frame** to skip this pass and keep the original placement with your chosen cards and watermark.
+**Crop and centre** fits the gameplay picture to the frame while keeping its
+proportions. For autonomous runs, the opening and ending screens stay out of
+the gameplay measurement. On each edge the scan ignores the widest 2% of
+nonblank fields so brief flashes do not shrink the play area. A frame with
+visible pixels outside that crop uses its original placement to keep the full
+picture visible, including wider menus and scores. The watermark is added
+after framing.
+
+**Centre only** measures the whole clip and moves the picture without scaling
+it. Both modes use an extra replay. **Original frame** skips that pass and
+keeps the original placement with your chosen cards and watermark.
 
 Both cards support 1–10 seconds. They add silent time outside the gameplay. The video clock follows the original stereo audio, including when a start marker skips earlier moves. The below-picture strip adds 26 rows to the 640 × 400 export and 13 rows to the 640 × 200 Lemmings export.
 

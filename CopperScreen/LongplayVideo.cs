@@ -18,6 +18,7 @@ internal sealed class LongplayVideo : ILongplayFrames, IDisposable
     private long _samples;
 
     private readonly int[]? _map;
+    private readonly LongplayFraming.Viewport _viewport;
     private readonly int[] _output;
     public int[] Pixels { get; }
     internal int Fields { get; private set; }
@@ -67,6 +68,7 @@ internal sealed class LongplayVideo : ILongplayFrames, IDisposable
         int footer = _options.Watermark && _options.Position == WatermarkPosition.BelowPicture ? height * 26 / 400 : 0;
         _outputHeight = height + footer;
         _map = map;
+        if (map != null) _viewport = LongplayFraming.Viewport.FromMap(map);
         _output = new int[width * _outputHeight];
         Pixels = map == null ? _output : new int[width * height];
         if (_options.Watermark)
@@ -105,7 +107,9 @@ internal sealed class LongplayVideo : ILongplayFrames, IDisposable
             _movie.Chapter(_nextChapter);
             _nextChapter = null;
         }
-        if (_map != null)
+        if (_map != null && !_viewport.Fits(Pixels, _width))
+            Pixels.CopyTo(_output, 0);
+        else if (_map != null)
             for (int i = 0; i < _map.Length; i++)
                 _output[i] = _map[i] < 0 ? 0 : Pixels[_map[i]];
         if (_mark.Length > 0) Stamp();

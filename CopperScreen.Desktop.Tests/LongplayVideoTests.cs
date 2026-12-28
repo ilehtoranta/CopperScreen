@@ -230,6 +230,48 @@ public sealed class LongplayVideoTests
     }
 
     [Fact]
+    public void OffCentreGameplayFillsFrameDespiteWideTitleFlashAndScores()
+    {
+        var crop = new LongplayFraming(640, 400, PictureFraming.CropAndCentre);
+        Array.Fill(crop.Pixels, 0xFFFFFF);
+        for (int i = 0; i < 10; i++) crop.Write(Audio);
+        crop.BeginGameplay();
+        crop.Write(Audio); // One full-screen flash.
+        Array.Clear(crop.Pixels);
+        for (int y = 52; y < 304; y++)
+            crop.Pixels.AsSpan(y * 640 + 182, 448).Fill(0x0000FF);
+        crop.Pixels[52 * 640 + 182] = 0x00FF00;
+        crop.Pixels[303 * 640 + 629] = 0xFF0000;
+        for (int i = 0; i < 99; i++) crop.Write(Audio);
+        crop.EndGameplay();
+        var play = (int[])crop.Pixels.Clone();
+        crop.Pixels[0] = 0xFFFFFF;
+        for (int i = 0; i < 10; i++) crop.Write(Audio);
+
+        using var output = new MemoryStream();
+        var options = new LongplayVideoOptions(TitleCard: false, Statistics: false);
+        using (var video = new LongplayVideo(output, 640, 400, 50, new(options), Assisted, default, crop.BuildMap()))
+        {
+            play.CopyTo(video.Pixels, 0);
+            video.Write(Audio);
+            crop.Pixels.CopyTo(video.Pixels, 0);
+            video.Write(Audio);
+            video.Finish(1, 2);
+        }
+        var packets = Packets(output.ToArray());
+        using var game = SKBitmap.Decode(packets[0].Png);
+        Assert.Equal(SKColors.Black, game.GetPixel(0, 19));
+        Assert.Equal(SKColors.Lime, game.GetPixel(0, 20));
+        Assert.Equal(SKColors.Red, game.GetPixel(639, 379));
+        Assert.Equal(SKColors.Black, game.GetPixel(639, 380));
+        using var scores = SKBitmap.Decode(packets[1].Png);
+        Assert.Equal(SKColors.White, scores.GetPixel(0, 0));
+        Assert.Equal(SKColors.Red, scores.GetPixel(629, 303));
+        Assert.Contains(scores.Pixels.Skip(640 * 400), p => p != SKColors.Black);
+        Assert.All(packets, packet => Assert.Equal(Audio, packet.Pcm));
+    }
+
+    [Fact]
     public void BlankAndFullFramesKeepOriginalSamples()
     {
         var crop = new LongplayFraming(640, 400, PictureFraming.CropAndCentre);

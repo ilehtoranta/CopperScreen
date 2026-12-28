@@ -75,6 +75,7 @@ internal sealed partial class CopperScreenGameLongplay
         {
             var movie = frames as LongplayVideo;
             if (sequence != null) ExportOpening(sequence, frames, native, view, token);
+            (frames as LongplayFraming)?.BeginGameplay();
             long start = movie?.Samples ?? 0;
             using var guest = Fork(_machine, feedbackOpening!);
             bool racing = tape.Edition == FeedbackDriver.Forest;
@@ -90,7 +91,11 @@ internal sealed partial class CopperScreenGameLongplay
             }, (stage, _) =>
             {
                 finished = stage;
-                if (stage == CompletedStages) movie?.Chapter("Ending");
+                if (stage == CompletedStages)
+                {
+                    (frames as LongplayFraming)?.EndGameplay();
+                    movie?.Chapter("Ending");
+                }
                 else if (!racing) movie?.Chapter(FeedbackView.Chapter(tape.Edition, ++started));
             });
             if (checkedStages != CompletedStages || movie != null && started != CompletedStages)
