@@ -1,19 +1,12 @@
 # CopperScreen
 
-CopperScreen is an open-source Amiga emulator for Windows, Linux and macOS.
-It includes a Kickstart-compatible replacement ROM, CopperStart Mini, so you can
-boot compatible Amiga floppy games and demos without a separate original Kickstart ROM.
-Developed in C# with an Avalonia desktop interface, it combines a lightweight
-emulation engine, a game library, disk-image tools, a 68k debugger and a headless
-runner for repeatable tests. The focus is accurate hardware behaviour, compatibility
-and practical tools for playing, recording and developing Amiga software.
+Play Amiga games on Windows, macOS and Linux. Bring your own bootable Amiga floppy image, such as an `.adf` or `.ipf` file. CopperScreen includes the ROM needed for [compatible games](https://ilehtoranta.github.io/CopperScreen/copperstart-mini.html#compatibility).
 
-Ordinary emulation, manual longplay recording and debugging work offline without
-an API key. CopperPlay's AI assistance is optional and experimental.
+1. [Download CopperScreen for your computer](#download-copperscreen-140), extract the whole archive and open the app.
+2. Choose **Amiga 500** and drop your game's floppy image onto the first floppy drive (**DF0**).
+3. Select **Start Amiga** to boot the game.
 
-[Play Amiga floppy games without an original Kickstart ROM](https://ilehtoranta.github.io/CopperScreen/amiga-games-without-kickstart.html) ·
-[Playing guide](PLAYING.md) · [Getting started](docs/ONBOARDING.md) ·
-[Longplay guide](docs/AI_LONGPLAY.md) · [Build and run](#build-and-run)
+Some games need an original Kickstart ROM. If yours does, select it with **Choose ROM…** before starting. [Game compatibility notes](COMPATIBILITY.md) · [Controls](PLAYING.md#controls)
 
 ## Download CopperScreen 1.4.0
 
@@ -31,10 +24,6 @@ The self-contained GitHub packages include the .NET runtime and CopperStart Mini
 CopperStart Mini is a compact, compatible replacement ROM, not a complete Kickstart or Workbench replacement. Original Kickstart ROMs and commercial games are not included. See the [CopperStart Mini compatibility table](https://ilehtoranta.github.io/CopperScreen/copperstart-mini.html#compatibility). In the 22 December development-ROM survey, Lemmings, Lotus Turbo Challenge 2, Alien Breed, Major Motion and Super Cars II reached gameplay; Desert Dream and 9 Fingers showed demo effects. These are boot and early-play observations for the recorded configurations, not full-game or release-specific guarantees.
 
 ## Getting started with 1.4.0
-
-1. Extract the download for your platform and open CopperScreen.
-2. Choose **Amiga 500**, **Amiga 500+**, or **Amiga 1200**.
-3. Select **Start Amiga**. The bundled CopperStart Mini ROM starts by default and prompts for a bootable floppy image if DF0 is empty.
 
 To run Workbench or attach an HDF, use **Choose ROM…** to select an original Kickstart ROM. Use **Use built-in ROM** to switch back to CopperStart Mini.
 
