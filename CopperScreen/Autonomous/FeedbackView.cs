@@ -15,6 +15,10 @@ internal sealed class FeedbackView(string edition, LongplayBudget budget, bool w
 
     private static readonly string[] Courses = ["Forest", "Night", "Fog", "Snow", "Desert", "Motorway", "Marsh", "Storm"];
 
+    internal static string Chapter(string edition, int number) => edition == FeedbackDriver.Forest
+        ? $"Course {number} - {Courses[number - 1]}"
+        : $"Island {(number + 3) / 4} - Round {number}";
+
     internal static string Stage(string edition, int number) => edition == FeedbackDriver.Forest
         ? $"{Courses[number - 1]} · Course {number} of 8"
         : $"Island {(number + 3) / 4} · Round {number} of 28";
@@ -93,6 +97,13 @@ internal sealed class FeedbackView(string edition, LongplayBudget budget, bool w
 
     private string Playing => Stage(edition, Math.Min(verified + 1, FeedbackDriver.Stages(edition)));
 
+    internal void ExtraFrame(Machine guest, string label, int at, int length)
+    {
+        if (!Due) return;
+        int percent = 100 * at / length;
+        Publish($"{label} · {percent}%", at, guest, percent);
+    }
+
     internal void OpeningFrame(Machine guest, int fields, int length)
     {
         if (!Due) return;
@@ -143,6 +154,13 @@ internal sealed class FeedbackView(string edition, LongplayBudget budget, bool w
         Publish($"{Playing} · {activity}", fields, guest);
     }
 
+    private string? exportPhase;
+    internal void ExportProgress(string phase, int percent)
+    {
+        exportPhase = phase;
+        Publish(phase, replayLength, percent: percent);
+    }
+
     internal void BeginReplay(int length, int before)
     {
         replayLength = length;
@@ -169,7 +187,7 @@ internal sealed class FeedbackView(string edition, LongplayBudget budget, bool w
         // A live check includes the transition to the next grid. Keep
         // naming the stage under review until its final hash matches.
         int stage = Math.Min((live ? verified : observed) + 1, FeedbackDriver.Stages(edition));
-        string activity = watching ? "Replay" : "Checking replay";
+        string activity = watching ? "Replay" : exportPhase ?? "Checking replay";
         int percent = 100 * at / replayLength;
         Publish($"{activity} · {Stage(edition, stage)} · {percent}%", at, guest, percent);
     }

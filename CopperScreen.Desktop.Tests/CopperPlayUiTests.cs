@@ -240,6 +240,7 @@ public sealed partial class LaunchWorkflowTests
             Click(CopperPlayUi.Command(help, "Longplay"));
             var run = Assert.Single(help.OwnedWindows);
             Button Action(string label) => CopperPlayUi.Command(run, label);
+            Assert.True(Action("Open playthrough").IsEnabled);
             SetLongplayPicker(run);
             Click(Action("Choose output folder"));
             run.GetLogicalDescendants().OfType<CheckBox>().Single(c => c.Content is "Write guide from start").IsChecked = true;
