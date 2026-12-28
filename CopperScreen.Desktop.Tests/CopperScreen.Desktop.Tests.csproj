@@ -8,6 +8,9 @@
   <PropertyGroup Condition="'$(CopperPlaySupportsTimingMemory)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_TIMING_MEMORY</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsFeedbackControl)' == 'true' and '$(CopperPlaySupportsBendProfile)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_FEEDBACK</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(CopperPlaySupportsLessons)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_LESSONS</DefineConstants>
   </PropertyGroup>

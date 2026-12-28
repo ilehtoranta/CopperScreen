@@ -49,6 +49,11 @@ jobs:
           if ($sourceVersion.Trim() -cne $env:RELEASE_VERSION) {
             throw "Requested version must match source version $sourceVersion."
           }
+      - name: Stage the pinned CopperPlay development package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/stage-copperplay.ps1
       - name: Stage the pinned filesystem service
         shell: pwsh
         run: ./scripts/stage-filesystem-service.ps1

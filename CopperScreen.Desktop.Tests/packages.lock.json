@@ -194,7 +194,7 @@
       "CopperPlay": {
         "type": "Transitive",
         "resolved": "0.6.1-practice.6",
-        "contentHash": "6trK2BuT1nyI5rb74kWkFPtsbTeQVSvCVR8WYrLpMmtG3t/pKzFh4ZYTcQ/BWP5C3r+YbCbNjJdGrHOMDFrZOA=="
+        "contentHash": "ZMQaL1cjD+Wn6jMzj4ZEom/WgSQ8ACZ8hzSk7Ro7r/WuKfEwJH6uM2jxlykpuYokOyYIN+CNWq/8p/aXyH/vCQ=="
       },
       "CopperSharp.Compiler": {
         "type": "Transitive",

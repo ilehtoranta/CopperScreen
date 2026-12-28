@@ -8,35 +8,48 @@ internal sealed record GameLongplayJournal(string Goal, string Note, string Vide
     int Requests, decimal EstimatedUsd, LongplayContext? Context = null, LongplayTrialNote[]? TrialMemory = null,
     LongplayMilestoneTrack? Milestones = null, ControlMemory[]? Controls = null, ReasoningState? Reasoning = null,
 #if COPPERPLAY_SCOPED_MEMORY
-    string? Learning = null, bool Practice = false, GameLongplayAction[]? Direct = null, DirectKnowledge? Knowledge = null, LongplayUsage? Usage=null, string? MemoryScope=null, string? ProcedureScope=null);
+    string? Learning = null, bool Practice = false, GameLongplayAction[]? Direct = null, DirectKnowledge? Knowledge = null, LongplayUsage? Usage=null, string? MemoryScope=null, string? ProcedureScope=null)
 #else
-    string? Learning = null, bool Practice = false, GameLongplayAction[]? Direct = null, DirectKnowledge? Knowledge = null, LongplayUsage? Usage=null);
+    string? Learning = null, bool Practice = false, GameLongplayAction[]? Direct = null, DirectKnowledge? Knowledge = null, LongplayUsage? Usage=null)
 #endif
+{
+    // Version 3 keeps the interactive setup moves followed by a compact
+    // joystick tape. Older readers must not drop this suffix on save.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public FeedbackRecording? Feedback { get; init; }
+}
 
 internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal Journal, Dictionary<string, byte[]> Swaps)
 {
     internal const int MaxSwaps = 4;
-    private const int Version = 2, MaxJournalBytes = 256 * 1024;
+    private const int Version = 2, FeedbackVersion = 3, MaxJournalBytes = 256 * 1024;
 
     // The shortest valid hold lasts one field. Allow a full serialized
     // action and picture digest per field, plus the original metadata budget.
     internal const int MaxDirectBytes=MaxJournalBytes+512*CopperScreenGameLongplay.MaxFields;
-    private static int ByteLimit(GameLongplayJournal journal)=>journal.Direct==null ? MaxJournalBytes : MaxDirectBytes;
+    private const int FeedbackBytes = 2 * FeedbackRecording.MaxFields;
+    private static int ByteLimit(GameLongplayJournal journal) =>
+        (journal.Direct == null ? MaxJournalBytes : MaxDirectBytes) + (journal.Feedback == null ? 0 : FeedbackBytes);
 
     internal static GameLongplayCheckpoint Read(string path)
     {
         CopperScreenAtomicFile.ValidateDestination(path);
         using var stream = File.OpenRead(path);
         using var reader = new BinaryReader(stream);
-        if (reader.ReadInt32() is not (1 or Version)) throw new InvalidDataException("This is not a supported longplay checkpoint.");
+        int version = reader.ReadInt32();
+        if (version is not (1 or Version or FeedbackVersion)) throw new InvalidDataException("This is not a supported longplay checkpoint.");
         int n = reader.ReadInt32(), length = reader.ReadInt32(), count = reader.ReadInt32();
-        if (n is <= 0 or > CopperScreenGameLongplay.MaxOriginBytes || length is <= 0 or > MaxDirectBytes ||
+        if (n is <= 0 or > CopperScreenGameLongplay.MaxOriginBytes || length <= 0 ||
+            length > MaxDirectBytes + (version == FeedbackVersion ? FeedbackBytes : 0) ||
             count is < 0 or > MaxSwaps || stream.Length < 16L + n + length ||
             stream.Length > 16L + n + length + MaxSwaps * (4 + 2 * CopperScreenAdfImage.StandardAdfSize))
             throw new InvalidDataException("Invalid checkpoint size.");
         var state = reader.ReadBytes(n);
         var journal = JsonSerializer.Deserialize<GameLongplayJournal>(reader.ReadBytes(length))
             ?? throw new InvalidDataException("Invalid checkpoint journal.");
+        if ((version == FeedbackVersion) != (journal.Feedback != null))
+            throw new InvalidDataException("This Longplay version does not match the recording.");
+        ValidateFeedback(journal, count);
         var swaps = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         for (int i = 0; i < count; i++)
         {
@@ -76,7 +89,7 @@ internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal
             !Digest(journal.OriginPicture) || new LongplayLimits(journal.MaxRequests, journal.BudgetUsd) !=
             LongplayLimits.Normalize(journal.MaxRequests, journal.BudgetUsd) ||
             journal.Requests < 0 || journal.Reasoning?.SpendingUsd==null && journal.Requests > journal.MaxRequests ||
-            journal.Reasoning?.SpendingUsd is {} grant && (grant<(journal.Reasoning.PricingModel=="gpt-6-luna" ? .01m : LongplayLimits.RequestReserve) || journal.Learning==null && journal.Direct==null) ||
+            journal.Reasoning?.SpendingUsd is {} grant && (grant<(journal.Reasoning.PricingModel=="gpt-6-luna" ? .01m : LongplayLimits.RequestReserve) || journal.Learning==null && journal.Direct==null && journal.Feedback==null) ||
             journal.EstimatedUsd < 0 ||
             journal.EstimatedUsd > journal.Requests * 3m)
             throw new InvalidDataException("Invalid checkpoint data.");
@@ -94,15 +107,28 @@ internal sealed record GameLongplayCheckpoint(byte[] Origin, GameLongplayJournal
         static bool ValidMark(int? mark, int steps) => mark is null || mark.Value >= 0 && mark.Value <= steps;
     }
 
+    private static void ValidateFeedback(GameLongplayJournal journal, int swaps)
+    {
+        if (journal.Feedback is not { } recording) return;
+        recording.Validate(allowOpening: true);
+        if (recording.Edition is not (FeedbackDriver.Forest or FeedbackDriver.Islands) ||
+            swaps != 0 || journal.Learning != null || journal.Practice || journal.Knowledge != null ||
+            journal.Direct is { Length: > 0 } ||
+            journal.Reasoning is not { PricingModel: FeedbackDriver.Model, SpendingUsd: >= .01m and <= LongplayLimits.MaximumUsd,
+                Revision: > 0 } state || state.Experiment == Guid.Empty || state.SpendingUsd > journal.BudgetUsd)
+            throw new InvalidDataException("Invalid autonomous Longplay checkpoint.");
+    }
+
     internal static void Write(string path, byte[] origin, GameLongplayJournal journal,
         IReadOnlyDictionary<string, byte[]> swaps, bool replace)
     {
+        ValidateFeedback(journal, swaps.Count);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(journal);
         if (bytes.Length > ByteLimit(journal)) throw new InvalidDataException("The private journal exceeds the checkpoint size limit.");
         CopperScreenAtomicFile.WriteSnapshot(path, stream =>
         {
             using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
-            writer.Write(Version);
+            writer.Write(journal.Feedback == null ? Version : FeedbackVersion);
             writer.Write(origin.Length);
             writer.Write(bytes.Length);
             writer.Write(swaps.Count);

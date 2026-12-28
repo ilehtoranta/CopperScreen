@@ -57,6 +57,14 @@ jobs:
           $run = [guid]::NewGuid().ToString('N')
           "MSIX_TEST_ID=CopperScreen.Test.$run" | Add-Content $env:GITHUB_ENV
           "MSIX_TEST_OUTPUT=$PWD/artifacts/msix-ci/$run" | Add-Content $env:GITHUB_ENV
+      - name: Stage the pinned CopperPlay development package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/stage-copperplay.ps1
+      - name: Stage the pinned filesystem service
+        shell: pwsh
+        run: ./scripts/stage-filesystem-service.ps1
       - name: Build diagnostic baseline and update
         env:
           SIGNING_THUMBPRINT: ${{ inputs.certificate_thumbprint }}

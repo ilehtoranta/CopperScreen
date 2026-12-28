@@ -1,18 +1,20 @@
 # Longplay
 
+For Rainbow Islands or Lotus 2, see [Autonomous play](#autonomous-play).
+
 Open **Help → Longplay**. The separate **Lemmings longplay** workflow
 covers a specific two-disk release.
 
 Manual play, notes, recording, checkpoints and replay export work offline.
 Set a key in **Settings → CopperPlay** to reveal the mode selector.
-New runs start in **Manual**. Select **AI assisted**, **Direct** or
-**Navigation** and allow planning before requesting a move. Changing
-modes clears consent. Direct and Navigation lock once their state is recorded.
+New runs start in **Manual**. Select **AI assisted**, **Direct**,
+**Navigation** or **Autonomous** and allow planning before requesting a move. Changing
+modes clears consent. Direct, Navigation and Autonomous lock once their state is recorded.
 Restoring a locked checkpoint keeps those restrictions, including offline.
 
 **Usage limits** sets the estimated spending limit for new runs and renewals.
-Assisted play and Lemmings also use the request limit. Direct and Navigation
-use the spending limit alone. Review your selection before authorizing a run.
+Assisted play and Lemmings also use the request limit. Direct, Navigation and
+Autonomous use the spending limit alone. Review your selection before authorizing a run.
 
 Astra gameplay requests permit up to 10,000 output tokens (including reasoning);
 Luna trial requests retain the 1,800-token cap. The cost estimate reserves the
@@ -52,6 +54,75 @@ paused; the application does not guess the charge or resend it automatically.
    A model claim that the goal is complete is not a game-wide verification.
    The guide lists confirmed control inputs and waits, not unstated puzzle
    solutions. Video is a local MKV with guest audio and no inference pauses.
+
+## Autonomous play
+
+Choose **Autonomous** in Longplay to let GPT-6 Luna play Rainbow Islands
+or Lotus 2. Both games work entirely through the desktop controls. The driver
+has been tested on [two specific floppy editions](../tools/LongplayProbe/README.md#starting-position).
+CopperScreen checks the extracted DF0 disk contents. Renaming a file has no effect.
+
+1. Choose the PAL **A500 Kickstart 1.3** profile and your own ROM. Configure an
+   OpenAI API key under **Settings → CopperPlay**. The autonomous driver uses
+   `gpt-6-luna` regardless of your model choice for hints.
+2. Open **Help → Longplay**. Check **Boot from media**, then **Select game
+   media** and choose your ADF or a ZIP with one floppy. Choose an output
+   folder. You can leave the objective blank. Select **Create private run**.
+3. Switch **Mode** to **Autonomous**. Choose **Prepare opening** to boot on
+   a private copy and navigate the menus locally. Rainbow uses Space for a
+   credit and F1 for one player. Lotus uses the default one-player game with
+   manual gears and Fire to accelerate. The opening is saved only when the
+   player is active in round 1 or the car is ready on the Forest grid.
+   Cancelling setup leaves the original position intact.
+4. Choose **Run limit (USD)**, check **Allow AI planning** and select
+   **Play full game**, **Play next round** or **Play next course**. The
+   default estimate limit is USD 0.10, capped by the Longplay settings.
+   This mode uses a spending limit, including unsuccessful trials. A run
+   can require many requests. Your account is billed for actual API use.
+5. The preview shows local attempts and independent joystick replays.
+   A full run can take hours. The picture can repeat or stay still while
+   the simulated field count advances. CopperScreen saves a round or
+   course only after replay reaches the next objective in order and
+   reproduces the complete machine state. A full game requires 28 rounds
+   including seven guardians, or all eight courses ending in Storm.
+   The recording includes time to see the ending.
+
+See [desktop verification results](../tools/LongplayProbe/README.md#autonomous-desktop-runs)
+for complete runs, example costs and offline replay checks. Your results
+and costs can vary.
+
+**Pause** abandons an unfinished stage. An outstanding request can take
+time to settle. If you pause or a plan falls short, allow planning again
+and choose a Play command to retry from the last verified position.
+After **Save and stop**, use **Resume** to re-enable the controls.
+
+To reopen a run later, select the original media and **Open longplay
+checkpoint**, then **Restore private run**. Restoration checks the
+recorded inputs offline. Play uses the remaining budget. Adding another
+budget requires separate authorization. Keep the checkpoint and its
+local usage ledger on the same machine.
+
+You can also start from a fresh manual Longplay at the playable opening.
+An older Rainbow setup with an empty Direct queue and no AI activity is
+supported. Runs with prior planning, queued moves, learning or disk swaps
+need a fresh start. Autonomous checkpoints are locked to this mode.
+Older CopperScreen versions cannot read these version 3 checkpoints.
+
+**Watch verified replay** replays the accepted gameplay from the opening
+without API access. **Export checked replay** rechecks the setup and writes
+the private `.origin` and `.input.json` files. For an MKV or a Markdown guide,
+enable the corresponding recording option before play. You can also use
+**Video from opening** or **Guide from opening** under **Recording** after
+play to leave the boot menus out of that output. The MKV uses the same
+PAL view as the preview, with stereo audio. The original interactive
+setup limit stays at 30,000 fields. The joystick recording stores up to
+500,000 additional fields.
+
+During live play Luna receives selected game images, stage instructions and
+readings such as the car position. Private simulations and verification run
+locally. ROMs, disk images and saved machine states stay on your computer.
+Treat checkpoints and exports as private. For developer diagnostics see
+[Autonomous feedback runs](../tools/LongplayProbe/README.md).
 
 ## Gameplay context and verification
 
@@ -997,8 +1068,10 @@ the selected ID to the trial's `.sequence.txt` file for analysis.
 
 For the offline planner and checker integration test, set
 `COPPERSCREEN_SEQUENCE_CHECKPOINT`, `COPPERSCREEN_SEQUENCE_ROM` and
-`COPPERSCREEN_SEQUENCE_DISK` to a checkpoint with a selectable action
-and its matching media. Run the desktop test filtered by
+`COPPERSCREEN_SEQUENCE_DISK` to a checkpoint and its matching media.
+The click sequence tests require a detectable pointer and a selectable
+action that changes a counter. A joystick-only opening can exercise
+the autonomous beam test separately. Run the desktop test filtered by
 `VerifiedSequenceUsesLocalInputsAndAnIndependentCheckerCanRejectIt`.
 It uses a scripted in-process HTTP handler and a test key.
 

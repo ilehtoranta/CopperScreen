@@ -2306,13 +2306,13 @@ public sealed class AiLongplayTrialTests
         }
     }
 
-    private static object TokenLimited(string id,bool withUsage=true) => new
+    private static object TokenLimited(string id,bool withUsage=true,int outputTokens=10_000) => new
     {
         id,status="incomplete",incomplete_details=new {reason="max_output_tokens"},
         // Even a syntactically valid move in the incomplete body must not run.
         output=new[]{new {type="message",content=new[]{new {type="output_text",
             text=JsonSerializer.Serialize(new {Status="move",Actions=new CopperPlay.InputSegment[]{new(["joystick/left"],99,0,0)}})}}}},
-        usage=withUsage ? new {input_tokens=1689,output_tokens=10_000} : null
+        usage=withUsage ? new {input_tokens=1689,output_tokens=outputTokens} : null
     };
 
     private static object CompleteMove(string id,int outputTokens=15) => new
@@ -2466,6 +2466,149 @@ public sealed class AiLongplayTrialTests
         using var json=JsonDocument.Parse(Assert.Single(transport.Bodies));
         Assert.Equal(1800,json.RootElement.GetProperty("max_output_tokens").GetInt32());
         Assert.Equal(1800,game.Budget.Usage!.Last!.MaxOutputTokens);
+    }
+
+    [Fact]
+    public void FeedbackForkIsIsolatedAndOnlyReadsFittedSlowRam()
+    {
+        using var game = new CopperScreenGameLongplay(new LightweightA500Machine(new()), "Play", LongplayLimits.Default);
+        using var branch = game.ForkForFeedback();
+        long before = branch.CompletedFrames;
+        _ = CopperScreenGameLongplay.ObserveSlowWord(branch, 0x7fffe);
+        _ = CopperScreenGameLongplay.ObserveChipWord(branch, 0x1364);
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveChipWord(branch, 1));
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveChipWord(branch, 0x80000));
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveSlowWord(branch, -2));
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveSlowWord(branch, 1));
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveSlowWord(branch, 0x80000));
+        Assert.Equal(before, branch.CompletedFrames);
+        branch.ExecuteFrame();
+        using var check = game.ForkForFeedback();
+        Assert.Equal(before, check.CompletedFrames);
+        Assert.Empty(game.Steps);
+        using var unfitted = new LightweightA500Machine(new() { SlowRamBytes = 0 });
+        Assert.Throws<InvalidDataException>(() => CopperScreenGameLongplay.ObserveSlowWord(unfitted, 0));
+    }
+
+    [Fact]
+    public async Task FeedbackRetryKeepsTheImageAndControlsButOmitsTheRationale()
+    {
+        using var transport = new RawTrialResponses(
+            () => TokenLimited("limited", outputTokens: 1800),
+            () => new
+            {
+                id = "accepted", status = "completed",
+                output = new[] { new { type = "message", content = new[] { new
+                {
+                    type = "output_text", text = "{\"moves\":[0,3,6,12,19]}"
+                } } } },
+                usage = new { input_tokens = 20, output_tokens = 15 }
+            });
+        using var http = new HttpClient(transport);
+        var api = new CopperScreenAiStartup(http)
+        {
+            TrialModel = CopperScreenAiModels.GameHintOptions.Single(x => x.Id == "gpt-6-luna")
+        };
+        var budget = new LongplayBudget { State = new(), DeferConsumption = true };
+        budget.StartNavigationBudget(.10m, "gpt-6-luna");
+        var schema = new
+        {
+            type = "object", additionalProperties = false, required = new[] { "moves", "intent" },
+            properties = new
+            {
+                moves = new { type = "array", minItems = 5, maxItems = 7,
+                    items = new { type = "integer", minimum = 0, maximum = 22 } },
+                intent = new { type = "string", maxLength = 220 }
+            }
+        };
+        using var reply = await api.AskFeedbackAsync("sk-test-longplay-only", budget,
+            "Choose shot delays.", [1, 2, 3], schema, default);
+        Assert.Equal(2, transport.Bodies.Count);
+        using var full = JsonDocument.Parse(transport.Bodies[0]);
+        using var retry = JsonDocument.Parse(transport.Bodies[1]);
+        var first = full.RootElement;
+        var second = retry.RootElement;
+        Assert.Equal(first.GetProperty("input").GetRawText(), second.GetProperty("input").GetRawText());
+        Assert.Equal("gpt-6-luna", second.GetProperty("model").GetString());
+        Assert.Equal(1800, second.GetProperty("max_output_tokens").GetInt32());
+        var original = first.GetProperty("text").GetProperty("format").GetProperty("schema");
+        var compact = second.GetProperty("text").GetProperty("format").GetProperty("schema");
+        var properties = compact.GetProperty("properties");
+        Assert.True(original.GetProperty("properties").TryGetProperty("intent", out _));
+        Assert.False(properties.TryGetProperty("intent", out _));
+        Assert.Equal("moves", Assert.Single(compact.GetProperty("required").EnumerateArray()).GetString());
+        var moves = properties.GetProperty("moves");
+        var before = original.GetProperty("properties").GetProperty("moves");
+        Assert.Equal(7, before.GetProperty("maxItems").GetInt32());
+        Assert.Equal(5, moves.GetProperty("maxItems").GetInt32());
+        Assert.Equal(before.GetProperty("items").GetRawText(), moves.GetProperty("items").GetRawText());
+        Assert.Equal(5, reply.RootElement.GetProperty("moves").GetArrayLength());
+        Assert.Equal(2, budget.Requests);
+        Assert.Equal(.0010784m, budget.EstimatedUsd);
+        Assert.NotNull(budget.State!.Pending);
+        budget.AcceptResponse();
+        Assert.Null(budget.State!.Outstanding);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LunaPauseSettlesOnlyAnAlreadyDispatchedRequest(bool inFlight)
+    {
+        using var pause = new CancellationTokenSource();
+        if (!inFlight) pause.Cancel();
+        using var transport = new ScriptedTrials(() =>
+        {
+            pause.Cancel();
+            return new { lane = -5 };
+        });
+        using var http = new HttpClient(transport);
+        var api = new CopperScreenAiStartup(http)
+        {
+            TrialModel = CopperScreenAiModels.GameHintOptions.Single(x => x.Id == FeedbackDriver.Model)
+        };
+        var budget = new LongplayBudget { State = new(), DeferConsumption = true };
+        budget.StartNavigationBudget(.10m, FeedbackDriver.Model);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            api.AskFeedbackAsync("sk-test-longplay-only", budget, "Choose lane", [1, 2, 3], new { type = "object" }, pause.Token));
+        Assert.Equal(inFlight ? 1 : 0, transport.Bodies.Count);
+        Assert.Equal(transport.Bodies.Count, budget.Requests);
+        Assert.Equal(inFlight ? .0000095m : 0m, budget.EstimatedUsd);
+        Assert.Equal(inFlight, budget.State!.Pending != null);
+        Assert.False(budget.Paused);
+        budget.AcceptResponse();
+        Assert.Null(budget.State!.Outstanding);
+        Assert.True(budget.CanRequest);
+    }
+
+    [Fact]
+    public async Task FeedbackPolicyUsesLunaAndSettlesBeforeAcceptance()
+    {
+        using var transport = new ScriptedTrials(() => new { lane = -5 });
+        using var http = new HttpClient(transport);
+        var api = new CopperScreenAiStartup(http)
+        {
+            TrialModel = CopperScreenAiModels.GameHintOptions.Single(x => x.Id == "gpt-6-luna")
+        };
+        var budget = new LongplayBudget { State = new(), DeferConsumption = true };
+        budget.StartNavigationBudget(.10m, "gpt-6-luna");
+        using var reply = await api.AskFeedbackAsync("sk-test-longplay-only", budget, "Choose lane",
+            [1, 2, 3], new { type = "object" }, default);
+        using var sent = JsonDocument.Parse(Assert.Single(transport.Bodies));
+        var request = sent.RootElement;
+        Assert.False(request.GetProperty("store").GetBoolean());
+        Assert.Equal("gpt-6-luna", request.GetProperty("model").GetString());
+        var message = Assert.Single(request.GetProperty("input").EnumerateArray());
+        var picture = Assert.Single(message.GetProperty("content").EnumerateArray());
+        Assert.Equal("data:image/png;base64,AQID", picture.GetProperty("image_url").GetString());
+        Assert.Equal(-5, reply.RootElement.GetProperty("lane").GetInt32());
+        Assert.Equal("gpt-6-luna", budget.Usage!.Last!.Model);
+        Assert.Equal(.0000095m, budget.EstimatedUsd);
+        Assert.Equal(0m, budget.Usage.Reserved);
+        Assert.NotNull(budget.State!.Pending);
+        budget.AcceptResponse();
+        Assert.Null(budget.State.Outstanding);
+        Assert.Equal(1, budget.Requests);
     }
 
     private sealed class ScriptedTrials(params Func<object>[] replies) : HttpMessageHandler

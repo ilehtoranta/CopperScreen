@@ -406,22 +406,24 @@ internal sealed partial class CopperScreenAiStartup
     private sealed class SettledOutputLimitException : Exception;
 
     private async Task<JsonDocument> SendTrialAsync(string key, LongplayBudget budget, string name, string instructions,
-        List<object> content, object schema, CancellationToken token)
+        List<object> content, object schema, CancellationToken token,
+        Func<(string Instructions, object Schema)>? compactRetry = null, bool settleOnPause = false)
     {
         for(int attempt=0;;attempt++)
         {
-            try { return await SendTrialAttemptAsync(key,budget,name,instructions,content,schema,token).ConfigureAwait(false); }
+            try { return await SendTrialAttemptAsync(key,budget,name,instructions,content,schema,token,settleOnPause).ConfigureAwait(false); }
             catch(SettledOutputLimitException)
             {
                 token.ThrowIfCancellationRequested();
                 if(attempt!=0 || !budget.CanRequest)
                     throw new CopperScreenAiException("AI reached its output token limit. The settled response was discarded; the game is unchanged. Resume to try again if the budget allows.");
+                if (compactRetry != null) (instructions, schema) = compactRetry();
             }
         }
     }
 
     private async Task<JsonDocument> SendTrialAttemptAsync(string key, LongplayBudget budget, string name, string instructions,
-        List<object> content, object schema, CancellationToken token)
+        List<object> content, object schema, CancellationToken token, bool settleOnPause)
     {
         if (!IsValidKey(key)) throw new CopperScreenAiException(MissingKeyMessage);
         // Old checkpoints may contain a valid reserved 1,800-token reply.
@@ -457,7 +459,9 @@ internal sealed partial class CopperScreenAiStartup
         budget.Begin(fingerprint,payloadBytes,TrialModel.Id,outputLimit);
         // The Responses envelope includes the input schema and can contain reasoning
         // metadata in addition to the bounded structured answer.
-        using var response = await SendAsync(key, request, token,
+        // A paused autonomous search discards its unfinished stage. Finish accounting
+        // for an already dispatched reply before observing cancellation. Never retry it.
+        using var response = await SendAsync(key, request, settleOnPause ? CancellationToken.None : token,
             TrialModel, modelCanBeChanged: false,
             maxResponseBytes: 256 * 1024).ConfigureAwait(false);
         if(LongplayBudget.IsOutputTokenLimit(response.RootElement))

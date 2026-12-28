@@ -62,7 +62,7 @@ internal sealed partial class CopperScreenGameLongplay
 {
     // Every held input consumes at least one field. Only legacy actions
     // have a separate count limit.
-    internal bool HasRecordingRoom=>Fields<MaxFields && (Direct!=null || Steps.Count<MaxSteps);
+    internal bool HasRecordingRoom=>Feedback == null && Fields<MaxFields && (Direct!=null || Steps.Count<MaxSteps);
 
     // Null identifies a legacy run. An empty queue still owns the held state.
     internal GameLongplayAction[]? Direct {get;private set;}
@@ -70,7 +70,7 @@ internal sealed partial class CopperScreenGameLongplay
 
     internal void StartDirect()
     {
-        if(Learning!=null || Practice || Faulted || Budget.Paused ||
+        if(Feedback!=null || Learning!=null || Practice || Faulted || Budget.Paused ||
            Direct==null && Budget.State?.Outstanding!=null)
             throw new InvalidOperationException("Direct mode requires an available forward recording.");
         Direct??=[];

@@ -23,6 +23,9 @@
   <PropertyGroup Condition="'$(CopperPlaySupportsPhysicalResponse)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_PHYSICAL_RESPONSE</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CopperPlaySupportsFeedbackControl)' == 'true' and '$(CopperPlaySupportsBendProfile)' == 'true'">
+    <DefineConstants>$(DefineConstants);COPPERPLAY_FEEDBACK</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(CopperPlaySupportsLessons)' == 'true'">
     <DefineConstants>$(DefineConstants);COPPERPLAY_LESSONS</DefineConstants>
   </PropertyGroup>

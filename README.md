@@ -73,15 +73,21 @@ pinned in Directory.Build.props and verified by the NuGet lock files.
 New Direct sessions default to scoped recall, saved lessons, objective progress
 graphs and adaptive strategy advice. Practice enables automatic control sequence review.
 See [learning memory](docs/COPPERPLAY_MEMORY.md) for privacy and replay details.
-This development build requires the exact `CopperPlay.0.6.1-practice.6.nupkg`
-in `artifacts/copperplay-feed` or another configured NuGet source. Keep a copy
-of the staged package for locked restores on other machines until release.
+Longplay includes the GPT-6 Luna feedback driver for Rainbow Islands
+and Lotus 2. See [Autonomous play](docs/AI_LONGPLAY.md#autonomous-play) for
+the desktop controls, compatible editions and privacy details.
 
-Stage the filesystem service once. The script verifies its hash before
-adding it to the local feed. For an offline copy, pass the package path
-with `-PackagePath`.
+Stage the two dependencies once before a locked restore. The scripts verify
+the package hashes before copying them into the local feeds. For CopperPlay,
+use PowerShell 7 and an authenticated GitHub CLI to retrieve the
+[validation package](https://github.com/ilehtoranta/CopperPlay/actions/runs/52158122640)
+from commit `7339c6b0`. This is an unreleased development build. Keep the
+exact `CopperPlay.0.6.1-practice.6.nupkg` from `artifacts/copperplay-feed`
+for offline builds and after the Actions artifact expires on March 27, 2027.
+Both scripts accept a saved package with `-PackagePath`.
 
 ```powershell
+./scripts/stage-copperplay.ps1
 ./scripts/stage-filesystem-service.ps1
 ```
 
