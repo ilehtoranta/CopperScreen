@@ -10,6 +10,20 @@ internal sealed class CopperScreenRecentSession
     private const int MaximumRecentDisks = 8;
     private readonly string _directory;
     private readonly List<string> _recentDisks = [];
+    private PlaythroughMedia[] _playthroughMedia = [];
+
+    internal string?[] PlaythroughRoms() => _playthroughMedia.Select(m => m.Rom)
+        .Concat(_kickstartRoms.Values.Select(rom => rom.Path)).ToArray();
+
+    internal string?[] PlaythroughDisks() => _playthroughMedia.Select(m => m.Disk)
+        .Concat(_recentDisks).Concat(_modelDisks.Values.SelectMany(d => d.Paths)).ToArray();
+
+    internal void RememberPlaythrough(PlaythroughMedia match)
+    {
+        if (match == _playthroughMedia.FirstOrDefault()) return;
+        _playthroughMedia = _playthroughMedia.Prepend(match).Distinct().Take(8).ToArray();
+        Save(null, Volume, Muted);
+    }
     private readonly Dictionary<string, NativeRom> _kickstartRoms = [];
     private readonly Dictionary<string, ModelDisks> _modelDisks = [];
     private readonly Dictionary<string, bool> _modelUsesMini = [];
@@ -22,6 +36,7 @@ internal sealed class CopperScreenRecentSession
             if (!File.Exists(HistoryPath)) return;
             var history = JsonSerializer.Deserialize<History>(File.ReadAllText(HistoryPath));
             if (history?.Version != 1) return;
+            _playthroughMedia = (history.PlaythroughMedia ?? []).Where(m => m != null).Take(8).ToArray();
             Volume = double.IsFinite(history.Volume) ? Math.Clamp(history.Volume, 0, 100) : 100;
             Muted = history.Muted;
             var models = new CopperScreenAiModels(history.AiGameHintModel, history.AiDebuggerModel);
@@ -136,7 +151,7 @@ internal sealed class CopperScreenRecentSession
             if (machine != null) RememberConfiguration(machine, baseDirectory ?? AppContext.BaseDirectory);
             if (machine != null) CopperScreenProfileStore.SaveToPath(machine, MachinePath, baseDirectory: baseDirectory);
             CopperScreenUserData.WriteAtomically(HistoryPath, JsonSerializer.Serialize(new History { LowLatency = LowLatency, Streaming = Streaming,
-                RunAheadFields = RunAheadFields, VideoOptions = VideoOptions,
+                RunAheadFields = RunAheadFields, VideoOptions = VideoOptions, PlaythroughMedia = _playthroughMedia,
                 Volume = Volume, Muted = Muted, RecentDisks = _recentDisks.ToArray(), KickstartRoms = _kickstartRoms, ModelDisks = _modelDisks, ModelUsesMini = _modelUsesMini,
                 AiGameHintModel = AiModels.GameHint.Id, AiDebuggerModel = AiModels.Debugger.Id,
                 AiLongplayMaxRequests = AiLongplayLimits.MaxRequests, AiLongplayBudgetUsd = AiLongplayLimits.BudgetUsd }));
@@ -276,6 +291,7 @@ internal sealed class CopperScreenRecentSession
         public bool LowLatency { get; set; }
         public int RunAheadFields { get; set; }
         public CopperScreenStreaming Streaming { get; set; }
+        public PlaythroughMedia[]? PlaythroughMedia { get; set; }
         public string[]? RecentDisks { get; set; }
         public Dictionary<string, NativeRom>? KickstartRoms { get; set; }
         public Dictionary<string, ModelDisks>? ModelDisks { get; set; }

@@ -577,9 +577,7 @@ internal sealed partial class MainWindow
         {
             if (await Pick("Portable playthrough", ["*.copperplay"]) is not { } path) return;
             var script = await Task.Run(() => PortablePlaythrough.Read(path), token);
-            if (await Pick("Kickstart 1.3 ROM", ["*.rom", "*.bin"]) is not { } rom ||
-                await Pick(FeedbackView.Name(script.Tape.Edition) + " floppy", ["*.adf", "*.zip"]) is not { } image) return;
-            await ShowPlaythrough(dialog, script, rom, image);
+            await ShowPlaythrough(dialog, script);
         });
         saveScript.Click += async (_, _) => await Work(async token =>
         {
@@ -594,6 +592,7 @@ internal sealed partial class MainWindow
                 current.SavePortable(file, rom, image, view, token, legacy);
                 return Task.FromResult(true);
             });
+            _recentSession.RememberPlaythrough(new(rom, image));
             SetStatus("Saved portable playthrough · " + Path.GetFileName(file));
         });
         restore.Click += async (_, _) => await Work(async _ =>

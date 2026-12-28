@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Machine = CopperMod.Amiga.Lightweight.LightweightA500Machine;
@@ -23,11 +22,7 @@ internal sealed record PortablePlaythrough(int Version, string Profile, string R
     internal static PortablePlaythrough Create(FeedbackRecording tape, string rom, int[] chapters, int requests) =>
         new(1, Pal, rom, CopperScreenGameLongplay.OpeningMoves(tape.Edition).ToArray(), tape, chapters, requests);
 
-    internal static string RomHash(string path)
-    {
-        using var stream = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(stream));
-    }
+    internal static string RomHash(string path) => PlaythroughMedia.RomHash(path);
 
     internal void Validate()
     {

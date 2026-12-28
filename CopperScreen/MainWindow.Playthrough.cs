@@ -8,7 +8,7 @@ namespace CopperScreen;
 
 internal sealed partial class MainWindow
 {
-    private async Task ShowPlaythrough(Window owner, PortablePlaythrough script, string rom, string image)
+    private async Task ShowPlaythrough(Window owner, PortablePlaythrough script)
     {
         using var screen = AutonomousDisplay.CreateScreen();
         var player = new PlaythroughPlayer();
@@ -18,13 +18,13 @@ internal sealed partial class MainWindow
             Title = FeedbackView.Name(edition) + " · Playthrough", Width = 900, Height = 720,
             MinWidth = 480, MinHeight = 440, WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
-        var status = SettingsNote("Starting the private A500…");
+        var status = SettingsNote("Looking for matching media…");
         var pause = new Button { Content = "Pause" };
         var manual = new Button { Content = "Take control", IsEnabled = false };
         var stop = new Button { Content = "Stop" };
         var verify = new Button { Content = "Verify replay" };
         var upgrade = new Button { Content = "Save v2 copy", IsVisible = false };
-        var play = new Button { Content = "Replay" };
+        var play = new Button { Content = "Play" };
         var movie = new Button { Content = "Export video" };
         var speed = new ComboBox { ItemsSource = new[] { "0.5×", "1×", "2×", "4×", "Unlimited" }, SelectedIndex = 1 };
         var chapter = new ComboBox
@@ -32,17 +32,120 @@ internal sealed partial class MainWindow
             PlaceholderText = "Jump to chapter",
             ItemsSource = Enumerable.Range(1, script.Chapters.Length).Select(i => FeedbackView.Chapter(edition, i)).ToArray()
         };
-        var panel = new StackPanel { Spacing = 6, Margin = new Thickness(10) };
+        var panel = new StackPanel { Spacing = 10, Margin = new Thickness(18) };
         var extended = new CheckBox { Content = "Include loading, menus and extended ending" };
         var mp4 = new CheckBox { Content = "Also save MP4 (FFmpeg)" };
         var video = VideoExportSettings(_recentSession.VideoOptions, out var settings);
-        var export = new StackPanel { Children = { video, extended, mp4, movie } };
+        string? selectedRom = null, selectedDisk = null;
+        using var search = new CancellationTokenSource();
+        var romNote = SettingsNote("Kickstart 1.3 · checking local files…");
+        var diskNote = SettingsNote("Game disk · checking local files…");
+        var pickRom = new Button { Content = "Choose ROM…" };
+        var pickDisk = new Button { Content = "Choose disk…" };
+        static DockPanel MediaRow(TextBlock note, Button button)
+        {
+            DockPanel.SetDock(button, Dock.Right);
+            button.Margin = new Thickness(12, 0, 0, 0);
+            note.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+            return new DockPanel { Children = { button, note } };
+        }
+        var intro = new StackPanel
+        {
+            Spacing = 10, Margin = new Thickness(0, 6, 0, 12),
+            Children =
+            {
+                new TextBlock { Text = FeedbackView.Name(edition), FontSize = 24 },
+                SettingsNote(PlaythroughMedia.Summary(script)),
+                SettingsNote("Amiga 500 · PAL OCS · 68000 · 512 KiB chip + 512 KiB slow RAM"),
+                MediaRow(romNote, pickRom), MediaRow(diskNote, pickDisk)
+            }
+        };
+        var export = new StackPanel { Children = { video, extended, mp4 } };
+        panel.Children.Add(intro);
         panel.Children.Add(status);
-        panel.Children.Add(new WrapPanel { Children = { pause, speed, chapter, manual, stop, play, verify, upgrade } });
+        panel.Children.Add(new WrapPanel { Children = { pause, speed, chapter, manual, stop, play, verify, movie, upgrade } });
         panel.Children.Add(export);
-        var controls = new ScrollViewer { Content = panel, MaxHeight = 230 };
-        DockPanel.SetDock(controls, Dock.Bottom);
+        var controls = new ScrollViewer { Content = panel };
+        DockPanel.SetDock(controls, Dock.Top);
         dialog.Content = new DockPanel { Children = { controls, screen } };
+        pause.IsVisible = speed.IsVisible = chapter.IsVisible = manual.IsVisible = stop.IsVisible = screen.IsVisible = false;
+        SetReady(false);
+
+        void SetReady(bool idle)
+        {
+            pickRom.IsEnabled = pickDisk.IsEnabled = idle;
+            play.IsEnabled = verify.IsEnabled = movie.IsEnabled = upgrade.IsEnabled =
+                idle && selectedRom != null && selectedDisk != null;
+        }
+
+        void RefreshMedia()
+        {
+            string Describe(string? path, string hash) => path == null
+                ? $"Missing · SHA-256 {hash[..12]}…"
+                : "Matched · " + CopperScreenDiskImageArchive.GetDisplayName(path);
+            romNote.Text = "Kickstart 1.3 · " + Describe(selectedRom, script.RomSha256);
+            diskNote.Text = "DF0 · " + Describe(selectedDisk, edition);
+            ToolTip.SetTip(romNote, selectedRom ?? script.RomSha256);
+            ToolTip.SetTip(diskNote, selectedDisk ?? edition);
+            pickRom.Content = selectedRom == null ? "Choose ROM…" : "Change ROM…";
+            pickDisk.Content = selectedDisk == null ? "Choose disk…" : "Change disk…";
+            SetReady(true);
+            status.Text = play.IsEnabled ? "Ready" : "Choose the missing media to continue.";
+            if (play.IsEnabled)
+            {
+                _recentSession.RememberPlaythrough(new(selectedRom, selectedDisk));
+                if (_recentSession.LastError != null) status.Text = "Ready · Could not save media preferences.";
+            }
+        }
+
+        async Task Locate(bool? chooseRom = null)
+        {
+            SetReady(false);
+            try
+            {
+                var token = search.Token;
+                if (chooseRom is bool firmware)
+                {
+                    var picked = await dialog.StorageProvider.OpenFilePickerAsync(new()
+                    {
+                        Title = firmware ? "Kickstart 1.3 ROM" : FeedbackView.Name(edition) + " floppy",
+                        FileTypeFilter = [new(firmware ? "ROM" : "Game disk")
+                        {
+                            Patterns = firmware ? ["*.rom", "*.bin", "*.kick", "*.zip"] : ["*.adf", "*.zip"]
+                        }]
+                    });
+                    if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path) return;
+                    status.Text = "Checking selection…";
+                    string? match = await Task.Run(() => PlaythroughMedia.Find([path],
+                        firmware ? script.RomSha256 : edition, firmware, token), token);
+                    token.ThrowIfCancellationRequested();
+                    if (match == null)
+                    {
+                        status.Text = firmware ? "No matching Kickstart ROM in that file." : "No matching game disk in that file.";
+                        return;
+                    }
+                    if (firmware) selectedRom = match;
+                    else selectedDisk = match;
+                }
+                else
+                {
+                    string?[] roms = [.. _recentSession.PlaythroughRoms(), _settingsDraft.KickstartRomPath,
+                        _committedSettings.KickstartRomPath, _initialStartupOptions.KickstartRomPath];
+                    string?[] disks = [.. _recentSession.PlaythroughDisks(), .. _settingsDraft.DriveDiskPaths,
+                        .. _committedSettings.DriveDiskPaths, .. _initialStartupOptions.DriveDiskPaths];
+                    selectedRom = await Task.Run(() => PlaythroughMedia.Find(roms, script.RomSha256, true, token), token);
+                    selectedDisk = await Task.Run(() => PlaythroughMedia.Find(disks, edition, false, token), token);
+                    token.ThrowIfCancellationRequested();
+                }
+                RefreshMedia();
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { status.Text = ex.Message; }
+            finally { if (!search.IsCancellationRequested) SetReady(true); }
+        }
+        pickRom.Click += async (_, _) => await Locate(true);
+        pickDisk.Click += async (_, _) => await Locate(false);
+        dialog.Closed += (_, _) => search.Cancel();
 
         // Only the worker touches the private machine. The dispatcher
         // samples the newest complete frame without queuing stale pictures.
@@ -86,7 +189,11 @@ internal sealed partial class MainWindow
         bool closing = false;
         async Task Run(bool check = false, string? folder = null, string? upgradePath = null)
         {
-            if (active != null) return;
+            if (active != null || selectedRom is not { } rom || selectedDisk is not { } image) return;
+            intro.IsVisible = movie.IsVisible = false;
+            DockPanel.SetDock(controls, Dock.Bottom);
+            controls.MaxHeight = 230;
+            screen.IsVisible = true;
             using var cancel = new CancellationTokenSource();
             active = cancel;
             bool watching = !check && folder == null;
@@ -132,6 +239,11 @@ internal sealed partial class MainWindow
                 rendering = null;
                 pending = null;
                 active = null;
+                screen.IsVisible = false;
+                intro.IsVisible = movie.IsVisible = true;
+                DockPanel.SetDock(controls, Dock.Top);
+                controls.MaxHeight = double.PositiveInfinity;
+                play.Content = "Replay";
                 pause.IsVisible = manual.IsVisible = speed.IsVisible = chapter.IsVisible = stop.IsVisible = false;
                 verify.IsVisible = play.IsVisible = export.IsVisible = true;
                 upgrade.IsVisible = script.Version == 1;
@@ -196,7 +308,7 @@ internal sealed partial class MainWindow
             e.Cancel = closing = true;
             active.Cancel();
         };
-        dialog.Opened += async (_, _) => await Run();
+        dialog.Opened += async (_, _) => await Locate();
         await dialog.ShowDialog(owner);
     }
 }

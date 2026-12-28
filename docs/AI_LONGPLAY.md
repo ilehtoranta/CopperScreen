@@ -133,8 +133,19 @@ playthrough**. Select the matching Kickstart 1.3 ROM. CopperScreen restarts a
 private PAL A500, replays the inputs and checks every stage and the ending
 before saving a `.copperplay` file in the run folder.
 
-On another machine, choose **Help → Longplay → Open playthrough**. Select the
-script, your ROM and the matching Rainbow Islands or Lotus 2 disk. The script
+Choose **Help → Longplay → Open playthrough** and select a script. Check the
+machine summary, chapters and estimated duration. The estimate includes setup
+at nominal PAL speed and excludes optional synchronization waits.
+
+CopperScreen checks configured ROMs and floppies, recent disks and up to eight
+previously matched pairs. Only these known paths and the files you select are
+searched. The matching ROM and ADF can be inside ZIP archives. Missing or
+changed files can be replaced with **Choose ROM** or **Choose disk**. The app
+checks both SHA-256 hashes again at launch. Matches are remembered locally in
+recent-session.json and leave the active machine configuration unchanged.
+
+Choose **Play**, **Verify replay** or **Export video** when ready. Opening a
+script alone starts no emulation. The script
 contains media hashes, setup actions, joystick inputs, chapter positions,
 verification data and a request count. It contains no ROM, disk, snapshot,
 API key or spending permission. Playback works offline.
