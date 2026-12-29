@@ -6,3 +6,5 @@ packaging/wolf/*.sh text eol=lf
 packaging/wolf/*.py text eol=lf
 packaging/wolf/measure/*.py text eol=lf
 packaging/wolf/Dockerfile text eol=lf
+
+CopperScreen/Samples/*.copperplay -text

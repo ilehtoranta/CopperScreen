@@ -14,6 +14,11 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 COUNT = 1448
+# Only these reviewed input-only v2 recordings may accompany a release.
+SAMPLES = {
+    "Rainbow-Islands.copperplay": "4DB6D32D0A3B23832B9A8392462F4C880886D3DEF33C45095C74AA45E3AE7608",
+    "Lotus-2.copperplay": "9A0F2459C4D40D238426692B6B4D3644A1CAB9C1CDD72DEDEBE9BB00B41B8B4D",
+}
 KEY = "Model Dma Display Timing Cpu Adaptive ChipKiB SlowKiB FastKiB".split()
 TESTS = {
     "plan": "WriteReleasePlan",
@@ -94,6 +99,13 @@ def run_test(test, sweep, evidence, env, timeout):
     check_trx(trx, method)
 
 
+def check_samples(folder):
+    for name, sha in SAMPLES.items():
+        path = folder / name
+        require(path.is_file() and not path.is_symlink() and digest(path) == sha,
+                f"Missing or changed sample: {name}")
+
+
 def qualify(archive, tests, work, evidence, args):
     evidence.mkdir()
     package = work / "package"
@@ -104,6 +116,7 @@ def qualify(archive, tests, work, evidence, args):
         shutil.unpack_archive(archive, package)
     dll, = package.rglob("CopperScreen.dll")
     app = dll.parent
+    check_samples(app / "Samples")
     mini = app / "ROM/CopperStart-Mini.rom"
     product = "Mini" if mini.is_file() else "Full"
     if args.itch_channel:
@@ -159,6 +172,11 @@ def gate(args, evidence, work):
     snapshots = work / "archives"
     snapshots.mkdir()
     packages = {}
+    samples = work / "samples"
+    samples.mkdir()
+    for name in SAMPLES:
+        shutil.copyfile(ROOT / "CopperScreen/Samples" / name, samples / name)
+    check_samples(samples)
     for source in args.archives:
         require(source.name not in packages, "Duplicate archive name")
         target = snapshots / source.name
@@ -171,7 +189,7 @@ def gate(args, evidence, work):
         build.append("-p:RestoreAdditionalProjectSources=" + str(cache))
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     save(evidence / "candidate.json", {"runnerCommit": revision, "build": build,
-         "archives": packages, "version": args.version, "channel": args.itch_channel,
+         "archives": packages, "samples": SAMPLES, "version": args.version, "channel": args.itch_channel,
          "github": args.github, "locks": {str(p.relative_to(ROOT)): digest(p)
          for p in ROOT.glob("*/packages.lock.json")}})
     subprocess.run(build, cwd=ROOT, check=True, timeout=args.timeout)
@@ -180,7 +198,10 @@ def gate(args, evidence, work):
         qualify(snapshots / name, tests, work / str(index), evidence / name, args)
     files = [snapshots / name for name in packages]
     require(all(digest(p) == packages[p.name] for p in files), "Package changed after qualification")
-    save(evidence / "passed.json", packages)
+    check_samples(samples)
+    if args.github:
+        files.extend(samples / name for name in SAMPLES)
+    save(evidence / "passed.json", {p.name: digest(p) for p in files})
     if args.itch_channel:
         subprocess.run(["butler", "push", str(files[0]),
                         "copperworx/copperscreen:" + args.itch_channel,

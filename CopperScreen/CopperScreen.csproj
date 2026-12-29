@@ -212,6 +212,8 @@
     <EmbeddedResource Condition="'$(CopperScreenEnableCopperStart)' == 'true'" Include="$(CopperOsBundleDirectory)/CopperStart-A1200.rom" LogicalName="CopperScreen.Bundled.CopperStart-A1200.rom" />
     <EmbeddedResource Condition="'$(CopperScreenEnableCopperStart)' == 'true'" Include="$(CopperOsBundleDirectory)/CopperOS.hdf" LogicalName="CopperScreen.Bundled.CopperOS.hdf" />
     <Compile Remove="Diagnostics\CopperOsNativeStorageProof.cs" Condition="'$(CopperScreenInstalledTests)' != 'true'" />
+    <None Update="Samples/Rainbow-Islands.copperplay;Samples/Lotus-2.copperplay"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <AvaloniaResource Include="Assets\CopperScreen.ico" />
   </ItemGroup>
 

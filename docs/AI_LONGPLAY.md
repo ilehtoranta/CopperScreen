@@ -128,6 +128,12 @@ Treat checkpoints and exports as private. For developer diagnostics see
 
 ### Portable playthroughs
 
+Open **Help → Longplay** and choose **Rainbow Islands · 28 rounds** or
+**Lotus 2 · 8 courses** under **Sample playthroughs**. Both work offline
+with your own matching game disk and Kickstart 1.3 ROM. You can also use
+**Open playthrough** with the standalone `.copperplay` files from the GitHub
+release. The same files are in the application's `Samples` directory.
+
 After **Prepare opening** and a complete autonomous run, choose **Save portable
 playthrough**. Select the matching Kickstart 1.3 ROM. CopperScreen restarts a
 private PAL A500, replays the inputs and checks every stage and the ending

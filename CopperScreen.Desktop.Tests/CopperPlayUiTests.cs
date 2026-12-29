@@ -241,6 +241,8 @@ public sealed partial class LaunchWorkflowTests
             var run = Assert.Single(help.OwnedWindows);
             Button Action(string label) => CopperPlayUi.Command(run, label);
             Assert.True(Action("Open playthrough").IsEnabled);
+            Assert.True(Action("Rainbow Islands · 28 rounds").IsEnabled);
+            Assert.True(Action("Lotus 2 · 8 courses").IsEnabled);
             SetLongplayPicker(run);
             Click(Action("Choose output folder"));
             run.GetLogicalDescendants().OfType<CheckBox>().Single(c => c.Content is "Write guide from start").IsChecked = true;

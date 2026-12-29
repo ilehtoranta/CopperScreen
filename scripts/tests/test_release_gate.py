@@ -76,6 +76,8 @@ class ReleaseGateTests(unittest.TestCase):
                 for name in ("CopperScreen.dll", "CopperMod.Amiga.Lightweight.dll", "Copper68k.dll"):
                     (tests.parent / name).write_bytes(b"build")
                     package.writestr(name, b"candidate")
+                for sample in gate.SAMPLES:
+                    package.write(gate.ROOT / "CopperScreen/Samples" / sample, "Samples/" + sample)
                 if product == "Mini":
                     package.writestr("ROM/CopperStart-Mini.rom", b"ROM")
 
@@ -100,9 +102,14 @@ class ReleaseGateTests(unittest.TestCase):
             gate.save(firmware / "CopperStartA1200.json", {"sha256": "ROM"})
             gate.save(firmware / "CopperOsA1200.json", {"Sha256": "HDF"})
             args = SimpleNamespace(itch_channel=None, github=False, workers=1, timeout=1, version="1.4.1")
+            def fixture_digest(path, real=gate.digest):
+                if path.suffix == ".copperplay":
+                    return real(path)
+                return "HDF" if path.suffix == ".hdf" else "ROM"
+
             with patch.object(gate, "ROOT", self.root), patch.object(gate, "COUNT", 1), \
                  patch.object(gate, "run_test", simulate), \
-                 patch.object(gate, "digest", lambda p: "HDF" if p.suffix == ".hdf" else "ROM"), \
+                 patch.object(gate, "digest", fixture_digest), \
                  patch.dict(gate.os.environ, COPPERSCREEN_DESKTOP_PRIOR="old", COPPERSCREEN_DESKTOP_A1200_4M="1"):
                 gate.qualify(archive, tests, self.root / product, self.root / (product + "-reports"), args)
             self.assertEqual(calls, ["plan", "matrix", "exec"] + (["desktop"] if product == "Full" else []))
@@ -118,6 +125,24 @@ class ReleaseGateTests(unittest.TestCase):
              patch.object(subprocess, "run") as run:
             self.commands = run
             gate.gate(args, self.root, self.root)
+
+    def test_missing_bundled_sample_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Missing or changed sample"):
+            gate.check_samples(self.root)
+
+    def test_github_includes_verified_standalone_samples(self):
+        self.publish(True, [None, None])
+        command = self.commands.call_args.args[0]
+        self.assertEqual(command[:3], ["gh", "release", "create"])
+        assets = [Path(p) for p in command if p.endswith(".copperplay")]
+        self.assertEqual({p.name: gate.digest(p) for p in assets}, gate.SAMPLES)
+
+    def test_changed_sample_blocks_github(self):
+        def change(*_):
+            (self.root / "samples/Lotus-2.copperplay").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "changed sample"):
+            self.publish(True, change)
+        self.assertEqual(self.commands.call_count, 1)
 
     def test_failure_on_last_asset_blocks_github(self):
         with self.assertRaises(ValueError):

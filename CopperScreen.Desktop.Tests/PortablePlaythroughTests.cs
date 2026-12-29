@@ -2,6 +2,18 @@ namespace CopperScreen.Tests;
 
 public sealed class PortablePlaythroughTests
 {
+    [Theory]
+    [InlineData("Rainbow-Islands", FeedbackDriver.Islands, 28, 69882)]
+    [InlineData("Lotus-2", FeedbackDriver.Forest, 8, 108999)]
+    public void BundledSamplesImportWithoutMedia(string name, string edition, int chapters, int fields)
+    {
+        var script = PortablePlaythrough.Read(Path.Combine(AppContext.BaseDirectory, "Samples", name + ".copperplay"));
+        Assert.Equal(2, script.Version);
+        Assert.Equal(edition, script.Tape.Edition);
+        Assert.Equal(chapters, script.Chapters.Length);
+        Assert.Equal(fields, script.Tape.Inputs.Length);
+    }
+
     private static PortablePlaythrough Sample(string edition = FeedbackDriver.Forest)
     {
         var tape = new FeedbackRecording(edition, new string('A', 64), new byte[2000], new string('B', 64));

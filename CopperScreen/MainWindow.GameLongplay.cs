@@ -104,6 +104,10 @@ internal sealed partial class MainWindow
             "Boot a floppy, CD32 disc, HDF or installed game in a private copy. Uncheck to copy the running Amiga."));
         var openScript = Button("Open playthrough");
         setup.Children.Add(Row(pick, restore, openScript));
+        setup.Children.Add(SettingsNote("Sample playthroughs · Use your own Kickstart 1.3 ROM and matching game disk. No API key needed."));
+        var rainbowSample = Button("Rainbow Islands · 28 rounds");
+        var lotusSample = Button("Lotus 2 · 8 courses");
+        setup.Children.Add(Row(rainbowSample, lotusSample));
         setup.Children.Add(Row(videoNow, guideNow));
         setup.Children.Add(WithPopupHint(output, "Choose output folder",
             "Keep checkpoints, .media folders and .origin files together and private. Exports are verified by replay."));
@@ -573,9 +577,15 @@ internal sealed partial class MainWindow
             }
 #endif
         });
-        openScript.Click += async (_, _) => await Work(async token =>
+        rainbowSample.Click += async (_, _) => await OpenScript("Rainbow-Islands.copperplay");
+        lotusSample.Click += async (_, _) => await OpenScript("Lotus-2.copperplay");
+        openScript.Click += async (_, _) => await OpenScript(null);
+        Task OpenScript(string? sample) => Work(async token =>
         {
-            if (await Pick("Portable playthrough", ["*.copperplay"]) is not { } path) return;
+            string? path = sample == null
+                ? await Pick("Portable playthrough", ["*.copperplay"])
+                : Path.Combine(AppContext.BaseDirectory, "Samples", sample);
+            if (path == null) return;
             var script = await Task.Run(() => PortablePlaythrough.Read(path), token);
             await ShowPlaythrough(dialog, script);
         });

@@ -45,7 +45,9 @@ python scripts/release_gate.py --version 1.4.1 --workers 2 ./Full.zip
 # Public paid itch.io update. Pass the final ZIP with .itch.toml at its root.
 python scripts/release_gate.py --version 1.4.1 --itch-channel windows-x64 ./Full.zip
 
-# GitHub Mini release. Supply every asset together and use an existing tag.
+# GitHub Mini release. Supply all archives together and use an existing tag.
+# The gate checks both bundled Samples/*.copperplay files in each archive
+# and attaches identical standalone copies automatically. Do not pass scripts as archives.
 python scripts/release_gate.py --version 1.4.1 --github ./Mini.zip ./Mini-linux.tar.gz
 ```
 
