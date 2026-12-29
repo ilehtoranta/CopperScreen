@@ -16,6 +16,14 @@ internal static class CopperPlayUi
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
+    internal static Button Longplay(MainWindow window, string name)
+    {
+        var menu = window.GetLogicalDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Longplay");
+        var panel = Assert.IsType<ScrollViewer>(Assert.IsType<Flyout>(menu.Flyout).Content);
+        return panel.GetLogicalDescendants().OfType<Button>()
+            .Single(b => Equals(b.Content, name) || b.Content is TextBlock t && t.Text == name);
+    }
+
     internal static Window Open(MainWindow window)
     {
         typeof(MainWindow).GetMethod("ShowSettingsWindow", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
@@ -45,6 +53,26 @@ internal static class CopperPlayUi
 public sealed partial class LaunchWorkflowTests
 {
     [Fact]
+    public Task LongplayMenuOffersOfflineSamplesAndVideoDefaults() => Ui(() =>
+    {
+        var session = new CopperScreenRecentSession(_root);
+        var window = new MainWindow([], session);
+        window.Show();
+        try
+        {
+            foreach (var name in new[] { "Open playthrough…", "Resume longplay…", "Rainbow Islands · 28 rounds", "Lotus 2 · 8 courses" })
+                Assert.True(CopperPlayUi.Longplay(window, name).IsEnabled);
+            Click(CopperPlayUi.Longplay(window, "Video export settings"));
+            var dialog = window.OwnedWindows.Single(w => w.Title == "Video export settings");
+            var mode = dialog.GetLogicalDescendants().OfType<ComboBox>().Single(c => c.Items.Contains("All longplays"));
+            mode.SelectedIndex = 1;
+            Click(CopperPlayUi.Command(dialog, "Save settings"));
+            Assert.Equal(LongplayVideoMode.All, new CopperScreenRecentSession(_root).VideoOptions.Mode);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task CopperPlayHidesOnlineCommandsUntilConfiguredAndAfterForget() => Ui(() =>
     {
         var window = new MainWindow([], new CopperScreenRecentSession(_root));
@@ -61,7 +89,8 @@ public sealed partial class LaunchWorkflowTests
                 Assert.True(help.GetLogicalDescendants().OfType<Expander>().Single().IsExpanded);
                 Assert.DoesNotContain(help.GetLogicalDescendants().OfType<Button>(), b =>
                     b.Content is "Analyze startup problem" or "Search game guides" or "Preview question" or "Preview game picture");
-                Assert.True(CopperPlayUi.Command(help, "Longplay").IsEnabled);
+                Assert.DoesNotContain(help.GetLogicalDescendants().OfType<Button>(), b => Equals(b.Content, "Longplay"));
+                Assert.True(CopperPlayUi.Longplay(window, "New longplay").IsEnabled);
             }
             var help = Help();
             Offline(help);
@@ -173,10 +202,8 @@ public sealed partial class LaunchWorkflowTests
         try
         {
             CopperPlayUi.Configure(window);
-            Click(Named<Button>(window, "Help"));
-            var help = window.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
-            Click(CopperPlayUi.Command(help, "Longplay"));
-            var run = Assert.Single(help.OwnedWindows);
+            Click(CopperPlayUi.Longplay(window, "New longplay"));
+            var run = Assert.Single(window.OwnedWindows);
             Button Action(string label) => CopperPlayUi.Command(run, label);
             SetLongplayPicker(run, disk);
 
@@ -216,7 +243,6 @@ public sealed partial class LaunchWorkflowTests
             Assert.Equal(0, journal.Requests);
             Assert.Null(journal.Feedback);
             run.Close();
-            help.Close();
         }
         finally { window.Close(); }
     });
@@ -235,10 +261,8 @@ public sealed partial class LaunchWorkflowTests
             window.SelectOriginalRom(InspectorRom());
             Click(Button(window, "Start Amiga"));
             await Until(() => Named<Button>(window, "Pause").IsEnabled);
-            Click(Named<Button>(window, "Help"));
-            var help = window.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
-            Click(CopperPlayUi.Command(help, "Longplay"));
-            var run = Assert.Single(help.OwnedWindows);
+            Click(CopperPlayUi.Longplay(window, "New longplay"));
+            var run = Assert.Single(window.OwnedWindows);
             Button Action(string label) => CopperPlayUi.Command(run, label);
             Assert.True(Action("Open playthrough").IsEnabled);
             Assert.True(Action("Rainbow Islands · 28 rounds").IsEnabled);
@@ -300,7 +324,6 @@ public sealed partial class LaunchWorkflowTests
             Assert.Equal(0, checkpoint.Journal.Requests);
             Assert.Single(checkpoint.Journal.Steps);
             run.Close();
-            help.Close();
         }
         finally { window.Close(); }
     });

@@ -10,7 +10,7 @@ namespace CopperScreen;
 
 internal sealed partial class MainWindow
 {
-    private Task OpenGameLongplayAsync(Window owner)
+    private Task OpenGameLongplayAsync(Window owner, bool resume = false)
     {
         var dialog = new Window
         {
@@ -580,15 +580,7 @@ internal sealed partial class MainWindow
         rainbowSample.Click += async (_, _) => await OpenScript("Rainbow-Islands.copperplay");
         lotusSample.Click += async (_, _) => await OpenScript("Lotus-2.copperplay");
         openScript.Click += async (_, _) => await OpenScript(null);
-        Task OpenScript(string? sample) => Work(async token =>
-        {
-            string? path = sample == null
-                ? await Pick("Portable playthrough", ["*.copperplay"])
-                : Path.Combine(AppContext.BaseDirectory, "Samples", sample);
-            if (path == null) return;
-            var script = await Task.Run(() => PortablePlaythrough.Read(path), token);
-            await ShowPlaythrough(dialog, script);
-        });
+        Task OpenScript(string? sample) => Work(token => OpenRecordingAsync(dialog, sample, token));
         saveScript.Click += async (_, _) => await Work(async token =>
         {
             if (game is not { CanSavePortable: true, Feedback: { } tape } current || directory == null) return;
@@ -605,7 +597,9 @@ internal sealed partial class MainWindow
             _recentSession.RememberPlaythrough(new(rom, image));
             SetStatus("Saved portable playthrough · " + Path.GetFileName(file));
         });
-        restore.Click += async (_, _) => await Work(async _ =>
+        restore.Click += async (_, _) => await ChooseCheckpoint();
+        if (resume) dialog.Opened += async (_, _) => await ChooseCheckpoint();
+        Task ChooseCheckpoint() => Work(async _ =>
         {
             if (selectedCheckpoint != null)
             {

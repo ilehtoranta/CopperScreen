@@ -51,6 +51,26 @@ public sealed class PlaythroughMediaTests
 
 public sealed partial class LaunchWorkflowTests
 {
+    [Theory]
+    [InlineData("Rainbow Islands · 28 rounds", "Rainbow Islands")]
+    [InlineData("Lotus 2 · 8 courses", "Lotus 2")]
+    public Task LongplayMenuOpensSamplePlayer(string command, string game) => UiAsync(async () =>
+    {
+        var window = new MainWindow([], new CopperScreenRecentSession(_root));
+        window.Show();
+        try
+        {
+            Click(CopperPlayUi.Longplay(window, command));
+            await Until(() => window.OwnedWindows.Count > 0);
+            var dialog = Assert.Single(window.OwnedWindows);
+            Assert.Equal(game + " · Playthrough", dialog.Title);
+            await Until(() => dialog.GetLogicalDescendants().OfType<Button>().Any(b => Equals(b.Content, "Choose ROM…")));
+            Assert.False(CopperPlayUi.Command(dialog, "Stop").IsVisible);
+            dialog.Close();
+        }
+        finally { window.Close(); }
+    });
+
     [Fact]
     public Task PlaythroughPickerRejectsWrongDiskWithoutStarting() => UiAsync(async () =>
     {
@@ -99,10 +119,8 @@ public sealed partial class LaunchWorkflowTests
         window.Show();
         try
         {
-            Click(Named<Button>(window, "Help"));
-            var help = window.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
-            Click(CopperPlayUi.Command(help, "Longplay"));
-            var run = Assert.Single(help.OwnedWindows);
+            Click(CopperPlayUi.Longplay(window, "New longplay"));
+            var run = Assert.Single(window.OwnedWindows);
             SetLongplayPicker(run, path);
             Click(CopperPlayUi.Command(run, "Open playthrough"));
             await Until(() => run.OwnedWindows.Count > 0);
@@ -123,7 +141,6 @@ public sealed partial class LaunchWorkflowTests
             dialog.Close();
             await Until(() => CopperPlayUi.Command(run, "Close").IsEnabled);
             run.Close();
-            help.Close();
         }
         finally { window.Close(); }
     }

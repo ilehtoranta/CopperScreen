@@ -220,17 +220,13 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
             fields.Single(c => AutomationProperties.GetName(c) == "Estimated longplay budget in USD").Value = .45m;
             Assert.Equal(new LongplayLimits(7, .45m), new CopperScreenRecentSession(path).AiLongplayLimits);
             settings.Close();
-            var helpButton = app.GetLogicalDescendants().OfType<Button>().Single(c => AutomationProperties.GetName(c) == "Help");
-            Click(helpButton);
-            var help = app.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
-            Click(Find(help, "Lemmings longplay"));
-            var dialog = help.OwnedWindows.Single(w => w.Title == "Lemmings longplay");
+            CopperPlayUi.Longplay(app, "Lemmings longplay").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var dialog = app.OwnedWindows.Single(w => w.Title == "Lemmings longplay");
             var note = dialog.GetLogicalDescendants().OfType<TextBlock>().Single(c => AutomationProperties.GetName(c) == "Longplay run limits");
             Assert.Contains("7 planning requests", note.Text);
             Assert.Contains(.45m.ToString("F2"), note.Text);
             Assert.False(Find(dialog, "Start longplay").IsEnabled);
             dialog.Close();
-            help.Close();
         }
         finally
         {
@@ -240,20 +236,15 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
     }, CancellationToken.None);
 
     [Fact]
-    public Task HelpOpensLongplaySetupWithoutStartingOrUsingAnApiKey() => ui.Session.Dispatch(() =>
+    public Task LongplayMenuOpensLongplaySetupWithoutStartingOrUsingAnApiKey() => ui.Session.Dispatch(() =>
     {
         var path = Path.Combine(Path.GetTempPath(), "copperscreen-longplay-ui-" + Guid.NewGuid().ToString("N"));
         var app = new MainWindow([], new CopperScreenRecentSession(path));
         app.Show();
         try
         {
-            var helpButton = app.GetLogicalDescendants().OfType<Button>().Single(c => AutomationProperties.GetName(c) == "Help");
-            helpButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var help = app.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
-            var launch = help.GetLogicalDescendants().OfType<Button>().Single(c =>
-                Equals(c.Content, "Lemmings longplay") || c.Content is TextBlock t && t.Text == "Lemmings longplay");
-            launch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var dialog = help.OwnedWindows.Single(w => w.Title == "Lemmings longplay");
+            CopperPlayUi.Longplay(app, "Lemmings longplay").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var dialog = app.OwnedWindows.Single(w => w.Title == "Lemmings longplay");
             var run = dialog.GetLogicalDescendants().OfType<Button>().Single(c => Equals(c.Content, "Start longplay"));
             Assert.False(run.IsEnabled);
             Assert.DoesNotContain(dialog.GetLogicalDescendants().OfType<CheckBox>(), b => b.Content is "Allow AI planning");
@@ -276,7 +267,6 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
             Assert.Contains(dialog.GetLogicalDescendants().OfType<Button>(), c => AutomationProperties.GetName(c) == "Lemmings disk 1");
             Assert.Contains(dialog.GetLogicalDescendants().OfType<Button>(), c => AutomationProperties.GetName(c) == "Lemmings disk 2");
             dialog.Close();
-            help.Close();
         }
         finally
         {
@@ -397,19 +387,15 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
 
 #endif
     [Fact]
-    public Task HelpOpensGameIndependentSetupAndDoesNotEnableAiByDefault() => ui.Session.Dispatch(() =>
+    public Task LongplayMenuOpensGameIndependentSetupAndDoesNotEnableAiByDefault() => ui.Session.Dispatch(() =>
     {
         var path = Path.Combine(Path.GetTempPath(), "copperscreen-generic-longplay-ui-" + Guid.NewGuid().ToString("N"));
         var app = new MainWindow([], new CopperScreenRecentSession(path));
         app.Show();
         try
         {
-            var helpButton = app.GetLogicalDescendants().OfType<Button>().Single(c => AutomationProperties.GetName(c) == "Help");
-            helpButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var help = app.OwnedWindows.Single(w => w.Title == "CopperScreen Help");
-            help.GetLogicalDescendants().OfType<Button>().Single(c => Equals(c.Content, "Longplay"))
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var setup = help.OwnedWindows.Single(w => w.Title == "Longplay");
+            CopperPlayUi.Longplay(app, "New longplay").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var setup = app.OwnedWindows.Single(w => w.Title == "Longplay");
             var objective = setup.GetLogicalDescendants().OfType<TextBox>()
                 .Single(c => AutomationProperties.GetName(c) == "Gameplay objective");
 #if COPPERPLAY_PROGRESS_GRAPH
@@ -422,7 +408,6 @@ public sealed class AiLongplayUiTests(LaunchUiFixture ui)
             Assert.DoesNotContain(setup.GetLogicalDescendants().OfType<Button>(), c => c.Content is "Play with AI" or "One AI move");
             Assert.Contains(setup.GetLogicalDescendants().OfType<Button>(), c => c.Content is "Apply manual move");
             setup.Close();
-            help.Close();
         }
         finally
         {

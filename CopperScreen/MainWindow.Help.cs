@@ -25,6 +25,7 @@ internal sealed partial class MainWindow
             ("Joystick mode", "Num Lock"),
             ("Release mouse", "F10"),
             ("Shortcuts", "F1"),
+            ("Record or watch a game", "Longplay on the main toolbar"),
             ("Save slots", "More → Save states"),
             ("Bug report", "More → Report a bug")
         })
@@ -32,9 +33,7 @@ internal sealed partial class MainWindow
         var offline = SettingsHelp("Quick help (offline)", quick);
         offline.IsExpanded = !CopperPlayConfigured;
         body.Children.Add(offline);
-        body.Children.Add(CommandGroup(
-            CreatePanelButton("Longplay", () => _ = OpenGameLongplayAsync(dialog)),
-            CreatePanelButton("Lemmings longplay", () => _ = OpenLemmingsLongplayAsync(dialog))));
+
         if (CopperPlayConfigured) AddCopperPlayHelp(dialog, body);
         else body.Children.Add(CreatePanelButton("Configure CopperPlay…", () =>
         {

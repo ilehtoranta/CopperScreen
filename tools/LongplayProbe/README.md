@@ -1,6 +1,6 @@
 # Autonomous feedback runs
 
-Use [Help → Longplay → Autonomous](../../docs/AI_LONGPLAY.md#autonomous-play)
+Use [Longplay → New longplay → Autonomous](../../docs/AI_LONGPLAY.md#autonomous-play)
 for normal play. The desktop and this diagnostic probe use the same
 GPT-6 Luna driver, observations and joystick verifier. The probe takes
 a playable opening and produces a separate input recording and diagnostic

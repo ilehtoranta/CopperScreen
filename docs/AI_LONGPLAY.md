@@ -2,7 +2,9 @@
 
 For Rainbow Islands or Lotus 2, see [Autonomous play](#autonomous-play).
 
-Open **Help → Longplay**. The separate **Lemmings longplay** workflow
+Open **Longplay** on the main toolbar. Choose **New longplay** to record,
+**Resume longplay…** to select a checkpoint, or **Video export settings**
+to save presentation defaults. The separate **Lemmings longplay** workflow
 covers a specific two-disk release.
 
 Manual play, notes, recording, checkpoints and replay export work offline.
@@ -65,7 +67,7 @@ CopperScreen checks the extracted DF0 disk contents. Renaming a file has no effe
 1. Choose the PAL **A500 Kickstart 1.3** profile and your own ROM. Configure an
    OpenAI API key under **Settings → CopperPlay**. The autonomous driver uses
    `gpt-6-luna` regardless of your model choice for hints.
-2. Open **Help → Longplay**. Check **Boot from media**, then **Select game
+2. Open **Longplay → New longplay**. Check **Boot from media**, then **Select game
    media** and choose your ADF or a ZIP with one floppy. Choose an output
    folder. You can leave the objective blank. Select **Create private run**.
 3. Switch **Mode** to **Autonomous**. Choose **Prepare opening** to boot on
@@ -128,7 +130,7 @@ Treat checkpoints and exports as private. For developer diagnostics see
 
 ### Portable playthroughs
 
-Open **Help → Longplay** and choose **Rainbow Islands · 28 rounds** or
+Open **Longplay → Sample playthroughs** and choose **Rainbow Islands · 28 rounds** or
 **Lotus 2 · 8 courses** under **Sample playthroughs**. Both work offline
 with your own matching game disk and Kickstart 1.3 ROM. You can also use
 **Open playthrough** with the standalone `.copperplay` files from the GitHub
@@ -139,7 +141,7 @@ playthrough**. Select the matching Kickstart 1.3 ROM. CopperScreen restarts a
 private PAL A500, replays the inputs and checks every stage and the ending
 before saving a `.copperplay` file in the run folder.
 
-Choose **Help → Longplay → Open playthrough** and select a script. Check the
+Choose **Longplay → Open playthrough…** and select a script. Check the
 machine summary, chapters and estimated duration. The estimate includes setup
 at nominal PAL speed and excludes optional synchronization waits.
 

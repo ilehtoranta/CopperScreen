@@ -7,7 +7,7 @@ internal sealed partial class MainWindow
 {
     // Shared by the general recorder and the Lemmings workflow. Snapshot on
     // the UI thread, before verification starts on the export worker.
-    internal static Expander VideoExportSettings(LongplayVideoOptions saved, out Func<LongplayVideoExport> snapshot)
+    internal static Expander VideoExportSettings(LongplayVideoOptions saved, out Func<LongplayVideoExport> snapshot, bool defaults = false)
     {
         var options = saved.Normalize();
         var panel = CreateSettingsGroupForm();
@@ -45,9 +45,9 @@ internal sealed partial class MainWindow
         var title = new TextBox { MaxLength = 80, PlaceholderText = "Optional public title" };
         var introTime = Number(options.TitleSeconds, 1, 10, 1);
         var titleOptions = CreateSettingsGroupForm();
-        titleOptions.Children.Add(CreateSettingsRow("Game title", title));
+        if (!defaults) titleOptions.Children.Add(CreateSettingsRow("Game title", title));
         titleOptions.Children.Add(CreateSettingsRow("Opening seconds", introTime));
-        titleOptions.Children.Add(SettingsNote("This title appears in the video only. Leave it blank for the default title."));
+        if (!defaults) titleOptions.Children.Add(SettingsNote("This title appears in the video only. Leave it blank for the default title."));
         features.Children.Add(titleOptions);
         var stats = Toggle("Ending statistics", options.Statistics);
         var endTime = Number(options.StatisticsSeconds, 1, 10, 1);
