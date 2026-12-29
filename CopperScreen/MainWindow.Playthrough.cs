@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.Platform.Storage;
 
@@ -8,9 +10,23 @@ namespace CopperScreen;
 
 internal sealed partial class MainWindow
 {
+    // Both supported games use at least 200 lines. Keep the top edge fixed
+    // and grow the picture for lower HUD rows without zooming during fades.
+    internal static int PlaythroughHeight(ReadOnlySpan<int> pixels, int width, int minimum)
+    {
+        for (int i = pixels.Length - 1; i >= width * minimum; i--)
+            if ((pixels[i] & 0xFFFFFF) != 0) return i / width + 1;
+        return minimum;
+    }
+
     private async Task ShowPlaythrough(Window owner, PortablePlaythrough script)
     {
         using var screen = AutonomousDisplay.CreateScreen();
+        // Keep the presenter's native pixel grid. Let the player alone scale
+        // the complete image uniformly between integer zoom levels.
+        screen.DevicePixelExactLayout = true;
+        screen.UseLayoutRounding = false;
+        var picture = new Viewbox { Child = screen, Stretch = Stretch.Uniform };
         var player = new PlaythroughPlayer();
         string edition = script.Tape.Edition;
         var dialog = new Window
@@ -63,12 +79,15 @@ internal sealed partial class MainWindow
         var export = new StackPanel { Children = { video, extended, mp4 } };
         panel.Children.Add(intro);
         panel.Children.Add(status);
-        panel.Children.Add(new WrapPanel { Children = { pause, speed, chapter, manual, stop, play, verify, movie, upgrade } });
+        var actions = new WrapPanel { Children = { pause, speed, chapter, manual, stop, play, verify, movie, upgrade } };
+        foreach (var button in actions.Children) button.Margin = new Thickness(3);
+        panel.Children.Add(actions);
         panel.Children.Add(export);
         var controls = new ScrollViewer { Content = panel };
         DockPanel.SetDock(controls, Dock.Top);
-        dialog.Content = new DockPanel { Children = { controls, screen } };
-        pause.IsVisible = speed.IsVisible = chapter.IsVisible = manual.IsVisible = stop.IsVisible = screen.IsVisible = false;
+        var layout = new DockPanel { Children = { controls, picture } };
+        dialog.Content = layout;
+        pause.IsVisible = speed.IsVisible = chapter.IsVisible = manual.IsVisible = stop.IsVisible = picture.IsVisible = false;
         SetReady(false);
 
         void SetReady(bool idle)
@@ -153,6 +172,7 @@ internal sealed partial class MainWindow
         object gate = new();
         string? pending = null;
         bool playable = false;
+        int visibleRows = 200;
         player.Present = (machine, field, label) =>
         {
             lock (gate)
@@ -171,14 +191,20 @@ internal sealed partial class MainWindow
         {
             if (rendering != null)
             {
-                var progress = rendering.TakeLatest(ref pixels, out bool picture);
-                if (picture) screen.Update(pixels);
+                var progress = rendering.TakeLatest(ref pixels, out bool hasPicture);
+                if (hasPicture) screen.Update(pixels);
                 if (progress != null) status.Text = $"{progress.Detail} · {progress.Percent}%";
                 return;
             }
             lock (gate)
             {
                 if (pending == null) return;
+                if (playable)
+                {
+                    visibleRows = PlaythroughHeight(pixels, FeedbackView.Width, visibleRows);
+                    if (screen.EffectiveSourceSize.Height != visibleRows)
+                        screen.SetSourceViewport(0, 0, FeedbackView.Width, visibleRows);
+                }
                 screen.Update(pixels);
                 status.Text = pending;
                 manual.IsEnabled = playable;
@@ -193,7 +219,13 @@ internal sealed partial class MainWindow
             intro.IsVisible = movie.IsVisible = false;
             DockPanel.SetDock(controls, Dock.Bottom);
             controls.MaxHeight = 230;
-            screen.IsVisible = true;
+            screen.SetSourceViewport(0, 0, FeedbackView.Width, FeedbackView.Height);
+            visibleRows = 200;
+            picture.IsVisible = true;
+            layout.VerticalAlignment = VerticalAlignment.Center;
+            panel.Margin = new Thickness(8, 6);
+            panel.Spacing = 4;
+            status.HorizontalAlignment = actions.HorizontalAlignment = HorizontalAlignment.Center;
             using var cancel = new CancellationTokenSource();
             active = cancel;
             bool watching = !check && folder == null;
@@ -239,7 +271,11 @@ internal sealed partial class MainWindow
                 rendering = null;
                 pending = null;
                 active = null;
-                screen.IsVisible = false;
+                picture.IsVisible = false;
+                layout.VerticalAlignment = VerticalAlignment.Stretch;
+                panel.Margin = new Thickness(18);
+                panel.Spacing = 10;
+                status.HorizontalAlignment = actions.HorizontalAlignment = HorizontalAlignment.Stretch;
                 intro.IsVisible = movie.IsVisible = true;
                 DockPanel.SetDock(controls, Dock.Top);
                 controls.MaxHeight = double.PositiveInfinity;

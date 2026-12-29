@@ -2,6 +2,21 @@ namespace CopperScreen.Tests;
 
 public sealed class PortablePlaythroughTests
 {
+    [Fact]
+    public void PlayerKeepsLowHudRowsAcrossFadesAndIgnoresOpaqueBlack()
+    {
+        var pixels = new int[640 * 256];
+        Array.Fill(pixels, unchecked((int)0xFF000000));
+        Assert.Equal(200, MainWindow.PlaythroughHeight(pixels, 640, 200));
+        pixels[640 * 210] = 1;
+        int height = MainWindow.PlaythroughHeight(pixels, 640, 200);
+        Assert.Equal(211, height);
+        Array.Clear(pixels);
+        Assert.Equal(height, MainWindow.PlaythroughHeight(pixels, 640, height));
+        pixels[^1] = 0xFF0000;
+        Assert.Equal(256, MainWindow.PlaythroughHeight(pixels, 640, height));
+    }
+
     [Theory]
     [InlineData("Rainbow-Islands", FeedbackDriver.Islands, 28, 69882)]
     [InlineData("Lotus-2", FeedbackDriver.Forest, 8, 108999)]
