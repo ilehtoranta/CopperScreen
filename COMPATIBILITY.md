@@ -41,6 +41,23 @@ menu, but first-level gameplay was not verified. Other disk editions,
 including original retail media, remain untested. No change to Exec
 message-port semantics is recommended for this trainer defect.
 
+**Development ROM retest (2026-12-29).** CopperStart now places the
+actual initial Exec Task immediately before its installed library vectors
+in the reserved system arena, without changing FindTask, the Task's
+type, or message-port semantics. The trainer's out-of-structure read
+therefore sees nonzero vector data rather than stack contents.
+With the unmodified Prodigy +3 disk 1 and matching disk 2
+(SHA-256 `E152124BD37251E9AF657AA9F8E48D5AA4F4965DEC58C02658BE589896085F06`),
+both new development builds reached the trainer, the game's title menu,
+and the first controllable level with graphics, audio and joystick input
+on the same PAL A1200 profile. Mini SHA-256:
+`2393E58CBA393649D06F189E1C809EE7D53DE6591245789146A5492B05DD0360`.
+Full pair SHA-256:
+`55A924A18A59130F47674854FA0D0B39A0569CA4EF6046854418049D4D72E731`.
+This is a startup and short gameplay test, not a complete playthrough.
+The released Mini 1.2 image and original retail edition were not
+requalified.
+
 
 ## Personal Paint 7.1c — DataTypes loading and CRYPT passwords
 
