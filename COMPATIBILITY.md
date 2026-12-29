@@ -4,6 +4,44 @@ These results apply to the media and configurations listed below. No physical
 Amiga was tested. See the [engine issue register](docs/engine/ISSUES.md) for
 unresolved emulation issues.
 
+## Aladdin (AGA), Prodigy +3 trainer - crash before the trainer menu
+
+**2026-12-29 - Confirmed trainer startup defect.**
+
+**Test setup.** The 901,120-byte disk 1 ADF of the 1994 Virgin AGA
+release with the Prodigy crack and +3 trainer, SHA-256
+`6E76BEBAE7ABD6F453D09762EDBFB99A45BFC9163F065E40C41726C1E0D3732F`,
+was cold-booted read-only on a PAL A1200 (68EC020, Alice/Lisa, 2 MiB Chip
+RAM, one DD drive). CopperStart Mini 1.2, ROM SHA-256
+`5E1BB241D68DD1B664808B5400C27393D9EE2E7E4DC167FB14B5ED583DDA85C5`,
+crashed before the trainer menu. Stock Kickstart 3.0 (39.106) reached
+the menu with graphics and sound.
+
+**Cause.** After the disk loader has finished, the trainer calls
+`FindTask(NULL)` at `$611F6`. Both ROMs return an ordinary Exec Task
+(`NT_TASK`), not a DOS Process. The trainer nevertheless accesses
+`pr_CLI` at offset 172, outside the 92-byte Task structure, at
+`$6120C`. The unowned field happened to contain a nonzero value under
+Kickstart 3.0, but zero under CopperStart Mini. On the latter, the
+trainer incorrectly takes its Workbench startup path, calling
+`WaitPort()` and `GetMsg()` on a nonexistent Process message port at
+offset 92. The invalid list links cause `GetMsg()` to overwrite the
+ExecBase pointer at address `$4`. Its subsequent `OpenLibrary()` call
+jumps through the corrupted base and execution fails.
+
+**Confirmation.** A debugger-only change to the condition flag at the
+branch at `$61210` selected the non-Workbench path. The trainer menu
+then appeared with sound under the same Mini ROM. Neither the ROM nor
+the disk image was modified. This confirms the trainer's invalid
+structure assumption, not a disk-loading defect.
+
+**Scope and workaround.** The unmodified tested Prodigy +3 edition
+does not start on Mini 1.2. Stock Kickstart 3.0 reaches the trainer
+menu, but first-level gameplay was not verified. Other disk editions,
+including original retail media, remain untested. No change to Exec
+message-port semantics is recommended for this trainer defect.
+
+
 ## Personal Paint 7.1c — DataTypes loading and CRYPT passwords
 
 **2026-12-19 · Guest installation and application behavior.**
