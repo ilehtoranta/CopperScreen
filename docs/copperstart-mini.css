@@ -29,9 +29,10 @@
 .mini-table caption{text-align:left;color:var(--muted);padding:0 0 .85rem;background:var(--bg)}
 .mini-table :is(th,td){border-bottom:1px solid var(--line);padding:.95rem .75rem;vertical-align:top}
 .mini-table thead{color:var(--accent);background:#222729}
-.mini-table tbody th{width:28%;font-weight:650}
+.mini-table tbody th{width:26%;font-weight:650}
 .mini-table small,.mini-table details{display:block;font-size:.8rem;font-weight:400;color:var(--muted);margin-top:.35rem}
-.mini-table td:last-child{width:46%}
+.mini-table td:last-child{width:40%}
+.mini-table tbody td:nth-child(4){min-width:9rem}
 .mini-table td:nth-child(3){white-space:nowrap}
 .mini-table strong{font-weight:650}
 .mini-table [data-result="Works"] strong{color:#90e2b2}
@@ -49,4 +50,7 @@
  .mini-table tbody th{font-size:1.06rem}
  .mini-table tbody td:nth-child(2){color:var(--muted)}
  .mini-table tbody td:nth-child(2) small{display:inline;margin-left:.55rem}
+ .mini-table tbody td:nth-child(4){grid-column:1/-1;min-width:0}
+ .mini-table tbody td:nth-child(4)::before{content:"Tested version: ";color:var(--muted);font-size:.8rem}
+ .mini-table tbody td:nth-child(4) small{display:inline;margin-left:.45rem}
 }
